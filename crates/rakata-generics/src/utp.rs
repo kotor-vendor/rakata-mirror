@@ -744,7 +744,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Infinite",
@@ -757,7 +757,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("utp.md: nothing reads this on this path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "ObjectId",
@@ -767,7 +767,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), DocCitation::new("utp.md: LoadPlaceable's own ItemList loop reads exactly one field per entry, ObjectId, defaulting to the object-reference sentinel rather than a plain zero")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Dropable",
@@ -777,7 +777,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: a container-nested item resolves Dropable through the shared LoadItem path, where every reachable branch lands on false")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Repos_PosX",
@@ -790,7 +790,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Repos_PosY",
@@ -803,7 +803,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("utp.md: no such label exists in the binary, so nothing reads it"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Repos_Posy",
@@ -816,7 +816,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -831,7 +831,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("utp.md: Open, Animation and AnimationState are each ordinary unconditional literal reads; the gating between them is a chain, not a default")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 1784,
             }),
@@ -847,7 +847,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Identity ---
             FieldSchema {
@@ -858,7 +858,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "LocName",
@@ -868,7 +868,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Description",
@@ -878,7 +878,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Conversation",
@@ -888,7 +888,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Faction",
@@ -898,7 +898,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Appearance / state ---
             FieldSchema {
@@ -909,7 +909,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 255)),
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "AnimationState",
@@ -919,7 +919,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: Open, Animation and AnimationState are each ordinary unconditional literal reads; the gating between them is a chain, not a default")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Open",
@@ -929,7 +929,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: Open, Animation and AnimationState are each ordinary unconditional literal reads; the gating between them is a chain, not a default")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 1784,
             }),
@@ -943,7 +943,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Int16(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "CurrentHP",
@@ -953,7 +953,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Int16(0), DocCitation::new("utp.md: the constructor arms HP, CurrentHP and all three trap flags, and each read stamps a hardcoded 0 over it")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Hardness",
@@ -963,7 +963,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Fort",
@@ -973,7 +973,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Ref",
@@ -983,7 +983,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Will",
@@ -993,7 +993,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Flags ---
             FieldSchema {
@@ -1004,7 +1004,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utp.md: Invulnerable and Plot feed one member and the loader tries Invulnerable first, both carrying over the constructed 0")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Useable",
@@ -1014,7 +1014,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Static",
@@ -1024,7 +1024,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utp.md: an absent Static is derived from the placeable being usable rather than from a constant"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Invulnerable",
@@ -1034,7 +1034,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utp.md: Invulnerable and Plot feed one member and the loader tries Invulnerable first, both carrying over the constructed 0")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 1784,
             }),
@@ -1047,7 +1047,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "PartyInteract",
@@ -1057,7 +1057,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "HasInventory",
@@ -1067,7 +1067,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: HasInventory and DieWhenEmpty are both ordinary unconditional byte reads with a literal 0 default; the surprise is the label-to-member wiring, not the default")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DieWhenEmpty",
@@ -1077,7 +1077,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: HasInventory and DieWhenEmpty are both ordinary unconditional byte reads with a literal 0 default; the surprise is the label-to-member wiring, not the default")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 1784,
             }),
@@ -1097,7 +1097,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "BodyBag",
@@ -1107,7 +1107,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "LightState",
@@ -1117,7 +1117,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utp.md: LightState defaults to a placeables.2da LightColor lookup keyed by the already-resolved Appearance, so the value comes from a sibling through table data"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Lock / key ---
             FieldSchema {
@@ -1128,7 +1128,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Lockable",
@@ -1138,7 +1138,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OpenLockDC",
@@ -1148,7 +1148,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "CloseLockDC",
@@ -1158,7 +1158,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "KeyName",
@@ -1168,7 +1168,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "KeyRequired",
@@ -1178,7 +1178,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "AutoRemoveKey",
@@ -1188,7 +1188,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Portrait ---
             FieldSchema {
@@ -1199,7 +1199,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF), DocCitation::new("utp.md: an absent PortraitId defaults to the literal sentinel 0xFFFF, which fails the < 0xFFFE check and routes to the string Portrait branch")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Portrait",
@@ -1209,7 +1209,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: Portrait itself defaults to an empty resref when absent")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Misc ---
             FieldSchema {
@@ -1223,7 +1223,7 @@ impl GffSchema for Utp {
                     DocCitation::new("utp.md: nothing reads this on the placeable path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Trap fields (7) ---
             FieldSchema {
@@ -1234,7 +1234,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(255), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapDisarmable",
@@ -1244,7 +1244,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the constructor arms HP, CurrentHP and all three trap flags, and each read stamps a hardcoded 0 over it")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapDetectable",
@@ -1254,7 +1254,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the constructor arms HP, CurrentHP and all three trap flags, and each read stamps a hardcoded 0 over it")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DisarmDC",
@@ -1264,7 +1264,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapDetectDC",
@@ -1274,7 +1274,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapFlag",
@@ -1284,7 +1284,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "TrapOneShot",
@@ -1294,7 +1294,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utp.md: the constructor arms HP, CurrentHP and all three trap flags, and each read stamps a hardcoded 0 over it")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Scripts (16) ---
             FieldSchema {
@@ -1305,7 +1305,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnDamaged",
@@ -1315,7 +1315,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnDeath",
@@ -1325,7 +1325,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnDisarm",
@@ -1335,7 +1335,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnHeartbeat",
@@ -1345,7 +1345,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnInvDisturbed",
@@ -1355,7 +1355,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnLock",
@@ -1365,7 +1365,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnMeleeAttacked",
@@ -1375,7 +1375,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnOpen",
@@ -1385,7 +1385,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnSpellCastAt",
@@ -1395,7 +1395,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnTrapTriggered",
@@ -1405,7 +1405,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnUnlock",
@@ -1415,7 +1415,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnUsed",
@@ -1425,7 +1425,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnUserDefined",
@@ -1435,7 +1435,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnDialog",
@@ -1445,7 +1445,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 1784,
             }),
@@ -1458,7 +1458,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utp.md: a placeable constructor never pre-arms its script slots, so an absent hook is genuinely empty")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Engine-read list ---
             FieldSchema {
@@ -1469,7 +1469,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utp.md: an entirely absent ItemList is a pure skip in both readers, LoadPlaceable's own loop and ReadContainerItemsFromGff, neither of which clears the existing inventory first"), ReaderSubstitute::NotDerived),
                 children: Some(ITEM_LIST_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Toolset-only fields ---
             FieldSchema {
@@ -1480,7 +1480,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Comment",
@@ -1493,7 +1493,7 @@ impl GffSchema for Utp {
             DocCitation::new("utp.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "PaletteID",
@@ -1506,7 +1506,7 @@ impl GffSchema for Utp {
             DocCitation::new("utp.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OpenLockDiff",
@@ -1519,7 +1519,7 @@ impl GffSchema for Utp {
             DocCitation::new("utp.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OpenLockDiffMod",
@@ -1532,7 +1532,7 @@ impl GffSchema for Utp {
             DocCitation::new("utp.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "NotBlastable",
@@ -1545,7 +1545,7 @@ impl GffSchema for Utp {
                     DocCitation::new("utp.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Interruptable",
@@ -1555,7 +1555,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Type",
@@ -1565,7 +1565,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "IsBodyBag",
@@ -1575,7 +1575,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utp.md: the rest are unremarkable unconditional literals")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 1784,
             }),
@@ -1588,7 +1588,7 @@ impl GffSchema for Utp {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utp.md: Min1HP, BodyBag, IsBodyBag and IsCorpse carry over the object's constructed value")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 1784,
             }),

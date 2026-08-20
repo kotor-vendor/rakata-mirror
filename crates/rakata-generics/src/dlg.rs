@@ -701,7 +701,7 @@ static ENTRY_REPLY_LINK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LinkComment",
@@ -713,7 +713,7 @@ static ENTRY_REPLY_LINK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Active",
@@ -723,7 +723,7 @@ static ENTRY_REPLY_LINK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an absent Active is an empty resref and genuinely means always active, since the condition check returns true for an empty resref without running a script")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Index",
@@ -733,7 +733,7 @@ static ENTRY_REPLY_LINK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an absent Index resolves to 0 and is bounds-checked like an explicit 0, so it silently links to the first element of the target list")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "DisplayInactive",
@@ -743,7 +743,7 @@ static ENTRY_REPLY_LINK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: DisplayInactive defaults to 0, which drops a failing reply from the outgoing list rather than showing it disabled")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -763,7 +763,7 @@ static REPLY_ENTRY_LINK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LinkComment",
@@ -775,7 +775,7 @@ static REPLY_ENTRY_LINK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Active",
@@ -785,7 +785,7 @@ static REPLY_ENTRY_LINK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an absent Active is an empty resref and genuinely means always active, since the condition check returns true for an empty resref without running a script")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Index",
@@ -795,7 +795,7 @@ static REPLY_ENTRY_LINK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an absent Index resolves to 0 and is bounds-checked like an explicit 0, so it silently links to the first element of the target list")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -865,7 +865,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     // --- LoadDialogBase fields ---
     FieldSchema {
@@ -876,7 +876,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Script",
@@ -886,7 +886,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Speaker",
@@ -896,7 +896,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "WaitFlags",
@@ -906,7 +906,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Quest",
@@ -916,7 +916,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "QuestEntry",
@@ -926,7 +926,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "PlotIndex",
@@ -936,7 +936,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "PlotXPPercentage",
@@ -946,7 +946,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Delay",
@@ -956,7 +956,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "FadeType",
@@ -966,7 +966,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "FadeColor",
@@ -976,7 +976,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Vector3([0.0, 0.0, 0.0]), DocCitation::new("dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "FadeDelay",
@@ -986,7 +986,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "FadeLength",
@@ -996,7 +996,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Sound",
@@ -1006,7 +1006,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "VO_ResRef",
@@ -1016,7 +1016,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: each read constructs its own fresh empty resref immediately before the call, not a value carried over from Sound or from any prior state")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "SoundExists",
@@ -1026,7 +1026,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(128), DocCitation::new("dlg.md: SoundExists resolves to 0x80 when absent, not 0 or 1, and neither the runtime downgrade nor an explicit file value overrides that")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "AnimList",
@@ -1036,7 +1036,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(ANIM_LIST_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     // --- LoadDialogCamera fields ---
     FieldSchema {
@@ -1047,7 +1047,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CameraAngle",
@@ -1057,7 +1057,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: CameraAngle defaults to 0, a plain ungated default; it is the value later checked against 6 to gate CameraID, but the default carries no special meaning")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CameraID",
@@ -1067,7 +1067,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CamHeightOffset",
@@ -1077,7 +1077,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TarHeightOffset",
@@ -1087,7 +1087,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CameraAnimation",
@@ -1097,7 +1097,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CamVidEffect",
@@ -1107,7 +1107,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(-1), DocCitation::new("dlg.md: CamVidEffect defaults to -1 if missing, confirmed against the binary")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CamFieldOfView",
@@ -1117,7 +1117,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(-1.0), DocCitation::new("dlg.md: an entirely missing CamFieldOfView forces the perspective to -1.0, the same value an explicitly negative one produces")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     // --- Entry-specific link list ---
     FieldSchema {
@@ -1128,7 +1128,7 @@ static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(ENTRY_REPLY_LINK_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -1146,7 +1146,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     // --- LoadDialogBase fields (identical to entry) ---
     FieldSchema {
@@ -1157,7 +1157,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Script",
@@ -1167,7 +1167,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Speaker",
@@ -1177,7 +1177,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "WaitFlags",
@@ -1187,7 +1187,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Quest",
@@ -1197,7 +1197,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "QuestEntry",
@@ -1207,7 +1207,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "PlotIndex",
@@ -1217,7 +1217,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "PlotXPPercentage",
@@ -1227,7 +1227,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Delay",
@@ -1237,7 +1237,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "FadeType",
@@ -1247,7 +1247,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "FadeColor",
@@ -1257,7 +1257,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Vector3([0.0, 0.0, 0.0]), DocCitation::new("dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "FadeDelay",
@@ -1267,7 +1267,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "FadeLength",
@@ -1277,7 +1277,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Sound",
@@ -1287,7 +1287,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "VO_ResRef",
@@ -1297,7 +1297,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: each read constructs its own fresh empty resref immediately before the call, not a value carried over from Sound or from any prior state")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "SoundExists",
@@ -1307,7 +1307,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(128), DocCitation::new("dlg.md: SoundExists resolves to 0x80 when absent, not 0 or 1, and neither the runtime downgrade nor an explicit file value overrides that")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "AnimList",
@@ -1317,7 +1317,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(ANIM_LIST_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     // --- LoadDialogCamera fields (identical to entry) ---
     FieldSchema {
@@ -1328,7 +1328,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CameraAngle",
@@ -1338,7 +1338,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: CameraAngle defaults to 0, a plain ungated default; it is the value later checked against 6 to gate CameraID, but the default carries no special meaning")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CameraID",
@@ -1348,7 +1348,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CamHeightOffset",
@@ -1358,7 +1358,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TarHeightOffset",
@@ -1368,7 +1368,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CameraAnimation",
@@ -1378,7 +1378,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CamVidEffect",
@@ -1388,7 +1388,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(-1), DocCitation::new("dlg.md: CamVidEffect defaults to -1 if missing, confirmed against the binary")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CamFieldOfView",
@@ -1398,7 +1398,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(-1.0), DocCitation::new("dlg.md: an entirely missing CamFieldOfView forces the perspective to -1.0, the same value an explicitly negative one produces")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     // --- Reply-specific link list ---
     FieldSchema {
@@ -1409,7 +1409,7 @@ static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(REPLY_ENTRY_LINK_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -1428,7 +1428,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "VO_ID",
@@ -1440,7 +1440,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Conversation config (13 scalars) ---
             FieldSchema {
@@ -1451,7 +1451,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DelayEntry",
@@ -1461,7 +1461,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DelayReply",
@@ -1471,7 +1471,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "EndConversation",
@@ -1481,7 +1481,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "EndConverAbort",
@@ -1491,7 +1491,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Skippable",
@@ -1501,7 +1501,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), DocCitation::new("dlg.md: Skippable explicitly defaults to 1 (true) when missing")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "ConversationType",
@@ -1511,7 +1511,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("dlg.md: ConversationType defaults to 0 and that default is itself the sentinel deciding the branch, so an absent field takes the Cinematic path")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "ComputerType",
@@ -1521,7 +1521,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "AmbientTrack",
@@ -1531,7 +1531,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "UnequipItems",
@@ -1541,7 +1541,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "UnequipHItem",
@@ -1551,7 +1551,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "AnimatedCut",
@@ -1561,7 +1561,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OldHitCheck",
@@ -1571,7 +1571,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Lists (4) ---
             FieldSchema {
@@ -1582,7 +1582,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(ENTRY_NODE_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "ReplyList",
@@ -1592,7 +1592,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(REPLY_NODE_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "StartingList",
@@ -1602,7 +1602,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(REPLY_ENTRY_LINK_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "StuntList",
@@ -1612,7 +1612,7 @@ impl GffSchema for Dlg {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(STUNT_LIST_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
         ];
         SCHEMA

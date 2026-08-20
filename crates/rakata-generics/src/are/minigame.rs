@@ -1204,7 +1204,7 @@ static OBJECT_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnHeartbeat",
@@ -1214,7 +1214,7 @@ static OBJECT_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnAnimEvent",
@@ -1224,7 +1224,7 @@ static OBJECT_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnHitBullet",
@@ -1234,7 +1234,7 @@ static OBJECT_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnHitFollower",
@@ -1244,7 +1244,7 @@ static OBJECT_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -1258,7 +1258,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnHeartbeat",
@@ -1268,7 +1268,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnAnimEvent",
@@ -1278,7 +1278,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnHitBullet",
@@ -1288,7 +1288,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnHitFollower",
@@ -1298,7 +1298,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnDamage",
@@ -1308,7 +1308,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnDeath",
@@ -1318,7 +1318,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnFire",
@@ -1328,7 +1328,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnHitObstacle",
@@ -1338,7 +1338,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnTrackLoop",
@@ -1348,7 +1348,7 @@ static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -1362,7 +1362,7 @@ static SOUNDS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: LoadSounds reads Engine and Death, both defaulting to empty CResRef and always written")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Death",
@@ -1372,7 +1372,7 @@ static SOUNDS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: LoadSounds reads Engine and Death, both defaulting to empty CResRef and always written")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -1391,7 +1391,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Lifespan",
@@ -1401,7 +1401,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Rate_Of_Fire",
@@ -1411,7 +1411,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Speed",
@@ -1421,7 +1421,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Target_Type",
@@ -1431,7 +1431,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Bullet_Model",
@@ -1441,7 +1441,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: default empty, read unconditionally once Target_Type has succeeded")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Collision_Sound",
@@ -1451,7 +1451,7 @@ static BULLET_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: default empty, read unconditionally once Target_Type has succeeded")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -1474,7 +1474,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0xFFFF_FFFF), DocCitation::new("minigame_deep_dive.md: BankID is read with a default of 0xffffffff if absent, and the build gate checks the resolved value against that same literal")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Gun_Model",
@@ -1484,7 +1484,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: Gun_Model defaults empty and is gated by resref validity; invalid or absent aborts the whole bank"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Bullet",
@@ -1494,7 +1494,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(BULLET_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Fire_Sound",
@@ -1504,7 +1504,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: Fire_Sound defaults empty and is read unconditionally after the Bullet struct completes")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Sensing_Radius",
@@ -1514,7 +1514,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Horiz_Spread",
@@ -1524,7 +1524,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Vert_Spread",
@@ -1534,7 +1534,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Inaccuracy",
@@ -1544,7 +1544,7 @@ static GUN_BANK_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -1559,7 +1559,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(MODEL_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Track",
@@ -1569,7 +1569,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Hit_Points",
@@ -1579,7 +1579,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Max_HPs",
@@ -1589,7 +1589,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Sphere_Radius",
@@ -1599,7 +1599,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Invince_Period",
@@ -1609,7 +1609,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: Invince_Period defaults to 0.0 and is applied whenever the read value is >= 0.0, which is trivially true")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Bump_Damage",
@@ -1619,7 +1619,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("minigame_deep_dive.md: Bump_Damage defaults to 0, written unconditionally with no gate")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Num_Loops",
@@ -1629,7 +1629,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: Num_Loops passes a default sentinel of -10 unconditionally into a virtual setter whose own absence handling was not traced further"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Scripts",
@@ -1639,7 +1639,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(VEHICLE_SCRIPTS_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Sounds",
@@ -1649,7 +1649,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(SOUNDS_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Gun_Banks",
@@ -1659,7 +1659,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(GUN_BANK_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Camera",
@@ -1669,7 +1669,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CameraRotate",
@@ -1679,7 +1679,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Minimum_Speed",
@@ -1689,7 +1689,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#movement-and-track-geometry-player-only: the movement table gives Minimum_Speed a default sentinel of -1.0 applied only if >= 0.0, so the gate fails and the constructed value stands; the page does not name it"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Maximum_Speed",
@@ -1699,7 +1699,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(100.0), DocCitation::new("minigame_deep_dive.md: Maximum_Speed defaults to 100.0, applied only if >= 0.0, which is effectively always")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Accel_Secs",
@@ -1709,7 +1709,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: the raw Accel_Secs field is never stored; only the acceleration derived from it and the speed pair is kept"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TunnelXPos",
@@ -1719,7 +1719,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the tunnel bounds default to 0.0 each, written unconditionally with no carry-over gate")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TunnelXNeg",
@@ -1729,7 +1729,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the tunnel bounds default to 0.0 each, written unconditionally with no carry-over gate")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TunnelYPos",
@@ -1739,7 +1739,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TunnelYNeg",
@@ -1749,7 +1749,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TunnelZPos",
@@ -1759,7 +1759,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the tunnel bounds default to 0.0 each, written unconditionally with no carry-over gate")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TunnelZNeg",
@@ -1769,7 +1769,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the tunnel bounds default to 0.0 each, written unconditionally with no carry-over gate")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TunnelInfinite",
@@ -1779,7 +1779,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Start_Offset_X",
@@ -1789,7 +1789,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the start offsets default to 0.0 each, fed to SetOrigin unconditionally")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Start_Offset_Y",
@@ -1799,7 +1799,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the start offsets default to 0.0 each, fed to SetOrigin unconditionally")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Start_Offset_Z",
@@ -1809,7 +1809,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the start offsets default to 0.0 each, fed to SetOrigin unconditionally")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Target_Offset_X",
@@ -1819,7 +1819,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the target offsets default to 0.0 each, unconditional")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Target_Offset_Y",
@@ -1829,7 +1829,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the target offsets default to 0.0 each, unconditional")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Target_Offset_Z",
@@ -1839,7 +1839,7 @@ static PLAYER_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the target offsets default to 0.0 each, unconditional")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -1853,7 +1853,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(MODEL_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Track",
@@ -1863,7 +1863,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Hit_Points",
@@ -1873,7 +1873,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Max_HPs",
@@ -1883,7 +1883,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Sphere_Radius",
@@ -1893,7 +1893,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Invince_Period",
@@ -1903,7 +1903,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: Invince_Period defaults to 0.0 and is applied whenever the read value is >= 0.0, which is trivially true")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Bump_Damage",
@@ -1913,7 +1913,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("minigame_deep_dive.md: Bump_Damage defaults to 0, written unconditionally with no gate")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Num_Loops",
@@ -1923,7 +1923,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: Num_Loops passes a default sentinel of -10 unconditionally into a virtual setter whose own absence handling was not traced further"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Scripts",
@@ -1933,7 +1933,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(VEHICLE_SCRIPTS_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Sounds",
@@ -1943,7 +1943,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(SOUNDS_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Gun_Banks",
@@ -1953,7 +1953,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(GUN_BANK_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Trigger",
@@ -1963,7 +1963,7 @@ static ENEMY_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("minigame_deep_dive.md: Trigger defaults to 0 when absent and that default is applied unconditionally, the read's presence flag never inspected")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -2045,7 +2045,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "MovementPerSec",
@@ -2055,7 +2055,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LateralAccel",
@@ -2065,7 +2065,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Bump_Plane",
@@ -2075,7 +2075,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "DoBumping",
@@ -2085,7 +2085,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "UseInertia",
@@ -2095,7 +2095,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "DOF",
@@ -2105,7 +2105,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Music",
@@ -2115,7 +2115,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Far_Clip",
@@ -2125,7 +2125,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Near_Clip",
@@ -2135,7 +2135,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CameraViewAngle",
@@ -2145,7 +2145,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Player",
@@ -2155,7 +2155,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(PLAYER_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Mouse",
@@ -2165,7 +2165,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: the MiniGame struct configures an optional subsystem gated on its own Type field, so an omitted struct builds no minigame rather than resolving a value"), ReaderSubstitute::NotDerived),
         children: Some(MOUSE_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Enemies",
@@ -2175,7 +2175,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(ENEMY_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Obstacles",
@@ -2185,7 +2185,7 @@ pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: Some(OBSTACLE_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 

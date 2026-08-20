@@ -330,7 +330,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utw.md: both are read with an empty-value literal default and applied unconditionally, LoadWaypoint's own presence flag captured and never inspected, so an absent field overwrites with empty rather than leaving a prior value")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "LocalizedName",
@@ -340,7 +340,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utw.md: both are read with an empty-value literal default and applied unconditionally, LoadWaypoint's own presence flag captured and never inspected, so an absent field overwrites with empty rather than leaving a prior value")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "HasMapNote",
@@ -350,7 +350,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utw.md: an absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio silently, leaving the waypoint at its constructed defaults")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "MapNoteEnabled",
@@ -360,7 +360,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utw.md: MapNoteEnabled's own default is an unconditional literal 0, not a carry-over, and unlike MapNote its own presence is never separately checked")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "MapNote",
@@ -370,7 +370,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("utw.md: an absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio silently, leaving the waypoint at its constructed defaults")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "XPosition",
@@ -380,7 +380,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 2058,
             }),
@@ -393,7 +393,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 2058,
             }),
@@ -406,7 +406,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 2058,
             }),
@@ -419,7 +419,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "YOrientation",
@@ -429,7 +429,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "ZOrientation",
@@ -439,7 +439,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Toolset-only fields (6) ---
             FieldSchema {
@@ -450,7 +450,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Appearance",
@@ -463,7 +463,7 @@ impl GffSchema for Utw {
                     DocCitation::new("utw.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "PaletteID",
@@ -473,7 +473,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Comment",
@@ -483,7 +483,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "LinkedTo",
@@ -493,7 +493,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Description",
@@ -503,7 +503,7 @@ impl GffSchema for Utw {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
         ];
         SCHEMA

@@ -82,7 +82,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TemplateResRef",
@@ -92,7 +92,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "XPosition",
@@ -102,7 +102,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "YPosition",
@@ -112,7 +112,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "ZPosition",
@@ -122,7 +122,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "XOrientation",
@@ -132,7 +132,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "YOrientation",
@@ -142,7 +142,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "ZOrientation",
@@ -152,7 +152,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "AddCost",
@@ -162,7 +162,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "BaseItem",
@@ -172,7 +172,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Int32(30), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Charges",
@@ -182,7 +182,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(50), DocCitation::new("uti.md: Charges falls back to the constant 50, which MaxCharges then chains off")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Cost",
@@ -192,7 +192,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "DELETING",
@@ -202,7 +202,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "DescIdentified",
@@ -212,7 +212,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Description",
@@ -222,7 +222,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Dropable",
@@ -232,7 +232,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("uti.md: the constructor flips both bits on, and the read is a hardcoded-literal-0 read with no presence check, so it overwrites that constructed true back to false on every load, present or absent")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Identified",
@@ -242,7 +242,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), DocCitation::new("uti.md: Identified's load-side default is a hardcoded 1, stamped unconditionally with no presence check, unlike most of this item's boolean flags")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LocalizedName",
@@ -252,7 +252,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "MaxCharges",
@@ -262,7 +262,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("uti.md: MaxCharges has no default of its own; when missing the engine reuses whatever Charges just resolved to, including the constant 50 fallback if Charges was absent"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "ModelVariation",
@@ -272,7 +272,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("uti.md: an absent ModelVariation falls back to the older ModelPart1 label before the same zero-check applies, so it resolves from a sibling rather than a literal"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "NewItem",
@@ -282,7 +282,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "NonEquippable",
@@ -292,7 +292,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Pickpocketable",
@@ -302,7 +302,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("uti.md: the constructor flips both bits on, and the read is a hardcoded-literal-0 read with no presence check, so it overwrites that constructed true back to false on every load, present or absent")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Plot",
@@ -312,7 +312,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "PropertiesList",
@@ -322,7 +322,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("uti.md: a container item with the list absent loads with an empty inner inventory, and a non-container never has the list looked for at all"), ReaderSubstitute::NotDerived),
         children: Some(crate::uti::PROPERTIES_LIST_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "StackSize",
@@ -332,7 +332,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::UInt16(1), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Stolen",
@@ -342,7 +342,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Tag",
@@ -352,7 +352,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Upgrades",
@@ -362,7 +362,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("uti.md: most top-level fields default to a carried-over constructed value rather than a fresh literal, the read's own default argument being the object's current member")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 

@@ -424,7 +424,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Active",
@@ -434,7 +434,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Positional",
@@ -444,7 +444,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Looping",
@@ -454,7 +454,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Volume",
@@ -464,7 +464,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(127), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "VolumeVrtn",
@@ -474,7 +474,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Times",
@@ -484,7 +484,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(3), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "PitchVariation",
@@ -494,7 +494,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Hours",
@@ -504,7 +504,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "GeneratedType",
@@ -514,7 +514,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 635,
             }),
@@ -527,7 +527,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "IntervalVrtn",
@@ -537,7 +537,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "MinDistance",
@@ -547,7 +547,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::Single(10.0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "MaxDistance",
@@ -557,7 +557,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::Single(20.0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Continuous",
@@ -567,7 +567,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Random",
@@ -577,7 +577,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "FixedVariance",
@@ -587,7 +587,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::Single(1.0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 635,
             }),
@@ -600,7 +600,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "RandomRangeX",
@@ -610,7 +610,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "RandomRangeY",
@@ -620,7 +620,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "XPosition",
@@ -630,7 +630,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "YPosition",
@@ -640,7 +640,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "ZPosition",
@@ -650,7 +650,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Engine-read list ---
             FieldSchema {
@@ -661,7 +661,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(SOUNDS_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Toolset-only fields (6) ---
             FieldSchema {
@@ -672,7 +672,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "LocName",
@@ -682,7 +682,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Comment",
@@ -692,7 +692,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Elevation",
@@ -702,7 +702,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Priority",
@@ -712,7 +712,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "PaletteID",
@@ -722,7 +722,7 @@ impl GffSchema for Uts {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
         ];
         SCHEMA

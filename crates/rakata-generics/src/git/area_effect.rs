@@ -257,7 +257,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("git.md: the area-of-effect table gives this field's load default directly")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "AreaEffectId",
@@ -267,7 +267,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "SpellId",
@@ -277,7 +277,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "SpellSaveDC",
@@ -287,7 +287,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "SpellLevel",
@@ -297,7 +297,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("git.md: the area-of-effect table gives this field's load default directly")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "MetaMagicType",
@@ -307,7 +307,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("git.md: the area-of-effect table gives this field's load default directly")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Shape",
@@ -317,7 +317,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("git.md: the area-of-effect table gives this field's load default directly")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Radius",
@@ -327,7 +327,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: read and written only under the matching Shape, so a file with the other shape never reaches this read at all"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Length",
@@ -337,7 +337,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: read and written only under the matching Shape, so a file with the other shape never reaches this read at all"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Width",
@@ -347,7 +347,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: read and written only under the matching Shape, so a file with the other shape never reaches this read at all"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CreatorId",
@@ -357,7 +357,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LinkedToObject",
@@ -367,7 +367,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LastEntered",
@@ -377,7 +377,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LastLeft",
@@ -387,7 +387,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Duration",
@@ -397,7 +397,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("git.md: the area-of-effect table gives this field's load default directly")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "DurationType",
@@ -407,7 +407,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("git.md: a fresh object starts elsewhere, but the constant load default is what a save genuinely omitting the field resolves to")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LastHrtbtDay",
@@ -417,7 +417,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("git.md: the area-of-effect table gives this field's load default directly")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LastHrtbtTime",
@@ -427,7 +427,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("git.md: the area-of-effect table gives this field's load default directly")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnHeartbeat",
@@ -440,7 +440,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("git.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnUserDefined",
@@ -453,7 +453,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("git.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnObjEnter",
@@ -466,7 +466,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("git.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnObjExit",
@@ -479,7 +479,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("git.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "ObjectId",
@@ -492,7 +492,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OrientationX",
@@ -502,7 +502,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: normalized on load, falling back to (0, 1, 0) when the vector's squared magnitude is negligibly small, so the stored component is not what the object keeps"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OrientationY",
@@ -512,7 +512,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: normalized on load, falling back to (0, 1, 0) when the vector's squared magnitude is negligibly small, so the stored component is not what the object keeps"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OrientationZ",
@@ -522,7 +522,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: normalized on load, falling back to (0, 1, 0) when the vector's squared magnitude is negligibly small, so the stored component is not what the object keeps"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "PositionX",
@@ -532,7 +532,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("git.md: the area-of-effect table gives this field's load default directly")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "PositionY",
@@ -542,7 +542,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("git.md: the area-of-effect table gives this field's load default directly")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "PositionZ",
@@ -552,6 +552,6 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("git.md: the area-of-effect table gives this field's load default directly")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];

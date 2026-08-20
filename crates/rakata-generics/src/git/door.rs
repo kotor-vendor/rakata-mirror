@@ -125,7 +125,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "ObjectId",
@@ -138,7 +138,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TemplateResRef",
@@ -148,7 +148,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     // Legitimate content in every vanilla door placement, and read by
     // nothing: the tag comes from the `.utd` blueprint with no overlay.
@@ -162,7 +162,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LinkedToModule",
@@ -172,7 +172,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LinkedTo",
@@ -182,7 +182,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LinkedToFlags",
@@ -192,7 +192,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TransitionDestin",
@@ -202,7 +202,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("utt.md: TransitionDestin reads unconditionally regardless of source struct and carries over the object's own current value, an empty localized string from construction")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Bearing",
@@ -212,7 +212,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "X",
@@ -222,7 +222,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Y",
@@ -232,7 +232,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Z",
@@ -242,7 +242,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "AutoRemoveKey",
@@ -252,7 +252,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CloseLockDC",
@@ -262,7 +262,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Commandable",
@@ -272,7 +272,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Conversation",
@@ -282,7 +282,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CurrentHP",
@@ -292,7 +292,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Description",
@@ -302,7 +302,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "DisarmDC",
@@ -312,7 +312,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Faction",
@@ -322,7 +322,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Fort",
@@ -332,7 +332,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "GenericType",
@@ -342,7 +342,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "HP",
@@ -352,7 +352,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Hardness",
@@ -362,7 +362,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "KeyName",
@@ -372,7 +372,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "KeyRequired",
@@ -382,7 +382,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LoadScreenID",
@@ -392,7 +392,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "LocName",
@@ -402,7 +402,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Lockable",
@@ -412,7 +412,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Locked",
@@ -422,7 +422,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Min1HP",
@@ -432,7 +432,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnClick",
@@ -442,7 +442,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnClosed",
@@ -452,7 +452,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnDamaged",
@@ -462,7 +462,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnDeath",
@@ -472,7 +472,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnDialog",
@@ -482,7 +482,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnDisarm",
@@ -492,7 +492,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnFailToOpen",
@@ -502,7 +502,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnHeartbeat",
@@ -512,7 +512,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnLock",
@@ -522,7 +522,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnMeleeAttacked",
@@ -532,7 +532,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnOpen",
@@ -542,7 +542,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnSpellCastAt",
@@ -552,7 +552,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnTrapTriggered",
@@ -562,7 +562,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnUnlock",
@@ -572,7 +572,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OnUserDefined",
@@ -582,7 +582,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OpenLockDC",
@@ -592,7 +592,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "OpenState",
@@ -602,7 +602,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Plot",
@@ -612,7 +612,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Portrait",
@@ -622,7 +622,7 @@ pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "PortraitId",
@@ -636,7 +636,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
         ),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Ref",
@@ -646,7 +646,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "SecretDoorDC",
@@ -656,7 +656,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Static",
@@ -666,7 +666,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TrapDetectDC",
@@ -676,7 +676,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TrapDetectable",
@@ -686,7 +686,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TrapDisarmable",
@@ -696,7 +696,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TrapFlag",
@@ -706,7 +706,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TrapOneShot",
@@ -716,7 +716,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TrapType",
@@ -726,7 +726,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
         absent: AbsentDefault::Constructed(DefaultValue::UInt8(255), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Will",
@@ -736,7 +736,7 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 

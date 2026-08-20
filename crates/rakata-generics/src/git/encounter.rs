@@ -237,7 +237,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "TemplateResRef",
@@ -247,7 +247,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "XPosition",
@@ -257,7 +257,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "YPosition",
@@ -267,7 +267,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "ZPosition",
@@ -277,7 +277,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Geometry",
@@ -287,7 +287,7 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("ute.md: the geometry fallback that synthesises a four-vertex box only fires under a spawn-position-override mode the encounter loader's sole caller never enables, so no real load path reaches it and an omitted list stays as already built"), ReaderSubstitute::NotDerived),
         children: Some(ENCOUNTER_GEOMETRY_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "SpawnPointList",
@@ -299,6 +299,6 @@ pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
 exactly as it already was, empty on a freshly built encounter"), ReaderSubstitute::NotDerived),
         children: Some(ENCOUNTER_SPAWN_POINT_CHILDREN),
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];

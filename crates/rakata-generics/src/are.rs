@@ -1243,7 +1243,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("are.md: the PartSounds loop processes every index regardless, and each entry field is an unconditional default with no per-entry presence gate"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "RoomName",
@@ -1256,7 +1256,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "EnvAudio",
@@ -1269,7 +1269,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "AmbientScale",
@@ -1282,7 +1282,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
         ),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "ForceRating",
@@ -1295,7 +1295,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "DisableWeather",
@@ -1308,7 +1308,7 @@ static ROOMS_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -1322,7 +1322,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("are.md: MapResX reads an unconditional literal 0, and that same 0 is then tested as a gating sentinel; if it holds, NorthAxis/MapPt*/WorldPt* are never read at all")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "NorthAxis",
@@ -1332,7 +1332,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "MapZoom",
@@ -1342,7 +1342,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(1), DocCitation::new("are.md: MapZoom evaluates to a default scaling scalar of 1, not 0")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "MapPt1X",
@@ -1352,7 +1352,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "MapPt1Y",
@@ -1362,7 +1362,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "MapPt2X",
@@ -1372,7 +1372,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "MapPt2Y",
@@ -1382,7 +1382,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "WorldPt1X",
@@ -1392,7 +1392,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "WorldPt1Y",
@@ -1402,7 +1402,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "WorldPt2X",
@@ -1412,7 +1412,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "WorldPt2Y",
@@ -1422,7 +1422,7 @@ static MAP_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: resolves to 0 either way the type check goes; only reached when MapResX is nonzero")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -1472,7 +1472,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Creator_ID",
@@ -1482,7 +1482,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Version",
@@ -1492,7 +1492,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Comments",
@@ -1502,7 +1502,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Name",
@@ -1512,7 +1512,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Tag",
@@ -1522,7 +1522,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("are.md: an empty-string default, then lowercased through SetTag either way")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // ===== Scripts (4) =====
             FieldSchema {
@@ -1533,7 +1533,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnUserDefined",
@@ -1543,7 +1543,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnEnter",
@@ -1553,7 +1553,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnExit",
@@ -1563,7 +1563,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // ===== Flags & mode =====
             FieldSchema {
@@ -1574,7 +1574,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "CameraStyle",
@@ -1584,7 +1584,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DefaultEnvMap",
@@ -1594,7 +1594,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Unescapable",
@@ -1604,7 +1604,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "RestrictMode",
@@ -1614,7 +1614,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("are.md: RestrictMode follows the carry-over mechanism and the constructor zero-initializes it before LoadAreaHeader's single pass runs")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 1057,
             }),
@@ -1628,7 +1628,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 100)),
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "ChanceSnow",
@@ -1638,7 +1638,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 100)),
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "ChanceLightning",
@@ -1648,7 +1648,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 100)),
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "WindPower",
@@ -1658,7 +1658,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 2)),
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "ChanceFog",
@@ -1668,7 +1668,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 1057,
             }),
@@ -1682,7 +1682,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "MoonDiffuseColor",
@@ -1692,7 +1692,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "MoonFogColor",
@@ -1702,7 +1702,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "SunAmbientColor",
@@ -1712,7 +1712,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "SunDiffuseColor",
@@ -1722,7 +1722,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "SunFogColor",
@@ -1732,7 +1732,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DynAmbientColor",
@@ -1742,7 +1742,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "MoonFogNear",
@@ -1752,7 +1752,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(10000.0), DocCitation::new("are.md: fog ranges default to an immense 10000.0, clamped to >= 0.0")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "MoonFogFar",
@@ -1762,7 +1762,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(10000.0), DocCitation::new("are.md: fog ranges default to an immense 10000.0, clamped to >= 0.0")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "SunFogNear",
@@ -1772,7 +1772,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(10000.0), DocCitation::new("are.md: fog ranges default to an immense 10000.0, clamped to >= 0.0")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "SunFogFar",
@@ -1782,7 +1782,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(10000.0), DocCitation::new("are.md: fog ranges default to an immense 10000.0, clamped to >= 0.0")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "MoonFogOn",
@@ -1792,7 +1792,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "SunFogOn",
@@ -1802,7 +1802,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "MoonShadows",
@@ -1812,7 +1812,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "SunShadows",
@@ -1822,7 +1822,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DayNightCycle",
@@ -1832,7 +1832,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("are.md: the constructor sets 1 but the read stamps a hardcoded literal 0, so an area missing this loads with the cycle off; the constructor default is never reachable through this load path")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "IsNight",
@@ -1842,7 +1842,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "ShadowOpacity",
@@ -1852,7 +1852,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "LightingScheme",
@@ -1862,7 +1862,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "NoRest",
@@ -1872,7 +1872,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // ===== Skill modifiers (2) =====
             FieldSchema {
@@ -1883,7 +1883,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "ModListenCheck",
@@ -1893,7 +1893,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // ===== Grass (10) =====
             FieldSchema {
@@ -1904,7 +1904,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Grass_Ambient",
@@ -1914,7 +1914,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Grass_Density",
@@ -1924,7 +1924,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Grass_QuadSize",
@@ -1934,7 +1934,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Grass_TexName",
@@ -1948,7 +1948,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Grass_Prob_LL",
@@ -1958,7 +1958,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Grass_Prob_LR",
@@ -1968,7 +1968,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Grass_Prob_UL",
@@ -1978,7 +1978,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Grass_Prob_UR",
@@ -1988,7 +1988,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "AlphaTest",
@@ -1998,7 +1998,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::Single(0.2), DocCitation::new("are.md: AlphaTest defaults to 0.2, not the 0.0 older tools assume")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // ===== Stealth / transition (save-state) (7) =====
             FieldSchema {
@@ -2009,7 +2009,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "StealthXPCurrent",
@@ -2019,7 +2019,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("are.md: StealthXPCurrent's own read chains off StealthXPMax rather than its own prior value, so no literal describes the absent case"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::Matches("StealthXPMax"),
                 files: 1057,
             }),
@@ -2032,7 +2032,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "StealthXPEnabled",
@@ -2042,7 +2042,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "TransPending",
@@ -2052,7 +2052,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 1057,
             }),
@@ -2065,7 +2065,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 1057,
             }),
@@ -2078,7 +2078,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("are.md: one of the few Are fields that carries over a constructed value rather than stamping a fresh literal; identical to 0/false in practice since LoadAreaHeader runs once, immediately after construction")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 1057,
             }),
@@ -2092,7 +2092,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), DocCitation::new("are.md: an unconditional literal default at the read site, no presence check")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // ===== Lists (2) + Structs (2) =====
             FieldSchema {
@@ -2103,7 +2103,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(ROOMS_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Expansion_List",
@@ -2113,7 +2113,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(EXPANSION_LIST_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Map",
@@ -2123,7 +2123,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(MAP_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "MiniGame",
@@ -2133,7 +2133,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: the MiniGame struct configures an optional subsystem gated on its own Type field, so an omitted struct builds no minigame rather than resolving a value"), ReaderSubstitute::NotDerived),
                 children: Some(minigame::MINI_GAME_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // ===== Toolset / K2 / NWN fields =====
             FieldSchema {
@@ -2147,7 +2147,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "NoHangBack",
@@ -2160,7 +2160,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "PlayerOnly",
@@ -2170,7 +2170,7 @@ impl GffSchema for Are {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "PlayerVsPlayer",
@@ -2183,7 +2183,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Grass_Emissive",
@@ -2196,7 +2196,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // ===== Dirty overlays (12) =====
             FieldSchema {
@@ -2210,7 +2210,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DirtySizeOne",
@@ -2223,7 +2223,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DirtyFormulaOne",
@@ -2236,7 +2236,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DirtyFuncOne",
@@ -2249,7 +2249,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DirtyARGBTwo",
@@ -2262,7 +2262,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DirtySizeTwo",
@@ -2275,7 +2275,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DirtyFormulaTwo",
@@ -2288,7 +2288,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DirtyFuncTwo",
@@ -2301,7 +2301,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DirtyARGBThree",
@@ -2314,7 +2314,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DirtySizeThree",
@@ -2327,7 +2327,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DirtyFormulaThre",
@@ -2340,7 +2340,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "DirtyFuncThree",
@@ -2353,7 +2353,7 @@ impl GffSchema for Are {
             DocCitation::new("are.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
         ];
         SCHEMA

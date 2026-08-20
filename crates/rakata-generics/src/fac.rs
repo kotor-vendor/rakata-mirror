@@ -390,7 +390,7 @@ impl GffSchema for Fac {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("fac.md: FactionName defaults to a literal empty string when absent, unconditionally; an empty name stays in the roster but matches none of the six special named roles")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "FactionParentID",
@@ -400,7 +400,7 @@ impl GffSchema for Fac {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("fac.md: LoadFactionsFromSaveGame reads the field through the ordinary reader with a literal 0 default; the 0xFFFFFFFF every real save carries belongs to the fresh-game seeding path, which never calls a field reader for it")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "FactionGlobal",
@@ -410,7 +410,7 @@ impl GffSchema for Fac {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(1), DocCitation::new("fac.md: a missing FactionGlobal defaults to 1, global")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
         ];
         static REP_CHILDREN: &[FieldSchema] = &[
@@ -422,7 +422,7 @@ impl GffSchema for Fac {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("fac.md: defaults to a literal 0, which passes the row check as a legitimate faction index, so the entry is written against faction 0 rather than dropped")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "FactionID2",
@@ -432,7 +432,7 @@ impl GffSchema for Fac {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("fac.md: defaults to a literal 0, which fails the strictly-greater-than-zero check the write is gated on, so the whole entry is silently skipped")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "FactionRep",
@@ -442,7 +442,7 @@ impl GffSchema for Fac {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("fac.md: an absent FactionRep on a present entry writes a standing of 0, hostile, into the matrix; separately the loader reuses one found-flag per entry and checks it only after this read, so the absence also truncates every RepList entry that follows")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
         ];
         static SCHEMA: &[FieldSchema] = &[
@@ -454,7 +454,7 @@ impl GffSchema for Fac {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(FACTION_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "RepList",
@@ -464,7 +464,7 @@ impl GffSchema for Fac {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("fac.md: reputation is stored sparsely and an absent list leaves every pair at the rebuilt baseline of 100"), ReaderSubstitute::NotDerived),
                 children: Some(REP_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
         ];
         SCHEMA

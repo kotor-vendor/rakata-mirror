@@ -317,7 +317,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Infinite",
@@ -327,7 +327,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utm.md: Infinite is read directly off each ItemList entry with an unconditional literal 0 default, setting a bit the store loader owns exclusively")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "ObjectId",
@@ -337,7 +337,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), DocCitation::new("utm.md: the read's fallback is the 0x7F000000 sentinel; CSWSObject's base constructor then discards a matching value for a freshly allocated unique id, which is resolution rather than the read's own answer")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Dropable",
@@ -347,7 +347,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::NotAConstant(DocCitation::new("utm.md: LoadStore's ItemList loop never reads Dropable; it is inherited from the item load chain, and on the pure template-store path the entry is never asked for it at all"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Repos_PosX",
@@ -360,7 +360,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("utm.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Repos_PosY",
@@ -373,7 +373,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("utm.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Repos_Posy",
@@ -386,7 +386,7 @@ static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
             DocCitation::new("utm.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -402,7 +402,7 @@ impl GffSchema for Utm {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "LocName",
@@ -412,7 +412,7 @@ impl GffSchema for Utm {
                 absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "MarkDown",
@@ -422,7 +422,7 @@ impl GffSchema for Utm {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "MarkUp",
@@ -432,7 +432,7 @@ impl GffSchema for Utm {
                 absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "OnOpenStore",
@@ -442,7 +442,7 @@ impl GffSchema for Utm {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "BuySellFlag",
@@ -452,7 +452,7 @@ impl GffSchema for Utm {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(3), DocCitation::new("utm.md: BuySellFlag falls back to whatever the store already holds rather than resetting to a literal, and a freshly constructed store starts at 3, buy and sell both allowed")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Engine-read list ---
             FieldSchema {
@@ -463,7 +463,7 @@ impl GffSchema for Utm {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("utm.md: LoadStore gates its whole ItemList block on the list being found and is purely additive either way, so an absent list leaves the store's existing stock untouched rather than cleared"), ReaderSubstitute::NotDerived),
                 children: Some(ITEM_LIST_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Toolset-only fields (3) ---
             FieldSchema {
@@ -474,7 +474,7 @@ impl GffSchema for Utm {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Comment",
@@ -484,7 +484,7 @@ impl GffSchema for Utm {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "ID",
@@ -494,7 +494,7 @@ impl GffSchema for Utm {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
         ];
         SCHEMA

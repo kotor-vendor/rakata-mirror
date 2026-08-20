@@ -857,7 +857,7 @@ static EXPANSION_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Expansion_ID",
@@ -867,7 +867,7 @@ static EXPANSION_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -881,7 +881,7 @@ static CUTSCENE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "CutScene_ID",
@@ -891,7 +891,7 @@ static CUTSCENE_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -905,7 +905,7 @@ static AREA_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: the loader takes element 0 and reads Area_Name directly with an unconditional empty-ResRef default")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "ObjectId",
@@ -915,7 +915,7 @@ static AREA_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), DocCitation::new("ifo.md: the ObjectId inside Mod_Area_list defaults to 0x7F000000 when absent, the same engine-wide default used everywhere else ObjectId is read")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -929,7 +929,7 @@ static PLAYER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Mod_FirstName",
@@ -939,7 +939,7 @@ static PLAYER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Mod_LastName",
@@ -949,7 +949,7 @@ static PLAYER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Mod_IsPrimaryPlr",
@@ -959,7 +959,7 @@ static PLAYER_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -973,7 +973,7 @@ static TOKENS_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
     FieldSchema {
         label: "Mod_TokensValue",
@@ -983,7 +983,7 @@ static TOKENS_LIST_CHILDREN: &[FieldSchema] = &[
         absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry; each missing field is independently defaulted to a literal, never carried over")),
         children: None,
         constraint: None,
-            omit_at_default: None,
+        omit_at_default: None,
     },
 ];
 
@@ -999,7 +999,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Creator_ID",
@@ -1009,7 +1009,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Version",
@@ -1019,7 +1019,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Name",
@@ -1029,7 +1029,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Description",
@@ -1039,7 +1039,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Tag",
@@ -1049,7 +1049,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: Mod_Tag defaults to a literal empty string if missing, not carried over, and the result passes through SetTag which lowercases it")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_IsSaveGame",
@@ -1059,7 +1059,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("ifo.md: carried over from the object's own constructed value, which the constructor sets to 0 immediately before the read runs")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_IsNWMFile",
@@ -1069,7 +1069,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("ifo.md: carried over from the object's own constructed value, which the constructor sets to 0 immediately before the read runs")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_NWMResName",
@@ -1079,7 +1079,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("ifo.md: only read at all when the resolved Mod_IsNWMFile is true, and when the gate is open and the field absent it carries over the constructed empty string")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Entry point ---
             FieldSchema {
@@ -1090,7 +1090,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: read on module load with a constant empty-ResRef default; the only reference to the label in the engine is that read")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Entry_Area",
@@ -1100,7 +1100,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Entry_X",
@@ -1110,7 +1110,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Entry_Y",
@@ -1120,7 +1120,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Entry_Z",
@@ -1130,7 +1130,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Entry_Dir_X",
@@ -1140,7 +1140,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("ifo.md: an absent Mod_Entry_Dir_Y makes the engine force a fallback facing of (X=1.0, Y=0.0), so neither component resolves independently of its sibling"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Entry_Dir_Y",
@@ -1150,7 +1150,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("ifo.md: an absent Mod_Entry_Dir_Y makes the engine force a fallback facing of (X=1.0, Y=0.0), so neither component resolves independently of its sibling"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Time / day-night ---
             FieldSchema {
@@ -1161,7 +1161,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("ifo.md: each defaults to a literal 0 when absent, confirmed directly against the read call for all three, not the plausible-looking 2, 6 and 18")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_DawnHour",
@@ -1171,7 +1171,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("ifo.md: each defaults to a literal 0 when absent, confirmed directly against the read call for all three, not the plausible-looking 2, 6 and 18")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_DuskHour",
@@ -1181,7 +1181,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("ifo.md: each defaults to a literal 0 when absent, confirmed directly against the read call for all three, not the plausible-looking 2, 6 and 18")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_XPScale",
@@ -1191,7 +1191,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(10), DocCitation::new("ifo.md: module XP scale, default 10; the engine reads and rewrites it but never consumes it")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Save-game-only: calendar state ---
             FieldSchema {
@@ -1202,7 +1202,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(1340), DocCitation::new("ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_StartMonth",
@@ -1212,7 +1212,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(6), DocCitation::new("ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_StartDay",
@@ -1222,7 +1222,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), DocCitation::new("ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_StartHour",
@@ -1232,7 +1232,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt8(23), DocCitation::new("ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Transition",
@@ -1242,7 +1242,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_StartMinute",
@@ -1252,7 +1252,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), DocCitation::new("ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_StartSecond",
@@ -1262,7 +1262,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), DocCitation::new("ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_StartMiliSec",
@@ -1272,7 +1272,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), DocCitation::new("ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_PauseTime",
@@ -1282,7 +1282,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_PauseDay",
@@ -1292,7 +1292,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("ifo.md: on a genuine save-game load all ten calendar fields read with their own literal defaults, unconditional; on an ordinary module transition none of them are read from the GFF at all and the live clock is carried forward instead")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Save-game-only: ID counters ---
             FieldSchema {
@@ -1303,7 +1303,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt64(0), DocCitation::new("ifo.md: all five id counters read with a literal 0 default when absent, not carried over; this one writes a genuine global symbol rather than a per-module field")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_NextCharId0",
@@ -1313,7 +1313,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("ifo.md: all five id counters read with a literal 0 default when absent, not carried over, and they write into the engine's shared allocator rather than the module")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_NextCharId1",
@@ -1323,7 +1323,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("ifo.md: all five id counters read with a literal 0 default when absent, not carried over, and they write into the engine's shared allocator rather than the module")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_NextObjId0",
@@ -1333,7 +1333,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("ifo.md: all five id counters read with a literal 0 default when absent, not carried over, and they write into the engine's shared allocator rather than the module")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_NextObjId1",
@@ -1343,7 +1343,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("ifo.md: all five id counters read with a literal 0 default when absent, not carried over, and they write into the engine's shared allocator rather than the module")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Save-game-only: Mod_Hak ---
             FieldSchema {
@@ -1354,7 +1354,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Scripts (15 total, all ResRef) ---
             FieldSchema {
@@ -1365,7 +1365,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnUsrDefined",
@@ -1375,7 +1375,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnModLoad",
@@ -1385,7 +1385,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnModStart",
@@ -1395,7 +1395,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnClientEntr",
@@ -1405,7 +1405,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnClientLeav",
@@ -1415,7 +1415,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnActvtItem",
@@ -1425,7 +1425,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnAcquirItem",
@@ -1435,7 +1435,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnUnAqreItem",
@@ -1445,7 +1445,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnPlrDeath",
@@ -1455,7 +1455,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnPlrDying",
@@ -1465,7 +1465,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnSpawnBtnDn",
@@ -1475,7 +1475,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnPlrRest",
@@ -1485,7 +1485,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnPlrLvlUp",
@@ -1495,7 +1495,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_OnEquipItem",
@@ -1505,7 +1505,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("ifo.md: every script hook reads with a locally-constructed empty resref as the default and is unconditionally stamped into the module's script table, no presence check consulted afterward")),
                 children: None,
                 constraint: None,
-            omit_at_default: Some(OmitAtDefault {
+                omit_at_default: Some(OmitAtDefault {
                 when: OmitWhen::AuditedConstant,
                 files: 1057,
             }),
@@ -1519,7 +1519,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(EXPANSION_LIST_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_CutSceneList",
@@ -1529,7 +1529,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Unanswered(DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry, and the page gives each entry field's literal without stating what an omitted list itself leaves behind"), ReaderSubstitute::NotDerived),
                 children: Some(CUTSCENE_LIST_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Area_list",
@@ -1539,7 +1539,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::Unanswered(DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry, and the page gives each entry field's literal without stating what an omitted list itself leaves behind"), ReaderSubstitute::NotDerived),
                 children: Some(AREA_LIST_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_PlayerList",
@@ -1549,7 +1549,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry, and an omitted list yields no roster rather than a value"), ReaderSubstitute::NotDerived),
                 children: Some(PLAYER_LIST_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "Mod_Tokens",
@@ -1559,7 +1559,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("ifo.md#save-only-state: no list in this format drops a partially-specified entry, and an omitted list installs no custom tokens rather than resolving a value"), ReaderSubstitute::NotDerived),
                 children: Some(TOKENS_LIST_CHILDREN),
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // Takes the label bare, with no `Mod_` prefix, unlike every other
             // list this format owns, and shares it with the one GIT uses for
@@ -1574,7 +1574,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("ifo.md#limbo-creatures: the read is gated on the list being found, so an omitted list carries no limbo creatures forward rather than resolving a value, the same pure-skip shape GIT's own placement lists have"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             // --- Variable tables (save-game-only, standard pattern) ---
             FieldSchema {
@@ -1585,7 +1585,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("ifo.md: a distinct nested struct holding two capped lists, BitArray at three entries and ByteArray at eight, so its absence is structural"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
             FieldSchema {
                 label: "VarTable",
@@ -1595,7 +1595,7 @@ impl GffSchema for Ifo {
                 absent: AbsentDefault::NotAConstant(DocCitation::new("ifo.md: read inside the is_save_game block, and an omitted table simply supplies no variables rather than resolving a value"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
-            omit_at_default: None,
+                omit_at_default: None,
             },
         ];
         SCHEMA

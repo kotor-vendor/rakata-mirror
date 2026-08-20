@@ -22,6 +22,24 @@
 //! green. Anywhere a round trip is the only check, the tolerance of the
 //! reader is the size of the hole.
 //!
+//! # Content and layout are two checks, not one
+//!
+//! A hash of the emitted bytes answers both "did any value change" and "did
+//! any field move", and a view cannot always keep the second. The generated
+//! writer emits every declared field in one block, so a hand-written field
+//! can only go before or after that block, never between two declared ones.
+//! `Uti` has two that currently sit mid-sequence.
+//!
+//! Measured before splitting these: **our writer already matches vanilla's
+//! field order in 0 of 993 `UTI` files**, and does not even write the same
+//! set, since vanilla omits fields we write. So byte-exactness here was only
+//! ever asserting that we had not changed our own arbitrary order. Content is
+//! the property worth holding exactly.
+//!
+//! So each row carries two hashes. **Content** is over the fields sorted by
+//! label and must be identical. **Layout** is over the label sequence and may
+//! change; the per-view sequence summary below names what moved when it does.
+//!
 //! # What a dirty line means
 //!
 //! A changed hash is a finding rather than a failure. A migration that moves
@@ -77,7 +95,7 @@ use std::path::Path;
 
 use rakata_core::{ResRef, ResourceType};
 use rakata_formats::gff_schema::{walk, GffSchema, SchemaEntry};
-use rakata_formats::{read_gff_from_bytes, write_gff_to_vec, Gff, GffStruct, GffValue};
+use rakata_formats::{read_gff_from_bytes, Gff, GffField, GffStruct, GffValue};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
 use crate::common::{make_corpus, open_game};
@@ -128,10 +146,49 @@ fn tally_labels(structure: &GffStruct, prefix: &str, out: &mut Presence) {
     }
 }
 
+/// The label sequence a struct carries, flattened depth-first.
+///
+/// Layout only. Values are deliberately absent so this and the content hash
+/// answer disjoint questions rather than overlapping ones.
+fn label_sequence(structure: &GffStruct, out: &mut Vec<String>) {
+    for field in &structure.fields {
+        out.push(field.label.to_string());
+        match &field.value {
+            GffValue::Struct(inner) => label_sequence(inner, out),
+            GffValue::List(items) => {
+                for item in items {
+                    label_sequence(item, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Hashes a struct's content with fields in label order, so the result does
+/// not depend on the order they were written in.
+fn content_hash(structure: &GffStruct) -> u64 {
+    let mut sorted: Vec<&GffField> = structure.fields.iter().collect();
+    sorted.sort_by_key(|f| f.label.as_str());
+    let mut acc = fnv1a(b"struct");
+    for field in sorted {
+        acc ^= fnv1a(field.label.as_str().as_bytes());
+        acc = acc.wrapping_mul(0x0000_0100_0000_01b3);
+        acc ^= match &field.value {
+            GffValue::Struct(inner) => content_hash(inner),
+            GffValue::List(items) => items.iter().fold(fnv1a(b"list"), |a, item| {
+                a.rotate_left(7) ^ content_hash(item)
+            }),
+            other => fnv1a(format!("{other:?}").as_bytes()),
+        };
+    }
+    acc
+}
+
 /// What one resource contributed.
 enum Outcome {
-    /// The view read it and this is the hash of what it wrote back.
-    Emitted(u64),
+    /// The view read it: the content hash, then the layout hash.
+    Emitted(u64, u64),
     /// The view could not read it, or the result could not be serialised.
     Failed(&'static str),
 }
@@ -158,6 +215,7 @@ fn hash_view<T, V, R, W>(
                 BTreeMap::<(ResRef, u64), Outcome>::new(),
                 Presence::new(),
                 Presence::new(),
+                BTreeMap::<String, usize>::new(),
                 0usize,
             )
         },
@@ -165,6 +223,7 @@ fn hash_view<T, V, R, W>(
             let source = fnv1a(bytes);
             let mut labels = Presence::new();
             let mut written = Presence::new();
+            let mut sequence = String::new();
             let outcome = match read_gff_from_bytes(bytes) {
                 Ok(gff) => {
                     tally_labels(&gff.root, "", &mut labels);
@@ -172,36 +231,43 @@ fn hash_view<T, V, R, W>(
                         Some(view) => {
                             let produced = write(&view);
                             tally_labels(&produced.root, "", &mut written);
-                            match write_gff_to_vec(&produced) {
-                                Ok(emitted) => Outcome::Emitted(fnv1a(&emitted)),
-                                Err(_) => Outcome::Failed("unwritable"),
-                            }
+                            let mut labels = Vec::new();
+                            label_sequence(&produced.root, &mut labels);
+                            sequence = labels.join(" ");
+                            Outcome::Emitted(
+                                content_hash(&produced.root),
+                                fnv1a(sequence.as_bytes()),
+                            )
                         }
                         None => Outcome::Failed("unreadable"),
                     }
                 }
                 Err(_) => Outcome::Failed("unparseable"),
             };
-            ((*resref, source), outcome, labels, written)
+            ((*resref, source), outcome, labels, written, sequence)
         },
-        |(mut acc, mut presence, mut emitted, inputs), (key, outcome, labels, written)| {
+        |(mut acc, mut presence, mut emitted, mut layouts, inputs),
+         (key, outcome, labels, written, sequence)| {
             acc.insert(key, outcome);
+            if !sequence.is_empty() {
+                *layouts.entry(sequence).or_insert(0usize) += 1;
+            }
             for (label, n) in labels {
                 *presence.entry(label).or_default() += n;
             }
             for (label, n) in written {
                 *emitted.entry(label).or_default() += n;
             }
-            (acc, presence, emitted, inputs + 1)
+            (acc, presence, emitted, layouts, inputs + 1)
         },
     );
 
     match hashed {
-        Ok((hashed, presence, emitted, inputs)) => {
+        Ok((hashed, presence, emitted, layouts, inputs)) => {
             for ((resref, source), outcome) in &hashed {
                 match outcome {
-                    Outcome::Emitted(hash) => {
-                        println!("{view}\t{resref}\t{source:016x}\t{hash:016x}");
+                    Outcome::Emitted(content, layout) => {
+                        println!("{view}\t{resref}\t{source:016x}\t{content:016x}\t{layout:016x}");
                     }
                     Outcome::Failed(why) => println!("{view}\t{resref}\t{source:016x}\t{why}"),
                 }
@@ -211,6 +277,14 @@ fn hash_view<T, V, R, W>(
             println!("{view}\t# distinct contents {}", hashed.len());
             report_coverage::<V>(view, &presence, inputs);
             report_written_but_uncarried::<V>(view, &presence, &emitted);
+
+            // The layout half, enumerated rather than hashed away. A view
+            // emits only a handful of distinct sequences, so a diff of these
+            // lines names exactly which labels moved and in what company.
+            println!("{view}\t# distinct emitted layouts: {}", layouts.len());
+            for (sequence, count) in &layouts {
+                println!("{view}\t# layout x{count}: {sequence}");
+            }
         }
         Err(error) => {
             // Printed to stdout so it lands in the diffed artefact. A walk

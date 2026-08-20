@@ -48,8 +48,9 @@
 /// "..."`, where `<kind>` is `stamped` or `constructed` for an audited
 /// constant and `notaconstant`, `undefined`, `unanswered` or `unexamined`
 /// where the engine has none, and
-/// the widths are `text`, `resref`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`,
-/// `i32`, `f32`, `void`, `vector3`, `vector4` and `locstring`. A `children`
+/// the widths are `text`, `resref`, `bool`, `u8`, `u16`, `u32`, `u64`, `i8`,
+/// `i16`, `i32`, `f32`, `void`, `vector3`, `vector4` and `locstring`. A
+/// `children`
 /// entry adds `id constant <n>`, which is the struct id its elements carry.
 ///
 /// See the module docs for why the width is spelled out and what is left to
@@ -65,6 +66,7 @@ macro_rules! gff_view {
     (@ty i32) => { i32 };
     (@ty f32) => { f32 };
     (@ty void) => { ::std::vec::Vec<u8> };
+    (@ty bool) => { bool };
     (@ty i8) => { i8 };
     (@ty i16) => { i16 };
     (@ty u64) => { u64 };
@@ -83,6 +85,7 @@ macro_rules! gff_view {
     (@read void, $root:expr, $label:expr) => {
         $crate::gff::get_binary($root, $label).map(<[u8]>::to_vec)
     };
+    (@read bool, $root:expr, $label:expr) => { $crate::gff::get_bool($root, $label) };
     (@read i8, $root:expr, $label:expr) => { $crate::gff::get_i8($root, $label) };
     (@read i16, $root:expr, $label:expr) => { $crate::gff::get_i16($root, $label) };
     (@read u64, $root:expr, $label:expr) => { $crate::gff::get_u64($root, $label) };
@@ -115,6 +118,7 @@ macro_rules! gff_view {
     (@value i32, $v:expr) => { $crate::GffValue::Int32($v) };
     (@value f32, $v:expr) => { $crate::GffValue::Single($v) };
     (@value void, $v:expr) => { $crate::GffValue::Binary($v.clone()) };
+    (@value bool, $v:expr) => { $crate::GffValue::UInt8(u8::from($v)) };
     (@value i8, $v:expr) => { $crate::GffValue::Int8($v) };
     (@value i16, $v:expr) => { $crate::GffValue::Int16($v) };
     (@value u64, $v:expr) => { $crate::GffValue::UInt64($v) };
@@ -131,6 +135,7 @@ macro_rules! gff_view {
     (@gfftype i32) => { $crate::gff_schema::GffType::Int32 };
     (@gfftype f32) => { $crate::gff_schema::GffType::Single };
     (@gfftype void) => { $crate::gff_schema::GffType::Binary };
+    (@gfftype bool) => { $crate::gff_schema::GffType::UInt8 };
     (@gfftype i8) => { $crate::gff_schema::GffType::Int8 };
     (@gfftype i16) => { $crate::gff_schema::GffType::Int16 };
     (@gfftype u64) => { $crate::gff_schema::GffType::UInt64 };
@@ -151,6 +156,12 @@ macro_rules! gff_view {
     (@dv i32, $d:expr) => { $crate::gff_schema::DefaultValue::Int32($d) };
     (@dv f32, $d:expr) => { $crate::gff_schema::DefaultValue::Single($d) };
     (@dv void, $d:expr) => { $crate::gff_schema::DefaultValue::Binary($d) };
+    // A flag is a `BYTE` on disk and a `bool` in the model, so the schema
+    // records the byte the file holds while the declaration reads as the
+    // flag it is. `u8::from` is not const, hence the branch.
+    (@dv bool, $d:expr) => {
+        $crate::gff_schema::DefaultValue::UInt8(if $d { 1 } else { 0 })
+    };
     (@dv i8, $d:expr) => { $crate::gff_schema::DefaultValue::Int8($d) };
     (@dv i16, $d:expr) => { $crate::gff_schema::DefaultValue::Int16($d) };
     (@dv u64, $d:expr) => { $crate::gff_schema::DefaultValue::UInt64($d) };
@@ -173,6 +184,7 @@ macro_rules! gff_view {
     (@owned i32, $d:expr) => { $d };
     (@owned f32, $d:expr) => { $d };
     (@owned void, $d:expr) => { <[u8]>::to_vec($d) };
+    (@owned bool, $d:expr) => { $d };
     (@owned i8, $d:expr) => { $d };
     (@owned i16, $d:expr) => { $d };
     (@owned u64, $d:expr) => { $d };
@@ -699,6 +711,18 @@ mod tests {
             life live "savenfo.md: read by the list menu on every slot",
             stamped [0.0, 0.0, 0.0, 1.0], "savenfo.md: read with an identity default";
 
+            /// A flag, whose model type is not a GFF type at all: the file
+            /// holds a `BYTE` and the model holds a `bool`.
+            probe_flag: bool "PROBEFLAG",
+            life live "savenfo.md: read by the list menu on every slot",
+            stamped true, "savenfo.md: read with a literal default of one";
+
+            /// The same width at the other default, so the branch that turns
+            /// a flag into its byte is exercised both ways.
+            probe_flag_off: bool "PROBEFLAGO",
+            life live "savenfo.md: read by the list menu on every slot",
+            stamped false, "savenfo.md: read with a literal default of zero";
+
             /// A localized string. Its only default is the empty one, so the
             /// declaration writes `()` rather than a value.
             probe_locstring: locstring "PROBELOC",
@@ -764,6 +788,8 @@ mod tests {
             probe_u64: 8,
             probe_vector3: [1.0, 2.0, 3.0],
             probe_vector4: [4.0, 5.0, 6.0, 7.0],
+            probe_flag: false,
+            probe_flag_off: true,
             probe_locstring: GffLocalizedString::default(),
             nested_child: Some(ProbeChild {
                 tag: "nested".to_owned(),
@@ -793,7 +819,7 @@ mod tests {
         assert_eq!(ProbeView::read_declared_fields(&root), view);
 
         // And the whole matrix reaches the schema with the right shape.
-        assert_eq!(ProbeView::declared_schema().len(), 28);
+        assert_eq!(ProbeView::declared_schema().len(), 30);
         for entry in ProbeView::declared_schema() {
             // The axis's own invariant: every spelling but `Unexamined` says
             // where somebody looked.
@@ -1039,6 +1065,19 @@ mod tests {
             Some(DefaultValue::Int8(-3))
         );
 
+        // A flag's schema records the byte the file holds, at both values,
+        // while the declaration and the model field read as a `bool`.
+        assert_eq!(
+            entry("PROBEFLAG").absent.substitute(),
+            Some(DefaultValue::UInt8(1))
+        );
+        assert_eq!(
+            entry("PROBEFLAGO").absent.substitute(),
+            Some(DefaultValue::UInt8(0))
+        );
+        assert!(ProbeView::default().probe_flag);
+        assert!(!ProbeView::default().probe_flag_off);
+
         // Each default matches a value of its own width, which is what a
         // schema-side guard would ask.
         for (label, value) in [
@@ -1047,6 +1086,8 @@ mod tests {
             ("PROBEU64", GffValue::UInt64(0)),
             ("PROBEVEC3", GffValue::Vector3([0.0, 0.0, 0.0])),
             ("PROBEVEC4", GffValue::Vector4([0.0, 0.0, 0.0, 1.0])),
+            ("PROBEFLAG", GffValue::UInt8(1)),
+            ("PROBEFLAGO", GffValue::UInt8(0)),
         ] {
             let absent = entry(label).absent;
             let declared = absent.substitute().expect("a stamped default");

@@ -577,18 +577,26 @@ mod tests {
     }
 
     #[test]
-    fn every_schema_entry_cites_a_page() {
+    fn every_schema_entry_cites_a_page_and_none_is_unexamined() {
         // The audit is what the derivation rests on, so an entry arriving
-        // without a citation would be deriving from nothing. Only reachable
-        // for a hand-written entry now: the macro emits `stamped`,
-        // `constructed` and `provisional`, and all three require one.
+        // without a citation would be deriving from nothing. `Unexamined` is
+        // the only variant carrying none, so this is the same assertion as
+        // "nothing here is unexamined". Only reachable for a hand-written
+        // entry now: the macro emits `stamped`, `constructed` and
+        // `provisional`, and all three require a citation.
+        let mut reached = false;
         for entry in walk(Nfo::schema()) {
+            reached = true;
             assert!(
                 entry.field.absent.citation().is_some(),
                 "{} has no citation",
                 entry.path_string()
             );
         }
+        // A walk yielding nothing would satisfy the loop above by never
+        // running it. Non-empty rather than a count, so there is no number to
+        // keep in step with a generated schema.
+        assert!(reached, "the walk reached no schema entry at all");
 
         // The path count that sat here is gone. Its window was the
         // regeneration, where a macro dropping an entry would have shown up as

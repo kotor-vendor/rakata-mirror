@@ -47,6 +47,20 @@
 //! "behaviour preserved" without that denominator is the mistake this
 //! command would otherwise invite.
 //!
+//! # What we emit, against what the corpus carries
+//!
+//! The coverage report tallies the labels each input carries. The same tally
+//! over what `to_gff()` produces answers the omit-rule question in its
+//! general form: **which labels do we write that no vanilla file carries.**
+//! That is one computation on each side of the same bytes, and every
+//! migrated view wants it asked, so it lives here rather than in a one-off.
+//!
+//! A path we emit and the corpus never carries is a candidate for an
+//! omission, not a defect on its own: a field the engine omits at its
+//! default and we write at that default diverges structurally from every
+//! shipped file while loading identically. Whether it should be omitted is
+//! the entry's business, and this only says which paths are in that position.
+//!
 //! # One row per distinct content, not per resref
 //!
 //! The walk visits every copy, and a resref present in several containers is
@@ -143,38 +157,47 @@ fn hash_view<T, V, R, W>(
             (
                 BTreeMap::<(ResRef, u64), Outcome>::new(),
                 Presence::new(),
+                Presence::new(),
                 0usize,
             )
         },
         |resref, bytes| {
             let source = fnv1a(bytes);
             let mut labels = Presence::new();
+            let mut written = Presence::new();
             let outcome = match read_gff_from_bytes(bytes) {
                 Ok(gff) => {
                     tally_labels(&gff.root, "", &mut labels);
                     match read(&gff) {
-                        Some(view) => match write_gff_to_vec(&write(&view)) {
-                            Ok(emitted) => Outcome::Emitted(fnv1a(&emitted)),
-                            Err(_) => Outcome::Failed("unwritable"),
-                        },
+                        Some(view) => {
+                            let produced = write(&view);
+                            tally_labels(&produced.root, "", &mut written);
+                            match write_gff_to_vec(&produced) {
+                                Ok(emitted) => Outcome::Emitted(fnv1a(&emitted)),
+                                Err(_) => Outcome::Failed("unwritable"),
+                            }
+                        }
                         None => Outcome::Failed("unreadable"),
                     }
                 }
                 Err(_) => Outcome::Failed("unparseable"),
             };
-            ((*resref, source), outcome, labels)
+            ((*resref, source), outcome, labels, written)
         },
-        |(mut acc, mut presence, inputs), (key, outcome, labels)| {
+        |(mut acc, mut presence, mut emitted, inputs), (key, outcome, labels, written)| {
             acc.insert(key, outcome);
             for (label, n) in labels {
                 *presence.entry(label).or_default() += n;
             }
-            (acc, presence, inputs + 1)
+            for (label, n) in written {
+                *emitted.entry(label).or_default() += n;
+            }
+            (acc, presence, emitted, inputs + 1)
         },
     );
 
     match hashed {
-        Ok((hashed, presence, inputs)) => {
+        Ok((hashed, presence, emitted, inputs)) => {
             for ((resref, source), outcome) in &hashed {
                 match outcome {
                     Outcome::Emitted(hash) => {
@@ -187,6 +210,7 @@ fn hash_view<T, V, R, W>(
             // visible as a missing total rather than as a short list.
             println!("{view}\t# distinct contents {}", hashed.len());
             report_coverage::<V>(view, &presence, inputs);
+            report_written_but_uncarried::<V>(view, &presence, &emitted);
         }
         Err(error) => {
             // Printed to stdout so it lands in the diffed artefact. A walk
@@ -194,6 +218,29 @@ fn hash_view<T, V, R, W>(
             println!("{view}\t# walk failed: {error}");
         }
     }
+}
+
+/// Names every path this view writes that no input carried.
+///
+/// The omit-rule question in general form. A path here loads identically to
+/// one the engine omits and differs structurally from every shipped file, so
+/// it is a candidate for an omission rather than a defect on its own.
+///
+/// Scope is stated in the output because the answer is only as wide as the
+/// corpus: a label absent from this install but present in a save would not
+/// appear, and this walks the install alone.
+fn report_written_but_uncarried<V: GffSchema>(view: &str, carried: &Presence, emitted: &Presence) {
+    let mut found = 0;
+    for entry in walk(V::schema()) {
+        let path = entry.path_string();
+        let we_write = emitted.get(&path).copied().unwrap_or(0);
+        let corpus_has = carried.get(&path).copied().unwrap_or(0);
+        if we_write > 0 && corpus_has == 0 {
+            found += 1;
+            println!("{view}\t# we write, corpus never carries: {path} ({we_write}x)");
+        }
+    }
+    println!("{view}\t# written but uncarried, over this install: {found}");
 }
 
 /// Says how much of the view's absent-value surface the run actually reached.

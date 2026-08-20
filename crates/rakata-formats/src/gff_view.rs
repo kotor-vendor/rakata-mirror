@@ -125,6 +125,24 @@ macro_rules! gff_view {
     (@owned f32, $d:expr) => { $d };
     (@owned void, $d:expr) => { <[u8]>::to_vec($d) };
 
+    // -- liveness keyword -> the FieldLife it builds --
+    //
+    // Four spellings, and `unexamined` is the only one taking no argument
+    // because it is the only one making no claim. Writing it out is the
+    // point: there is no way to omit the clause and land here by default,
+    // which is how `Live` came to mean both "the engine reads this" and
+    // "nobody annotated liveness".
+    (@life live, $why:literal) => {
+        $crate::gff_schema::FieldLife::Live($crate::gff_schema::DocCitation::new($why))
+    };
+    (@life readonlydead, $why:literal) => {
+        $crate::gff_schema::FieldLife::ReadOnlyDead($why)
+    };
+    (@life writeonlydead, $why:literal) => {
+        $crate::gff_schema::FieldLife::WriteOnlyDead($why)
+    };
+    (@life unexamined,) => { $crate::gff_schema::FieldLife::Unexamined };
+
     // -- absent-variant keyword -> the AbsentDefault it builds --
     (@absent stamped, $w:tt, $d:expr, $cite:expr) => {
         $crate::gff_schema::AbsentDefault::Stamped(
@@ -225,7 +243,7 @@ macro_rules! gff_view {
             $(
                 $(#[$fmeta:meta])*
                 $field:ident : $width:tt $label:literal,
-                life $life:literal,
+                life $lifekind:ident $($lifewhy:literal)?,
                 $kind:ident $default:expr, $cite:literal;
             )*
         }
@@ -236,7 +254,7 @@ macro_rules! gff_view {
                 $(
                     $(#[$fmeta])*
                     $field : $width $label,
-                    life $life,
+                    life $lifekind $($lifewhy)?,
                     $kind $default, $cite;
                 )*
             }
@@ -260,7 +278,7 @@ macro_rules! gff_view {
             $(
                 $(#[$fmeta:meta])*
                 $field:ident : $width:tt $label:literal,
-                life $life:literal,
+                life $lifekind:ident $($lifewhy:literal)?,
                 $kind:ident $default:expr, $cite:literal;
             )*
         }
@@ -268,7 +286,7 @@ macro_rules! gff_view {
             $(
                 $(#[$cmeta:meta])*
                 $cfield:ident : $ckind:tt $cty:ty = $clabel:literal,
-                life $clife:literal,
+                life $clifekind:ident $($clifewhy:literal)?,
                 absent $ccite:literal,
                 id $cidkind:ident $cid:tt;
             )*
@@ -276,7 +294,7 @@ macro_rules! gff_view {
         schema only {
             $(
                 $sowidth:tt $solabel:literal,
-                life $solife:literal,
+                life $solifekind:ident $($solifewhy:literal)?,
                 $sokind:ident $sodefault:expr, $socite:literal;
             )*
         }
@@ -363,9 +381,7 @@ macro_rules! gff_view {
                         $crate::gff_schema::FieldSchema {
                             label: $label,
                             expected_type: $crate::gff_view!(@gfftype $width),
-                            life: $crate::gff_schema::FieldLife::Live(
-                                $crate::gff_schema::DocCitation::new($life),
-                            ),
+                            life: $crate::gff_view!(@life $lifekind, $($lifewhy)?),
                             required: false,
                             absent: $crate::gff_view!(@absent $kind, $width, $default, $cite),
                             children: None,
@@ -376,9 +392,7 @@ macro_rules! gff_view {
                         $crate::gff_schema::FieldSchema {
                             label: $clabel,
                             expected_type: $crate::gff_view!(@childgfftype $ckind),
-                            life: $crate::gff_schema::FieldLife::Live(
-                                $crate::gff_schema::DocCitation::new($clife),
-                            ),
+                            life: $crate::gff_view!(@life $clifekind, $($clifewhy)?),
                             required: false,
                             absent: $crate::gff_schema::AbsentDefault::NotAConstant(
                                 $crate::gff_schema::DocCitation::new($ccite),
@@ -391,9 +405,7 @@ macro_rules! gff_view {
                         $crate::gff_schema::FieldSchema {
                             label: $solabel,
                             expected_type: $crate::gff_view!(@gfftype $sowidth),
-                            life: $crate::gff_schema::FieldLife::Live(
-                                $crate::gff_schema::DocCitation::new($solife),
-                            ),
+                            life: $crate::gff_view!(@life $solifekind, $($solifewhy)?),
                             required: false,
                             absent: $crate::gff_view!(@absent $sokind, $sowidth, $sodefault, $socite),
                             children: None,
@@ -441,7 +453,7 @@ macro_rules! __gff_view_resref_from {
 
 #[cfg(test)]
 mod tests {
-    use crate::gff_schema::{AbsentDefault, DefaultValue};
+    use crate::gff_schema::{AbsentDefault, DefaultValue, FieldLife};
     use crate::{GffStruct, GffValue};
 
     gff_view! {
@@ -449,7 +461,7 @@ mod tests {
         pub struct ProbeChild {
             /// The only declared field a child needs to prove the plumbing.
             tag: text "PROBETAG",
-            life "savenfo.md: read by the list menu on every slot",
+            life live "savenfo.md: read by the list menu on every slot",
             stamped "", "savenfo.md: read with an empty-string default";
         }
     }
@@ -459,73 +471,88 @@ mod tests {
         pub struct ProbeView {
             /// Absent means the engine's substitute, not an empty string.
             save_name: text "SAVEGAMENAME",
-            life "savenfo.md: read by the list menu on every slot",
+            life live "savenfo.md: read by the list menu on every slot",
             stamped "Old Save Game", "savenfo.md: a genuinely absent label assigns the literal";
 
             /// A literal-zero read.
             time_played: u32 "TIMEPLAYED",
-            life "savenfo.md: read by the list menu on every slot",
+            life live "savenfo.md: read by the list menu on every slot",
             stamped 0, "savenfo.md: read with a literal zero default";
 
             /// A pure skip onto the constructed value.
             gameplay_hint: u8 "GAMEPLAYHINT",
-            life "savenfo.md: read by the list menu on every slot",
+            life live "savenfo.md: read by the list menu on every slot",
             constructed 0, "savenfo.md: a pure skip, read with the destination member as its default";
 
             /// A value that is ours rather than the engine's.
             live1: text "LIVE1",
-            life "savenfo.md: read only when LIVECONTENT is non-zero",
+            life live "savenfo.md: read only when LIVECONTENT is non-zero",
             provisional "", "savenfo.md: what the read substitutes is unresolved";
 
             /// A resref width.
             portrait0: resref "PORTRAIT0",
-            life "savenfo.md: read by the list menu on every slot",
+            life live "savenfo.md: read by the list menu on every slot",
             stamped "", "savenfo.md: each portrait slot defaults to an empty ResRef";
 
             /// A sixteen-bit width.
             time_minute: u16 "TIME_MINUTE",
-            life "savenfo.md: part of the world-clock snapshot",
+            life live "savenfo.md: part of the world-clock snapshot",
             stamped 0, "savenfo.md: read with a literal zero default";
 
             /// A signed width.
             credits: i32 "CREDITS",
-            life "savenfo.md: folded in by UpdateStatus",
+            life live "savenfo.md: folded in by UpdateStatus",
             constructed 0, "savenfo.md: a pure skip onto the constructor zeroing";
 
             /// A provisional value at a non-text width, so the kind is not
             /// only ever exercised on one.
             probe_provisional_u8: u8 "PROBEU8",
-            life "savenfo.md: read by the list menu on every slot",
+            life live "savenfo.md: read by the list menu on every slot",
             provisional 0, "savenfo.md: no constant established for this label";
 
             /// A constructed value at a resref width.
             probe_constructed_resref: resref "PROBERES",
-            life "savenfo.md: read by the list menu on every slot",
+            life live "savenfo.md: read by the list menu on every slot",
             constructed "", "savenfo.md: a pure skip onto an empty ResRef";
 
             /// A float width, at a non-zero default so a zeroed struct would
             /// not pass for the declared one.
             probe_float: f32 "PROBEFLT",
-            life "savenfo.md: read by the list menu on every slot",
+            life live "savenfo.md: read by the list menu on every slot",
             stamped 1.0, "savenfo.md: read with a literal default";
 
             /// A blob width. Its default is a byte string, which is the
             /// shape no scalar variant could hold.
             probe_void: void "PROBEVOID",
-            life "savenfo.md: read by the list menu on every slot",
+            life live "savenfo.md: read by the list menu on every slot",
             stamped b"\x00\x00\x00\x00\x00\x00", "savenfo.md: six zero bytes are copied in";
+
+            /// Legitimate content the engine never reads.
+            probe_readonly_dead: u8 "PROBEDEADR",
+            life readonlydead "the engine takes this from the blueprint and ignores the instance copy",
+            stamped 0, "savenfo.md: read with a literal zero default";
+
+            /// Content the engine writes and never reads back.
+            probe_writeonly_dead: u8 "PROBEDEADW",
+            life writeonlydead "the writer emits it and no read path consults it",
+            stamped 0, "savenfo.md: read with a literal zero default";
+
+            /// Liveness nobody has established.
+            probe_unexamined_life: u8 "PROBEUNEX",
+            life unexamined,
+            stamped 0, "savenfo.md: read with a literal zero default";
         }
         children {
             /// A nested struct, whose id the holder declares.
             nested_child: nested ProbeChild = "PROBENESTED",
-            life "savenfo.md: read by the autosave continuation path",
+            life live "savenfo.md: read by the autosave continuation path",
             absent "savenfo.md: an absent struct skips the nested read entirely",
             id constant 0;
 
             /// A list of them, whose elements carry a non-zero id so a
             /// hard-coded zero would not pass.
             list_child: list ProbeChild = "PROBELIST",
-            life "savenfo.md: read by the autosave continuation path",
+            life live "savenfo.md: read by the autosave continuation path",
             absent "savenfo.md: an absent list leaves the destination empty",
             id constant 7;
         }
@@ -553,6 +580,9 @@ mod tests {
             probe_constructed_resref: ::rakata_core::ResRef::new("p_bastila").expect("valid"),
             probe_float: 2.5,
             probe_void: vec![1, 2, 3],
+            probe_readonly_dead: 1,
+            probe_writeonly_dead: 2,
+            probe_unexamined_life: 3,
             nested_child: Some(ProbeChild {
                 tag: "nested".to_owned(),
             }),
@@ -570,7 +600,7 @@ mod tests {
         assert_eq!(ProbeView::read_declared_fields(&root), view);
 
         // And the whole matrix reaches the schema with the right shape.
-        assert_eq!(ProbeView::declared_schema().len(), 13);
+        assert_eq!(ProbeView::declared_schema().len(), 16);
         for entry in ProbeView::declared_schema() {
             assert!(entry.absent.citation().is_some(), "{}", entry.label);
         }
@@ -653,6 +683,32 @@ mod tests {
         };
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].struct_id, 7);
+    }
+
+    /// All four liveness spellings reach the schema, and `unexamined` is
+    /// the only one that takes no argument.
+    ///
+    /// Asserting only that `live` works would pass against a macro that
+    /// emitted `Live` for every spelling, which is the failure the axis was
+    /// split to prevent.
+    #[test]
+    fn every_liveness_spelling_reaches_the_schema() {
+        let entry = |label| {
+            ProbeView::declared_schema()
+                .iter()
+                .find(|f| f.label == label)
+                .expect("declared")
+        };
+        assert!(matches!(entry("SAVEGAMENAME").life, FieldLife::Live(_)));
+        assert!(matches!(
+            entry("PROBEDEADR").life,
+            FieldLife::ReadOnlyDead(_)
+        ));
+        assert!(matches!(
+            entry("PROBEDEADW").life,
+            FieldLife::WriteOnlyDead(_)
+        ));
+        assert!(matches!(entry("PROBEUNEX").life, FieldLife::Unexamined));
     }
 
     /// A child's declaration reaches the holder's schema entry.

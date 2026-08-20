@@ -59,12 +59,12 @@ gff_view! {
     pub struct PtMember {
         /// `PT_MEMBER_ID`, the companion's `npc.2da` row.
         member_id: i32 "PT_MEMBER_ID",
-        life "partytable.md: read per element by LoadTableInfo's member loop",
+        life live "partytable.md: read per element by LoadTableInfo's member loop",
         stamped -1, "partytable.md: PT_CONTROLLED_NPC, PT_MEMBER_ID and GlxyMapSelPnt default -1, a real sentinel in each case rather than an arbitrary choice";
 
         /// `PT_IS_LEADER`.
         is_leader: u8 "PT_IS_LEADER",
-        life "partytable.md: read per element by LoadTableInfo's member loop",
+        life live "partytable.md: read per element by LoadTableInfo's member loop",
         stamped 0, "partytable.md: PT_IS_LEADER defaults 0, so an absent field never promotes a member to leader";
     }
 }
@@ -80,12 +80,12 @@ gff_view! {
     pub struct PtAvailableNpc {
         /// `PT_NPC_AVAIL`, whether the companion has been unlocked.
         available: u8 "PT_NPC_AVAIL",
-        life "partytable.md: read per slot by LoadTableInfo's availability loop",
+        life live "partytable.md: read per slot by LoadTableInfo's availability loop",
         stamped 0, "partytable.md: PT_NPC_AVAIL and PT_NPC_SELECT are among the fields read with a plain literal default of 0";
 
         /// `PT_NPC_SELECT`, whether the companion is selectable.
         selectable: u8 "PT_NPC_SELECT",
-        life "partytable.md: read per slot by LoadTableInfo's availability loop",
+        life live "partytable.md: read per slot by LoadTableInfo's availability loop",
         stamped 0, "partytable.md: PT_NPC_AVAIL and PT_NPC_SELECT are among the fields read with a plain literal default of 0";
     }
 }
@@ -96,7 +96,7 @@ gff_view! {
     pub struct PtPazaakCard {
         /// `PT_PAZAAKCOUNT`.
         count: i32 "PT_PAZAAKCOUNT",
-        life "partytable.md: read per slot by LoadTableInfo's eighteen-element card loop",
+        life live "partytable.md: read per slot by LoadTableInfo's eighteen-element card loop",
         stamped 0, "partytable.md: both Pazaak loops read each element independently with ReadFieldINT's own default of 0";
     }
 }
@@ -107,7 +107,7 @@ gff_view! {
     pub struct PtPazaakSideCard {
         /// `PT_PAZSIDECARD`.
         card: i32 "PT_PAZSIDECARD",
-        life "partytable.md: read per slot by LoadTableInfo's ten-element side-deck loop",
+        life live "partytable.md: read per slot by LoadTableInfo's ten-element side-deck loop",
         stamped 0, "partytable.md: both Pazaak loops read each element independently with ReadFieldINT's own default of 0";
     }
 }
@@ -118,17 +118,17 @@ gff_view! {
     pub struct PtFeedbackMessage {
         /// `PT_FB_MSG_MSG`.
         message: text "PT_FB_MSG_MSG",
-        life "partytable.md: read per element by LoadTableInfo's feedback loop",
+        life live "partytable.md: read per element by LoadTableInfo's feedback loop",
         stamped "", "partytable.md: JNL_PlotID defaults to the empty string, same as PT_FB_MSG_MSG, PT_DLG_MSG_SPKR and PT_DLG_MSG_MSG";
 
         /// `PT_FB_MSG_TYPE`, the message category.
         kind: u32 "PT_FB_MSG_TYPE",
-        life "partytable.md: read per element by LoadTableInfo's feedback loop",
+        life live "partytable.md: read per element by LoadTableInfo's feedback loop",
         provisional 0, "partytable.md: the absent-value trace enumerates PT_FB_MSG_MSG and is silent on this label, so no engine answer is recorded for it";
 
         /// `PT_FB_MSG_COLOR`.
         colour: u8 "PT_FB_MSG_COLOR",
-        life "partytable.md: read per element by LoadTableInfo's feedback loop",
+        life live "partytable.md: read per element by LoadTableInfo's feedback loop",
         provisional 0, "partytable.md: the absent-value trace enumerates PT_FB_MSG_MSG and is silent on this label, so no engine answer is recorded for it";
     }
 }
@@ -139,12 +139,12 @@ gff_view! {
     pub struct PtDialogMessage {
         /// `PT_DLG_MSG_SPKR`.
         speaker: text "PT_DLG_MSG_SPKR",
-        life "partytable.md: read per element by LoadTableInfo's dialog loop",
+        life live "partytable.md: read per element by LoadTableInfo's dialog loop",
         stamped "", "partytable.md: JNL_PlotID defaults to the empty string, same as PT_FB_MSG_MSG, PT_DLG_MSG_SPKR and PT_DLG_MSG_MSG";
 
         /// `PT_DLG_MSG_MSG`.
         message: text "PT_DLG_MSG_MSG",
-        life "partytable.md: read per element by LoadTableInfo's dialog loop",
+        life live "partytable.md: read per element by LoadTableInfo's dialog loop",
         stamped "", "partytable.md: JNL_PlotID defaults to the empty string, same as PT_FB_MSG_MSG, PT_DLG_MSG_SPKR and PT_DLG_MSG_MSG";
     }
 }
@@ -154,7 +154,7 @@ gff_view! {
     pub struct PtCostMultiplier {
         /// `PT_COST_MULT_VAL`.
         value: f32 "PT_COST_MULT_VAL",
-        life "partytable.md: read per base-item type by LoadTableInfo's cost-multiplier loop",
+        life live "partytable.md: read per base-item type by LoadTableInfo's cost-multiplier loop",
         stamped 1.0, "partytable.md: an absent list means every base-item type's multiplier reads back at the field's own default of 1.0, a deliberate no-override baseline rather than a coincidental zero";
     }
 }
@@ -165,22 +165,22 @@ gff_view! {
     pub struct PtJournalEntry {
         /// `JNL_PlotID`, the quest identifier.
         plot_id: text "JNL_PlotID",
-        life "partytable.md: read per entry by LoadJournal",
+        life live "partytable.md: read per entry by LoadJournal",
         stamped "", "partytable.md: JNL_PlotID defaults to the empty string, same as PT_FB_MSG_MSG, PT_DLG_MSG_SPKR and PT_DLG_MSG_MSG";
 
         /// `JNL_State`, the quest's current stage.
         state: i32 "JNL_State",
-        life "partytable.md: read per entry by LoadJournal",
+        life live "partytable.md: read per entry by LoadJournal",
         stamped 0, "partytable.md: JNL_State, JNL_Date and JNL_Time are among the fields read with a plain literal default of 0";
 
         /// `JNL_Date`, the in-game date stamp.
         date: u32 "JNL_Date",
-        life "partytable.md: read per entry by LoadJournal",
+        life live "partytable.md: read per entry by LoadJournal",
         stamped 0, "partytable.md: JNL_State, JNL_Date and JNL_Time are among the fields read with a plain literal default of 0";
 
         /// `JNL_Time`, the in-game time stamp.
         time: u32 "JNL_Time",
-        life "partytable.md: read per entry by LoadJournal",
+        life live "partytable.md: read per entry by LoadJournal",
         stamped 0, "partytable.md: JNL_State, JNL_Date and JNL_Time are among the fields read with a plain literal default of 0";
     }
 }
@@ -195,17 +195,17 @@ gff_view! {
         /// sixteen. Any other value, including this default, leaves the
         /// derived per-planet array untouched.
         known_points: u32 "GlxyMapNumPnts",
-        life "partytable.md: read by LoadTableInfo when the GlxyMap struct is present",
+        life live "partytable.md: read by LoadTableInfo when the GlxyMap struct is present",
         stamped 0, "partytable.md: GlxyMapNumPnts and GlxyMapPlntMsk are among the fields read with a plain literal default of 0";
 
         /// `GlxyMapPlntMsk`, the planet unlock bitmask.
         planet_mask: u32 "GlxyMapPlntMsk",
-        life "partytable.md: read by LoadTableInfo when the GlxyMap struct is present",
+        life live "partytable.md: read by LoadTableInfo when the GlxyMap struct is present",
         stamped 0, "partytable.md: GlxyMapNumPnts and GlxyMapPlntMsk are among the fields read with a plain literal default of 0";
 
         /// `GlxyMapSelPnt`, the selected map point.
         selected_point: i32 "GlxyMapSelPnt",
-        life "partytable.md: read by LoadTableInfo when the GlxyMap struct is present",
+        life live "partytable.md: read by LoadTableInfo when the GlxyMap struct is present",
         stamped -1, "partytable.md: PT_CONTROLLED_NPC, PT_MEMBER_ID and GlxyMapSelPnt default -1, a real sentinel in each case rather than an arbitrary choice";
     }
 }
@@ -215,17 +215,17 @@ gff_view! {
     pub struct PartyTable {
         /// `PT_GOLD`, the authoritative party purse.
         gold: u32 "PT_GOLD",
-        life "partytable.md: read by LoadTableInfo, and the value party members' own Gold fields are skipped in favour of",
+        life live "partytable.md: read by LoadTableInfo, and the value party members' own Gold fields are skipped in favour of",
         stamped 0, "partytable.md: PT_GOLD, PT_XP_POOL, PT_CHEAT_USED, PT_AISTATE and PT_FOLLOWSTATE are among the fields read with a plain literal default of 0";
 
         /// `PT_XP_POOL`, the shared experience pool.
         xp_pool: i32 "PT_XP_POOL",
-        life "partytable.md: read by LoadTableInfo and drawn on when a benched companion rejoins",
+        life live "partytable.md: read by LoadTableInfo and drawn on when a benched companion rejoins",
         stamped 0, "partytable.md: PT_GOLD, PT_XP_POOL, PT_CHEAT_USED, PT_AISTATE and PT_FOLLOWSTATE are among the fields read with a plain literal default of 0";
 
         /// `PT_CONTROLLED_NP`, the party member the player is driving.
         controlled_npc: i32 "PT_CONTROLLED_NP",
-        life "partytable.md: read by LoadTableInfo",
+        life live "partytable.md: read by LoadTableInfo",
         stamped -1, "partytable.md: PT_CONTROLLED_NPC, PT_MEMBER_ID and GlxyMapSelPnt default -1, a real sentinel in each case rather than an arbitrary choice";
 
         /// `PT_SOLOMODE`.
@@ -233,62 +233,62 @@ gff_view! {
         /// Zero unstealths the party whether it was read or defaulted, so the
         /// two are indistinguishable downstream.
         solo_mode: u8 "PT_SOLOMODE",
-        life "partytable.md: read by LoadTableInfo, and gates UnstealthParty afterwards",
+        life live "partytable.md: read by LoadTableInfo, and gates UnstealthParty afterwards",
         constructed 0, "partytable.md: PT_SOLOMODE is a pure skip defaulting to its own current value, an unchanged read";
 
         /// `PT_CHEAT_USED`. `savenfo`'s `CHEATUSED` carries the same value.
         cheat_used: u8 "PT_CHEAT_USED",
-        life "partytable.md: read by LoadTableInfo",
+        life live "partytable.md: read by LoadTableInfo",
         stamped 0, "partytable.md: PT_GOLD, PT_XP_POOL, PT_CHEAT_USED, PT_AISTATE and PT_FOLLOWSTATE are among the fields read with a plain literal default of 0";
 
         /// `PT_AISTATE`, the party combat-AI state.
         ai_state: i32 "PT_AISTATE",
-        life "partytable.md: read by LoadTableInfo",
+        life live "partytable.md: read by LoadTableInfo",
         stamped 0, "partytable.md: PT_GOLD, PT_XP_POOL, PT_CHEAT_USED, PT_AISTATE and PT_FOLLOWSTATE are among the fields read with a plain literal default of 0";
 
         /// `PT_FOLLOWSTATE`, the party follow and formation state.
         follow_state: i32 "PT_FOLLOWSTATE",
-        life "partytable.md: read by LoadTableInfo",
+        life live "partytable.md: read by LoadTableInfo",
         stamped 0, "partytable.md: PT_GOLD, PT_XP_POOL, PT_CHEAT_USED, PT_AISTATE and PT_FOLLOWSTATE are among the fields read with a plain literal default of 0";
 
         /// `PT_TUT_WND_SHOWN`, which tutorial windows have been dismissed.
         tutorial_windows_shown: void "PT_TUT_WND_SHOWN",
-        life "partytable.md: read by LoadTableInfo as an opaque blob",
+        life live "partytable.md: read by LoadTableInfo as an opaque blob",
         stamped b"\x00\x00\x00\x00\x00\x00", "partytable.md: PT_TUT_WND_SHOWN, the VOID blob, defaults to six zero bytes copied in";
 
         /// `PT_LAST_GUI_PNL`, the panel the player last had open.
         last_gui_panel: i32 "PT_LAST_GUI_PNL",
-        life "partytable.md: read by LoadTableInfo",
+        life live "partytable.md: read by LoadTableInfo",
         provisional 0, "partytable.md: PT_LAST_GUI_PNL is a pure skip defaulting to the live in-game GUI's own current panel, not a party-table field at all, so the file alone does not determine it";
 
         /// `JNL_SortOrder`, how the journal UI orders entries.
         journal_sort_order: i32 "JNL_SortOrder",
-        life "partytable.md: read by LoadJournal",
+        life live "partytable.md: read by LoadJournal",
         provisional 0, "partytable.md: JNL_SortOrder is a pure skip defaulting to a process-global rather than a party-table field, so the file alone does not determine it";
     }
     children {
         /// `GlxyMap`. `None` when the struct is absent, which is what the
         /// engine sees: none of its three fields are read.
         galaxy_map: nested PtGalaxyMap = "GlxyMap",
-        life "partytable.md: read by LoadTableInfo as a nested struct",
+        life live "partytable.md: read by LoadTableInfo as a nested struct",
         absent "partytable.md: if the GlxyMap struct itself is missing, none of its three fields are read and the derived selectable-planets array keeps ClearTable's all-zero baseline",
         id constant 0;
 
         /// `PT_MEMBERS`, the active roster.
         members: list PtMember = "PT_MEMBERS",
-        life "partytable.md: read by LoadTableInfo, and the length the declared member count is clamped down to",
+        life live "partytable.md: read by LoadTableInfo, and the length the declared member count is clamped down to",
         absent "partytable.md: an absent PT_MEMBERS clamps the count to 0 and the member-reading loop never runs, leaving ClearTable's sentinel ids in place",
         id constant 0;
 
         /// `PT_FB_MSG_LIST`, the on-screen feedback log.
         feedback_messages: list PtFeedbackMessage = "PT_FB_MSG_LIST",
-        life "partytable.md: read by LoadTableInfo",
+        life live "partytable.md: read by LoadTableInfo",
         absent "partytable.md: PT_FB_MSG_LIST and PT_DLG_MSG_LIST are gated on the list's own element count, so an absent list reads back as zero elements and neither message buffer is touched",
         id constant 0;
 
         /// `PT_DLG_MSG_LIST`, the dialog log.
         dialog_messages: list PtDialogMessage = "PT_DLG_MSG_LIST",
-        life "partytable.md: read by LoadTableInfo",
+        life live "partytable.md: read by LoadTableInfo",
         absent "partytable.md: PT_FB_MSG_LIST and PT_DLG_MSG_LIST are gated on the list's own element count, so an absent list reads back as zero elements and neither message buffer is touched",
         id constant 0;
 
@@ -298,23 +298,23 @@ gff_view! {
         /// than this list's length, so how many entries an absent list
         /// resolves to is game data the view does not have.
         cost_multipliers: list PtCostMultiplier = "PT_COST_MULT_LIS",
-        life "partytable.md: read by LoadTableInfo, looping by the base-item table's own row count",
+        life live "partytable.md: read by LoadTableInfo, looping by the base-item table's own row count",
         absent "partytable.md: the loop bound is the live baseitems.2da row count rather than GetListCount on this field, so an absent list means every base-item type reads back at the field's own 1.0 default",
         id constant 0;
 
         /// `JNL_Entries`, the active quests.
         journal: list PtJournalEntry = "JNL_Entries",
-        life "partytable.md: read by LoadJournal",
+        life live "partytable.md: read by LoadJournal",
         absent "partytable.md: LoadJournal gates its entire body on GetList succeeding, so an absent JNL_Entries has it return having touched nothing, not even to clear a pre-existing journal",
         id constant 0;
     }
     schema only {
         u8 "PT_NUM_MEMBERS",
-        life "partytable.md: read by LoadTableInfo, then clamped to PT_MEMBERS's length",
+        life live "partytable.md: read by LoadTableInfo, then clamped to PT_MEMBERS's length",
         notaconstant (), "partytable.md: PT_NUM_MEMBERS is clamped down to PT_MEMBERS's own list length and never up, so what the engine ends up holding is a function of the roster rather than of this label";
 
         u32 "PT_PLAYEDMINUTES",
-        life "partytable.md: read by LoadTableInfo only where PT_PLAYEDSECONDS is absent",
+        life live "partytable.md: read by LoadTableInfo only where PT_PLAYEDSECONDS is absent",
         stamped 0, "partytable.md: PT_PLAYEDMINUTES defaults to 0 if it is absent too, so the floor is the same 0 every other DWORD here lands on";
     }
     beyond the macro {

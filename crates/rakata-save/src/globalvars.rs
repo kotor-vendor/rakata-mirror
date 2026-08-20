@@ -72,7 +72,7 @@ gff_view! {
     pub struct GvtCatalogueEntry {
         /// `Name`, the identifier scripts use.
         name: text "Name",
-        life "globalvars.md: walked by ReadTableWithCatalogue, and the name that selects a value slot",
+        life live "globalvars.md: walked by ReadTableWithCatalogue, and the name that selects a value slot",
         stamped "", "globalvars.md: an entry whose Name is absent or empty is an ordinary handled case, the read finding the empty string and registration being skipped";
     }
 }
@@ -83,7 +83,7 @@ gff_view! {
     pub struct GvtStringValue {
         /// `String`.
         value: text "String",
-        life "globalvars.md: read per element by ReadTableWithCatalogue's string walk",
+        life live "globalvars.md: read per element by ReadTableWithCatalogue's string walk",
         stamped "", "globalvars.md: each list element's own String field, when the element is present but the field is not, defaults to the empty string";
     }
 }
@@ -178,19 +178,19 @@ gff_view! {
     children {}
     schema only {
         void "ValBoolean",
-        life "globalvars.md: read once with ReadFieldVOID, and the read the whole boolean walk is gated on",
+        life live "globalvars.md: read once with ReadFieldVOID, and the read the whole boolean walk is gated on",
         notaconstant (), "globalvars.md: when the block is absent the catalogue is never even consulted and every boolean keeps the top-of-function zero, indistinguishable from a present block of zeroes";
 
         void "ValNumber",
-        life "globalvars.md: read once with ReadFieldVOID, and the read the whole number walk is gated on",
+        life live "globalvars.md: read once with ReadFieldVOID, and the read the whole number walk is gated on",
         notaconstant (), "globalvars.md: when the block is absent the catalogue is never even consulted and every number keeps the top-of-function zero, indistinguishable from a present block of zeroes";
 
         void "ValLocation",
-        life "globalvars.md: read once with ReadFieldVOID, and the read the whole location walk is gated on",
+        life live "globalvars.md: read once with ReadFieldVOID, and the read the whole location walk is gated on",
         notaconstant (), "globalvars.md: when the block is absent the catalogue is never even consulted and every location's position and orientation both keep the top-of-function zero";
 
         list "ValString",
-        life "globalvars.md: read as an ordinary GFF list, and the read the whole string walk is gated on",
+        life live "globalvars.md: read as an ordinary GFF list, and the read the whole string walk is gated on",
         notaconstant (), "globalvars.md: ValString is not a VOID read at all; if GetList fails the value list and catalogue are both skipped and every string slot keeps the empty-string baseline";
     }
     beyond the macro {

@@ -5,3 +5,4 @@
 
 pub mod absent;
 pub mod corpus;
+pub mod emitted;

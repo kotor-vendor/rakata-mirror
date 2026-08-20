@@ -143,6 +143,21 @@ macro_rules! gff_view {
     };
     (@life unexamined,) => { $crate::gff_schema::FieldLife::Unexamined };
 
+    // -- the two optional per-field clauses --
+    //
+    // `?` repetition rather than an arm per combination. Optional clauses are
+    // where a fixed-order grammar turns into combinatorics, and these two
+    // would already be four.
+    //
+    // `required` takes its value rather than being a bare keyword. A bare one
+    // would have to be captured as an ident, which matches `constraint` too,
+    // and two optional clauses that can both start with `, <ident>` are a
+    // local ambiguity whichever order they go in.
+    (@required) => { false };
+    (@required $v:literal) => { $v };
+    (@constraint) => { ::std::option::Option::None };
+    (@constraint $c:expr) => { ::std::option::Option::Some($c) };
+
     // -- absent-variant keyword -> the AbsentDefault it builds --
     (@absent stamped, $w:tt, $d:expr, $cite:expr) => {
         $crate::gff_schema::AbsentDefault::Stamped(
@@ -244,7 +259,9 @@ macro_rules! gff_view {
                 $(#[$fmeta:meta])*
                 $field:ident : $width:tt $label:literal,
                 life $lifekind:ident $($lifewhy:literal)?,
-                $kind:ident $default:expr, $cite:literal;
+                $kind:ident $default:expr, $cite:literal
+                $(, required $required:literal)?
+                $(, constraint $constraint:expr)?;
             )*
         }
     ) => {
@@ -255,7 +272,9 @@ macro_rules! gff_view {
                     $(#[$fmeta])*
                     $field : $width $label,
                     life $lifekind $($lifewhy)?,
-                    $kind $default, $cite;
+                    $kind $default, $cite
+                    $(, required $required)?
+                    $(, constraint $constraint)?;
                 )*
             }
             children {}
@@ -279,7 +298,9 @@ macro_rules! gff_view {
                 $(#[$fmeta:meta])*
                 $field:ident : $width:tt $label:literal,
                 life $lifekind:ident $($lifewhy:literal)?,
-                $kind:ident $default:expr, $cite:literal;
+                $kind:ident $default:expr, $cite:literal
+                $(, required $required:literal)?
+                $(, constraint $constraint:expr)?;
             )*
         }
         children {
@@ -382,10 +403,10 @@ macro_rules! gff_view {
                             label: $label,
                             expected_type: $crate::gff_view!(@gfftype $width),
                             life: $crate::gff_view!(@life $lifekind, $($lifewhy)?),
-                            required: false,
+                            required: $crate::gff_view!(@required $($required)?),
                             absent: $crate::gff_view!(@absent $kind, $width, $default, $cite),
                             children: None,
-                            constraint: None,
+                            constraint: $crate::gff_view!(@constraint $($constraint)?),
                         },
                     )*
                     $(
@@ -453,7 +474,7 @@ macro_rules! __gff_view_resref_from {
 
 #[cfg(test)]
 mod tests {
-    use crate::gff_schema::{AbsentDefault, DefaultValue, FieldLife};
+    use crate::gff_schema::{AbsentDefault, DefaultValue, FieldConstraint, FieldLife};
     use crate::{GffStruct, GffValue};
 
     gff_view! {
@@ -541,6 +562,18 @@ mod tests {
             probe_unexamined_life: u8 "PROBEUNEX",
             life unexamined,
             stamped 0, "savenfo.md: read with a literal zero default";
+
+            /// A label the engine expects to be there.
+            probe_required: u16 "PROBEREQ",
+            life live "savenfo.md: read by the list menu on every slot",
+            stamped 0, "savenfo.md: read with a literal zero default",
+            required true;
+
+            /// A label with a declared range.
+            probe_constrained: i32 "PROBECON",
+            life live "savenfo.md: read by the list menu on every slot",
+            stamped 0, "savenfo.md: read with a literal zero default",
+            constraint FieldConstraint::RangeInt(0, 100);
         }
         children {
             /// A nested struct, whose id the holder declares.
@@ -583,6 +616,8 @@ mod tests {
             probe_readonly_dead: 1,
             probe_writeonly_dead: 2,
             probe_unexamined_life: 3,
+            probe_required: 4,
+            probe_constrained: 5,
             nested_child: Some(ProbeChild {
                 tag: "nested".to_owned(),
             }),
@@ -600,7 +635,7 @@ mod tests {
         assert_eq!(ProbeView::read_declared_fields(&root), view);
 
         // And the whole matrix reaches the schema with the right shape.
-        assert_eq!(ProbeView::declared_schema().len(), 16);
+        assert_eq!(ProbeView::declared_schema().len(), 18);
         for entry in ProbeView::declared_schema() {
             assert!(entry.absent.citation().is_some(), "{}", entry.label);
         }
@@ -709,6 +744,29 @@ mod tests {
             FieldLife::WriteOnlyDead(_)
         ));
         assert!(matches!(entry("PROBEUNEX").life, FieldLife::Unexamined));
+    }
+
+    /// The two optional clauses reach the entry, and a field without them
+    /// still lands on the unrequired, unconstrained default.
+    #[test]
+    fn the_optional_clauses_are_optional_and_reach_the_entry() {
+        let entry = |label| {
+            ProbeView::declared_schema()
+                .iter()
+                .find(|f| f.label == label)
+                .expect("declared")
+        };
+        assert!(entry("PROBEREQ").required);
+        assert_eq!(entry("PROBEREQ").constraint, None);
+        assert_eq!(
+            entry("PROBECON").constraint,
+            Some(FieldConstraint::RangeInt(0, 100))
+        );
+        assert!(!entry("PROBECON").required);
+
+        // A declaration carrying neither, so the absence is exercised too.
+        assert!(!entry("SAVEGAMENAME").required);
+        assert_eq!(entry("SAVEGAMENAME").constraint, None);
     }
 
     /// A child's declaration reaches the holder's schema entry.

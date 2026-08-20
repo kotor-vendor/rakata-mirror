@@ -208,6 +208,14 @@ pub enum DefaultValue {
     Text(&'static str),
     /// A `CExoLocString` with no strref and no substrings.
     EmptyLocalizedString,
+    /// The bytes a `VOID` field resolves to.
+    ///
+    /// A blob's absent-value is a fixed byte string rather than a scalar, and
+    /// it is short: `PT_TUT_WND_SHOWN` copies in six zero bytes. Holding it
+    /// here rather than leaving the reader to invent one is what keeps a
+    /// `VOID` field on the same footing as every other width, since the omit
+    /// rule and the reader both reach a default through this type.
+    Binary(&'static [u8]),
     /// `Vector`.
     Vector3([f32; 3]),
     /// `Quaternion`.
@@ -236,6 +244,7 @@ impl DefaultValue {
             DefaultValue::Single(_) => GffType::Single,
             DefaultValue::Text(_) => GffType::String,
             DefaultValue::EmptyLocalizedString => GffType::LocalizedString,
+            DefaultValue::Binary(_) => GffType::Binary,
             DefaultValue::Vector3(_) => GffType::Vector3,
             DefaultValue::Vector4(_) => GffType::Vector4,
         }
@@ -263,6 +272,7 @@ impl DefaultValue {
             (DefaultValue::EmptyLocalizedString, GffValue::LocalizedString(b)) => {
                 b.string_ref.is_invalid() && b.substrings.is_empty()
             }
+            (DefaultValue::Binary(a), GffValue::Binary(b)) => *a == b.as_slice(),
             (DefaultValue::Vector3(a), GffValue::Vector3(b)) => {
                 a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits())
             }

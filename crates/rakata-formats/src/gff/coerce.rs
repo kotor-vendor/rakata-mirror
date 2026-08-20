@@ -151,6 +151,17 @@ pub fn get_f32(structure: &GffStruct, label: &str) -> Option<f32> {
     }
 }
 
+/// Reads a `VOID` field's bytes.
+///
+/// No coercion ladder: nothing else in the format is a byte string, so a
+/// field that is not `VOID` has no reading here.
+pub fn get_binary<'a>(structure: &'a GffStruct, label: &str) -> Option<&'a [u8]> {
+    match structure.field(label) {
+        Some(GffValue::Binary(bytes)) => Some(bytes),
+        _ => None,
+    }
+}
+
 /// Reads a `u64` from compatible integer field encodings.
 pub fn get_u64(structure: &GffStruct, label: &str) -> Option<u64> {
     match structure.field(label) {

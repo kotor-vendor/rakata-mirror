@@ -46,7 +46,8 @@
 ///
 /// Each field reads `name: width "LABEL", life "...", <kind> <default>,
 /// "..."`, where `<kind>` is `stamped`, `constructed` or `provisional` and
-/// the widths are `text`, `resref`, `u8`, `u16`, `u32` and `i32`. A `children`
+/// the widths are `text`, `resref`, `u8`, `u16`, `u32`, `i32`, `f32` and
+/// `void`. A `children`
 /// entry adds `id constant <n>`, which is the struct id its elements carry.
 ///
 /// See the module docs for why the width is spelled out and what is left to
@@ -60,6 +61,8 @@ macro_rules! gff_view {
     (@ty u16) => { u16 };
     (@ty u32) => { u32 };
     (@ty i32) => { i32 };
+    (@ty f32) => { f32 };
+    (@ty void) => { ::std::vec::Vec<u8> };
 
     // -- width -> the reader helper --
     (@read text, $root:expr, $label:expr) => { $crate::gff::get_string($root, $label) };
@@ -68,6 +71,10 @@ macro_rules! gff_view {
     (@read u16, $root:expr, $label:expr) => { $crate::gff::get_u16($root, $label) };
     (@read u32, $root:expr, $label:expr) => { $crate::gff::get_u32($root, $label) };
     (@read i32, $root:expr, $label:expr) => { $crate::gff::get_i32($root, $label) };
+    (@read f32, $root:expr, $label:expr) => { $crate::gff::get_f32($root, $label) };
+    (@read void, $root:expr, $label:expr) => {
+        $crate::gff::get_binary($root, $label).map(<[u8]>::to_vec)
+    };
 
     // -- width -> the GffValue constructor --
     (@value text, $v:expr) => { $crate::GffValue::String($v.clone()) };
@@ -76,6 +83,8 @@ macro_rules! gff_view {
     (@value u16, $v:expr) => { $crate::GffValue::UInt16($v) };
     (@value u32, $v:expr) => { $crate::GffValue::UInt32($v) };
     (@value i32, $v:expr) => { $crate::GffValue::Int32($v) };
+    (@value f32, $v:expr) => { $crate::GffValue::Single($v) };
+    (@value void, $v:expr) => { $crate::GffValue::Binary($v.clone()) };
 
     // -- width -> the schema's declared type --
     (@gfftype text) => { $crate::gff_schema::GffType::String };
@@ -84,6 +93,8 @@ macro_rules! gff_view {
     (@gfftype u16) => { $crate::gff_schema::GffType::UInt16 };
     (@gfftype u32) => { $crate::gff_schema::GffType::UInt32 };
     (@gfftype i32) => { $crate::gff_schema::GffType::Int32 };
+    (@gfftype f32) => { $crate::gff_schema::GffType::Single };
+    (@gfftype void) => { $crate::gff_schema::GffType::Binary };
 
     // -- width -> the declared literal as a DefaultValue --
     (@dv text, $d:expr) => { $crate::gff_schema::DefaultValue::Text($d) };
@@ -92,6 +103,8 @@ macro_rules! gff_view {
     (@dv u16, $d:expr) => { $crate::gff_schema::DefaultValue::UInt16($d) };
     (@dv u32, $d:expr) => { $crate::gff_schema::DefaultValue::UInt32($d) };
     (@dv i32, $d:expr) => { $crate::gff_schema::DefaultValue::Int32($d) };
+    (@dv f32, $d:expr) => { $crate::gff_schema::DefaultValue::Single($d) };
+    (@dv void, $d:expr) => { $crate::gff_schema::DefaultValue::Binary($d) };
 
     // -- width -> the declared literal as a live value --
     //
@@ -104,6 +117,8 @@ macro_rules! gff_view {
     (@owned u16, $d:expr) => { $d };
     (@owned u32, $d:expr) => { $d };
     (@owned i32, $d:expr) => { $d };
+    (@owned f32, $d:expr) => { $d };
+    (@owned void, $d:expr) => { <[u8]>::to_vec($d) };
 
     // -- absent-variant keyword -> the AbsentDefault it builds --
     (@absent stamped, $w:tt, $d:expr, $cite:expr) => {
@@ -473,6 +488,18 @@ mod tests {
             probe_constructed_resref: resref "PROBERES",
             life "savenfo.md: read by the list menu on every slot",
             constructed "", "savenfo.md: a pure skip onto an empty ResRef";
+
+            /// A float width, at a non-zero default so a zeroed struct would
+            /// not pass for the declared one.
+            probe_float: f32 "PROBEFLT",
+            life "savenfo.md: read by the list menu on every slot",
+            stamped 1.0, "savenfo.md: read with a literal default";
+
+            /// A blob width. Its default is a byte string, which is the
+            /// shape no scalar variant could hold.
+            probe_void: void "PROBEVOID",
+            life "savenfo.md: read by the list menu on every slot",
+            stamped b"\x00\x00\x00\x00\x00\x00", "savenfo.md: six zero bytes are copied in";
         }
         children {
             /// A nested struct, whose id the holder declares.
@@ -510,6 +537,8 @@ mod tests {
             credits: -4,
             probe_provisional_u8: 5,
             probe_constructed_resref: ::rakata_core::ResRef::new("p_bastila").expect("valid"),
+            probe_float: 2.5,
+            probe_void: vec![1, 2, 3],
             nested_child: Some(ProbeChild {
                 tag: "nested".to_owned(),
             }),
@@ -527,7 +556,7 @@ mod tests {
         assert_eq!(ProbeView::read_declared_fields(&root), view);
 
         // And the whole matrix reaches the schema with the right shape.
-        assert_eq!(ProbeView::declared_schema().len(), 11);
+        assert_eq!(ProbeView::declared_schema().len(), 13);
         for entry in ProbeView::declared_schema() {
             assert!(entry.absent.citation().is_some(), "{}", entry.label);
         }
@@ -564,6 +593,15 @@ mod tests {
 
         // A provisional value is readable and stays invisible to the omit
         // rule, which reaches defaults through `value()`.
+        assert_eq!(
+            entry("PROBEVOID").absent.substitute(),
+            Some(DefaultValue::Binary(&[0, 0, 0, 0, 0, 0]))
+        );
+        assert_eq!(
+            entry("PROBEFLT").absent.substitute(),
+            Some(DefaultValue::Single(1.0))
+        );
+
         assert_eq!(entry("LIVE1").absent.value(), None);
         assert_eq!(
             entry("LIVE1").absent.substitute(),

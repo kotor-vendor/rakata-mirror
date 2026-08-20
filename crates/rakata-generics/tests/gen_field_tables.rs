@@ -305,6 +305,10 @@ fn literal(value: &DefaultValue) -> String {
         DefaultValue::Single(v) => format!("{v:?}"),
         DefaultValue::Text(v) => format!("\"{v}\""),
         DefaultValue::EmptyLocalizedString => "empty".to_owned(),
+        DefaultValue::Binary(v) => {
+            let hex: String = v.iter().map(|byte| format!("{byte:02x}")).collect();
+            format!("`{hex}`")
+        }
         DefaultValue::Vector3(v) => format!("({:?}, {:?}, {:?})", v[0], v[1], v[2]),
         DefaultValue::Vector4(v) => {
             format!("({:?}, {:?}, {:?}, {:?})", v[0], v[1], v[2], v[3])

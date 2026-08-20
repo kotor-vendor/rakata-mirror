@@ -11,6 +11,8 @@
 pub mod io;
 /// Typed save-domain data model.
 pub mod model;
+/// `savenfo.res` load-menu metadata.
+pub mod nfo;
 /// Save discovery from a folder and its sidecars, without opening the archive.
 pub mod slot;
 

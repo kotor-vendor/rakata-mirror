@@ -45,8 +45,9 @@
 /// Emits a typed GFF view from one declaration per field.
 ///
 /// Each field reads `name: width "LABEL", life "...", <kind> <default>,
-/// "..."`, where `<kind>` is `stamped`, `constructed`, `provisional` or (in
-/// `schema only`) `notaconstant`, and
+/// "..."`, where `<kind>` is `stamped`, `constructed`, `provisional` or, in
+/// `schema only`, one of `notaconstant`, `undefined`, `unanswered` and
+/// `unexamined`, and
 /// the widths are `text`, `resref`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`,
 /// `i32`, `f32`, `void`, `vector3`, `vector4` and `locstring`. A `children`
 /// entry adds `id constant <n>`, which is the struct id its elements carry.
@@ -234,6 +235,32 @@ macro_rules! gff_view {
             $crate::gff_schema::DocCitation::new($cite),
         )
     };
+    // Three more that carry no value, alongside `notaconstant`. All four take
+    // `()` and all four are confined to `schema only` by it: a declared field
+    // feeds the same token to `@owned`, and a unit at a `u8` field does not
+    // compile.
+    //
+    // That confinement is the honest outcome rather than a limitation to
+    // route around. A modelled field needs a substitute, and a substitute the
+    // schema cannot see is the duplication these declarations exist to
+    // remove. `Provisional` is the spelling for a modelled field with no
+    // traced constant.
+    (@absent undefined, $w:tt, $d:expr, $cite:expr) => {
+        $crate::gff_schema::AbsentDefault::Undefined(
+            $crate::gff_schema::DocCitation::new($cite),
+        )
+    };
+    (@absent unanswered, $w:tt, $d:expr, $cite:expr) => {
+        $crate::gff_schema::AbsentDefault::Unanswered(
+            $crate::gff_schema::DocCitation::new($cite),
+        )
+    };
+    // The one absent-value spelling with no citation, because nothing has
+    // been read. Its arm takes no citation at all, so writing one does not
+    // compile and omitting one on any other spelling does not either.
+    (@absent unexamined, $w:tt, $d:expr,) => {
+        $crate::gff_schema::AbsentDefault::Unexamined
+    };
     (@absent provisional, $w:tt, $d:expr, $cite:expr) => {
         $crate::gff_schema::AbsentDefault::Provisional(
             $crate::gff_view!(@dv $w, $d),
@@ -313,7 +340,7 @@ macro_rules! gff_view {
                 $(#[$fmeta:meta])*
                 $field:ident : $width:tt $label:literal,
                 life $lifekind:ident $($lifewhy:literal)?,
-                $kind:ident $default:expr, $cite:literal
+                $kind:ident $default:expr $(, $cite:literal)?
                 $(, required $required:literal)?
                 $(, constraint $constraint:expr)?;
             )*
@@ -326,7 +353,7 @@ macro_rules! gff_view {
                     $(#[$fmeta])*
                     $field : $width $label,
                     life $lifekind $($lifewhy)?,
-                    $kind $default, $cite
+                    $kind $default $(, $cite)?
                     $(, required $required)?
                     $(, constraint $constraint)?;
                 )*
@@ -352,7 +379,7 @@ macro_rules! gff_view {
                 $(#[$fmeta:meta])*
                 $field:ident : $width:tt $label:literal,
                 life $lifekind:ident $($lifewhy:literal)?,
-                $kind:ident $default:expr, $cite:literal
+                $kind:ident $default:expr $(, $cite:literal)?
                 $(, required $required:literal)?
                 $(, constraint $constraint:expr)?;
             )*
@@ -370,7 +397,7 @@ macro_rules! gff_view {
             $(
                 $sowidth:tt $solabel:literal,
                 life $solifekind:ident $($solifewhy:literal)?,
-                $sokind:ident $sodefault:expr, $socite:literal;
+                $sokind:ident $sodefault:expr $(, $socite:literal)?;
             )*
         }
         beyond the macro {
@@ -458,7 +485,7 @@ macro_rules! gff_view {
                             expected_type: $crate::gff_view!(@gfftype $width),
                             life: $crate::gff_view!(@life $lifekind, $($lifewhy)?),
                             required: $crate::gff_view!(@required $($required)?),
-                            absent: $crate::gff_view!(@absent $kind, $width, $default, $cite),
+                            absent: $crate::gff_view!(@absent $kind, $width, $default, $($cite)?),
                             children: None,
                             constraint: $crate::gff_view!(@constraint $($constraint)?),
                         },
@@ -482,7 +509,7 @@ macro_rules! gff_view {
                             expected_type: $crate::gff_view!(@gfftype $sowidth),
                             life: $crate::gff_view!(@life $solifekind, $($solifewhy)?),
                             required: false,
-                            absent: $crate::gff_view!(@absent $sokind, $sowidth, $sodefault, $socite),
+                            absent: $crate::gff_view!(@absent $sokind, $sowidth, $sodefault, $($socite)?),
                             children: None,
                             constraint: None,
                         },
@@ -676,7 +703,23 @@ mod tests {
             absent "savenfo.md: an absent list leaves the destination empty",
             id constant 7;
         }
-        schema only {}
+        schema only {
+            u8 "PROBESONLY",
+            life live "savenfo.md: read by the list menu on every slot",
+            notaconstant (), "savenfo.md: what the engine holds is a function of a sibling";
+
+            u8 "PROBEUNDEF",
+            life live "savenfo.md: read by the list menu on every slot",
+            undefined (), "savenfo.md: the allocator does not zero what it hands out, so an absent field leaves whatever the heap held";
+
+            u8 "PROBEUNANS",
+            life live "savenfo.md: read by the list menu on every slot",
+            unanswered (), "savenfo.md: the page was read and does not say what the engine holds here";
+
+            u8 "PROBEABSUNEX",
+            life unexamined,
+            unexamined ();
+        }
         beyond the macro {}
     }
 
@@ -734,8 +777,13 @@ mod tests {
         assert_eq!(ProbeView::read_declared_fields(&root), view);
 
         // And the whole matrix reaches the schema with the right shape.
-        assert_eq!(ProbeView::declared_schema().len(), 24);
+        assert_eq!(ProbeView::declared_schema().len(), 28);
         for entry in ProbeView::declared_schema() {
+            // The axis's own invariant: every spelling but `Unexamined` says
+            // where somebody looked.
+            if matches!(entry.absent, AbsentDefault::Unexamined) {
+                continue;
+            }
             assert!(entry.absent.citation().is_some(), "{}", entry.label);
         }
     }
@@ -881,9 +929,10 @@ mod tests {
         let mut root = GffStruct::new(-1);
         view.write_declared_fields(&mut root);
 
-        let mut checked = 0;
+        let mut unwritten = Vec::new();
         for entry in ProbeView::declared_schema() {
             let Some(value) = root.field(entry.label) else {
+                unwritten.push(entry.label);
                 continue;
             };
             assert_eq!(
@@ -892,13 +941,56 @@ mod tests {
                 "{} was written at the wrong width",
                 entry.label
             );
-            checked += 1;
         }
+
+        // Naming them rather than counting them, so the check fails both ways:
+        // a declared field the writer skipped shows up here, and a schema-only
+        // label the writer emitted disappears from it.
         assert_eq!(
-            checked,
-            ProbeView::declared_schema().len(),
-            "a declared field was not written at all"
+            unwritten,
+            ["PROBESONLY", "PROBEUNDEF", "PROBEUNANS", "PROBEABSUNEX"],
+            "the unwritten labels are not exactly the schema-only ones"
         );
+    }
+
+    /// The four value-less absent spellings reach the schema, and only the
+    /// one that makes no claim is left without a citation.
+    #[test]
+    fn the_valueless_absent_spellings_reach_the_schema() {
+        let entry = |label| {
+            ProbeView::declared_schema()
+                .iter()
+                .find(|f| f.label == label)
+                .expect("declared")
+        };
+        assert!(matches!(
+            entry("PROBESONLY").absent,
+            AbsentDefault::NotAConstant(_)
+        ));
+        assert!(matches!(
+            entry("PROBEUNDEF").absent,
+            AbsentDefault::Undefined(_)
+        ));
+        assert!(matches!(
+            entry("PROBEUNANS").absent,
+            AbsentDefault::Unanswered(_)
+        ));
+        assert!(matches!(
+            entry("PROBEABSUNEX").absent,
+            AbsentDefault::Unexamined
+        ));
+
+        // None of them offers a value, in either accessor, so neither the
+        // omit rule nor a reader can reach one.
+        for label in ["PROBESONLY", "PROBEUNDEF", "PROBEUNANS", "PROBEABSUNEX"] {
+            assert_eq!(entry(label).absent.value(), None, "{label}");
+            assert_eq!(entry(label).absent.substitute(), None, "{label}");
+        }
+
+        // Three of the four say where somebody looked; the fourth is the only
+        // one that has not been looked at.
+        assert!(entry("PROBEUNANS").absent.citation().is_some());
+        assert!(entry("PROBEABSUNEX").absent.citation().is_none());
     }
 
     /// A default at a non-scalar width reaches the schema at that width.

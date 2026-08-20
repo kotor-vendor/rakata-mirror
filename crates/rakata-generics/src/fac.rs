@@ -27,13 +27,10 @@
 
 use std::io::{Cursor, Read, Write};
 
-use rakata_formats::gff::{get_bool, get_string, get_u32, upsert_field};
+use rakata_formats::gff::upsert_field;
 use rakata_formats::{
-    gff_schema::{
-        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
-        ReaderSubstitute,
-    },
-    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue,
+    gff_schema::{FieldSchema, GffSchema},
+    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue, GffView,
 };
 use thiserror::Error;
 
@@ -46,11 +43,20 @@ pub const DEFAULT_REPUTATION: u8 = 100;
 const MAX_REPUTATION: i64 = 100;
 
 /// Typed FAC model built from/to [`Gff`] data.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffView)]
 pub struct Fac {
     /// Faction roster (`FactionList`). A faction's id is its index here.
+    ///
+    /// The codec is hand-written because an element's struct id is its
+    /// position in the list, which no constant can express.
+    #[gff("FactionList", life = unexamined, absent = unexamined(), manual(List), element = FacFaction, default = Vec::new())]
     pub factions: Vec<FacFaction>,
     /// Stored pairwise standings (`RepList`). Sparse: see [`Fac::reputation`].
+    ///
+    /// Hand-written for the same reason, and for a second one: the write
+    /// drops any pair already at the baseline, so it is a filter rather than
+    /// an omission keyed on one label.
+    #[gff("RepList", life = unexamined, absent = not_a_constant(why = "fac.md: reputation is stored sparsely and an absent list leaves every pair at the rebuilt baseline of 100"), manual(List), element = FacReputation, default = Vec::new())]
     pub reputations: Vec<FacReputation>,
 }
 
@@ -155,9 +161,10 @@ fn read_list<T>(root: &GffStruct, label: &'static str, build: impl Fn(&GffStruct
 ///
 /// The faction's own id is its position in the list and is not stored on the
 /// element.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, GffView)]
 pub struct FacFaction {
     /// Display/lookup name (`FactionName`).
+    #[gff("FactionName", life = unexamined, absent = stamped("", why = "fac.md: FactionName defaults to a literal empty string when absent, unconditionally; an empty name stays in the roster but matches none of the six special named roles"))]
     pub name: String,
     /// Parent faction id (`FactionParentID`).
     ///
@@ -167,70 +174,46 @@ pub struct FacFaction {
     /// and the engine audit does not record a meaning for it. Modelling this
     /// as an absent parent would encode the guess; widening to an `Option`
     /// later costs nothing if an audit confirms it.
+    #[gff("FactionParentID", life = unexamined, absent = stamped(0, why = "fac.md: LoadFactionsFromSaveGame reads the field through the ordinary reader with a literal 0 default; the 0xFFFFFFFF every real save carries belongs to the fresh-game seeding path, which never calls a field reader for it"))]
     pub parent_id: u32,
     /// Whether this is one of the standard shared factions (`FactionGlobal`).
     ///
-    /// Absent on load means `true`.
+    /// Absent on load means `true`. The file holds it as a `WORD`, which is
+    /// the one case the declared Rust type does not settle the encoding.
+    #[gff("FactionGlobal", life = unexamined, absent = stamped(true, why = "fac.md: a missing FactionGlobal defaults to 1, global"), encoding = u16)]
     pub global: bool,
-}
-
-impl Default for FacFaction {
-    fn default() -> Self {
-        Self {
-            name: String::new(),
-            // Reads a literal 0 on the save-load path. The 0xFFFFFFFF this
-            // used to substitute belongs to the fresh-game seeding path, which
-            // hardcodes it for every faction it creates from repute.2da. A
-            // value from a different code path entirely, not this one.
-            parent_id: u32::MAX,
-            // The engine's load-time default for a missing field.
-            global: true,
-        }
-    }
 }
 
 impl FacFaction {
     fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            name: get_string(structure, "FactionName").unwrap_or_default(),
-            parent_id: get_u32(structure, "FactionParentID").unwrap_or(0),
-            global: get_bool(structure, "FactionGlobal").unwrap_or(true),
-        }
+        Self::read_declared_fields(structure)
     }
 
     fn to_struct(&self, index: usize) -> GffStruct {
         let mut structure = GffStruct::new(i32::try_from(index).expect("faction index fits i32"));
-        upsert_field(
-            &mut structure,
-            "FactionName",
-            GffValue::String(self.name.clone()),
-        );
-        upsert_field(
-            &mut structure,
-            "FactionParentID",
-            GffValue::UInt32(self.parent_id),
-        );
-        upsert_field(
-            &mut structure,
-            "FactionGlobal",
-            GffValue::UInt16(u16::from(self.global)),
-        );
+        self.write_declared_fields(&mut structure);
         structure
     }
 }
 
 /// One stored standing from the `RepList`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, GffView)]
 pub struct FacReputation {
     /// Source faction id (`FactionID1`).
+    #[gff("FactionID1", life = unexamined, absent = stamped(0, why = "fac.md: defaults to a literal 0, which passes the row check as a legitimate faction index, so the entry is written against faction 0 rather than dropped"))]
     pub source: u32,
     /// Target faction id (`FactionID2`).
+    #[gff("FactionID2", life = unexamined, absent = stamped(0, why = "fac.md: defaults to a literal 0, which fails the strictly-greater-than-zero check the write is gated on, so the whole entry is silently skipped"))]
     pub target: u32,
     /// How `source` regards `target` (`FactionRep`), as stored.
     ///
     /// Kept as written rather than clamped, so a file carrying an
     /// out-of-range value still shows it. The engine clamps to `0`-`100` when
     /// it loads; [`Self::effective_standing`] applies that.
+    ///
+    /// The codec is hand-written: the file holds a `DWORD` and the engine
+    /// reads it signed, so neither the read nor the write is one call.
+    #[gff("FactionRep", life = unexamined, absent = stamped(0, why = "fac.md: an absent FactionRep on a present entry writes a standing of 0, hostile, into the matrix; separately the loader reuses one found-flag per entry and checks it only after this read, so the absence also truncates every RepList entry that follows"), required, manual(UInt32), default = 0)]
     pub standing: i32,
 }
 
@@ -244,18 +227,15 @@ impl FacReputation {
     }
 
     fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            source: get_u32(structure, "FactionID1").unwrap_or(0),
-            target: get_u32(structure, "FactionID2").unwrap_or(0),
-            standing: read_standing(structure),
-        }
+        let mut entry = Self::read_declared_fields(structure);
+        entry.standing = read_standing(structure);
+        entry
     }
 
     fn to_struct(&self, index: usize) -> GffStruct {
         let mut structure =
             GffStruct::new(i32::try_from(index).expect("reputation index fits i32"));
-        upsert_field(&mut structure, "FactionID1", GffValue::UInt32(self.source));
-        upsert_field(&mut structure, "FactionID2", GffValue::UInt32(self.target));
+        self.write_declared_fields(&mut structure);
         upsert_field(
             &mut structure,
             "FactionRep",
@@ -365,93 +345,7 @@ pub fn write_fac_to_vec(fac: &Fac) -> Result<Vec<u8>, FacError> {
 
 impl GffSchema for Fac {
     fn schema() -> &'static [FieldSchema] {
-        static FACTION_CHILDREN: &[FieldSchema] = &[
-            FieldSchema {
-                label: "FactionName",
-                expected_type: GffType::String,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("fac.md: FactionName defaults to a literal empty string when absent, unconditionally; an empty name stays in the roster but matches none of the six special named roles")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "FactionParentID",
-                expected_type: GffType::UInt32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("fac.md: LoadFactionsFromSaveGame reads the field through the ordinary reader with a literal 0 default; the 0xFFFFFFFF every real save carries belongs to the fresh-game seeding path, which never calls a field reader for it")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "FactionGlobal",
-                expected_type: GffType::UInt16,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt16(1), DocCitation::new("fac.md: a missing FactionGlobal defaults to 1, global")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-        ];
-        static REP_CHILDREN: &[FieldSchema] = &[
-            FieldSchema {
-                label: "FactionID1",
-                expected_type: GffType::UInt32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("fac.md: defaults to a literal 0, which passes the row check as a legitimate faction index, so the entry is written against faction 0 rather than dropped")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "FactionID2",
-                expected_type: GffType::UInt32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("fac.md: defaults to a literal 0, which fails the strictly-greater-than-zero check the write is gated on, so the whole entry is silently skipped")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "FactionRep",
-                expected_type: GffType::UInt32,
-                life: FieldLife::Unexamined,
-                required: true,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("fac.md: an absent FactionRep on a present entry writes a standing of 0, hostile, into the matrix; separately the loader reuses one found-flag per entry and checks it only after this read, so the absence also truncates every RepList entry that follows")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-        ];
-        static SCHEMA: &[FieldSchema] = &[
-            FieldSchema {
-                label: "FactionList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: Some(FACTION_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "RepList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("fac.md: reputation is stored sparsely and an absent list leaves every pair at the rebuilt baseline of 100"), ReaderSubstitute::NotDerived),
-                children: Some(REP_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-        ];
-        SCHEMA
+        Self::DECLARED_SCHEMA
     }
 }
 

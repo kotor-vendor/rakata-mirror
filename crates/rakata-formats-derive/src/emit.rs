@@ -246,10 +246,22 @@ fn absent_entry(field: &Declared, generated_reader: bool) -> Result<TokenStream>
     Ok(match kind.to_string().as_str() {
         "stamped" | "constructed" => {
             let variant = if kind == "stamped" { format_ident!("Stamped") } else { format_ident!("Constructed") };
-            let scalar = scalar.ok_or_else(|| {
-                Error::new(span, "only a scalar field carries a valued absent-default")
-            })?;
-            let dv = default_value(scalar, value.as_ref(), span)?;
+            // A hand-written field can carry one too. What it cannot carry
+            // is a substitute, and those are different questions: `Stamped`
+            // and `Constructed` hold the engine's own value and no
+            // substitute at all.
+            let dv = match (scalar, &field.shape) {
+                (Some(scalar), _) => default_value(scalar, value.as_ref(), span)?,
+                (None, Shape::Manual { gff_type, .. }) => {
+                    manual_default_value(gff_type, value.as_ref(), span)?
+                }
+                (None, _) => {
+                    return Err(Error::new(
+                        span,
+                        "a container has no literal default, so it cannot carry a valued absent-value",
+                    ))
+                }
+            };
             let why = cite(why)?;
             quote!(::rakata_formats::gff_schema::AbsentDefault::#variant(#dv, #why))
         }
@@ -365,6 +377,26 @@ fn schema_only_default(
     })?;
     let variant = format_ident!("{variant}");
     Ok(quote!(::rakata_formats::gff_schema::DefaultValue::#variant(#value)))
+}
+
+/// The `DefaultValue` a hand-written field's literal builds.
+///
+/// Its declared GFF type picks the variant, since there is no generated
+/// reader whose Rust type could.
+fn manual_default_value(
+    gff_type: &TokenStream,
+    value: Option<&syn::Expr>,
+    span: proc_macro2::Span,
+) -> Result<TokenStream> {
+    let rendered = gff_type.to_string();
+    let name = rendered
+        .rsplit("::")
+        .next()
+        .unwrap_or(&rendered)
+        .trim()
+        .to_owned();
+    let ident = format_ident!("{name}");
+    schema_only_default(&ident, value, span)
 }
 
 /// A label the view records but does not model. It has no reader, so it never

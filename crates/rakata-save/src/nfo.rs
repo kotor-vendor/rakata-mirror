@@ -19,12 +19,12 @@
 //!
 //! ## What the macro does not emit
 //!
-//! The two nested structs. No width describes a struct, so `AUTOSAVEPARAMS`
-//! and `STATUSSUMMARY` sit in the `beyond the macro` section and their reader,
-//! writer and schema entry are written out below. That is the escape hatch,
-//! and it costs three restatements of a label each.
+//! Nothing here, as it turns out. The two nested structs use the macro's
+//! `nested` kind, which emits their reader, writer and schema entry from the
+//! one declaration like any other field. They were hand-written for a while
+//! and cost three restatements of a label each.
 //!
-//! Grouped label families are the other thing the macro cannot express.
+//! Grouped label families are the one thing the macro cannot express.
 //! `LIVE1`-`LIVE6`, `PORTRAIT0`-`PORTRAIT2` and `MOVIE1`-`MOVIE6` are one
 //! field per label rather than arrays, because an array would put an
 //! index-to-label mapping inside the macro, which is a second description of
@@ -33,11 +33,8 @@
 //! Field-by-field absent-value findings are on
 //! `docs/src/formats/save/savenfo.md` under "Absent-value behaviour".
 
-use rakata_formats::gff::upsert_field;
-use rakata_formats::gff_schema::{
-    AbsentDefault, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
-};
-use rakata_formats::{gff_view, GffStruct, GffValue};
+use rakata_formats::gff_schema::{FieldSchema, GffSchema};
+use rakata_formats::{gff_view, GffStruct};
 
 gff_view! {
     /// A save's load-menu metadata block.
@@ -143,25 +140,16 @@ gff_view! {
         stamped "", "savenfo.md: LoadData reads exactly three portrait slots, each defaulting to an empty ResRef";
 
     }
-    beyond the macro {
+    children {
         /// `AUTOSAVEPARAMS`, the in-flight module transition an autosave
         /// preserves. `None` when the label is absent, which is what the
         /// engine does: the whole nested read is skipped.
-        autosave_params: Option<NfoAutosaveParams> = None,
-        schema FieldSchema {
-            label: "AUTOSAVEPARAMS",
-            expected_type: GffType::Struct,
-            life: FieldLife::Live(DocCitation::new(
-                "savenfo.md: read by the autosave continuation path rather than the list menu",
-            )),
-            required: false,
-            absent: AbsentDefault::NotAConstant(DocCitation::new(
-                "savenfo.md: LoadData never reads AUTOSAVEPARAMS; the autosave continuation path checks for the struct before calling LoadFromGFF, so an absent one skips the nested read entirely rather than defaulting field by field",
-            )),
-            children: Some(NfoAutosaveParams::DECLARED_SCHEMA),
-            constraint: None,
-        };
+        autosave_params: nested NfoAutosaveParams = "AUTOSAVEPARAMS",
+        life "savenfo.md: read by the autosave continuation path rather than the list menu",
+        absent "savenfo.md: LoadData never reads AUTOSAVEPARAMS; the autosave continuation path checks for the struct before calling LoadFromGFF, so an absent one skips the nested read entirely rather than defaulting field by field";
     }
+    schema only {}
+    beyond the macro {}
 }
 
 gff_view! {
@@ -253,23 +241,14 @@ gff_view! {
         stamped 0, "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings";
 
     }
-    beyond the macro {
+    children {
         /// `STATUSSUMMARY`, absent when the nested struct is not there.
-        status_summary: Option<NfoStatusSummary> = None,
-        schema FieldSchema {
-            label: "STATUSSUMMARY",
-            expected_type: GffType::Struct,
-            life: FieldLife::Live(DocCitation::new(
-                "savenfo.md: a nested struct lookup gating CStatusSummary::LoadFromGFF",
-            )),
-            required: false,
-            absent: AbsentDefault::NotAConstant(DocCitation::new(
-                "savenfo.md: an absent STATUSSUMMARY means GetStructFromStruct finds nothing and LoadFromGFF is never called, so every field keeps the constructor zeroing",
-            )),
-            children: Some(NfoStatusSummary::DECLARED_SCHEMA),
-            constraint: None,
-        };
+        status_summary: nested NfoStatusSummary = "STATUSSUMMARY",
+        life "savenfo.md: a nested struct lookup gating CStatusSummary::LoadFromGFF",
+        absent "savenfo.md: an absent STATUSSUMMARY means GetStructFromStruct finds nothing and LoadFromGFF is never called, so every field keeps the constructor zeroing";
     }
+    schema only {}
+    beyond the macro {}
 }
 
 gff_view! {
@@ -359,12 +338,7 @@ impl Nfo {
     /// Infallible: every label is optional and every absence has an audited
     /// answer, so there is nothing for a caller to handle.
     pub fn from_gff(root: &GffStruct) -> Self {
-        let mut view = Self::read_declared_fields(root);
-        view.autosave_params = match root.field("AUTOSAVEPARAMS") {
-            Some(GffValue::Struct(inner)) => Some(NfoAutosaveParams::from_gff(inner)),
-            _ => None,
-        };
-        view
+        Self::read_declared_fields(root)
     }
 
     /// Builds a `savenfo.res` root struct.
@@ -375,13 +349,6 @@ impl Nfo {
     pub fn to_gff(&self) -> GffStruct {
         let mut root = GffStruct::new(-1);
         self.write_declared_fields(&mut root);
-        if let Some(params) = &self.autosave_params {
-            upsert_field(
-                &mut root,
-                "AUTOSAVEPARAMS",
-                GffValue::Struct(Box::new(params.to_gff())),
-            );
-        }
         root
     }
 }
@@ -389,25 +356,13 @@ impl Nfo {
 impl NfoAutosaveParams {
     /// Projects an `AUTOSAVEPARAMS` struct.
     pub fn from_gff(root: &GffStruct) -> Self {
-        let mut view = Self::read_declared_fields(root);
-        view.status_summary = match root.field("STATUSSUMMARY") {
-            Some(GffValue::Struct(inner)) => Some(NfoStatusSummary::from_gff(inner)),
-            _ => None,
-        };
-        view
+        Self::read_declared_fields(root)
     }
 
     /// Builds an `AUTOSAVEPARAMS` struct.
     pub fn to_gff(&self) -> GffStruct {
         let mut root = GffStruct::new(0);
         self.write_declared_fields(&mut root);
-        if let Some(summary) = &self.status_summary {
-            upsert_field(
-                &mut root,
-                "STATUSSUMMARY",
-                GffValue::Struct(Box::new(summary.to_gff())),
-            );
-        }
         root
     }
 }
@@ -437,6 +392,7 @@ mod tests {
 
     use rakata_core::ResRef;
     use rakata_formats::gff_schema::walk;
+    use rakata_formats::GffValue;
     use std::fs;
 
     const SAVES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");

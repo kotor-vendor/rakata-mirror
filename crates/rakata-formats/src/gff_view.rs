@@ -105,6 +105,50 @@ macro_rules! gff_view {
         )
     };
 
+    // -- child kinds: a nested struct and a list of them --
+    (@childty nested, $t:ty) => { ::std::option::Option<$t> };
+    (@childty list, $t:ty) => { ::std::vec::Vec<$t> };
+
+    (@childdefault nested) => { ::std::option::Option::None };
+    (@childdefault list) => { ::std::vec::Vec::new() };
+
+    (@childgfftype nested) => { $crate::gff_schema::GffType::Struct };
+    (@childgfftype list) => { $crate::gff_schema::GffType::List };
+
+    (@childread nested, $t:ty, $root:expr, $label:expr) => {
+        match $root.field($label) {
+            ::std::option::Option::Some($crate::GffValue::Struct(inner)) => {
+                ::std::option::Option::Some(<$t>::from_gff(inner))
+            }
+            _ => ::std::option::Option::None,
+        }
+    };
+    (@childread list, $t:ty, $root:expr, $label:expr) => {
+        match $root.field($label) {
+            ::std::option::Option::Some($crate::GffValue::List(items)) => {
+                items.iter().map(<$t>::from_gff).collect()
+            }
+            _ => ::std::vec::Vec::new(),
+        }
+    };
+
+    (@childwrite nested, $root:expr, $label:expr, $v:expr) => {
+        if let ::std::option::Option::Some(child) = &$v {
+            $crate::gff::upsert_field(
+                $root,
+                $label,
+                $crate::GffValue::Struct(::std::boxed::Box::new(child.to_gff())),
+            );
+        }
+    };
+    (@childwrite list, $root:expr, $label:expr, $v:expr) => {
+        $crate::gff::upsert_field(
+            $root,
+            $label,
+            $crate::GffValue::List($v.iter().map(|child| child.to_gff()).collect()),
+        );
+    };
+
     // -- the entry point, for a view whose every field the macro can emit --
     (
         $(#[$meta:meta])*
@@ -127,6 +171,8 @@ macro_rules! gff_view {
                     $kind $default, $cite;
                 )*
             }
+            children {}
+            schema only {}
             beyond the macro {}
         }
     };
@@ -149,6 +195,21 @@ macro_rules! gff_view {
                 $kind:ident $default:expr, $cite:literal;
             )*
         }
+        children {
+            $(
+                $(#[$cmeta:meta])*
+                $cfield:ident : $ckind:tt $cty:ty = $clabel:literal,
+                life $clife:literal,
+                absent $ccite:literal;
+            )*
+        }
+        schema only {
+            $(
+                $sowidth:tt $solabel:literal,
+                life $solife:literal,
+                $sokind:ident $sodefault:expr, $socite:literal;
+            )*
+        }
         beyond the macro {
             $(
                 $(#[$hmeta:meta])*
@@ -163,6 +224,10 @@ macro_rules! gff_view {
             $(
                 $(#[$fmeta])*
                 pub $field: $crate::gff_view!(@ty $width),
+            )*
+            $(
+                $(#[$cmeta])*
+                pub $cfield: $crate::gff_view!(@childty $ckind, $cty),
             )*
             $(
                 $(#[$hmeta])*
@@ -180,6 +245,7 @@ macro_rules! gff_view {
             fn default() -> Self {
                 Self {
                     $( $field: $crate::gff_view!(@owned $width, $default), )*
+                    $( $cfield: $crate::gff_view!(@childdefault $ckind), )*
                     $( $hfield: $hdefault, )*
                 }
             }
@@ -194,6 +260,9 @@ macro_rules! gff_view {
                         $field: $crate::gff_view!(@read $width, root, $label)
                             .unwrap_or_else(|| $crate::gff_view!(@owned $width, $default)),
                     )*
+                    $(
+                        $cfield: $crate::gff_view!(@childread $ckind, $cty, root, $clabel),
+                    )*
                     $( $hfield: $hdefault, )*
                 }
             }
@@ -206,6 +275,9 @@ macro_rules! gff_view {
                         $label,
                         $crate::gff_view!(@value $width, self.$field),
                     );
+                )*
+                $(
+                    $crate::gff_view!(@childwrite $ckind, root, $clabel, self.$cfield);
                 )*
             }
 
@@ -224,6 +296,34 @@ macro_rules! gff_view {
                             ),
                             required: false,
                             absent: $crate::gff_view!(@absent $kind, $width, $default, $cite),
+                            children: None,
+                            constraint: None,
+                        },
+                    )*
+                    $(
+                        $crate::gff_schema::FieldSchema {
+                            label: $clabel,
+                            expected_type: $crate::gff_view!(@childgfftype $ckind),
+                            life: $crate::gff_schema::FieldLife::Live(
+                                $crate::gff_schema::DocCitation::new($clife),
+                            ),
+                            required: false,
+                            absent: $crate::gff_schema::AbsentDefault::NotAConstant(
+                                $crate::gff_schema::DocCitation::new($ccite),
+                            ),
+                            children: ::std::option::Option::Some(<$cty>::DECLARED_SCHEMA),
+                            constraint: None,
+                        },
+                    )*
+                    $(
+                        $crate::gff_schema::FieldSchema {
+                            label: $solabel,
+                            expected_type: $crate::gff_view!(@gfftype $sowidth),
+                            life: $crate::gff_schema::FieldLife::Live(
+                                $crate::gff_schema::DocCitation::new($solife),
+                            ),
+                            required: false,
+                            absent: $crate::gff_view!(@absent $sokind, $sowidth, $sodefault, $socite),
                             children: None,
                             constraint: None,
                         },

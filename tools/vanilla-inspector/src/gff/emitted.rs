@@ -101,6 +101,11 @@ fn tally_labels(structure: &GffStruct, prefix: &str, out: &mut Presence) {
             GffValue::Struct(inner) => tally_labels(inner, &path, out),
             GffValue::List(items) => {
                 for item in items {
+                    // One tick per element, so a leaf under this list has a
+                    // denominator of elements rather than of files. A list
+                    // present in every file but empty in all of them has to
+                    // read as no chances, not as one per file.
+                    *out.entry(format!("{path}[]")).or_default() += 1;
                     tally_labels(item, &path, out);
                 }
             }
@@ -221,16 +226,42 @@ fn report_coverage<V: GffSchema>(view: &str, presence: &Presence, inputs: usize)
     for path in invisible {
         println!("{view}\t# fallback invisible here: {path}");
     }
+
+    // A nested path no input carries, whose absent-value is an audited
+    // constant, is one this view writes into every file where vanilla writes
+    // it into none. The omit opt-in could not reach these until it moved onto
+    // the entry: the table it lived in was keyed by view and label, so it was
+    // structurally flat and had nowhere to put a path.
+    for entry in walk(V::schema()) {
+        if entry.depth() < 2 || entry.field.absent.value().is_none() {
+            continue;
+        }
+        // A path whose holder never occurs is trivially absent, which says
+        // nothing about the label. Only a label its own holder carries and it
+        // does not is evidence of anything.
+        let holder = parent_count(&entry, presence, inputs);
+        if holder > 0 && presence.get(&entry.path_string()).copied().unwrap_or(0) == 0 {
+            println!(
+                "{view}\t# nested, audited, holder carried {holder}x, label never: {}",
+                entry.path_string()
+            );
+        }
+    }
 }
 
 /// How many chances a path had to appear: its holder's count, or the input
 /// count at the root.
 fn parent_count(entry: &SchemaEntry, presence: &Presence, inputs: usize) -> usize {
     let path = entry.path_string();
-    match path.rsplit_once('.') {
-        Some((parent, _)) => presence.get(parent).copied().unwrap_or(0),
-        None => inputs,
-    }
+    let Some((parent, _)) = path.rsplit_once('.') else {
+        return inputs;
+    };
+    // A list holder counts elements; a struct holder counts itself.
+    presence
+        .get(&format!("{parent}[]"))
+        .or_else(|| presence.get(parent))
+        .copied()
+        .unwrap_or(0)
 }
 
 /// Hashes what one view, or every view, emits across the install.

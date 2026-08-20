@@ -22,12 +22,32 @@
 //! can call. An escape hatch that restates a label or a default is the
 //! duplication coming back, so a hand-written field carries its own schema
 //! entry and is not declared here at all.
+//!
+//! That hatch is not available to a child type. A `nested` or `list` field is
+//! read and written through the child's generated halves, so a hand-written
+//! field on a child would be silently dropped in both directions. Child types
+//! declare every field they carry.
+//!
+//! ## A child struct's id belongs to the field that holds it
+//!
+//! A GFF struct carries an id in its element header, and for a nested struct
+//! or a list element that id is a fact about the holder rather than about the
+//! type. `Equip_ItemList` is what settles it: there the id is the equip slot,
+//! while `ItemList` in the same file is walked by position and never has its
+//! ids read at all. One item type, two answers, so the type cannot own it.
+//!
+//! The declaration says which, and the schema does not: [`FieldSchema`] has no
+//! slot for a list's element id, so whether the engine reads it is recorded in
+//! the declaration's own doc comment.
+//!
+//! [`FieldSchema`]: crate::gff_schema::FieldSchema
 
 /// Emits a typed GFF view from one declaration per field.
 ///
 /// Each field reads `name: width "LABEL", life "...", <kind> <default>,
 /// "..."`, where `<kind>` is `stamped`, `constructed` or `provisional` and
-/// the widths are `text`, `resref`, `u8`, `u16`, `u32` and `i32`.
+/// the widths are `text`, `resref`, `u8`, `u16`, `u32` and `i32`. A `children`
+/// entry adds `id constant <n>`, which is the struct id its elements carry.
 ///
 /// See the module docs for why the width is spelled out and what is left to
 /// hand-written code.
@@ -118,7 +138,7 @@ macro_rules! gff_view {
     (@childread nested, $t:ty, $root:expr, $label:expr) => {
         match $root.field($label) {
             ::std::option::Option::Some($crate::GffValue::Struct(inner)) => {
-                ::std::option::Option::Some(<$t>::from_gff(inner))
+                ::std::option::Option::Some(<$t>::read_declared_fields(inner))
             }
             _ => ::std::option::Option::None,
         }
@@ -126,26 +146,46 @@ macro_rules! gff_view {
     (@childread list, $t:ty, $root:expr, $label:expr) => {
         match $root.field($label) {
             ::std::option::Option::Some($crate::GffValue::List(items)) => {
-                items.iter().map(<$t>::from_gff).collect()
+                items.iter().map(<$t>::read_declared_fields).collect()
             }
             _ => ::std::vec::Vec::new(),
         }
     };
 
-    (@childwrite nested, $root:expr, $label:expr, $v:expr) => {
+    // -- how a child struct gets its id --
+    //
+    // Only the holder can answer. `Equip_ItemList` is the case that settles
+    // it: there the id *is* the equip slot, so a child type shared with
+    // `ItemList` would have to carry two different answers at once. The
+    // keyword reserves room for that second mode; today every declared child
+    // takes a constant.
+    (@childid constant, $n:tt) => { $n };
+
+    (@childwrite nested, $root:expr, $label:expr, $v:expr, $ik:tt, $ia:tt) => {
         if let ::std::option::Option::Some(child) = &$v {
+            let mut inner = $crate::GffStruct::new($crate::gff_view!(@childid $ik, $ia));
+            child.write_declared_fields(&mut inner);
             $crate::gff::upsert_field(
                 $root,
                 $label,
-                $crate::GffValue::Struct(::std::boxed::Box::new(child.to_gff())),
+                $crate::GffValue::Struct(::std::boxed::Box::new(inner)),
             );
         }
     };
-    (@childwrite list, $root:expr, $label:expr, $v:expr) => {
+    (@childwrite list, $root:expr, $label:expr, $v:expr, $ik:tt, $ia:tt) => {
         $crate::gff::upsert_field(
             $root,
             $label,
-            $crate::GffValue::List($v.iter().map(|child| child.to_gff()).collect()),
+            $crate::GffValue::List(
+                $v.iter()
+                    .map(|child| {
+                        let mut element =
+                            $crate::GffStruct::new($crate::gff_view!(@childid $ik, $ia));
+                        child.write_declared_fields(&mut element);
+                        element
+                    })
+                    .collect(),
+            ),
         );
     };
 
@@ -200,7 +240,8 @@ macro_rules! gff_view {
                 $(#[$cmeta:meta])*
                 $cfield:ident : $ckind:tt $cty:ty = $clabel:literal,
                 life $clife:literal,
-                absent $ccite:literal;
+                absent $ccite:literal,
+                id $cidkind:ident $cid:tt;
             )*
         }
         schema only {
@@ -277,7 +318,9 @@ macro_rules! gff_view {
                     );
                 )*
                 $(
-                    $crate::gff_view!(@childwrite $ckind, root, $clabel, self.$cfield);
+                    $crate::gff_view!(
+                        @childwrite $ckind, root, $clabel, self.$cfield, $cidkind, $cid
+                    );
                 )*
             }
 
@@ -370,7 +413,17 @@ macro_rules! __gff_view_resref_from {
 #[cfg(test)]
 mod tests {
     use crate::gff_schema::{AbsentDefault, DefaultValue};
-    use crate::GffStruct;
+    use crate::{GffStruct, GffValue};
+
+    gff_view! {
+        /// A child type, standing in for a nested struct and a list element.
+        pub struct ProbeChild {
+            /// The only declared field a child needs to prove the plumbing.
+            tag: text "PROBETAG",
+            life "savenfo.md: read by the list menu on every slot",
+            stamped "", "savenfo.md: read with an empty-string default";
+        }
+    }
 
     gff_view! {
         /// A slice of `savenfo.res`, standing in for a real view.
@@ -421,6 +474,22 @@ mod tests {
             life "savenfo.md: read by the list menu on every slot",
             constructed "", "savenfo.md: a pure skip onto an empty ResRef";
         }
+        children {
+            /// A nested struct, whose id the holder declares.
+            nested_child: nested ProbeChild = "PROBENESTED",
+            life "savenfo.md: read by the autosave continuation path",
+            absent "savenfo.md: an absent struct skips the nested read entirely",
+            id constant 0;
+
+            /// A list of them, whose elements carry a non-zero id so a
+            /// hard-coded zero would not pass.
+            list_child: list ProbeChild = "PROBELIST",
+            life "savenfo.md: read by the autosave continuation path",
+            absent "savenfo.md: an absent list leaves the destination empty",
+            id constant 7;
+        }
+        schema only {}
+        beyond the macro {}
     }
 
     /// Every width the macro knows, against every absent kind it emits.
@@ -441,13 +510,24 @@ mod tests {
             credits: -4,
             probe_provisional_u8: 5,
             probe_constructed_resref: ::rakata_core::ResRef::new("p_bastila").expect("valid"),
+            nested_child: Some(ProbeChild {
+                tag: "nested".to_owned(),
+            }),
+            list_child: vec![
+                ProbeChild {
+                    tag: "first".to_owned(),
+                },
+                ProbeChild {
+                    tag: "second".to_owned(),
+                },
+            ],
         };
         let mut root = GffStruct::new(-1);
         view.write_declared_fields(&mut root);
         assert_eq!(ProbeView::read_declared_fields(&root), view);
 
         // And the whole matrix reaches the schema with the right shape.
-        assert_eq!(ProbeView::declared_schema().len(), 9);
+        assert_eq!(ProbeView::declared_schema().len(), 11);
         for entry in ProbeView::declared_schema() {
             assert!(entry.absent.citation().is_some(), "{}", entry.label);
         }
@@ -489,6 +569,51 @@ mod tests {
             entry("LIVE1").absent.substitute(),
             Some(DefaultValue::Text(""))
         );
+    }
+
+    /// The declared id reaches the bytes, and it is the holder's rather than
+    /// the child type's.
+    ///
+    /// Both children are the same type, so a child-owned id could not tell
+    /// them apart. The two declarations name different constants, which is
+    /// the arrangement `Equip_ItemList` and `ItemList` are in.
+    #[test]
+    fn a_child_struct_carries_the_id_its_holder_declares() {
+        let view = ProbeView {
+            nested_child: Some(ProbeChild {
+                tag: "nested".to_owned(),
+            }),
+            list_child: vec![ProbeChild {
+                tag: "element".to_owned(),
+            }],
+            ..ProbeView::default()
+        };
+        let mut root = GffStruct::new(-1);
+        view.write_declared_fields(&mut root);
+
+        let Some(GffValue::Struct(nested)) = root.field("PROBENESTED") else {
+            panic!("the nested struct was not written");
+        };
+        assert_eq!(nested.struct_id, 0);
+
+        let Some(GffValue::List(items)) = root.field("PROBELIST") else {
+            panic!("the list was not written");
+        };
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].struct_id, 7);
+    }
+
+    /// A child's declaration reaches the holder's schema entry.
+    #[test]
+    fn a_child_entry_carries_the_child_types_own_schema() {
+        let entry = ProbeView::declared_schema()
+            .iter()
+            .find(|f| f.label == "PROBELIST")
+            .expect("declared");
+        let children = entry.children.expect("a child entry carries a schema");
+        assert!(::std::ptr::eq(children, ProbeChild::declared_schema()));
+        assert_eq!(children.len(), 1);
+        assert_eq!(children[0].label, "PROBETAG");
     }
 
     #[test]

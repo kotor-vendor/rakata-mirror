@@ -146,7 +146,8 @@ gff_view! {
         /// engine does: the whole nested read is skipped.
         autosave_params: nested NfoAutosaveParams = "AUTOSAVEPARAMS",
         life "savenfo.md: read by the autosave continuation path rather than the list menu",
-        absent "savenfo.md: LoadData never reads AUTOSAVEPARAMS; the autosave continuation path checks for the struct before calling LoadFromGFF, so an absent one skips the nested read entirely rather than defaulting field by field";
+        absent "savenfo.md: LoadData never reads AUTOSAVEPARAMS; the autosave continuation path checks for the struct before calling LoadFromGFF, so an absent one skips the nested read entirely rather than defaulting field by field",
+        id constant 0;
     }
     schema only {}
     beyond the macro {}
@@ -245,7 +246,8 @@ gff_view! {
         /// `STATUSSUMMARY`, absent when the nested struct is not there.
         status_summary: nested NfoStatusSummary = "STATUSSUMMARY",
         life "savenfo.md: a nested struct lookup gating CStatusSummary::LoadFromGFF",
-        absent "savenfo.md: an absent STATUSSUMMARY means GetStructFromStruct finds nothing and LoadFromGFF is never called, so every field keeps the constructor zeroing";
+        absent "savenfo.md: an absent STATUSSUMMARY means GetStructFromStruct finds nothing and LoadFromGFF is never called, so every field keeps the constructor zeroing",
+        id constant 0;
     }
     schema only {}
     beyond the macro {}
@@ -348,34 +350,6 @@ impl Nfo {
     /// writing everything is the fail-safe direction.
     pub fn to_gff(&self) -> GffStruct {
         let mut root = GffStruct::new(-1);
-        self.write_declared_fields(&mut root);
-        root
-    }
-}
-
-impl NfoAutosaveParams {
-    /// Projects an `AUTOSAVEPARAMS` struct.
-    pub fn from_gff(root: &GffStruct) -> Self {
-        Self::read_declared_fields(root)
-    }
-
-    /// Builds an `AUTOSAVEPARAMS` struct.
-    pub fn to_gff(&self) -> GffStruct {
-        let mut root = GffStruct::new(0);
-        self.write_declared_fields(&mut root);
-        root
-    }
-}
-
-impl NfoStatusSummary {
-    /// Projects a `STATUSSUMMARY` struct.
-    pub fn from_gff(root: &GffStruct) -> Self {
-        Self::read_declared_fields(root)
-    }
-
-    /// Builds a `STATUSSUMMARY` struct.
-    pub fn to_gff(&self) -> GffStruct {
-        let mut root = GffStruct::new(0);
         self.write_declared_fields(&mut root);
         root
     }

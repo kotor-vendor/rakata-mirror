@@ -17,81 +17,145 @@
 
 use std::io::{Cursor, Read, Write};
 
-use rakata_core::{ResRef, StrRef};
-use rakata_formats::gff::upsert_unless_default;
-use rakata_formats::gff::{
-    get_bool, get_f32, get_locstring, get_resref, get_string, get_u8, upsert_field,
-};
+use rakata_formats::gff::{get_f32, upsert_field};
 use rakata_formats::{
     gff_schema::{
-        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
-        OmitAtDefault, OmitWhen, ReaderSubstitute,
+        AbsentDefault, DocCitation, FieldLife, FieldSchema, GffSchema, GffType, ReaderSubstitute,
     },
-    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
-    GffValue,
+    gff_view, read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue,
 };
 use thiserror::Error;
 
-/// Typed UTW model built from/to [`Gff`] data.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Utw {
-    /// Waypoint template resref (`TemplateResRef`).
-    pub template_resref: ResRef,
-    /// Waypoint tag (`Tag`).
-    pub tag: String,
-    /// Localized waypoint name (`LocalizedName`).
-    pub name: GffLocalizedString,
-    /// Waypoint appearance id (`Appearance`).
-    pub appearance_id: u8,
-    /// Has-map-note flag (`HasMapNote`).
-    pub has_map_note: bool,
-    /// Map-note-enabled flag (`MapNoteEnabled`). Engine ignores this if `has_map_note` is false.
-    pub map_note_enabled: bool,
-    /// Localized map note (`MapNote`). Engine ignores this if `has_map_note` is false.
-    pub map_note: GffLocalizedString,
-    /// Palette id (`PaletteID`).
-    pub palette_id: u8,
-    /// Toolset comment (`Comment`).
-    pub comment: String,
-    /// Deprecated linked target (`LinkedTo`).
-    pub linked_to: String,
-    /// Deprecated localized description (`Description`).
-    pub description: GffLocalizedString,
-    /// World X position (`XPosition`).
-    pub x_position: f32,
-    /// World Y position (`YPosition`).
-    pub y_position: f32,
-    /// World Z position (`ZPosition`).
-    pub z_position: f32,
-    /// Facing X component (`XOrientation`). Engine will normalize the orientation vector at runtime if its magnitude is not 1.0.
-    pub x_orientation: f32,
-    /// Facing Y component (`YOrientation`). Engine will normalize the orientation vector at runtime if its magnitude is not 1.0.
-    pub y_orientation: f32,
-    /// Facing Z component (`ZOrientation`). Engine will normalize the orientation vector at runtime if its magnitude is not 1.0.
-    pub z_orientation: f32,
-}
+gff_view! {
+    /// Typed UTW model built from/to [`Gff`] data.
+    pub struct Utw {
 
-impl Default for Utw {
-    fn default() -> Self {
-        Self {
-            template_resref: ResRef::blank(),
-            tag: String::new(),
-            name: GffLocalizedString::new(StrRef::invalid()),
-            appearance_id: 0,
-            has_map_note: false,
-            map_note_enabled: false,
-            map_note: GffLocalizedString::new(StrRef::invalid()),
-            palette_id: 0,
-            comment: String::new(),
-            linked_to: String::new(),
-            description: GffLocalizedString::new(StrRef::invalid()),
-            x_position: 0.0,
-            y_position: 0.0,
-            z_position: 0.0,
-            x_orientation: 0.0,
-            y_orientation: 0.0,
-            z_orientation: 0.0,
-        }
+        /// Waypoint template resref (`TemplateResRef`).
+        template_resref: resref "TemplateResRef",
+        life unexamined,
+        unexamined "";
+
+        /// Waypoint tag (`Tag`).
+        tag: text "Tag",
+        life unexamined,
+        stamped "", "utw.md: both are read with an empty-value literal default and applied unconditionally, LoadWaypoint's own presence flag captured and never inspected, so an absent field overwrites with empty rather than leaving a prior value";
+
+        /// Localized waypoint name (`LocalizedName`).
+        name: locstring "LocalizedName",
+        life unexamined,
+        stamped (), "utw.md: both are read with an empty-value literal default and applied unconditionally, LoadWaypoint's own presence flag captured and never inspected, so an absent field overwrites with empty rather than leaving a prior value";
+
+        /// Waypoint appearance id (`Appearance`). Never read by the K1 engine.
+        appearance_id: u8 "Appearance",
+        life readonlydead "utw.md: a placed waypoint has no rendered model to select, and LoadWaypoint's fully-decompiled field list has no room for it",
+        notaconstant 0, "utw.md: nothing reads this, so there is no absent-value for a reader to hold";
+
+        /// Has-map-note flag (`HasMapNote`).
+        has_map_note: bool "HasMapNote",
+        life unexamined,
+        constructed false, "utw.md: an absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio silently, leaving the waypoint at its constructed defaults";
+
+        /// Map-note-enabled flag (`MapNoteEnabled`). Engine ignores this if `has_map_note` is false.
+        map_note_enabled: bool "MapNoteEnabled",
+        life unexamined,
+        stamped false, "utw.md: MapNoteEnabled's own default is an unconditional literal 0, not a carry-over, and unlike MapNote its own presence is never separately checked";
+
+        /// Localized map note (`MapNote`). Engine ignores this if `has_map_note` is false.
+        map_note: locstring "MapNote",
+        life unexamined,
+        constructed (), "utw.md: an absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio silently, leaving the waypoint at its constructed defaults";
+
+        /// Palette id (`PaletteID`).
+        palette_id: u8 "PaletteID",
+        life unexamined,
+        unexamined 0;
+
+        /// Toolset comment (`Comment`).
+        comment: text "Comment",
+        life unexamined,
+        unexamined "";
+
+        /// Deprecated linked target (`LinkedTo`).
+        linked_to: text "LinkedTo",
+        life unexamined,
+        unexamined "";
+
+        /// Deprecated localized description (`Description`).
+        description: locstring "Description",
+        life unexamined,
+        unexamined ();
+
+        /// World X position (`XPosition`).
+        x_position: f32 "XPosition",
+        life unexamined,
+        stamped 0.0, "utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward", omit AuditedConstant, 2058;
+
+        /// World Y position (`YPosition`).
+        y_position: f32 "YPosition",
+        life unexamined,
+        stamped 0.0, "utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward", omit AuditedConstant, 2058;
+
+        /// World Z position (`ZPosition`).
+        z_position: f32 "ZPosition",
+        life unexamined,
+        stamped 0.0, "utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward", omit AuditedConstant, 2058;
+    }
+    // Empty, and required: the grammar takes all four sections or none.
+    children {}
+    schema only {}
+    beyond the macro {
+        // The three facing components are declared here rather than above
+        // because their write condition is the whole vector rather than any
+        // one of them, and the omit opt-in is keyed one label at a time. The
+        // condition itself is in `to_gff`.
+
+        /// Facing X component (`XOrientation`).
+        ///
+        /// The engine normalizes the orientation vector at runtime if its
+        /// magnitude is not 1.0.
+        x_orientation: f32 = 0.0,
+        schema FieldSchema {
+            label: "XOrientation",
+            expected_type: GffType::Single,
+            life: FieldLife::Unexamined,
+            required: false,
+            absent: AbsentDefault::NotAConstant(DocCitation::new("utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), ReaderSubstitute::NotDerived),
+            children: None,
+            constraint: None,
+            omit_at_default: None,
+        };
+
+        /// Facing Y component (`YOrientation`).
+        ///
+        /// The engine normalizes the orientation vector at runtime if its
+        /// magnitude is not 1.0.
+        y_orientation: f32 = 0.0,
+        schema FieldSchema {
+            label: "YOrientation",
+            expected_type: GffType::Single,
+            life: FieldLife::Unexamined,
+            required: false,
+            absent: AbsentDefault::NotAConstant(DocCitation::new("utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), ReaderSubstitute::NotDerived),
+            children: None,
+            constraint: None,
+            omit_at_default: None,
+        };
+
+        /// Facing Z component (`ZOrientation`).
+        ///
+        /// The engine normalizes the orientation vector at runtime if its
+        /// magnitude is not 1.0.
+        z_orientation: f32 = 0.0,
+        schema FieldSchema {
+            label: "ZOrientation",
+            expected_type: GffType::Single,
+            life: FieldLife::Unexamined,
+            required: false,
+            absent: AbsentDefault::NotAConstant(DocCitation::new("utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), ReaderSubstitute::NotDerived),
+            children: None,
+            constraint: None,
+            omit_at_default: None,
+        };
     }
 }
 
@@ -102,6 +166,13 @@ impl Utw {
     }
 
     /// Builds typed UTW data from a parsed GFF container.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UtwError::UnsupportedFileType`] for a container that is
+    /// neither `UTW ` nor the generic `GFF ` form, and
+    /// [`UtwError::TypeMismatch`] for a localized-string label carrying some
+    /// other type.
     pub fn from_gff(gff: &Gff) -> Result<Self, UtwError> {
         if gff.file_type != *b"UTW " && gff.file_type != *b"GFF " {
             return Err(UtwError::UnsupportedFileType(gff.file_type));
@@ -109,116 +180,29 @@ impl Utw {
 
         let root = &gff.root;
 
-        if matches!(root.field("LocalizedName"), Some(value) if !matches!(value, GffValue::LocalizedString(_)))
-        {
-            return Err(UtwError::TypeMismatch {
-                field: "LocalizedName",
-                expected: "LocalizedString",
-            });
-        }
-        if matches!(root.field("Description"), Some(value) if !matches!(value, GffValue::LocalizedString(_)))
-        {
-            return Err(UtwError::TypeMismatch {
-                field: "Description",
-                expected: "LocalizedString",
-            });
-        }
-        if matches!(root.field("MapNote"), Some(value) if !matches!(value, GffValue::LocalizedString(_)))
-        {
-            return Err(UtwError::TypeMismatch {
-                field: "MapNote",
-                expected: "LocalizedString",
-            });
+        for label in ["LocalizedName", "Description", "MapNote"] {
+            if matches!(root.field(label), Some(value) if !matches!(value, GffValue::LocalizedString(_)))
+            {
+                return Err(UtwError::TypeMismatch {
+                    field: label,
+                    expected: "LocalizedString",
+                });
+            }
         }
 
-        Ok(Self {
-            appearance_id: get_u8(root, "Appearance").unwrap_or(0),
-            linked_to: get_string(root, "LinkedTo").unwrap_or_default(),
-            template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
-            tag: get_string(root, "Tag").unwrap_or_default(),
-            name: get_locstring(root, "LocalizedName")
-                .cloned()
-                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
-            description: get_locstring(root, "Description")
-                .cloned()
-                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
-            has_map_note: get_bool(root, "HasMapNote").unwrap_or(false),
-            map_note: get_locstring(root, "MapNote")
-                .cloned()
-                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
-            map_note_enabled: get_bool(root, "MapNoteEnabled").unwrap_or(false),
-            palette_id: get_u8(root, "PaletteID").unwrap_or(0),
-            comment: get_string(root, "Comment").unwrap_or_default(),
-            x_position: get_f32(root, "XPosition").unwrap_or(0.0),
-            y_position: get_f32(root, "YPosition").unwrap_or(0.0),
-            z_position: get_f32(root, "ZPosition").unwrap_or(0.0),
-            x_orientation: get_f32(root, "XOrientation").unwrap_or(0.0),
-            y_orientation: get_f32(root, "YOrientation").unwrap_or(0.0),
-            z_orientation: get_f32(root, "ZOrientation").unwrap_or(0.0),
-        })
+        let mut utw = Self::read_declared_fields(root);
+        utw.x_orientation = get_f32(root, "XOrientation").unwrap_or(0.0);
+        utw.y_orientation = get_f32(root, "YOrientation").unwrap_or(0.0);
+        utw.z_orientation = get_f32(root, "ZOrientation").unwrap_or(0.0);
+
+        Ok(utw)
     }
 
     /// Converts this typed UTW value into a GFF container.
     pub fn to_gff(&self) -> Gff {
         let mut root = GffStruct::new(-1);
+        self.write_declared_fields(&mut root);
 
-        upsert_field(
-            &mut root,
-            "TemplateResRef",
-            GffValue::ResRef(self.template_resref),
-        );
-        upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(
-            &mut root,
-            "LocalizedName",
-            GffValue::LocalizedString(self.name.clone()),
-        );
-        upsert_field(&mut root, "Appearance", GffValue::UInt8(self.appearance_id));
-        upsert_field(
-            &mut root,
-            "HasMapNote",
-            GffValue::UInt8(u8::from(self.has_map_note)),
-        );
-        upsert_field(
-            &mut root,
-            "MapNoteEnabled",
-            GffValue::UInt8(u8::from(self.map_note_enabled)),
-        );
-        upsert_field(
-            &mut root,
-            "MapNote",
-            GffValue::LocalizedString(self.map_note.clone()),
-        );
-        upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
-        upsert_field(&mut root, "Comment", GffValue::String(self.comment.clone()));
-        upsert_field(
-            &mut root,
-            "LinkedTo",
-            GffValue::String(self.linked_to.clone()),
-        );
-        upsert_field(
-            &mut root,
-            "Description",
-            GffValue::LocalizedString(self.description.clone()),
-        );
-        upsert_unless_default(
-            &mut root,
-            Self::schema(),
-            "XPosition",
-            GffValue::Single(self.x_position),
-        );
-        upsert_unless_default(
-            &mut root,
-            Self::schema(),
-            "YPosition",
-            GffValue::Single(self.y_position),
-        );
-        upsert_unless_default(
-            &mut root,
-            Self::schema(),
-            "ZPosition",
-            GffValue::Single(self.z_position),
-        );
         // Omitted as a group or not at all. No vanilla waypoint carries any
         // of the three, and `utw.md` records the fallback as a property of
         // the vector rather than of any component: with all three absent the
@@ -234,8 +218,6 @@ impl Utw {
         // omitted component reads back as 0.0, so omitting at zero
         // round-trips and omitting at the sentinel would not.
         //
-        // Not on the omit list, which is keyed one label at a time and cannot
-        // say "these three together".
         let facing_unset =
             self.x_orientation == 0.0 && self.y_orientation == 0.0 && self.z_orientation == 0.0;
         if !facing_unset {
@@ -257,6 +239,12 @@ impl Utw {
         }
 
         Gff::new(*b"UTW ", root)
+    }
+}
+
+impl GffSchema for Utw {
+    fn schema() -> &'static [FieldSchema] {
+        Self::DECLARED_SCHEMA
     }
 }
 
@@ -316,198 +304,6 @@ pub fn write_utw_to_vec(utw: &Utw) -> Result<Vec<u8>, UtwError> {
     let mut cursor = Cursor::new(Vec::new());
     write_utw(&mut cursor, utw)?;
     Ok(cursor.into_inner())
-}
-
-impl GffSchema for Utw {
-    fn schema() -> &'static [FieldSchema] {
-        static SCHEMA: &[FieldSchema] = &[
-            // --- Engine-read fields (11) ---
-            FieldSchema {
-                label: "Tag",
-                expected_type: GffType::String,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utw.md: both are read with an empty-value literal default and applied unconditionally, LoadWaypoint's own presence flag captured and never inspected, so an absent field overwrites with empty rather than leaving a prior value")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "LocalizedName",
-                expected_type: GffType::LocalizedString,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utw.md: both are read with an empty-value literal default and applied unconditionally, LoadWaypoint's own presence flag captured and never inspected, so an absent field overwrites with empty rather than leaving a prior value")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "HasMapNote",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utw.md: an absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio silently, leaving the waypoint at its constructed defaults")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "MapNoteEnabled",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utw.md: MapNoteEnabled's own default is an unconditional literal 0, not a carry-over, and unlike MapNote its own presence is never separately checked")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "MapNote",
-                expected_type: GffType::LocalizedString,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("utw.md: an absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio silently, leaving the waypoint at its constructed defaults")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "XPosition",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward")),
-                children: None,
-                constraint: None,
-                omit_at_default: Some(OmitAtDefault {
-                when: OmitWhen::AuditedConstant,
-                files: 2058,
-            }),
-            },
-            FieldSchema {
-                label: "YPosition",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward")),
-                children: None,
-                constraint: None,
-                omit_at_default: Some(OmitAtDefault {
-                when: OmitWhen::AuditedConstant,
-                files: 2058,
-            }),
-            },
-            FieldSchema {
-                label: "ZPosition",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward")),
-                children: None,
-                constraint: None,
-                omit_at_default: Some(OmitAtDefault {
-                when: OmitWhen::AuditedConstant,
-                files: 2058,
-            }),
-            },
-            FieldSchema {
-                label: "XOrientation",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "YOrientation",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ZOrientation",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Toolset-only fields (6) ---
-            FieldSchema {
-                label: "TemplateResRef",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Appearance",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "utw.md: a placed waypoint has no rendered model to select, and LoadWaypoint's fully-decompiled field list has no room for it",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utw.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "PaletteID",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Comment",
-                expected_type: GffType::String,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "LinkedTo",
-                expected_type: GffType::String,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Description",
-                expected_type: GffType::LocalizedString,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-        ];
-        SCHEMA
-    }
 }
 
 #[cfg(test)]

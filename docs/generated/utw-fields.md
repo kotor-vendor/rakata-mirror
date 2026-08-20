@@ -5,7 +5,7 @@
 
 | Field | Type | Engine | When absent |
 |---|---|---|---|
-| `Appearance` | BYTE | never reads it \[1\] | not one constant \[2\] |
+| `Appearance` | BYTE | never reads it \[1\] | not one constant; we substitute `0` \[2\] |
 
 #### Fields nobody has examined
 
@@ -13,22 +13,22 @@ Whether the engine reads these has not been established, which is not the same a
 
 | Field | Type | When absent |
 |---|---|---|
+| `TemplateResRef` | CResRef | **NOT EXAMINED** |
 | `Tag` | CExoString | stamps `""` \[3\] |
 | `LocalizedName` | CExoLocString | stamps `empty` \[3\] |
 | `HasMapNote` | BYTE | keeps `0` \[4\] |
 | `MapNoteEnabled` | BYTE | stamps `0` \[5\] |
 | `MapNote` | CExoLocString | keeps `empty` \[4\] |
+| `PaletteID` | BYTE | **NOT EXAMINED** |
+| `Comment` | CExoString | **NOT EXAMINED** |
+| `LinkedTo` | CExoString | **NOT EXAMINED** |
+| `Description` | CExoLocString | **NOT EXAMINED** |
 | `XPosition` | FLOAT | stamps `0.0` \[6\] |
 | `YPosition` | FLOAT | stamps `0.0` \[6\] |
 | `ZPosition` | FLOAT | stamps `0.0` \[6\] |
 | `XOrientation` | FLOAT | not one constant \[7\] |
 | `YOrientation` | FLOAT | not one constant \[7\] |
 | `ZOrientation` | FLOAT | not one constant \[7\] |
-| `TemplateResRef` | CResRef | **NOT EXAMINED** |
-| `PaletteID` | BYTE | **NOT EXAMINED** |
-| `Comment` | CExoString | **NOT EXAMINED** |
-| `LinkedTo` | CExoString | **NOT EXAMINED** |
-| `Description` | CExoLocString | **NOT EXAMINED** |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 

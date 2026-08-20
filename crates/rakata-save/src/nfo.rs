@@ -33,305 +33,187 @@
 //! Field-by-field absent-value findings are on
 //! `docs/src/formats/save/savenfo.md` under "Absent-value behaviour".
 
+use rakata_core::ResRef;
 use rakata_formats::gff_schema::{FieldSchema, GffSchema};
-use rakata_formats::{gff_view, GffStruct};
+use rakata_formats::{GffStruct, GffView};
 
-gff_view! {
-    /// A save's load-menu metadata block.
-    pub struct Nfo {
-        /// `SAVEGAMENAME`. Absent and present-but-empty are two states with two answers.
-        save_name: text "SAVEGAMENAME",
-        life live "savenfo.md: read by the list menu on every slot",
-        stamped "Old Save Game", "savenfo.md: the read defaults to empty, then LoadData inspects the found-flag and a genuinely absent label assigns the literal Old Save Game into the entry own name member";
-
-        /// `AREANAME`, the localized display name of the current area.
-        area_name: text "AREANAME",
-        life live "savenfo.md: read by the list menu on every slot",
-        stamped "", "savenfo.md: read with a literal empty-string default by LoadData";
-
-        /// `LASTMODULE`, the module the engine restores first.
-        last_module: text "LASTMODULE",
-        life live "savenfo.md: read by the list menu on every slot",
-        stamped "", "savenfo.md: read with a literal empty-string default by LoadData";
-
-        /// `TIMEPLAYED`, in seconds.
-        time_played: u32 "TIMEPLAYED",
-        life live "savenfo.md: read by the list menu on every slot",
-        stamped 0, "savenfo.md: read with a literal zero default by LoadData";
-
-        /// `CHEATUSED`, mirroring the party table's cheat flag.
-        cheat_used: u8 "CHEATUSED",
-        life live "savenfo.md: read by the list menu on every slot",
-        stamped 0, "savenfo.md: read with a literal zero default by LoadData";
-
-        /// `GAMEPLAYHINT`, a loading-screen hint index.
-        gameplay_hint: u8 "GAMEPLAYHINT",
-        life live "savenfo.md: read by the list menu on every slot",
-        constructed 0, "savenfo.md: a pure skip, read with the destination member as its own default argument, which on a freshly constructed list entry is zero";
-
-        /// `STORYHINT`, a loading-screen hint index.
-        story_hint: u8 "STORYHINT",
-        life live "savenfo.md: read by the list menu on every slot",
-        constructed 0, "savenfo.md: a pure skip, read with the destination member as its own default argument, which on a freshly constructed list entry is zero";
-
-        /// `LIVECONTENT`, a bitmask over the six `LIVE<n>` slots.
-        live_content: u8 "LIVECONTENT",
-        life live "savenfo.md: read by the list menu on every slot",
-        stamped 0, "savenfo.md: read with a literal zero default by LoadData";
-
-        /// `LIVE1`, a downloadable-content slot name.
-        live1: text "LIVE1",
-        life live "savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve",
-        unanswered "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
-
-        /// `LIVE2`, a downloadable-content slot name.
-        live2: text "LIVE2",
-        life live "savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve",
-        unanswered "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
-
-        /// `LIVE3`, a downloadable-content slot name.
-        live3: text "LIVE3",
-        life live "savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve",
-        unanswered "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
-
-        /// `LIVE4`, a downloadable-content slot name.
-        live4: text "LIVE4",
-        life live "savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve",
-        unanswered "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
-
-        /// `LIVE5`, a downloadable-content slot name.
-        live5: text "LIVE5",
-        life live "savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve",
-        unanswered "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
-
-        /// `LIVE6`, a downloadable-content slot name.
-        live6: text "LIVE6",
-        life live "savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve",
-        unanswered "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
-
-        /// `PCAUTOSAVE`. Present and `1` marks the file as an autosave.
-        pc_autosave: u8 "PCAUTOSAVE",
-        life live "savenfo.md: read by the list menu on every slot",
-        stamped 0, "savenfo.md: read with a literal zero default by LoadData";
-
-        /// `REBOOTAUTOSAVE`. Written by nothing in this build.
-        reboot_autosave: u8 "REBOOTAUTOSAVE",
-        life live "savenfo.md: read unconditionally by the slot parser and written by nothing in this build, so contractually zero on every load",
-        stamped 0, "savenfo.md: read with a literal zero default by LoadData";
-
-        /// `SCREENSHOT`, a `load_<module>` resref standing in for a thumbnail.
-        screenshot: text "SCREENSHOT",
-        life live "savenfo.md: read by the list menu on every slot",
-        stamped "", "savenfo.md: read with a literal empty-string default by LoadData";
-
-        /// `PORTRAIT0`.
-        portrait0: resref "PORTRAIT0",
-        life live "savenfo.md: read by the list menu on every slot",
-        stamped "", "savenfo.md: LoadData reads exactly three portrait slots, each defaulting to an empty ResRef";
-
-        /// `PORTRAIT1`.
-        portrait1: resref "PORTRAIT1",
-        life live "savenfo.md: read by the list menu on every slot",
-        stamped "", "savenfo.md: LoadData reads exactly three portrait slots, each defaulting to an empty ResRef";
-
-        /// `PORTRAIT2`.
-        portrait2: resref "PORTRAIT2",
-        life live "savenfo.md: read by the list menu on every slot",
-        stamped "", "savenfo.md: LoadData reads exactly three portrait slots, each defaulting to an empty ResRef";
-
-    }
-    children {
-        /// `AUTOSAVEPARAMS`, the in-flight module transition an autosave
-        /// preserves. `None` when the label is absent, which is what the
-        /// engine does: the whole nested read is skipped.
-        autosave_params: nested NfoAutosaveParams = "AUTOSAVEPARAMS",
-        life live "savenfo.md: read by the autosave continuation path rather than the list menu",
-        absent "savenfo.md: LoadData never reads AUTOSAVEPARAMS; the autosave continuation path checks for the struct before calling LoadFromGFF, so an absent one skips the nested read entirely rather than defaulting field by field",
-        id constant 0;
-    }
-    schema only {}
-    beyond the macro {}
+/// A save's load-menu metadata block.
+#[derive(Debug, Clone, PartialEq, GffView)]
+pub struct Nfo {
+    /// `SAVEGAMENAME`. Absent and present-but-empty are two states with two answers.
+    #[gff("SAVEGAMENAME", life = live("savenfo.md: read by the list menu on every slot"), absent = stamped("Old Save Game", why = "savenfo.md: the read defaults to empty, then LoadData inspects the found-flag and a genuinely absent label assigns the literal Old Save Game into the entry own name member"))]
+    pub save_name: String,
+    /// `AREANAME`, the localized display name of the current area.
+    #[gff("AREANAME", life = live("savenfo.md: read by the list menu on every slot"), absent = stamped("", why = "savenfo.md: read with a literal empty-string default by LoadData"))]
+    pub area_name: String,
+    /// `LASTMODULE`, the module the engine restores first.
+    #[gff("LASTMODULE", life = live("savenfo.md: read by the list menu on every slot"), absent = stamped("", why = "savenfo.md: read with a literal empty-string default by LoadData"))]
+    pub last_module: String,
+    /// `TIMEPLAYED`, in seconds.
+    #[gff("TIMEPLAYED", life = live("savenfo.md: read by the list menu on every slot"), absent = stamped(0, why = "savenfo.md: read with a literal zero default by LoadData"))]
+    pub time_played: u32,
+    /// `CHEATUSED`, mirroring the party table's cheat flag.
+    #[gff("CHEATUSED", life = live("savenfo.md: read by the list menu on every slot"), absent = stamped(0, why = "savenfo.md: read with a literal zero default by LoadData"))]
+    pub cheat_used: u8,
+    /// `GAMEPLAYHINT`, a loading-screen hint index.
+    #[gff("GAMEPLAYHINT", life = live("savenfo.md: read by the list menu on every slot"), absent = constructed(0, why = "savenfo.md: a pure skip, read with the destination member as its own default argument, which on a freshly constructed list entry is zero"))]
+    pub gameplay_hint: u8,
+    /// `STORYHINT`, a loading-screen hint index.
+    #[gff("STORYHINT", life = live("savenfo.md: read by the list menu on every slot"), absent = constructed(0, why = "savenfo.md: a pure skip, read with the destination member as its own default argument, which on a freshly constructed list entry is zero"))]
+    pub story_hint: u8,
+    /// `LIVECONTENT`, a bitmask over the six `LIVE<n>` slots.
+    #[gff("LIVECONTENT", life = live("savenfo.md: read by the list menu on every slot"), absent = stamped(0, why = "savenfo.md: read with a literal zero default by LoadData"))]
+    pub live_content: u8,
+    /// `LIVE1`, a downloadable-content slot name.
+    #[gff("LIVE1", life = live("savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve"), absent = unanswered("", why = "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed"))]
+    pub live1: String,
+    /// `LIVE2`, a downloadable-content slot name.
+    #[gff("LIVE2", life = live("savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve"), absent = unanswered("", why = "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed"))]
+    pub live2: String,
+    /// `LIVE3`, a downloadable-content slot name.
+    #[gff("LIVE3", life = live("savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve"), absent = unanswered("", why = "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed"))]
+    pub live3: String,
+    /// `LIVE4`, a downloadable-content slot name.
+    #[gff("LIVE4", life = live("savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve"), absent = unanswered("", why = "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed"))]
+    pub live4: String,
+    /// `LIVE5`, a downloadable-content slot name.
+    #[gff("LIVE5", life = live("savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve"), absent = unanswered("", why = "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed"))]
+    pub live5: String,
+    /// `LIVE6`, a downloadable-content slot name.
+    #[gff("LIVE6", life = live("savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve"), absent = unanswered("", why = "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed"))]
+    pub live6: String,
+    /// `PCAUTOSAVE`. Present and `1` marks the file as an autosave.
+    #[gff("PCAUTOSAVE", life = live("savenfo.md: read by the list menu on every slot"), absent = stamped(0, why = "savenfo.md: read with a literal zero default by LoadData"))]
+    pub pc_autosave: u8,
+    /// `REBOOTAUTOSAVE`. Written by nothing in this build.
+    #[gff("REBOOTAUTOSAVE", life = live("savenfo.md: read unconditionally by the slot parser and written by nothing in this build, so contractually zero on every load"), absent = stamped(0, why = "savenfo.md: read with a literal zero default by LoadData"))]
+    pub reboot_autosave: u8,
+    /// `SCREENSHOT`, a `load_<module>` resref standing in for a thumbnail.
+    #[gff("SCREENSHOT", life = live("savenfo.md: read by the list menu on every slot"), absent = stamped("", why = "savenfo.md: read with a literal empty-string default by LoadData"))]
+    pub screenshot: String,
+    /// `PORTRAIT0`.
+    #[gff("PORTRAIT0", life = live("savenfo.md: read by the list menu on every slot"), absent = stamped("", why = "savenfo.md: LoadData reads exactly three portrait slots, each defaulting to an empty ResRef"))]
+    pub portrait0: ResRef,
+    /// `PORTRAIT1`.
+    #[gff("PORTRAIT1", life = live("savenfo.md: read by the list menu on every slot"), absent = stamped("", why = "savenfo.md: LoadData reads exactly three portrait slots, each defaulting to an empty ResRef"))]
+    pub portrait1: ResRef,
+    /// `PORTRAIT2`.
+    #[gff("PORTRAIT2", life = live("savenfo.md: read by the list menu on every slot"), absent = stamped("", why = "savenfo.md: LoadData reads exactly three portrait slots, each defaulting to an empty ResRef"))]
+    pub portrait2: ResRef,
+    /// `AUTOSAVEPARAMS`, the in-flight module transition an autosave
+    /// preserves. `None` when the label is absent, which is what the
+    /// engine does: the whole nested read is skipped.
+    #[gff("AUTOSAVEPARAMS", life = live("savenfo.md: read by the autosave continuation path rather than the list menu"), absent = not_a_constant(why = "savenfo.md: LoadData never reads AUTOSAVEPARAMS; the autosave continuation path checks for the struct before calling LoadFromGFF, so an absent one skips the nested read entirely rather than defaulting field by field"), element_id = 0)]
+    pub autosave_params: Option<NfoAutosaveParams>,
 }
 
-gff_view! {
-    /// The pending module transition an autosave captures.
-    pub struct NfoAutosaveParams {
-        /// `LOADMUSIC`, the destination's loading-screen music resref.
-        load_music: text "LOADMUSIC",
-        life live "savenfo.md: the destination module loading-screen music resref",
-        constructed "", "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read";
-
-        /// `STARTWAYPOINT`, the arrival waypoint tag.
-        start_waypoint: text "STARTWAYPOINT",
-        life live "savenfo.md: the arrival waypoint tag for the pending transition",
-        constructed "", "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read";
-
-        /// `MOVIE1`, drained from the pending movie queue.
-        movie1: text "MOVIE1",
-        life live "savenfo.md: drained from the pending movie queue, one per slot",
-        constructed "", "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read";
-
-        /// `MOVIE2`, drained from the pending movie queue.
-        movie2: text "MOVIE2",
-        life live "savenfo.md: drained from the pending movie queue, one per slot",
-        constructed "", "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read";
-
-        /// `MOVIE3`, drained from the pending movie queue.
-        movie3: text "MOVIE3",
-        life live "savenfo.md: drained from the pending movie queue, one per slot",
-        constructed "", "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read";
-
-        /// `MOVIE4`, drained from the pending movie queue.
-        movie4: text "MOVIE4",
-        life live "savenfo.md: drained from the pending movie queue, one per slot",
-        constructed "", "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read";
-
-        /// `MOVIE5`, drained from the pending movie queue.
-        movie5: text "MOVIE5",
-        life live "savenfo.md: drained from the pending movie queue, one per slot",
-        constructed "", "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read";
-
-        /// `MOVIE6`, drained from the pending movie queue.
-        movie6: text "MOVIE6",
-        life live "savenfo.md: drained from the pending movie queue, one per slot",
-        constructed "", "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read";
-
-        /// `TIME_YEAR`.
-        time_year: u32 "TIME_YEAR",
-        life live "savenfo.md: part of the world-clock snapshot the autosave preserves",
-        stamped 0, "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings";
-
-        /// `TIME_MONTH`.
-        time_month: u8 "TIME_MONTH",
-        life live "savenfo.md: part of the world-clock snapshot the autosave preserves",
-        stamped 0, "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings";
-
-        /// `TIME_DAY`.
-        time_day: u8 "TIME_DAY",
-        life live "savenfo.md: part of the world-clock snapshot the autosave preserves",
-        stamped 0, "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings";
-
-        /// `TIME_HOUR`.
-        time_hour: u8 "TIME_HOUR",
-        life live "savenfo.md: part of the world-clock snapshot the autosave preserves",
-        stamped 0, "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings";
-
-        /// `TIME_MINUTE`.
-        time_minute: u16 "TIME_MINUTE",
-        life live "savenfo.md: part of the world-clock snapshot the autosave preserves",
-        stamped 0, "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings";
-
-        /// `TIME_SECOND`.
-        time_second: u16 "TIME_SECOND",
-        life live "savenfo.md: part of the world-clock snapshot the autosave preserves",
-        stamped 0, "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings";
-
-        /// `TIME_MILLISECOND`.
-        time_millisecond: u16 "TIME_MILLISECOND",
-        life live "savenfo.md: part of the world-clock snapshot the autosave preserves",
-        stamped 0, "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings";
-
-        /// `TIME_PAUSEDAY`.
-        time_pause_day: u32 "TIME_PAUSEDAY",
-        life live "savenfo.md: part of the world-clock snapshot the autosave preserves",
-        stamped 0, "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings";
-
-        /// `TIME_PAUSETIME`.
-        time_pause_time: u32 "TIME_PAUSETIME",
-        life live "savenfo.md: part of the world-clock snapshot the autosave preserves",
-        stamped 0, "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings";
-
-    }
-    children {
-        /// `STATUSSUMMARY`, absent when the nested struct is not there.
-        status_summary: nested NfoStatusSummary = "STATUSSUMMARY",
-        life live "savenfo.md: a nested struct lookup gating CStatusSummary::LoadFromGFF",
-        absent "savenfo.md: an absent STATUSSUMMARY means GetStructFromStruct finds nothing and LoadFromGFF is never called, so every field keeps the constructor zeroing",
-        id constant 0;
-    }
-    schema only {}
-    beyond the macro {}
+/// The pending module transition an autosave captures.
+#[derive(Debug, Clone, PartialEq, GffView)]
+pub struct NfoAutosaveParams {
+    /// `LOADMUSIC`, the destination's loading-screen music resref.
+    #[gff("LOADMUSIC", life = live("savenfo.md: the destination module loading-screen music resref"), absent = constructed("", why = "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read"))]
+    pub load_music: String,
+    /// `STARTWAYPOINT`, the arrival waypoint tag.
+    #[gff("STARTWAYPOINT", life = live("savenfo.md: the arrival waypoint tag for the pending transition"), absent = constructed("", why = "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read"))]
+    pub start_waypoint: String,
+    /// `MOVIE1`, drained from the pending movie queue.
+    #[gff("MOVIE1", life = live("savenfo.md: drained from the pending movie queue, one per slot"), absent = constructed("", why = "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read"))]
+    pub movie1: String,
+    /// `MOVIE2`, drained from the pending movie queue.
+    #[gff("MOVIE2", life = live("savenfo.md: drained from the pending movie queue, one per slot"), absent = constructed("", why = "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read"))]
+    pub movie2: String,
+    /// `MOVIE3`, drained from the pending movie queue.
+    #[gff("MOVIE3", life = live("savenfo.md: drained from the pending movie queue, one per slot"), absent = constructed("", why = "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read"))]
+    pub movie3: String,
+    /// `MOVIE4`, drained from the pending movie queue.
+    #[gff("MOVIE4", life = live("savenfo.md: drained from the pending movie queue, one per slot"), absent = constructed("", why = "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read"))]
+    pub movie4: String,
+    /// `MOVIE5`, drained from the pending movie queue.
+    #[gff("MOVIE5", life = live("savenfo.md: drained from the pending movie queue, one per slot"), absent = constructed("", why = "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read"))]
+    pub movie5: String,
+    /// `MOVIE6`, drained from the pending movie queue.
+    #[gff("MOVIE6", life = live("savenfo.md: drained from the pending movie queue, one per slot"), absent = constructed("", why = "savenfo.md: a pure skip inside AUTOSAVEPARAMS; Reset() sets all seven strings empty immediately before the read"))]
+    pub movie6: String,
+    /// `TIME_YEAR`.
+    #[gff("TIME_YEAR", life = live("savenfo.md: part of the world-clock snapshot the autosave preserves"), absent = stamped(0, why = "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings"))]
+    pub time_year: u32,
+    /// `TIME_MONTH`.
+    #[gff("TIME_MONTH", life = live("savenfo.md: part of the world-clock snapshot the autosave preserves"), absent = stamped(0, why = "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings"))]
+    pub time_month: u8,
+    /// `TIME_DAY`.
+    #[gff("TIME_DAY", life = live("savenfo.md: part of the world-clock snapshot the autosave preserves"), absent = stamped(0, why = "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings"))]
+    pub time_day: u8,
+    /// `TIME_HOUR`.
+    #[gff("TIME_HOUR", life = live("savenfo.md: part of the world-clock snapshot the autosave preserves"), absent = stamped(0, why = "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings"))]
+    pub time_hour: u8,
+    /// `TIME_MINUTE`.
+    #[gff("TIME_MINUTE", life = live("savenfo.md: part of the world-clock snapshot the autosave preserves"), absent = stamped(0, why = "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings"))]
+    pub time_minute: u16,
+    /// `TIME_SECOND`.
+    #[gff("TIME_SECOND", life = live("savenfo.md: part of the world-clock snapshot the autosave preserves"), absent = stamped(0, why = "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings"))]
+    pub time_second: u16,
+    /// `TIME_MILLISECOND`.
+    #[gff("TIME_MILLISECOND", life = live("savenfo.md: part of the world-clock snapshot the autosave preserves"), absent = stamped(0, why = "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings"))]
+    pub time_millisecond: u16,
+    /// `TIME_PAUSEDAY`.
+    #[gff("TIME_PAUSEDAY", life = live("savenfo.md: part of the world-clock snapshot the autosave preserves"), absent = stamped(0, why = "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings"))]
+    pub time_pause_day: u32,
+    /// `TIME_PAUSETIME`.
+    #[gff("TIME_PAUSETIME", life = live("savenfo.md: part of the world-clock snapshot the autosave preserves"), absent = stamped(0, why = "savenfo.md: all nine TIME_* fields read with a literal zero default, unlike their string siblings"))]
+    pub time_pause_time: u32,
+    /// `STATUSSUMMARY`, absent when the nested struct is not there.
+    #[gff("STATUSSUMMARY", life = live("savenfo.md: a nested struct lookup gating CStatusSummary::LoadFromGFF"), absent = not_a_constant(why = "savenfo.md: an absent STATUSSUMMARY means GetStructFromStruct finds nothing and LoadFromGFF is never called, so every field keeps the constructor zeroing"), element_id = 0)]
+    pub status_summary: Option<NfoStatusSummary>,
 }
 
-gff_view! {
-    /// Gameplay deltas accumulated since the last loading screen.
-    pub struct NfoStatusSummary {
-        /// `CREDITS`.
-        credits: i32 "CREDITS",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `XP`.
-        xp: i32 "XP",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `STEALTHXP`.
-        stealth_xp: i32 "STEALTHXP",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `CREDITSNET`.
-        credits_net: u8 "CREDITSNET",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `LIGHTSHIFT`.
-        light_shift: u8 "LIGHTSHIFT",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `DARKSHIFT`.
-        dark_shift: u8 "DARKSHIFT",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `DISPLAYSPENDING`.
-        display_spending: u8 "DISPLAYSPENDING",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `ITEMRECEIVED`.
-        item_received: u8 "ITEMRECEIVED",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `ITEMLOST`.
-        item_lost: u8 "ITEMLOST",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `JOURNAL`.
-        journal: u8 "JOURNAL",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `SOUNDPENDING`.
-        sound_pending: u8 "SOUNDPENDING",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `LEVELUPSOUND`.
-        level_up_sound: u8 "LEVELUPSOUND",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `NEWQUESTSOUND`.
-        new_quest_sound: u8 "NEWQUESTSOUND",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `COMPLETESOUND`.
-        complete_sound: u8 "COMPLETESOUND",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-        /// `SUPPRESSED`.
-        suppressed: i32 "SUPPRESSED",
-        life live "savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary",
-        constructed 0, "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to";
-
-    }
+/// Gameplay deltas accumulated since the last loading screen.
+#[derive(Debug, Clone, PartialEq, GffView)]
+pub struct NfoStatusSummary {
+    /// `CREDITS`.
+    #[gff("CREDITS", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub credits: i32,
+    /// `XP`.
+    #[gff("XP", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub xp: i32,
+    /// `STEALTHXP`.
+    #[gff("STEALTHXP", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub stealth_xp: i32,
+    /// `CREDITSNET`.
+    #[gff("CREDITSNET", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub credits_net: u8,
+    /// `LIGHTSHIFT`.
+    #[gff("LIGHTSHIFT", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub light_shift: u8,
+    /// `DARKSHIFT`.
+    #[gff("DARKSHIFT", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub dark_shift: u8,
+    /// `DISPLAYSPENDING`.
+    #[gff("DISPLAYSPENDING", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub display_spending: u8,
+    /// `ITEMRECEIVED`.
+    #[gff("ITEMRECEIVED", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub item_received: u8,
+    /// `ITEMLOST`.
+    #[gff("ITEMLOST", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub item_lost: u8,
+    /// `JOURNAL`.
+    #[gff("JOURNAL", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub journal: u8,
+    /// `SOUNDPENDING`.
+    #[gff("SOUNDPENDING", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub sound_pending: u8,
+    /// `LEVELUPSOUND`.
+    #[gff("LEVELUPSOUND", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub level_up_sound: u8,
+    /// `NEWQUESTSOUND`.
+    #[gff("NEWQUESTSOUND", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub new_quest_sound: u8,
+    /// `COMPLETESOUND`.
+    #[gff("COMPLETESOUND", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub complete_sound: u8,
+    /// `SUPPRESSED`.
+    #[gff("SUPPRESSED", life = live("savenfo.md: folded in by UpdateStatus and drained by ShowStatusSummary"), absent = constructed(0, why = "savenfo.md: every STATUSSUMMARY field is a pure skip read with its own current value, and the constructor zeroing loop is what that resolves to"))]
+    pub suppressed: i32,
 }
 
 impl Nfo {

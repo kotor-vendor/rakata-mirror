@@ -38,10 +38,8 @@
 //! `docs/src/formats/save/globalvars.md` under "Absent-value behaviour".
 
 use rakata_formats::gff::{get_binary, upsert_field};
-use rakata_formats::gff_schema::{
-    AbsentDefault, DocCitation, FieldLife, FieldSchema, GffSchema, GffType, ReaderSubstitute,
-};
-use rakata_formats::{gff_view, GffStruct, GffValue};
+use rakata_formats::gff_schema::{FieldSchema, GffSchema};
+use rakata_formats::{GffStruct, GffValue, GffView};
 
 /// Boolean identifiers the engine will register before it starts dropping
 /// them with a "won't fit" log.
@@ -66,26 +64,20 @@ const LOCATION_SLOT_BYTES: usize = LOCATION_COMPONENTS * 4;
 /// The location block's fixed size, written whole however few slots are used.
 const LOCATION_BLOCK_BYTES: usize = LOCATION_SLOTS * LOCATION_SLOT_BYTES;
 
-gff_view! {
-    /// One `Cat*` element, naming a global.
-    #[derive(Eq)]
-    pub struct GvtCatalogueEntry {
-        /// `Name`, the identifier scripts use.
-        name: text "Name",
-        life live "globalvars.md: walked by ReadTableWithCatalogue, and the name that selects a value slot",
-        stamped "", "globalvars.md: an entry whose Name is absent or empty is an ordinary handled case, the read finding the empty string and registration being skipped";
-    }
+/// One `Cat*` element, naming a global.
+#[derive(Debug, Clone, PartialEq, Eq, GffView)]
+pub struct GvtCatalogueEntry {
+    /// `Name`, the identifier scripts use.
+    #[gff("Name", life = live("globalvars.md: walked by ReadTableWithCatalogue, and the name that selects a value slot"), absent = stamped("", why = "globalvars.md: an entry whose Name is absent or empty is an ordinary handled case, the read finding the empty string and registration being skipped"))]
+    pub name: String,
 }
 
-gff_view! {
-    /// One `ValString` element, holding a string global's text.
-    #[derive(Eq)]
-    pub struct GvtStringValue {
-        /// `String`.
-        value: text "String",
-        life live "globalvars.md: read per element by ReadTableWithCatalogue's string walk",
-        stamped "", "globalvars.md: each list element's own String field, when the element is present but the field is not, defaults to the empty string";
-    }
+/// One `ValString` element, holding a string global's text.
+#[derive(Debug, Clone, PartialEq, Eq, GffView)]
+pub struct GvtStringValue {
+    /// `String`.
+    #[gff("String", life = live("globalvars.md: read per element by ReadTableWithCatalogue's string walk"), absent = stamped("", why = "globalvars.md: each list element's own String field, when the element is present but the field is not, defaults to the empty string"))]
+    pub value: String,
 }
 
 /// A `CScriptLocation`: a point and a facing, with no area reference in K1.
@@ -171,97 +163,37 @@ pub struct StringGlobal {
     pub value: String,
 }
 
-gff_view! {
-    /// A save's campaign plot state.
-    pub struct GlobalVars {
-    }
-    children {}
-    schema only {
-        void "ValBoolean",
-        life live "globalvars.md: read once with ReadFieldVOID, and the read the whole boolean walk is gated on",
-        notaconstant (), "globalvars.md: when the block is absent the catalogue is never even consulted and every boolean keeps the top-of-function zero, indistinguishable from a present block of zeroes";
-
-        void "ValNumber",
-        life live "globalvars.md: read once with ReadFieldVOID, and the read the whole number walk is gated on",
-        notaconstant (), "globalvars.md: when the block is absent the catalogue is never even consulted and every number keeps the top-of-function zero, indistinguishable from a present block of zeroes";
-
-        void "ValLocation",
-        life live "globalvars.md: read once with ReadFieldVOID, and the read the whole location walk is gated on",
-        notaconstant (), "globalvars.md: when the block is absent the catalogue is never even consulted and every location's position and orientation both keep the top-of-function zero";
-
-        list "ValString",
-        life live "globalvars.md: read as an ordinary GFF list, and the read the whole string walk is gated on",
-        notaconstant (), "globalvars.md: ValString is not a VOID read at all; if GetList fails the value list and catalogue are both skipped and every string slot keeps the empty-string baseline";
-    }
-    beyond the macro {
-        /// `CatBoolean`, paired with the bits of `ValBoolean`.
-        booleans: Vec<BooleanGlobal> = Vec::new(),
-        schema FieldSchema {
-            label: "CatBoolean",
-            expected_type: GffType::List,
-            life: FieldLife::Live(DocCitation::new(
-                "globalvars.md: the catalogue ReadTableWithCatalogue walks, each entry's Name selecting a slot of ValBoolean",
-            )),
-            required: false,
-            absent: AbsentDefault::NotAConstant(DocCitation::new(
-                "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and the destination array keeps the whole-table zero the function opens with",
-            ), ReaderSubstitute::NotDerived),
-            children: Some(GvtCatalogueEntry::DECLARED_SCHEMA),
-            constraint: None,
-            omit_at_default: None,
-        };
-
-        /// `CatNumber`, paired with the bytes of `ValNumber`.
-        numbers: Vec<NumberGlobal> = Vec::new(),
-        schema FieldSchema {
-            label: "CatNumber",
-            expected_type: GffType::List,
-            life: FieldLife::Live(DocCitation::new(
-                "globalvars.md: the catalogue ReadTableWithCatalogue walks, each entry's Name selecting a slot of ValNumber",
-            )),
-            required: false,
-            absent: AbsentDefault::NotAConstant(DocCitation::new(
-                "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and the destination array keeps the whole-table zero the function opens with",
-            ), ReaderSubstitute::NotDerived),
-            children: Some(GvtCatalogueEntry::DECLARED_SCHEMA),
-            constraint: None,
-            omit_at_default: None,
-        };
-
-        /// `CatLocation`, paired with the slots of `ValLocation`.
-        locations: Vec<LocationGlobal> = Vec::new(),
-        schema FieldSchema {
-            label: "CatLocation",
-            expected_type: GffType::List,
-            life: FieldLife::Live(DocCitation::new(
-                "globalvars.md: the catalogue ReadTableWithCatalogue walks, each entry's Name selecting a slot of ValLocation",
-            )),
-            required: false,
-            absent: AbsentDefault::NotAConstant(DocCitation::new(
-                "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and the destination array keeps the whole-table zero the function opens with",
-            ), ReaderSubstitute::NotDerived),
-            children: Some(GvtCatalogueEntry::DECLARED_SCHEMA),
-            constraint: None,
-            omit_at_default: None,
-        };
-
-        /// `CatString`, paired with the elements of `ValString`.
-        strings: Vec<StringGlobal> = Vec::new(),
-        schema FieldSchema {
-            label: "CatString",
-            expected_type: GffType::List,
-            life: FieldLife::Live(DocCitation::new(
-                "globalvars.md: the catalogue ReadTableWithCatalogue walks, each entry's Name selecting an element of ValString",
-            )),
-            required: false,
-            absent: AbsentDefault::NotAConstant(DocCitation::new(
-                "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and every string slot keeps the empty-string baseline",
-            ), ReaderSubstitute::NotDerived),
-            children: Some(GvtCatalogueEntry::DECLARED_SCHEMA),
-            constraint: None,
-            omit_at_default: None,
-        };
-    }
+/// A save's campaign plot state.
+#[derive(Debug, Clone, PartialEq, GffView)]
+#[gff(schema_only("ValBoolean", shape = Binary, life = live("globalvars.md: read once with ReadFieldVOID, and the read the whole boolean walk is gated on"), absent = not_a_constant(why = "globalvars.md: when the block is absent the catalogue is never even consulted and every boolean keeps the top-of-function zero, indistinguishable from a present block of zeroes")))]
+#[gff(schema_only("ValNumber", shape = Binary, life = live("globalvars.md: read once with ReadFieldVOID, and the read the whole number walk is gated on"), absent = not_a_constant(why = "globalvars.md: when the block is absent the catalogue is never even consulted and every number keeps the top-of-function zero, indistinguishable from a present block of zeroes")))]
+#[gff(schema_only("ValLocation", shape = Binary, life = live("globalvars.md: read once with ReadFieldVOID, and the read the whole location walk is gated on"), absent = not_a_constant(why = "globalvars.md: when the block is absent the catalogue is never even consulted and every location's position and orientation both keep the top-of-function zero")))]
+#[gff(schema_only("ValString", shape = List, life = live("globalvars.md: read as an ordinary GFF list, and the read the whole string walk is gated on"), absent = not_a_constant(why = "globalvars.md: ValString is not a VOID read at all; if GetList fails the value list and catalogue are both skipped and every string slot keeps the empty-string baseline")))]
+pub struct GlobalVars {
+    /// `CatBoolean`, paired with the contents of `ValBoolean`.
+    ///
+    /// The codec is hand-written: a global's value is not a field, it is a
+    /// position in `ValBoolean`, so nothing here is one `get_*` call.
+    #[gff("CatBoolean", life = live("globalvars.md: the catalogue ReadTableWithCatalogue walks, each entry's Name selecting a slot of ValBoolean"), absent = not_a_constant(why = "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and the destination array keeps the whole-table zero the function opens with"), manual(List), element = GvtCatalogueEntry, default = Vec::new())]
+    pub booleans: Vec<BooleanGlobal>,
+    /// `CatNumber`, paired with the contents of `ValNumber`.
+    ///
+    /// The codec is hand-written: a global's value is not a field, it is a
+    /// position in `ValNumber`, so nothing here is one `get_*` call.
+    #[gff("CatNumber", life = live("globalvars.md: the catalogue ReadTableWithCatalogue walks, each entry's Name selecting a slot of ValNumber"), absent = not_a_constant(why = "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and the destination array keeps the whole-table zero the function opens with"), manual(List), element = GvtCatalogueEntry, default = Vec::new())]
+    pub numbers: Vec<NumberGlobal>,
+    /// `CatLocation`, paired with the contents of `ValLocation`.
+    ///
+    /// The codec is hand-written: a global's value is not a field, it is a
+    /// position in `ValLocation`, so nothing here is one `get_*` call.
+    #[gff("CatLocation", life = live("globalvars.md: the catalogue ReadTableWithCatalogue walks, each entry's Name selecting a slot of ValLocation"), absent = not_a_constant(why = "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and the destination array keeps the whole-table zero the function opens with"), manual(List), element = GvtCatalogueEntry, default = Vec::new())]
+    pub locations: Vec<LocationGlobal>,
+    /// `CatString`, paired with the contents of `ValString`.
+    ///
+    /// The codec is hand-written: a global's value is not a field, it is a
+    /// position in `ValString`, so nothing here is one `get_*` call.
+    #[gff("CatString", life = live("globalvars.md: the catalogue ReadTableWithCatalogue walks, each entry's Name selecting an element of ValString"), absent = not_a_constant(why = "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and every string slot keeps the empty-string baseline"), manual(List), element = GvtCatalogueEntry, default = Vec::new())]
+    pub strings: Vec<StringGlobal>,
 }
 
 /// Reads a catalogue's names, dropping any past the type's cap the way the

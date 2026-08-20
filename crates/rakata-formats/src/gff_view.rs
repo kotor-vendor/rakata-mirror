@@ -47,8 +47,8 @@
 /// Each field reads `name: width "LABEL", life "...", <kind> <default>,
 /// "..."`, where `<kind>` is `stamped`, `constructed`, `provisional` or (in
 /// `schema only`) `notaconstant`, and
-/// the widths are `text`, `resref`, `u8`, `u16`, `u32`, `i32`, `f32` and
-/// `void`. A `children`
+/// the widths are `text`, `resref`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`,
+/// `i32`, `f32`, `void`, `vector3`, `vector4` and `locstring`. A `children`
 /// entry adds `id constant <n>`, which is the struct id its elements carry.
 ///
 /// See the module docs for why the width is spelled out and what is left to
@@ -64,6 +64,12 @@ macro_rules! gff_view {
     (@ty i32) => { i32 };
     (@ty f32) => { f32 };
     (@ty void) => { ::std::vec::Vec<u8> };
+    (@ty i8) => { i8 };
+    (@ty i16) => { i16 };
+    (@ty u64) => { u64 };
+    (@ty vector3) => { [f32; 3] };
+    (@ty vector4) => { [f32; 4] };
+    (@ty locstring) => { $crate::GffLocalizedString };
 
     // -- width -> the reader helper --
     (@read text, $root:expr, $label:expr) => { $crate::gff::get_string($root, $label) };
@@ -76,6 +82,28 @@ macro_rules! gff_view {
     (@read void, $root:expr, $label:expr) => {
         $crate::gff::get_binary($root, $label).map(<[u8]>::to_vec)
     };
+    (@read i8, $root:expr, $label:expr) => { $crate::gff::get_i8($root, $label) };
+    (@read i16, $root:expr, $label:expr) => { $crate::gff::get_i16($root, $label) };
+    (@read u64, $root:expr, $label:expr) => { $crate::gff::get_u64($root, $label) };
+    (@read vector3, $root:expr, $label:expr) => {
+        match $root.field($label) {
+            ::std::option::Option::Some($crate::GffValue::Vector3(v)) => {
+                ::std::option::Option::Some(*v)
+            }
+            _ => ::std::option::Option::None,
+        }
+    };
+    (@read vector4, $root:expr, $label:expr) => {
+        match $root.field($label) {
+            ::std::option::Option::Some($crate::GffValue::Vector4(v)) => {
+                ::std::option::Option::Some(*v)
+            }
+            _ => ::std::option::Option::None,
+        }
+    };
+    (@read locstring, $root:expr, $label:expr) => {
+        $crate::gff::get_locstring($root, $label).cloned()
+    };
 
     // -- width -> the GffValue constructor --
     (@value text, $v:expr) => { $crate::GffValue::String($v.clone()) };
@@ -86,6 +114,12 @@ macro_rules! gff_view {
     (@value i32, $v:expr) => { $crate::GffValue::Int32($v) };
     (@value f32, $v:expr) => { $crate::GffValue::Single($v) };
     (@value void, $v:expr) => { $crate::GffValue::Binary($v.clone()) };
+    (@value i8, $v:expr) => { $crate::GffValue::Int8($v) };
+    (@value i16, $v:expr) => { $crate::GffValue::Int16($v) };
+    (@value u64, $v:expr) => { $crate::GffValue::UInt64($v) };
+    (@value vector3, $v:expr) => { $crate::GffValue::Vector3($v) };
+    (@value vector4, $v:expr) => { $crate::GffValue::Vector4($v) };
+    (@value locstring, $v:expr) => { $crate::GffValue::LocalizedString($v.clone()) };
 
     // -- width -> the schema's declared type --
     (@gfftype text) => { $crate::gff_schema::GffType::String };
@@ -96,6 +130,12 @@ macro_rules! gff_view {
     (@gfftype i32) => { $crate::gff_schema::GffType::Int32 };
     (@gfftype f32) => { $crate::gff_schema::GffType::Single };
     (@gfftype void) => { $crate::gff_schema::GffType::Binary };
+    (@gfftype i8) => { $crate::gff_schema::GffType::Int8 };
+    (@gfftype i16) => { $crate::gff_schema::GffType::Int16 };
+    (@gfftype u64) => { $crate::gff_schema::GffType::UInt64 };
+    (@gfftype vector3) => { $crate::gff_schema::GffType::Vector3 };
+    (@gfftype vector4) => { $crate::gff_schema::GffType::Vector4 };
+    (@gfftype locstring) => { $crate::gff_schema::GffType::LocalizedString };
     // No matching `@ty`, `@read` or `@dv`. A list has no scalar reading and
     // no literal default, so this width only reaches a `schema only` entry
     // declared `notaconstant`, where the type is all the entry needs.
@@ -110,6 +150,14 @@ macro_rules! gff_view {
     (@dv i32, $d:expr) => { $crate::gff_schema::DefaultValue::Int32($d) };
     (@dv f32, $d:expr) => { $crate::gff_schema::DefaultValue::Single($d) };
     (@dv void, $d:expr) => { $crate::gff_schema::DefaultValue::Binary($d) };
+    (@dv i8, $d:expr) => { $crate::gff_schema::DefaultValue::Int8($d) };
+    (@dv i16, $d:expr) => { $crate::gff_schema::DefaultValue::Int16($d) };
+    (@dv u64, $d:expr) => { $crate::gff_schema::DefaultValue::UInt64($d) };
+    (@dv vector3, $d:expr) => { $crate::gff_schema::DefaultValue::Vector3($d) };
+    (@dv vector4, $d:expr) => { $crate::gff_schema::DefaultValue::Vector4($d) };
+    // The only localized-string default the engine has is the empty one, so
+    // the declaration writes `()` and neither arm reads it.
+    (@dv locstring, $d:expr) => { $crate::gff_schema::DefaultValue::EmptyLocalizedString };
 
     // -- width -> the declared literal as a live value --
     //
@@ -124,6 +172,12 @@ macro_rules! gff_view {
     (@owned i32, $d:expr) => { $d };
     (@owned f32, $d:expr) => { $d };
     (@owned void, $d:expr) => { <[u8]>::to_vec($d) };
+    (@owned i8, $d:expr) => { $d };
+    (@owned i16, $d:expr) => { $d };
+    (@owned u64, $d:expr) => { $d };
+    (@owned vector3, $d:expr) => { $d };
+    (@owned vector4, $d:expr) => { $d };
+    (@owned locstring, $d:expr) => { <$crate::GffLocalizedString as ::std::default::Default>::default() };
 
     // -- liveness keyword -> the FieldLife it builds --
     //
@@ -474,8 +528,10 @@ macro_rules! __gff_view_resref_from {
 
 #[cfg(test)]
 mod tests {
-    use crate::gff_schema::{AbsentDefault, DefaultValue, FieldConstraint, FieldLife};
-    use crate::{GffStruct, GffValue};
+    use crate::gff_schema::{
+        gff_value_type, AbsentDefault, DefaultValue, FieldConstraint, FieldLife,
+    };
+    use crate::{GffLocalizedString, GffStruct, GffValue};
 
     gff_view! {
         /// A child type, standing in for a nested struct and a list element.
@@ -574,6 +630,37 @@ mod tests {
             life live "savenfo.md: read by the list menu on every slot",
             stamped 0, "savenfo.md: read with a literal zero default",
             constraint FieldConstraint::RangeInt(0, 100);
+
+            /// A signed byte, at a non-zero default.
+            probe_i8: i8 "PROBEI8",
+            life live "savenfo.md: read by the list menu on every slot",
+            stamped -3, "savenfo.md: read with a literal default";
+
+            /// A signed sixteen-bit width.
+            probe_i16: i16 "PROBEI16",
+            life live "savenfo.md: read by the list menu on every slot",
+            stamped -300, "savenfo.md: read with a literal default";
+
+            /// A sixty-four-bit width.
+            probe_u64: u64 "PROBEU64",
+            life live "savenfo.md: read by the list menu on every slot",
+            stamped 0, "savenfo.md: read with a literal zero default";
+
+            /// A position vector.
+            probe_vector3: vector3 "PROBEVEC3",
+            life live "savenfo.md: read by the list menu on every slot",
+            stamped [0.0, 0.0, 0.0], "savenfo.md: read with a zero vector default";
+
+            /// An orientation quaternion.
+            probe_vector4: vector4 "PROBEVEC4",
+            life live "savenfo.md: read by the list menu on every slot",
+            stamped [0.0, 0.0, 0.0, 1.0], "savenfo.md: read with an identity default";
+
+            /// A localized string. Its only default is the empty one, so the
+            /// declaration writes `()` rather than a value.
+            probe_locstring: locstring "PROBELOC",
+            life live "savenfo.md: read by the list menu on every slot",
+            stamped (), "savenfo.md: read against a freshly constructed empty localized string";
         }
         children {
             /// A nested struct, whose id the holder declares.
@@ -593,15 +680,10 @@ mod tests {
         beyond the macro {}
     }
 
-    /// Every width the macro knows, against every absent kind it emits.
-    ///
-    /// The template is the one place a defect reaches every view at once, so
-    /// the probe covers the matrix rather than one cell of it. It cannot
-    /// cover the real views' data, which is the point: this is about the
-    /// shape the macro emits.
-    #[test]
-    fn every_width_and_kind_survives_a_round_trip() {
-        let view = ProbeView {
+    /// One `ProbeView` with every field distinct from its default, so a
+    /// template that dropped a field would not read back equal.
+    fn populated_probe() -> ProbeView {
+        ProbeView {
             save_name: "named".to_owned(),
             time_played: 11,
             gameplay_hint: 2,
@@ -618,6 +700,12 @@ mod tests {
             probe_unexamined_life: 3,
             probe_required: 4,
             probe_constrained: 5,
+            probe_i8: -6,
+            probe_i16: -700,
+            probe_u64: 8,
+            probe_vector3: [1.0, 2.0, 3.0],
+            probe_vector4: [4.0, 5.0, 6.0, 7.0],
+            probe_locstring: GffLocalizedString::default(),
             nested_child: Some(ProbeChild {
                 tag: "nested".to_owned(),
             }),
@@ -629,13 +717,24 @@ mod tests {
                     tag: "second".to_owned(),
                 },
             ],
-        };
+        }
+    }
+
+    /// Every width the macro knows, against every absent kind it emits.
+    ///
+    /// The template is the one place a defect reaches every view at once, so
+    /// the probe covers the matrix rather than one cell of it. It cannot
+    /// cover the real views' data, which is the point: this is about the
+    /// shape the macro emits.
+    #[test]
+    fn every_width_and_kind_survives_a_round_trip() {
+        let view = populated_probe();
         let mut root = GffStruct::new(-1);
         view.write_declared_fields(&mut root);
         assert_eq!(ProbeView::read_declared_fields(&root), view);
 
         // And the whole matrix reaches the schema with the right shape.
-        assert_eq!(ProbeView::declared_schema().len(), 18);
+        assert_eq!(ProbeView::declared_schema().len(), 24);
         for entry in ProbeView::declared_schema() {
             assert!(entry.absent.citation().is_some(), "{}", entry.label);
         }
@@ -767,6 +866,85 @@ mod tests {
         // A declaration carrying neither, so the absence is exercised too.
         assert!(!entry("SAVEGAMENAME").required);
         assert_eq!(entry("SAVEGAMENAME").constraint, None);
+    }
+
+    /// Every width writes the encoding its schema entry declares.
+    ///
+    /// The round trip cannot see this. `get_i16` accepts an `Int32`, so a
+    /// width whose writer emitted the wrong encoding still reads back equal
+    /// and the test passes; confirmed by making `@value i16` emit `Int32` and
+    /// watching the round trip stay green. The width dispatch is six parallel
+    /// arm families and nothing else makes them agree.
+    #[test]
+    fn every_width_writes_the_encoding_its_entry_declares() {
+        let view = populated_probe();
+        let mut root = GffStruct::new(-1);
+        view.write_declared_fields(&mut root);
+
+        let mut checked = 0;
+        for entry in ProbeView::declared_schema() {
+            let Some(value) = root.field(entry.label) else {
+                continue;
+            };
+            assert_eq!(
+                gff_value_type(value),
+                entry.expected_type,
+                "{} was written at the wrong width",
+                entry.label
+            );
+            checked += 1;
+        }
+        assert_eq!(
+            checked,
+            ProbeView::declared_schema().len(),
+            "a declared field was not written at all"
+        );
+    }
+
+    /// A default at a non-scalar width reaches the schema at that width.
+    ///
+    /// The two vectors and the localized string are the widths whose default
+    /// is not one number, so a template that dropped the value would still
+    /// pass the round trip.
+    #[test]
+    fn the_wide_defaults_reach_the_schema_at_their_own_width() {
+        let entry = |label| {
+            ProbeView::declared_schema()
+                .iter()
+                .find(|f| f.label == label)
+                .expect("declared")
+        };
+        assert_eq!(
+            entry("PROBEVEC4").absent.substitute(),
+            Some(DefaultValue::Vector4([0.0, 0.0, 0.0, 1.0]))
+        );
+        assert_eq!(
+            entry("PROBEVEC3").absent.substitute(),
+            Some(DefaultValue::Vector3([0.0, 0.0, 0.0]))
+        );
+        assert_eq!(
+            entry("PROBELOC").absent.substitute(),
+            Some(DefaultValue::EmptyLocalizedString)
+        );
+        assert_eq!(
+            entry("PROBEI8").absent.substitute(),
+            Some(DefaultValue::Int8(-3))
+        );
+
+        // Each default matches a value of its own width, which is what a
+        // schema-side guard would ask.
+        for (label, value) in [
+            ("PROBEI8", GffValue::Int8(-3)),
+            ("PROBEI16", GffValue::Int16(-300)),
+            ("PROBEU64", GffValue::UInt64(0)),
+            ("PROBEVEC3", GffValue::Vector3([0.0, 0.0, 0.0])),
+            ("PROBEVEC4", GffValue::Vector4([0.0, 0.0, 0.0, 1.0])),
+        ] {
+            let absent = entry(label).absent;
+            let declared = absent.substitute().expect("a stamped default");
+            assert!(declared.matches(&value), "{label}");
+            assert_eq!(declared.gff_type(), entry(label).expected_type, "{label}");
+        }
     }
 
     /// A child's declaration reaches the holder's schema entry.

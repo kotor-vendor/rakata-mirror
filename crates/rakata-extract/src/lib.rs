@@ -18,7 +18,7 @@ pub mod composite_module;
 pub mod file;
 /// Tiered owned game-install VFS.
 pub mod game_vfs;
-/// Install-backed content source for the decoded views.
+/// Install-backed content source.
 pub mod install_content;
 /// KEY/BIF extraction primitives.
 pub mod keyfile;
@@ -89,7 +89,7 @@ pub use game_vfs::TpcEmbeddedPayloadHint;
 pub use game_vfs::TpcHandoffError;
 /// Parsed TPC handoff view plus optional external TXI sidecar.
 pub use game_vfs::TpcWithTxiHandoffResult;
-/// Install-backed source for every capability a decoded view resolves.
+/// Install-backed source for every capability a reader resolves.
 pub use install_content::InstallContent;
 /// Read-only KEY/BIF lookup wrapper.
 pub use keyfile::KeyFile;

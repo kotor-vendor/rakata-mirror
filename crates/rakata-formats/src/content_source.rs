@@ -1,13 +1,22 @@
-//! What a decoded view is allowed to ask the outside world for.
+//! What a reader is allowed to ask the outside world for.
 //!
-//! Decoders turn engine integers into typed semantics, and to do that they
-//! have to reach things that live outside the file being decoded: a 2DA row,
-//! a line of display text, whether a referenced resource is actually there.
-//! Taking a concrete resource-mounting type instead would drag that whole
-//! layer into every crate that only wanted to parse and resolve bytes.
+//! Turning engine integers into typed semantics means reaching things that
+//! live outside the file being read: a 2DA row, a line of display text,
+//! whether a referenced resource is actually there. Taking a concrete
+//! resource-mounting type instead would drag that whole layer into every
+//! crate that only wanted to parse and resolve bytes.
 //!
 //! [`ContentSource`] is that seam. It lives in `rakata-formats` because it
 //! returns a [`TwoDa`], and formats is the lowest crate that can name one.
+//!
+//! ## Nothing consumes it today
+//!
+//! The decoded views were its caller and they have been removed, pending a
+//! consumer that can state requirements. What keeps the seam here rather
+//! than deleting it with them is the ruling it was built for: "no install"
+//! is a source that answers nothing, not a second code path through every
+//! reader. If the decoded layer has not been rebuilt by the time the write
+//! path lands, this goes then.
 //!
 //! ## Capability is opt-in
 //!
@@ -45,7 +54,7 @@ use rakata_core::{ResRef, ResourceTypeCode, StrRef};
 
 use crate::twoda::TwoDa;
 
-/// Something a decoded view can resolve external references against.
+/// Something a reader can resolve external references against.
 ///
 /// See the [module docs](self) for why every method is defaulted and why
 /// the defaults are non-answers rather than falsy values.

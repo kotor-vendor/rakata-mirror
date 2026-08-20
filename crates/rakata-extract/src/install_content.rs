@@ -1,7 +1,7 @@
-//! Install-backed [`ContentSource`](rakata_formats::content_source::ContentSource) for the decoded views.
+//! Install-backed [`ContentSource`](rakata_formats::content_source::ContentSource).
 //!
-//! A decoded view resolves external references, and against a real install
-//! those references land in three different places: 2DA rows come out of the
+//! Against a real install, the references a reader resolves land in three
+//! different places: 2DA rows come out of the
 //! resource tree, display text out of `dialog.tlk`, and an existence check
 //! walks the tiers. [`InstallContent`] is the one type that answers all
 //! three, so a caller hands over a single source rather than one argument

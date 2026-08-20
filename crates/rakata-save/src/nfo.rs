@@ -82,32 +82,32 @@ gff_view! {
         /// `LIVE1`, a downloadable-content slot name.
         live1: text "LIVE1",
         life live "savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve",
-        provisional "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
+        unanswered "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
 
         /// `LIVE2`, a downloadable-content slot name.
         live2: text "LIVE2",
         life live "savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve",
-        provisional "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
+        unanswered "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
 
         /// `LIVE3`, a downloadable-content slot name.
         live3: text "LIVE3",
         life live "savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve",
-        provisional "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
+        unanswered "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
 
         /// `LIVE4`, a downloadable-content slot name.
         live4: text "LIVE4",
         life live "savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve",
-        provisional "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
+        unanswered "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
 
         /// `LIVE5`, a downloadable-content slot name.
         live5: text "LIVE5",
         life live "savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve",
-        provisional "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
+        unanswered "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
 
         /// `LIVE6`, a downloadable-content slot name.
         live6: text "LIVE6",
         life live "savenfo.md: read only when LIVECONTENT is non-zero, and the value discarded unless the content alias fails to resolve",
-        provisional "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
+        unanswered "", "savenfo.md: what the read substitutes for an absent LIVE slot is unresolved; the default argument could not be confirmed and was left open rather than guessed";
 
         /// `PCAUTOSAVE`. Present and `1` marks the file as an autosave.
         pc_autosave: u8 "PCAUTOSAVE",
@@ -513,7 +513,7 @@ mod tests {
         // the only variant carrying none, so this is the same assertion as
         // "nothing here is unexamined". Only reachable for a hand-written
         // entry now: the macro emits `stamped`, `constructed` and
-        // `provisional`, and all three require a citation.
+        // `unanswered`, and all three require a citation.
         let mut reached = false;
         for entry in walk(Nfo::schema()) {
             reached = true;

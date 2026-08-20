@@ -134,8 +134,8 @@ fn classify<T: GffSchema>(
             continue;
         }
         let (bucket, tally) = match entry.field.absent {
-            AbsentDefault::Unexamined => (&mut *unexamined, &mut ux),
-            AbsentDefault::Unanswered(_) => (&mut *unanswered, &mut ua),
+            AbsentDefault::Unexamined(_) => (&mut *unexamined, &mut ux),
+            AbsentDefault::Unanswered(..) => (&mut *unanswered, &mut ua),
             _ => continue,
         };
         // Counted rather than skipped. A filter that removes rows without

@@ -33,7 +33,7 @@ struct Tally {
 impl Tally {
     fn add(&mut self, f: &FieldSchema) {
         self.entries += 1;
-        if matches!(f.absent, AbsentDefault::Unexamined) {
+        if matches!(f.absent, AbsentDefault::Unexamined(_)) {
             self.absent_unexamined += 1;
         }
         match f.life {

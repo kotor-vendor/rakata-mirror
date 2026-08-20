@@ -45,9 +45,9 @@
 /// Emits a typed GFF view from one declaration per field.
 ///
 /// Each field reads `name: width "LABEL", life "...", <kind> <default>,
-/// "..."`, where `<kind>` is `stamped`, `constructed`, `provisional` or, in
-/// `schema only`, one of `notaconstant`, `undefined`, `unanswered` and
-/// `unexamined`, and
+/// "..."`, where `<kind>` is `stamped` or `constructed` for an audited
+/// constant and `notaconstant`, `undefined`, `unanswered` or `unexamined`
+/// where the engine has none, and
 /// the widths are `text`, `resref`, `u8`, `u16`, `u32`, `u64`, `i8`, `i16`,
 /// `i32`, `f32`, `void`, `vector3`, `vector4` and `locstring`. A `children`
 /// entry adds `id constant <n>`, which is the struct id its elements carry.
@@ -213,14 +213,23 @@ macro_rules! gff_view {
     (@constraint) => { ::std::option::Option::None };
     (@constraint $c:expr) => { ::std::option::Option::Some($c) };
 
+    // -- the reader's substitute, where the finding carries no value --
+    //
+    // A declared field has a reader, so its declaration's value is what that
+    // reader produces. A `schema only` label has none, so there is nothing to
+    // derive and the slot says so.
+    (@substitute $w:tt, $d:expr) => {
+        $crate::gff_schema::ReaderSubstitute::Invented($crate::gff_view!(@dv $w, $d))
+    };
+
     // -- absent-variant keyword -> the AbsentDefault it builds --
-    (@absent stamped, $w:tt, $d:expr, $cite:expr) => {
+    (@absent stamped, $w:tt, $d:expr, $sub:expr, $cite:expr) => {
         $crate::gff_schema::AbsentDefault::Stamped(
             $crate::gff_view!(@dv $w, $d),
             $crate::gff_schema::DocCitation::new($cite),
         )
     };
-    (@absent constructed, $w:tt, $d:expr, $cite:expr) => {
+    (@absent constructed, $w:tt, $d:expr, $sub:expr, $cite:expr) => {
         $crate::gff_schema::AbsentDefault::Constructed(
             $crate::gff_view!(@dv $w, $d),
             $crate::gff_schema::DocCitation::new($cite),
@@ -230,9 +239,10 @@ macro_rules! gff_view {
     // constant to take. Spelling it that way is what confines the kind to
     // `schema only`: a declared field feeds the same token to `@owned`, where
     // a unit reaching a `u8` field does not compile.
-    (@absent notaconstant, $w:tt, $d:expr, $cite:expr) => {
+    (@absent notaconstant, $w:tt, $d:expr, $sub:expr, $cite:expr) => {
         $crate::gff_schema::AbsentDefault::NotAConstant(
             $crate::gff_schema::DocCitation::new($cite),
+            $sub,
         )
     };
     // Three more that carry no value, alongside `notaconstant`. All four take
@@ -240,32 +250,27 @@ macro_rules! gff_view {
     // feeds the same token to `@owned`, and a unit at a `u8` field does not
     // compile.
     //
-    // That confinement is the honest outcome rather than a limitation to
-    // route around. A modelled field needs a substitute, and a substitute the
-    // schema cannot see is the duplication these declarations exist to
-    // remove. `Provisional` is the spelling for a modelled field with no
-    // traced constant.
-    (@absent undefined, $w:tt, $d:expr, $cite:expr) => {
+    // On a declared field the same four take the value the reader produces,
+    // which lands in the entry's `ReaderSubstitute` rather than in the
+    // finding. That is what lets a field say both things at once: the engine
+    // has no constant here, and this is what we hand back anyway.
+    (@absent undefined, $w:tt, $d:expr, $sub:expr, $cite:expr) => {
         $crate::gff_schema::AbsentDefault::Undefined(
             $crate::gff_schema::DocCitation::new($cite),
+            $sub,
         )
     };
-    (@absent unanswered, $w:tt, $d:expr, $cite:expr) => {
+    (@absent unanswered, $w:tt, $d:expr, $sub:expr, $cite:expr) => {
         $crate::gff_schema::AbsentDefault::Unanswered(
             $crate::gff_schema::DocCitation::new($cite),
+            $sub,
         )
     };
     // The one absent-value spelling with no citation, because nothing has
     // been read. Its arm takes no citation at all, so writing one does not
     // compile and omitting one on any other spelling does not either.
-    (@absent unexamined, $w:tt, $d:expr,) => {
-        $crate::gff_schema::AbsentDefault::Unexamined
-    };
-    (@absent provisional, $w:tt, $d:expr, $cite:expr) => {
-        $crate::gff_schema::AbsentDefault::Provisional(
-            $crate::gff_view!(@dv $w, $d),
-            $crate::gff_schema::DocCitation::new($cite),
-        )
+    (@absent unexamined, $w:tt, $d:expr, $sub:expr,) => {
+        $crate::gff_schema::AbsentDefault::Unexamined($sub)
     };
 
     // -- child kinds: a nested struct and a list of them --
@@ -485,7 +490,11 @@ macro_rules! gff_view {
                             expected_type: $crate::gff_view!(@gfftype $width),
                             life: $crate::gff_view!(@life $lifekind, $($lifewhy)?),
                             required: $crate::gff_view!(@required $($required)?),
-                            absent: $crate::gff_view!(@absent $kind, $width, $default, $($cite)?),
+                            absent: $crate::gff_view!(
+                                @absent $kind, $width, $default,
+                                $crate::gff_view!(@substitute $width, $default),
+                                $($cite)?
+                            ),
                             children: None,
                             constraint: $crate::gff_view!(@constraint $($constraint)?),
                         },
@@ -498,6 +507,9 @@ macro_rules! gff_view {
                             required: false,
                             absent: $crate::gff_schema::AbsentDefault::NotAConstant(
                                 $crate::gff_schema::DocCitation::new($ccite),
+                                // An `Option` or a `Vec` says "absent" in the
+                                // model, so nothing derives a value here.
+                                $crate::gff_schema::ReaderSubstitute::NotDerived,
                             ),
                             children: ::std::option::Option::Some(<$cty>::DECLARED_SCHEMA),
                             constraint: None,
@@ -509,7 +521,11 @@ macro_rules! gff_view {
                             expected_type: $crate::gff_view!(@gfftype $sowidth),
                             life: $crate::gff_view!(@life $solifekind, $($solifewhy)?),
                             required: false,
-                            absent: $crate::gff_view!(@absent $sokind, $sowidth, $sodefault, $($socite)?),
+                            absent: $crate::gff_view!(
+                                @absent $sokind, $sowidth, $sodefault,
+                                $crate::gff_schema::ReaderSubstitute::NotDerived,
+                                $($socite)?
+                            ),
                             children: None,
                             constraint: None,
                         },
@@ -591,7 +607,7 @@ mod tests {
             /// A value that is ours rather than the engine's.
             live1: text "LIVE1",
             life live "savenfo.md: read only when LIVECONTENT is non-zero",
-            provisional "", "savenfo.md: what the read substitutes is unresolved";
+            unanswered "", "savenfo.md: what the read substitutes is unresolved";
 
             /// A resref width.
             portrait0: resref "PORTRAIT0",
@@ -608,11 +624,11 @@ mod tests {
             life live "savenfo.md: folded in by UpdateStatus",
             constructed 0, "savenfo.md: a pure skip onto the constructor zeroing";
 
-            /// A provisional value at a non-text width, so the kind is not
+            /// A substituted value at a non-text width, so the shape is not
             /// only ever exercised on one.
-            probe_provisional_u8: u8 "PROBEU8",
+            probe_substituted_u8: u8 "PROBEU8",
             life live "savenfo.md: read by the list menu on every slot",
-            provisional 0, "savenfo.md: no constant established for this label";
+            notaconstant 0, "savenfo.md: no constant established for this label";
 
             /// A constructed value at a resref width.
             probe_constructed_resref: resref "PROBERES",
@@ -734,7 +750,7 @@ mod tests {
             portrait0: ::rakata_core::ResRef::new("po_pmhc4").expect("valid"),
             time_minute: 3,
             credits: -4,
-            probe_provisional_u8: 5,
+            probe_substituted_u8: 5,
             probe_constructed_resref: ::rakata_core::ResRef::new("p_bastila").expect("valid"),
             probe_float: 2.5,
             probe_void: vec![1, 2, 3],
@@ -781,7 +797,7 @@ mod tests {
         for entry in ProbeView::declared_schema() {
             // The axis's own invariant: every spelling but `Unexamined` says
             // where somebody looked.
-            if matches!(entry.absent, AbsentDefault::Unexamined) {
+            if matches!(entry.absent, AbsentDefault::Unexamined(_)) {
                 continue;
             }
             assert!(entry.absent.citation().is_some(), "{}", entry.label);
@@ -817,8 +833,8 @@ mod tests {
             AbsentDefault::Constructed(..)
         ));
 
-        // A provisional value is readable and stays invisible to the omit
-        // rule, which reaches defaults through `value()`.
+        // Our own value is readable and stays invisible to the omit rule,
+        // which reaches defaults through `value()`.
         assert_eq!(
             entry("PROBEVOID").absent.substitute(),
             Some(DefaultValue::Binary(&[0, 0, 0, 0, 0, 0]))
@@ -965,19 +981,19 @@ mod tests {
         };
         assert!(matches!(
             entry("PROBESONLY").absent,
-            AbsentDefault::NotAConstant(_)
+            AbsentDefault::NotAConstant(_, _)
         ));
         assert!(matches!(
             entry("PROBEUNDEF").absent,
-            AbsentDefault::Undefined(_)
+            AbsentDefault::Undefined(_, _)
         ));
         assert!(matches!(
             entry("PROBEUNANS").absent,
-            AbsentDefault::Unanswered(_)
+            AbsentDefault::Unanswered(_, _)
         ));
         assert!(matches!(
             entry("PROBEABSUNEX").absent,
-            AbsentDefault::Unexamined
+            AbsentDefault::Unexamined(_)
         ));
 
         // None of them offers a value, in either accessor, so neither the

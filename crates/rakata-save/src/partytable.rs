@@ -35,7 +35,7 @@
 
 use rakata_formats::gff::{get_u32, upsert_field};
 use rakata_formats::gff_schema::{
-    AbsentDefault, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
+    AbsentDefault, DocCitation, FieldLife, FieldSchema, GffSchema, GffType, ReaderSubstitute,
 };
 use rakata_formats::{gff_view, GffStruct, GffValue};
 
@@ -124,12 +124,12 @@ gff_view! {
         /// `PT_FB_MSG_TYPE`, the message category.
         kind: u32 "PT_FB_MSG_TYPE",
         life live "partytable.md: read per element by LoadTableInfo's feedback loop",
-        provisional 0, "partytable.md: the absent-value trace enumerates PT_FB_MSG_MSG and is silent on this label, so no engine answer is recorded for it";
+        unanswered 0, "partytable.md: the absent-value trace enumerates PT_FB_MSG_MSG and is silent on this label, so no engine answer is recorded for it";
 
         /// `PT_FB_MSG_COLOR`.
         colour: u8 "PT_FB_MSG_COLOR",
         life live "partytable.md: read per element by LoadTableInfo's feedback loop",
-        provisional 0, "partytable.md: the absent-value trace enumerates PT_FB_MSG_MSG and is silent on this label, so no engine answer is recorded for it";
+        unanswered 0, "partytable.md: the absent-value trace enumerates PT_FB_MSG_MSG and is silent on this label, so no engine answer is recorded for it";
     }
 }
 
@@ -259,12 +259,12 @@ gff_view! {
         /// `PT_LAST_GUI_PNL`, the panel the player last had open.
         last_gui_panel: i32 "PT_LAST_GUI_PNL",
         life live "partytable.md: read by LoadTableInfo",
-        provisional 0, "partytable.md: PT_LAST_GUI_PNL is a pure skip defaulting to the live in-game GUI's own current panel, not a party-table field at all, so the file alone does not determine it";
+        notaconstant 0, "partytable.md: PT_LAST_GUI_PNL is a pure skip defaulting to the live in-game GUI's own current panel, not a party-table field at all, so the file alone does not determine it";
 
         /// `JNL_SortOrder`, how the journal UI orders entries.
         journal_sort_order: i32 "JNL_SortOrder",
         life live "partytable.md: read by LoadJournal",
-        provisional 0, "partytable.md: JNL_SortOrder is a pure skip defaulting to a process-global rather than a party-table field, so the file alone does not determine it";
+        notaconstant 0, "partytable.md: JNL_SortOrder is a pure skip defaulting to a process-global rather than a party-table field, so the file alone does not determine it";
     }
     children {
         /// `GlxyMap`. `None` when the struct is absent, which is what the
@@ -332,7 +332,7 @@ gff_view! {
             required: false,
             absent: AbsentDefault::NotAConstant(DocCitation::new(
                 "partytable.md: an absent PT_PLAYEDSECONDS does not stop at a literal; the loader reads PT_PLAYEDMINUTES and multiplies by 60",
-            )),
+            ), ReaderSubstitute::NotDerived),
             children: None,
             constraint: None,
         };
@@ -352,7 +352,7 @@ gff_view! {
             required: false,
             absent: AbsentDefault::NotAConstant(DocCitation::new(
                 "partytable.md: an absent list clamps to 0 and the per-slot loop never runs, so pt_avail_npcs keeps ClearTable's all-zero baseline while pt_selected_npcs keeps a baseline of all-one",
-            )),
+            ), ReaderSubstitute::NotDerived),
             children: Some(PtAvailableNpc::DECLARED_SCHEMA),
             constraint: None,
         };
@@ -371,7 +371,7 @@ gff_view! {
             required: false,
             absent: AbsentDefault::NotAConstant(DocCitation::new(
                 "partytable.md: the loop runs its fixed length regardless of whether GetList found anything, so an omitted list reads back as eighteen zeroes rather than ClearTable's starter deck",
-            )),
+            ), ReaderSubstitute::NotDerived),
             children: Some(PtPazaakCard::DECLARED_SCHEMA),
             constraint: None,
         };
@@ -390,7 +390,7 @@ gff_view! {
             required: false,
             absent: AbsentDefault::NotAConstant(DocCitation::new(
                 "partytable.md: the loop runs its fixed length regardless of whether GetList found anything, so an omitted list reads back as ten slots holding card index 0 rather than ClearTable's empty -1",
-            )),
+            ), ReaderSubstitute::NotDerived),
             children: Some(PtPazaakSideCard::DECLARED_SCHEMA),
             constraint: None,
         };
@@ -552,6 +552,7 @@ impl GffSchema for PartyTable {
 mod tests {
     use super::*;
 
+    use rakata_formats::gff_schema::DefaultValue;
     use std::fs;
 
     const SAVES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
@@ -776,6 +777,35 @@ mod tests {
                 "{folder} did not round trip"
             );
         }
+    }
+
+    /// A field the page is silent on records both facts, not one.
+    ///
+    /// The finding stays `Unanswered`, so the trace's silence is not erased
+    /// by our needing a number, and the number stays out of `value()`, so no
+    /// writer can omit against it.
+    #[test]
+    fn a_silent_page_and_our_own_value_are_both_recorded() {
+        let entry = PtFeedbackMessage::declared_schema()
+            .iter()
+            .find(|f| f.label == "PT_FB_MSG_TYPE")
+            .expect("declared");
+
+        assert!(matches!(entry.absent, AbsentDefault::Unanswered(..)));
+        assert!(
+            entry.absent.citation().is_some(),
+            "the finding still says where somebody looked"
+        );
+        assert_eq!(
+            entry.absent.substitute(),
+            Some(DefaultValue::UInt32(0)),
+            "and the reader's own value is visible to the reader"
+        );
+        assert_eq!(entry.absent.value(), None, "but invisible to the omit rule");
+
+        // The reader really does produce it, so the declaration drives both
+        // sides rather than only the schema.
+        assert_eq!(PtFeedbackMessage::default().kind, 0);
     }
 
     #[test]

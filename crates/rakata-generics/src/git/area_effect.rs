@@ -2,7 +2,9 @@
 
 use rakata_core::ResRef;
 use rakata_formats::{
-    gff_schema::{AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType},
+    gff_schema::{
+        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType, ReaderSubstitute,
+    },
     GffStruct, GffValue,
 };
 
@@ -315,7 +317,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: read and written only under the matching Shape, so a file with the other shape never reaches this read at all")),
+        absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: read and written only under the matching Shape, so a file with the other shape never reaches this read at all"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -324,7 +326,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: read and written only under the matching Shape, so a file with the other shape never reaches this read at all")),
+        absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: read and written only under the matching Shape, so a file with the other shape never reaches this read at all"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -333,7 +335,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: read and written only under the matching Shape, so a file with the other shape never reaches this read at all")),
+        absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: read and written only under the matching Shape, so a file with the other shape never reaches this read at all"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -417,8 +419,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            DocCitation::new("git.md: nothing reads this back, so there is no absent-value for a reader to hold"),
-        ),
+            DocCitation::new("git.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -430,8 +431,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            DocCitation::new("git.md: nothing reads this back, so there is no absent-value for a reader to hold"),
-        ),
+            DocCitation::new("git.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -443,8 +443,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            DocCitation::new("git.md: nothing reads this back, so there is no absent-value for a reader to hold"),
-        ),
+            DocCitation::new("git.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -456,8 +455,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            DocCitation::new("git.md: nothing reads this back, so there is no absent-value for a reader to hold"),
-        ),
+            DocCitation::new("git.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -478,7 +476,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: normalized on load, falling back to (0, 1, 0) when the vector's squared magnitude is negligibly small, so the stored component is not what the object keeps")),
+        absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: normalized on load, falling back to (0, 1, 0) when the vector's squared magnitude is negligibly small, so the stored component is not what the object keeps"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -487,7 +485,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: normalized on load, falling back to (0, 1, 0) when the vector's squared magnitude is negligibly small, so the stored component is not what the object keeps")),
+        absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: normalized on load, falling back to (0, 1, 0) when the vector's squared magnitude is negligibly small, so the stored component is not what the object keeps"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -496,7 +494,7 @@ pub(crate) static AREA_EFFECT_LIST_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Single,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: normalized on load, falling back to (0, 1, 0) when the vector's squared magnitude is negligibly small, so the stored component is not what the object keeps")),
+        absent: AbsentDefault::NotAConstant(DocCitation::new("git.md: normalized on load, falling back to (0, 1, 0) when the vector's squared magnitude is negligibly small, so the stored component is not what the object keeps"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },

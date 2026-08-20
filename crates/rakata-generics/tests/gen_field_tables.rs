@@ -57,7 +57,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use rakata_formats::gff_schema::{
-    walk, AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffSchema, GffType, SchemaEntry,
+    walk, AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffSchema, GffType,
+    ReaderSubstitute, SchemaEntry,
 };
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
@@ -280,15 +281,29 @@ fn absent(default: &AbsentDefault, n: &mut impl FnMut(&'static str) -> usize) ->
     match default {
         AbsentDefault::Stamped(value, _) => cited(&format!("stamps `{}`", literal(value)), c, n),
         AbsentDefault::Constructed(value, _) => cited(&format!("keeps `{}`", literal(value)), c, n),
-        AbsentDefault::NotAConstant(_) => cited("not one constant", c, n),
-        AbsentDefault::Undefined(_) => cited("whatever the memory held", c, n),
-        AbsentDefault::Unanswered(_) => cited("the page does not say", c, n),
-        AbsentDefault::Provisional(value, _) => cited(
-            &format!("no engine constant; we substitute `{}`", literal(value)),
-            c,
-            n,
-        ),
-        AbsentDefault::Unexamined => "**NOT EXAMINED**".to_owned(),
+        AbsentDefault::NotAConstant(_, sub) => {
+            cited(&with_substitute("not one constant", sub), c, n)
+        }
+        AbsentDefault::Undefined(_, sub) => {
+            cited(&with_substitute("whatever the memory held", sub), c, n)
+        }
+        AbsentDefault::Unanswered(_, sub) => {
+            cited(&with_substitute("the page does not say", sub), c, n)
+        }
+        AbsentDefault::Unexamined(_) => "**NOT EXAMINED**".to_owned(),
+    }
+}
+
+/// Appends what our own reader substitutes, where the entry records one.
+///
+/// The finding and the substitute are facts about different actors, so the
+/// cell says both rather than letting one stand in for the other.
+fn with_substitute(finding: &str, substitute: &ReaderSubstitute) -> String {
+    match substitute {
+        ReaderSubstitute::NotDerived => finding.to_owned(),
+        ReaderSubstitute::Invented(value) => {
+            format!("{finding}; we substitute `{}`", literal(value))
+        }
     }
 }
 

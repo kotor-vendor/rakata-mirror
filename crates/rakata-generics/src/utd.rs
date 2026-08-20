@@ -34,7 +34,7 @@ use rakata_formats::gff::{
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldConstraint, FieldLife, FieldSchema,
-        GffSchema, GffType,
+        GffSchema, GffType, ReaderSubstitute,
     },
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
     GffValue,
@@ -678,7 +678,7 @@ impl GffSchema for Utd {
                 expected_type: GffType::UInt32,
                 life: FieldLife::Unexamined,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: Some(FieldConstraint::RangeInt(0, 255)),
             },
@@ -715,7 +715,7 @@ impl GffSchema for Utd {
                 expected_type: GffType::Int16,
                 life: FieldLife::Unexamined,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -807,7 +807,7 @@ impl GffSchema for Utd {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Unexamined,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -843,7 +843,7 @@ impl GffSchema for Utd {
                 expected_type: GffType::String,
                 life: FieldLife::Unexamined,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -908,7 +908,7 @@ impl GffSchema for Utd {
                 // No absent-value to record. The overlay above replaces whatever
                 // this read produced, so a consumer never sees the read's own
                 // answer and the axis has nothing to say about it.
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -925,7 +925,7 @@ impl GffSchema for Utd {
                 // No absent-value to record. The overlay above replaces whatever
                 // this read produced, so a consumer never sees the read's own
                 // answer and the axis has nothing to say about it.
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -942,7 +942,7 @@ impl GffSchema for Utd {
                 // No absent-value to record. The overlay above replaces whatever
                 // this read produced, so a consumer never sees the read's own
                 // answer and the axis has nothing to say about it.
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -959,7 +959,7 @@ impl GffSchema for Utd {
                 // No absent-value to record. The overlay above replaces whatever
                 // this read produced, so a consumer never sees the read's own
                 // answer and the axis has nothing to say about it.
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -1178,7 +1178,7 @@ impl GffSchema for Utd {
                 expected_type: GffType::ResRef,
                 life: FieldLife::Unexamined,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -1187,7 +1187,7 @@ impl GffSchema for Utd {
                 expected_type: GffType::String,
                 life: FieldLife::Unexamined,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -1196,7 +1196,7 @@ impl GffSchema for Utd {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Unexamined,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -1205,7 +1205,7 @@ impl GffSchema for Utd {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Unexamined,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -1217,8 +1217,7 @@ impl GffSchema for Utd {
         ),
                 required: false,
                 absent: AbsentDefault::NotAConstant(
-            DocCitation::new("utd.md: nothing reads this, so there is no absent-value for a reader to hold"),
-        ),
+            DocCitation::new("utd.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -1230,8 +1229,7 @@ impl GffSchema for Utd {
         ),
                 required: false,
                 absent: AbsentDefault::NotAConstant(
-            DocCitation::new("utd.md: nothing reads this, so there is no absent-value for a reader to hold"),
-        ),
+            DocCitation::new("utd.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -1243,8 +1241,7 @@ impl GffSchema for Utd {
         ),
                 required: false,
                 absent: AbsentDefault::NotAConstant(
-            DocCitation::new("utd.md: nothing reads this, so there is no absent-value for a reader to hold"),
-        ),
+            DocCitation::new("utd.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },
@@ -1253,7 +1250,7 @@ impl GffSchema for Utd {
                 expected_type: GffType::UInt8,
                 life: FieldLife::Unexamined,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: None,
                 constraint: None,
             },

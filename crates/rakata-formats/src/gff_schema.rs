@@ -338,6 +338,43 @@ impl core::fmt::Display for DocCitation {
     }
 }
 
+/// What a reader produces where the engine's answer is not a constant.
+///
+/// Sits beside the finding rather than inside it, because the two are facts
+/// about different actors. The finding says what the engine does; this says
+/// what we do when the engine's answer is not a value we can use. Folding
+/// them into one slot is what the retired `Provisional` variant did, and it
+/// meant recording our value erased the audit's own state: an entry nobody
+/// had examined and an entry whose page was silent came out the same.
+///
+/// Only the [`AbsentDefault`] variants that carry no value of their own have
+/// one of these. That is the structural half of the rule: a substitute cannot
+/// be stated where the engine's answer is already known, because there is
+/// nowhere to put it.
+///
+/// The other half is that this never reaches the omit rule.
+/// [`AbsentDefault::value`] answers `None` wherever a substitute lives, so a
+/// writer cannot drop a field because it matched a value nobody verified.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ReaderSubstitute {
+    /// No reader takes a value from this entry.
+    ///
+    /// Three things land here and they are all the same fact from the
+    /// schema's side, that nothing downstream is deriving a value: the label
+    /// is declared and not modelled, or the model represents absence
+    /// directly the way an `Option` or a `Vec` does, or the view still
+    /// restates its fallback in a hand-written reader and has not migrated.
+    ///
+    /// The third shrinks to nothing as views migrate, which is the point.
+    NotDerived,
+    /// The value a reader derives here.
+    ///
+    /// Ours, not the engine's, and it is evidence of nothing about the
+    /// engine. What makes it safe to record is that the finding beside it
+    /// still says what the audit found, and that no writer can reach it.
+    Invented(DefaultValue),
+}
+
 /// What the engine holds for a label the file does not carry.
 ///
 /// The two audited variants describe different engine mechanisms and read
@@ -416,7 +453,7 @@ pub enum AbsentDefault {
     /// list a consumer builds is unverified fields weighted by how often their
     /// fallback fires, so filing a known answer as unknown plants a permanent
     /// false alarm in the one output that ranking exists to produce.
-    NotAConstant(DocCitation),
+    NotAConstant(DocCitation, ReaderSubstitute),
     /// Audited, and the engine ends up holding whatever was already in memory.
     ///
     /// Not an absent-value at all, which is the point. `Uti`'s seven
@@ -436,7 +473,7 @@ pub enum AbsentDefault {
     /// arbitrary deterministic choice and should say so, because the engine
     /// makes no such promise and a consumer that treats the value as real is
     /// reading a number the game never guaranteed.
-    Undefined(DocCitation),
+    Undefined(DocCitation, ReaderSubstitute),
     /// The page was read, and it does not say what the engine holds here.
     ///
     /// A terminal state, and the reason this is separate from
@@ -455,81 +492,56 @@ pub enum AbsentDefault {
     /// [`Self::Unexamined`] after a page pass is a false alarm on the danger
     /// list; an entry marked here without the page having been read is worse,
     /// because it claims an audit that did not happen.
-    Unanswered(DocCitation),
+    Unanswered(DocCitation, ReaderSubstitute),
     /// Nobody has looked yet.
     ///
     /// The initial state, and the only variant that is not an answer. A
     /// writer must emit a field in this state, since omitting it would bet on
     /// a substitution nobody has checked.
     ///
-    /// The one variant with no citation, because nothing has been read.
-    Unexamined,
-    /// A value that is ours rather than the engine's.
-    ///
-    /// The four variants above that carry no value each record a real audit
-    /// finding: the engine's answer is not one literal, or is whatever memory
-    /// held, or the page does not say. A reader modelling such a field still
-    /// has to produce something, and before this that invented value lived
-    /// only in the reader's `unwrap_or`, where the write path could not see
-    /// it.
-    ///
-    /// **The citation is not evidence for the value.** It says why the
-    /// engine's own answer is unavailable, which is what makes the value
-    /// provisional rather than traced. Two findings reach here and they are
-    /// different claims: the audit established there is no constant, or the
-    /// audit could not determine which constant. `LIVE1` through `LIVE6` are
-    /// the second, where the page records the substitute as unresolved and
-    /// declines to guess.
-    ///
-    /// That distinction is worth keeping because only the first is a closed
-    /// question. An entry citing the second is one a later trace can still
-    /// answer, and folding the two together would lose which entries those
-    /// are.
-    ///
-    /// Either way the axis's invariant holds, that every variant but
-    /// [`Self::Unexamined`] says where somebody looked, and a reader's need
-    /// for a value does not erase what the audit found.
-    ///
-    /// May be read, may not be written. [`Self::value`] answers `None` here
-    /// alongside the other four, so the omit rule cannot reach it and a writer
-    /// cannot drop a field because it matched a guess. [`Self::substitute`] is
-    /// what a reader derives from.
-    Provisional(DefaultValue, DocCitation),
+    /// The one variant with no citation, because nothing has been read. It
+    /// still carries a [`ReaderSubstitute`], and that is not a contradiction:
+    /// a reader modelling the field has to produce something whether or not
+    /// anybody has audited the engine, and recording our value here is what
+    /// stops it being invisible in a hand-written `unwrap_or`. What it must
+    /// not do is look like an answer, which is why it sits in its own slot
+    /// rather than turning this into a valued variant.
+    Unexamined(ReaderSubstitute),
 }
 
 impl AbsentDefault {
     /// The constant the engine ends up holding, when it is one.
     ///
-    /// `None` for the variants that record something other than a literal, for
-    /// [`Self::Unexamined`], and for [`Self::Provisional`]. That is what keeps
-    /// all of them out of the omit rule: a writer consults this to decide
-    /// whether a value equals its default and may therefore be left out, and
-    /// dropping a field because it matched a value nobody verified turns a
-    /// guess into authoritative bytes in a player's save.
+    /// `None` for every variant that records something other than a literal,
+    /// **including where one of those carries a [`ReaderSubstitute`]**. That
+    /// is what keeps all of them out of the omit rule: a writer consults this
+    /// to decide whether a value equals its default and may therefore be left
+    /// out, and dropping a field because it matched a value nobody verified
+    /// turns a guess into authoritative bytes in a player's save.
     ///
     /// Use [`Self::substitute`] to ask what a reader should produce.
     pub fn value(&self) -> Option<DefaultValue> {
         match self {
             AbsentDefault::Stamped(v, _) | AbsentDefault::Constructed(v, _) => Some(*v),
-            AbsentDefault::NotAConstant(_)
-            | AbsentDefault::Undefined(_)
-            | AbsentDefault::Unanswered(_)
-            | AbsentDefault::Provisional(_, _)
-            | AbsentDefault::Unexamined => None,
+            AbsentDefault::NotAConstant(_, _)
+            | AbsentDefault::Undefined(_, _)
+            | AbsentDefault::Unanswered(_, _)
+            | AbsentDefault::Unexamined(_) => None,
         }
     }
 
     /// What a reader substitutes when the file omits this label.
     ///
-    /// The audited constant where there is one, and the provisional value
-    /// where the audit established there is not. This is the reader's side of
-    /// the split: one definition per field driving the reader, so a fallback
-    /// is derived from the entry rather than restated beside it.
+    /// The audited constant where there is one, and the reader's own
+    /// [`ReaderSubstitute::Invented`] value where there is not. This is the
+    /// reader's side of the split: one definition per field driving the
+    /// reader, so a fallback is derived from the entry rather than restated
+    /// beside it.
     ///
-    /// Wider than [`Self::value`] by exactly [`Self::Provisional`], and the
-    /// difference is the whole point. A reader needs a value for a field the
-    /// engine has no constant for; a writer must not treat that value as a
-    /// default worth omitting against.
+    /// Wider than [`Self::value`] by exactly the invented substitutes, and
+    /// the difference is the whole point. A reader needs a value for a field
+    /// the engine has no constant for; a writer must not treat that value as
+    /// a default worth omitting against.
     ///
     /// `const` so a reader can extract its fallback at compile time. That is
     /// what turns a width disagreement between a schema default and the field
@@ -538,13 +550,15 @@ impl AbsentDefault {
     /// extraction that notices is itself a `const fn`.
     pub const fn substitute(&self) -> Option<DefaultValue> {
         match self {
-            AbsentDefault::Stamped(v, _)
-            | AbsentDefault::Constructed(v, _)
-            | AbsentDefault::Provisional(v, _) => Some(*v),
-            AbsentDefault::NotAConstant(_)
-            | AbsentDefault::Undefined(_)
-            | AbsentDefault::Unanswered(_)
-            | AbsentDefault::Unexamined => None,
+            AbsentDefault::Stamped(v, _) | AbsentDefault::Constructed(v, _) => Some(*v),
+            AbsentDefault::NotAConstant(_, ReaderSubstitute::Invented(v))
+            | AbsentDefault::Undefined(_, ReaderSubstitute::Invented(v))
+            | AbsentDefault::Unanswered(_, ReaderSubstitute::Invented(v))
+            | AbsentDefault::Unexamined(ReaderSubstitute::Invented(v)) => Some(*v),
+            AbsentDefault::NotAConstant(_, ReaderSubstitute::NotDerived)
+            | AbsentDefault::Undefined(_, ReaderSubstitute::NotDerived)
+            | AbsentDefault::Unanswered(_, ReaderSubstitute::NotDerived)
+            | AbsentDefault::Unexamined(ReaderSubstitute::NotDerived) => None,
         }
     }
 
@@ -556,11 +570,10 @@ impl AbsentDefault {
         match self {
             AbsentDefault::Stamped(_, doc)
             | AbsentDefault::Constructed(_, doc)
-            | AbsentDefault::NotAConstant(doc)
-            | AbsentDefault::Undefined(doc)
-            | AbsentDefault::Unanswered(doc)
-            | AbsentDefault::Provisional(_, doc) => Some(*doc),
-            AbsentDefault::Unexamined => None,
+            | AbsentDefault::NotAConstant(doc, _)
+            | AbsentDefault::Undefined(doc, _)
+            | AbsentDefault::Unanswered(doc, _) => Some(*doc),
+            AbsentDefault::Unexamined(_) => None,
         }
     }
 }
@@ -704,7 +717,7 @@ fn descend(
 /// # Example
 ///
 /// ```
-/// use rakata_formats::gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffSchema, GffType};
+/// use rakata_formats::gff_schema::{AbsentDefault, FieldLife, FieldSchema, GffSchema, GffType, ReaderSubstitute};
 ///
 /// struct MyType;
 ///
@@ -716,7 +729,7 @@ fn descend(
 ///                 expected_type: GffType::String,
 ///                 life: FieldLife::Unexamined,
 ///                 required: false,
-///                 absent: AbsentDefault::Unexamined,
+///                 absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
 ///                 children: None,
 ///                 constraint: None,
 ///             },
@@ -866,35 +879,45 @@ mod tests {
             Some(DefaultValue::UInt8(1))
         );
         assert_eq!(
-            AbsentDefault::NotAConstant(DocCitation::new("a page")).value(),
+            AbsentDefault::NotAConstant(DocCitation::new("a page"), ReaderSubstitute::NotDerived)
+                .value(),
             None
         );
         assert_eq!(
-            AbsentDefault::Undefined(DocCitation::new("a page")).value(),
+            AbsentDefault::Undefined(DocCitation::new("a page"), ReaderSubstitute::NotDerived)
+                .value(),
             None
         );
         // Everything that claims to know something says where it learned it.
         assert_eq!(
-            AbsentDefault::NotAConstant(DocCitation::new("a page")).citation(),
+            AbsentDefault::NotAConstant(DocCitation::new("a page"), ReaderSubstitute::NotDerived)
+                .citation(),
             Some(DocCitation::new("a page"))
         );
         assert_eq!(
-            AbsentDefault::Undefined(DocCitation::new("a page")).citation(),
+            AbsentDefault::Undefined(DocCitation::new("a page"), ReaderSubstitute::NotDerived)
+                .citation(),
             Some(DocCitation::new("a page"))
         );
-        assert_eq!(AbsentDefault::Unexamined.citation(), None);
-        assert_eq!(AbsentDefault::Unexamined.value(), None);
+        assert_eq!(
+            AbsentDefault::Unexamined(ReaderSubstitute::NotDerived).citation(),
+            None
+        );
+        assert_eq!(
+            AbsentDefault::Unexamined(ReaderSubstitute::NotDerived).value(),
+            None
+        );
     }
 
     // Evaluated at compile time, which is the point of `substitute` being
     // `const`: a reader extracting its fallback from an entry does so in a
     // const context, so a width mismatch is a build failure rather than a
     // runtime fallback. A plain unit test would pass either way.
-    const PROVISIONAL: AbsentDefault = AbsentDefault::Provisional(
-        DefaultValue::UInt8(3),
-        DocCitation::new("a page: the engine has no constant here"),
+    const INVENTED: AbsentDefault = AbsentDefault::Unanswered(
+        DocCitation::new("a page: read, and it does not say what the engine holds"),
+        ReaderSubstitute::Invented(DefaultValue::UInt8(3)),
     );
-    const SUBSTITUTE: Option<DefaultValue> = PROVISIONAL.substitute();
+    const SUBSTITUTE: Option<DefaultValue> = INVENTED.substitute();
 
     #[test]
     fn the_substitute_is_available_in_a_const_context() {
@@ -902,54 +925,70 @@ mod tests {
     }
 
     #[test]
-    fn a_provisional_value_is_readable_and_not_writable() {
-        // The split is the whole point of the variant. A reader needs a value
-        // for a field the engine has no constant for; a writer must not treat
-        // that value as a default it may omit against, because omitting on a
-        // guess turns the guess into bytes in somebody's save.
-        let entry = AbsentDefault::Provisional(
-            DefaultValue::UInt8(3),
-            DocCitation::new("a page: the engine has no constant here"),
-        );
-
+    fn an_invented_substitute_is_readable_and_not_writable() {
+        // The split is the whole point. A reader needs a value for a field
+        // the engine has no constant for; a writer must not treat that value
+        // as a default it may omit against, because omitting on a guess turns
+        // the guess into bytes in somebody's save.
         assert_eq!(
-            entry.value(),
+            INVENTED.value(),
             None,
             "the omit rule reaches values through value(), so this has to be invisible there"
         );
-        assert_eq!(entry.substitute(), Some(DefaultValue::UInt8(3)));
+        assert_eq!(INVENTED.substitute(), Some(DefaultValue::UInt8(3)));
     }
 
     #[test]
-    fn substitute_widens_value_by_exactly_the_provisional_variant() {
+    fn substitute_widens_value_by_exactly_the_invented_ones() {
         // Falsifies the pair in both directions: an audited constant answers
-        // both accessors, and every valueless variant answers neither. Without
-        // this, a substitute() that simply returned value() would pass the
-        // test above on the Provisional case alone.
+        // both accessors, and a finding with nothing derived from it answers
+        // neither. Without this, a substitute() that simply returned value()
+        // would pass the test above on the invented case alone.
         let audited = AbsentDefault::Stamped(DefaultValue::UInt8(7), DocCitation::new("a page"));
         assert_eq!(audited.value(), Some(DefaultValue::UInt8(7)));
         assert_eq!(audited.substitute(), audited.value());
 
+        let page = DocCitation::new("a page");
         for valueless in [
-            AbsentDefault::NotAConstant(DocCitation::new("a page")),
-            AbsentDefault::Undefined(DocCitation::new("a page")),
-            AbsentDefault::Unanswered(DocCitation::new("a page")),
-            AbsentDefault::Unexamined,
+            AbsentDefault::NotAConstant(page, ReaderSubstitute::NotDerived),
+            AbsentDefault::Undefined(page, ReaderSubstitute::NotDerived),
+            AbsentDefault::Unanswered(page, ReaderSubstitute::NotDerived),
+            AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         ] {
             assert_eq!(valueless.value(), None, "{valueless:?}");
             assert_eq!(valueless.substitute(), None, "{valueless:?}");
         }
+
+        // And every finding can carry one, including the one that has not
+        // been looked at, without any of them becoming writable.
+        for invented in [
+            AbsentDefault::NotAConstant(page, ReaderSubstitute::Invented(DefaultValue::UInt8(1))),
+            AbsentDefault::Undefined(page, ReaderSubstitute::Invented(DefaultValue::UInt8(1))),
+            AbsentDefault::Unanswered(page, ReaderSubstitute::Invented(DefaultValue::UInt8(1))),
+            AbsentDefault::Unexamined(ReaderSubstitute::Invented(DefaultValue::UInt8(1))),
+        ] {
+            assert_eq!(invented.substitute(), Some(DefaultValue::UInt8(1)));
+            assert_eq!(invented.value(), None, "{invented:?}");
+        }
     }
 
     #[test]
-    fn a_provisional_entry_still_says_where_somebody_looked() {
-        // The citation is not evidence for the value. It names the finding
-        // that established the engine has no constant, which is what keeps the
-        // axis's invariant that every variant but Unexamined cites something.
-        let cited = DocCitation::new("a page: no constant established");
+    fn recording_our_value_does_not_disturb_the_finding() {
+        // The reason the two are separate slots. An entry nobody examined and
+        // an entry whose page was read and found silent stay distinguishable
+        // after a reader's value is recorded on either.
+        let page = DocCitation::new("a page: read, and it does not say");
+        let silent =
+            AbsentDefault::Unanswered(page, ReaderSubstitute::Invented(DefaultValue::UInt8(0)));
+        let unlooked =
+            AbsentDefault::Unexamined(ReaderSubstitute::Invented(DefaultValue::UInt8(0)));
+
+        assert_eq!(silent.substitute(), unlooked.substitute());
+        assert_eq!(silent.citation(), Some(page));
         assert_eq!(
-            AbsentDefault::Provisional(DefaultValue::UInt8(0), cited).citation(),
-            Some(cited)
+            unlooked.citation(),
+            None,
+            "an unexamined entry cites nothing"
         );
     }
 
@@ -963,7 +1002,7 @@ mod tests {
                     expected_type: GffType::String,
                     life: FieldLife::Unexamined,
                     required: false,
-                    absent: AbsentDefault::Unexamined,
+                    absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                     children: None,
                     constraint: None,
                 }]

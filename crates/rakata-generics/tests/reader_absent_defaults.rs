@@ -412,7 +412,7 @@ fn check(
     // never showed up as a value, so nothing above would notice.
     let examined = walk(schema)
         .into_iter()
-        .filter(|e| !matches!(e.field.absent, AbsentDefault::Unexamined))
+        .filter(|e| !matches!(e.field.absent, AbsentDefault::Unexamined(_)))
         .count();
     assert!(
         examined >= coverage.examined,
@@ -457,7 +457,7 @@ fn check(
 fn assert_valued_entries_cite_a_page(view: &str, schema: &'static [FieldSchema]) {
     let uncited: Vec<String> = walk(schema)
         .into_iter()
-        .filter(|e| !matches!(e.field.absent, AbsentDefault::Unexamined))
+        .filter(|e| !matches!(e.field.absent, AbsentDefault::Unexamined(_)))
         .filter(|e| {
             e.field
                 .absent

@@ -1,7 +1,9 @@
 //! Area-level properties and the map block, both single structs on the GIT root.
 
 use rakata_formats::{
-    gff_schema::{AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType},
+    gff_schema::{
+        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType, ReaderSubstitute,
+    },
     GffStruct, GffValue,
 };
 
@@ -187,7 +189,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
             "the only EnvAudio the engine reads is the ARE per-room field, a different field sharing the label",
         ),
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -196,7 +198,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt8,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -208,8 +210,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"),
-        ),
+            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -221,8 +222,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"),
-        ),
+            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -234,8 +234,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"),
-        ),
+            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -247,8 +246,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"),
-        ),
+            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -260,8 +258,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            DocCitation::new("git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted"),
-        ),
+            DocCitation::new("git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -273,8 +270,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            DocCitation::new("git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted"),
-        ),
+            DocCitation::new("git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -286,8 +282,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            DocCitation::new("git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted"),
-        ),
+            DocCitation::new("git.md: written both here and at the GIT's top level, and only the top-level copy is ever consulted"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -299,8 +294,7 @@ pub(crate) static AREA_PROPERTIES_CHILDREN: &[FieldSchema] = &[
         ),
         required: false,
         absent: AbsentDefault::NotAConstant(
-            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"),
-        ),
+            DocCitation::new("git.md: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held"), ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -410,7 +404,7 @@ pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Int32,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -419,7 +413,7 @@ pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Int32,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -428,7 +422,7 @@ pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::UInt32,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },
@@ -437,7 +431,7 @@ pub(crate) static AREA_MAP_CHILDREN: &[FieldSchema] = &[
         expected_type: GffType::Binary,
         life: FieldLife::Unexamined,
         required: false,
-        absent: AbsentDefault::Unexamined,
+        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
         children: None,
         constraint: None,
     },

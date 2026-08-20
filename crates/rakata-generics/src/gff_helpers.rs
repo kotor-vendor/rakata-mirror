@@ -86,7 +86,7 @@ mod tests {
     use super::upsert_unless_default;
     use crate::coverage::{omit_rule, OmitWhen};
     use rakata_formats::gff_schema::{
-        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType,
+        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType, ReaderSubstitute,
     };
     use rakata_formats::{GffStruct, GffValue};
 
@@ -135,15 +135,22 @@ mod tests {
     }
 
     #[test]
-    fn a_value_matching_a_provisional_default_is_written_anyway() {
+    fn a_value_matching_an_invented_substitute_is_written_anyway() {
         // The hazard this closes: a writer dropping a field because it matched
         // a value nobody verified turns a guess into bytes in a player's save.
         // The omit rule reaches defaults through `value()`, which answers
-        // `None` for `Provisional`, so the omission is unreachable rather than
-        // tested for. Point that lookup at `substitute()` and this fails.
-        assert!(written(AbsentDefault::Provisional(
-            DefaultValue::Int32(4),
-            DocCitation::new("a page: no constant established for this label")
+        // `None` wherever a substitute lives, so the omission is unreachable
+        // rather than tested for. Point that lookup at `substitute()` and this
+        // fails.
+        assert!(written(AbsentDefault::Unanswered(
+            DocCitation::new("a page: read, and it does not say what the engine holds"),
+            ReaderSubstitute::Invented(DefaultValue::Int32(4)),
+        )));
+
+        // And the same value on an entry nobody has examined, which is the
+        // population the split was made for.
+        assert!(written(AbsentDefault::Unexamined(
+            ReaderSubstitute::Invented(DefaultValue::Int32(4))
         )));
     }
 }

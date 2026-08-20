@@ -31,6 +31,7 @@ use rakata_formats::gff::{get_bool, get_string, get_u32, upsert_field};
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
+        ReaderSubstitute,
     },
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue,
 };
@@ -444,7 +445,7 @@ impl GffSchema for Fac {
                 expected_type: GffType::List,
                 life: FieldLife::Unexamined,
                 required: false,
-                absent: AbsentDefault::Unexamined,
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
                 children: Some(FACTION_CHILDREN),
                 constraint: None,
             },
@@ -453,7 +454,7 @@ impl GffSchema for Fac {
                 expected_type: GffType::List,
                 life: FieldLife::Unexamined,
                 required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("fac.md: reputation is stored sparsely and an absent list leaves every pair at the rebuilt baseline of 100")),
+                absent: AbsentDefault::NotAConstant(DocCitation::new("fac.md: reputation is stored sparsely and an absent list leaves every pair at the rebuilt baseline of 100"), ReaderSubstitute::NotDerived),
                 children: Some(REP_CHILDREN),
                 constraint: None,
             },

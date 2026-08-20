@@ -39,7 +39,7 @@
 
 use rakata_formats::gff::{get_binary, upsert_field};
 use rakata_formats::gff_schema::{
-    AbsentDefault, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
+    AbsentDefault, DocCitation, FieldLife, FieldSchema, GffSchema, GffType, ReaderSubstitute,
 };
 use rakata_formats::{gff_view, GffStruct, GffValue};
 
@@ -205,7 +205,7 @@ gff_view! {
             required: false,
             absent: AbsentDefault::NotAConstant(DocCitation::new(
                 "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and the destination array keeps the whole-table zero the function opens with",
-            )),
+            ), ReaderSubstitute::NotDerived),
             children: Some(GvtCatalogueEntry::DECLARED_SCHEMA),
             constraint: None,
         };
@@ -221,7 +221,7 @@ gff_view! {
             required: false,
             absent: AbsentDefault::NotAConstant(DocCitation::new(
                 "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and the destination array keeps the whole-table zero the function opens with",
-            )),
+            ), ReaderSubstitute::NotDerived),
             children: Some(GvtCatalogueEntry::DECLARED_SCHEMA),
             constraint: None,
         };
@@ -237,7 +237,7 @@ gff_view! {
             required: false,
             absent: AbsentDefault::NotAConstant(DocCitation::new(
                 "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and the destination array keeps the whole-table zero the function opens with",
-            )),
+            ), ReaderSubstitute::NotDerived),
             children: Some(GvtCatalogueEntry::DECLARED_SCHEMA),
             constraint: None,
         };
@@ -253,7 +253,7 @@ gff_view! {
             required: false,
             absent: AbsentDefault::NotAConstant(DocCitation::new(
                 "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and every string slot keeps the empty-string baseline",
-            )),
+            ), ReaderSubstitute::NotDerived),
             children: Some(GvtCatalogueEntry::DECLARED_SCHEMA),
             constraint: None,
         };

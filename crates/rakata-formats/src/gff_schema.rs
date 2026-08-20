@@ -343,12 +343,26 @@ impl core::fmt::Display for DocCitation {
 /// second copy of the reader.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AbsentDefault {
-    /// The loader stamps this constant whether or not the field was present.
+    /// The loader assigns unconditionally, and this is what it assigns when
+    /// the field is absent.
     ///
-    /// Overwrites whatever the object already held, which is what makes it
-    /// distinct from [`Self::Constructed`] rather than a rewording of it. A
-    /// placeable's trap flags are the clear case: the constructor arms all
-    /// three, and the read stamps `0` over them regardless.
+    /// **The assignment is what happens whether or not the field was present,
+    /// not the constant.** A present field supplies its own value; this
+    /// records what lands when none does. The earlier wording said the loader
+    /// stamps the constant regardless, which reads as overwriting a value the
+    /// file carried, and that is true of no entry on this axis.
+    ///
+    /// What never survives is whatever the object already held, and that is
+    /// the whole distinction from [`Self::Constructed`], where an absent field
+    /// leaves the prior value in place. A placeable's trap flags are the clear
+    /// case: the constructor arms all three, and an absent field lands `0`
+    /// over them regardless.
+    ///
+    /// How the loader arrives at the constant is the citation's business
+    /// rather than the variant's. A value reached by a presence check
+    /// downstream of a read whose own default argument is something else is
+    /// still this variant, because the question this axis answers is what the
+    /// object holds afterwards.
     Stamped(DefaultValue, DocCitation),
     /// The loader leaves the object's own value alone; this is what a freshly
     /// constructed one holds.

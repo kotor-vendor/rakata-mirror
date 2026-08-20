@@ -320,7 +320,7 @@ pub(crate) static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
         life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::NotAConstant(DocCitation::new("uti.md: a container item with the list absent loads with an empty inner inventory, and a non-container never has the list looked for at all"), ReaderSubstitute::NotDerived),
-        children: Some(crate::uti::PROPERTIES_LIST_CHILDREN),
+        children: Some(UtiProperty::DECLARED_SCHEMA),
         constraint: None,
         omit_at_default: None,
     },
@@ -532,7 +532,7 @@ impl SavedItem {
             properties: match structure.field("PropertiesList") {
                 Some(GffValue::List(entries)) => entries
                     .iter()
-                    .map(UtiProperty::from_struct)
+                    .map(UtiProperty::read_declared_fields)
                     .collect::<Vec<_>>(),
                 _ => Vec::new(),
             },
@@ -615,7 +615,18 @@ impl SavedItem {
         upsert_field(
             &mut s,
             "PropertiesList",
-            GffValue::List(self.properties.iter().map(UtiProperty::to_struct).collect()),
+            GffValue::List(
+                self.properties
+                    .iter()
+                    .map(|property| {
+                        // The holder owns the element id now, so the child no
+                        // longer builds its own struct.
+                        let mut element = GffStruct::new(0);
+                        property.write_declared_fields(&mut element);
+                        element
+                    })
+                    .collect(),
+            ),
         );
 
         s

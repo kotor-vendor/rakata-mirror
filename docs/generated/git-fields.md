@@ -105,13 +105,13 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List.Equip_ItemList.Pickpocketable` | BYTE | stamps `0` \[22\] |
 | `Creature List.Equip_ItemList.Plot` | BYTE | keeps `0` \[20\] |
 | `Creature List.Equip_ItemList.PropertiesList` | List | not one constant \[26\] |
-| `Creature List.Equip_ItemList.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held \[27\] |
-| `Creature List.Equip_ItemList.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held \[27\] |
-| `Creature List.Equip_ItemList.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held \[27\] |
-| `Creature List.Equip_ItemList.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held \[27\] |
-| `Creature List.Equip_ItemList.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held \[27\] |
-| `Creature List.Equip_ItemList.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held \[27\] |
-| `Creature List.Equip_ItemList.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held \[27\] |
+| `Creature List.Equip_ItemList.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held; we substitute `0` \[27\] |
+| `Creature List.Equip_ItemList.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held; we substitute `0` \[27\] |
+| `Creature List.Equip_ItemList.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held; we substitute `0` \[27\] |
+| `Creature List.Equip_ItemList.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held; we substitute `0` \[27\] |
+| `Creature List.Equip_ItemList.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held; we substitute `0` \[27\] |
+| `Creature List.Equip_ItemList.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held; we substitute `0` \[27\] |
+| `Creature List.Equip_ItemList.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held; we substitute `100` \[27\] |
 | `Creature List.Equip_ItemList.PropertiesList.Useable` | BYTE | not one constant \[28\] |
 | `Creature List.Equip_ItemList.PropertiesList.UsesPerDay` | BYTE | stamps `0` \[29\] |
 | `Creature List.Equip_ItemList.PropertiesList.UpgradeType` | BYTE | stamps `0` \[29\] |
@@ -161,13 +161,13 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List.ItemList.Pickpocketable` | BYTE | stamps `0` \[22\] |
 | `Creature List.ItemList.Plot` | BYTE | keeps `0` \[20\] |
 | `Creature List.ItemList.PropertiesList` | List | not one constant \[26\] |
-| `Creature List.ItemList.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held \[27\] |
-| `Creature List.ItemList.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held \[27\] |
-| `Creature List.ItemList.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held \[27\] |
-| `Creature List.ItemList.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held \[27\] |
-| `Creature List.ItemList.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held \[27\] |
-| `Creature List.ItemList.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held \[27\] |
-| `Creature List.ItemList.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held \[27\] |
+| `Creature List.ItemList.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held; we substitute `0` \[27\] |
+| `Creature List.ItemList.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held; we substitute `0` \[27\] |
+| `Creature List.ItemList.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held; we substitute `0` \[27\] |
+| `Creature List.ItemList.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held; we substitute `0` \[27\] |
+| `Creature List.ItemList.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held; we substitute `0` \[27\] |
+| `Creature List.ItemList.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held; we substitute `0` \[27\] |
+| `Creature List.ItemList.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held; we substitute `100` \[27\] |
 | `Creature List.ItemList.PropertiesList.Useable` | BYTE | not one constant \[28\] |
 | `Creature List.ItemList.PropertiesList.UsesPerDay` | BYTE | stamps `0` \[29\] |
 | `Creature List.ItemList.PropertiesList.UpgradeType` | BYTE | stamps `0` \[29\] |
@@ -251,13 +251,13 @@ Whether the engine reads these has not been established, which is not the same a
 | `List.Pickpocketable` | BYTE | stamps `0` \[22\] |
 | `List.Plot` | BYTE | keeps `0` \[20\] |
 | `List.PropertiesList` | List | not one constant \[26\] |
-| `List.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held \[27\] |
-| `List.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held \[27\] |
-| `List.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held \[27\] |
-| `List.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held \[27\] |
-| `List.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held \[27\] |
-| `List.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held \[27\] |
-| `List.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held \[27\] |
+| `List.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held; we substitute `0` \[27\] |
+| `List.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held; we substitute `0` \[27\] |
+| `List.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held; we substitute `0` \[27\] |
+| `List.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held; we substitute `0` \[27\] |
+| `List.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held; we substitute `0` \[27\] |
+| `List.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held; we substitute `0` \[27\] |
+| `List.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held; we substitute `100` \[27\] |
 | `List.PropertiesList.Useable` | BYTE | not one constant \[28\] |
 | `List.PropertiesList.UsesPerDay` | BYTE | stamps `0` \[29\] |
 | `List.PropertiesList.UpgradeType` | BYTE | stamps `0` \[29\] |
@@ -514,13 +514,13 @@ Whether the engine reads these has not been established, which is not the same a
 | `StoreList.ItemList.Pickpocketable` | BYTE | stamps `0` \[22\] |
 | `StoreList.ItemList.Plot` | BYTE | keeps `0` \[20\] |
 | `StoreList.ItemList.PropertiesList` | List | not one constant \[26\] |
-| `StoreList.ItemList.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held \[27\] |
-| `StoreList.ItemList.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held \[27\] |
-| `StoreList.ItemList.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held \[27\] |
-| `StoreList.ItemList.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held \[27\] |
-| `StoreList.ItemList.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held \[27\] |
-| `StoreList.ItemList.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held \[27\] |
-| `StoreList.ItemList.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held \[27\] |
+| `StoreList.ItemList.PropertiesList.CostTable` **(required)** | BYTE | whatever the memory held; we substitute `0` \[27\] |
+| `StoreList.ItemList.PropertiesList.CostValue` **(required)** | WORD | whatever the memory held; we substitute `0` \[27\] |
+| `StoreList.ItemList.PropertiesList.Param1` **(required)** | BYTE | whatever the memory held; we substitute `0` \[27\] |
+| `StoreList.ItemList.PropertiesList.Param1Value` **(required)** | BYTE | whatever the memory held; we substitute `0` \[27\] |
+| `StoreList.ItemList.PropertiesList.PropertyName` **(required)** | WORD | whatever the memory held; we substitute `0` \[27\] |
+| `StoreList.ItemList.PropertiesList.Subtype` **(required)** | WORD | whatever the memory held; we substitute `0` \[27\] |
+| `StoreList.ItemList.PropertiesList.ChanceAppear` **(required)** | BYTE | whatever the memory held; we substitute `100` \[27\] |
 | `StoreList.ItemList.PropertiesList.Useable` | BYTE | not one constant \[28\] |
 | `StoreList.ItemList.PropertiesList.UsesPerDay` | BYTE | stamps `0` \[29\] |
 | `StoreList.ItemList.PropertiesList.UpgradeType` | BYTE | stamps `0` \[29\] |

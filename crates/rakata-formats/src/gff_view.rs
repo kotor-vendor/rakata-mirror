@@ -246,6 +246,57 @@ mod tests {
             portrait0: resref "PORTRAIT0",
             life "savenfo.md: read by the list menu on every slot",
             stamped "", "savenfo.md: each portrait slot defaults to an empty ResRef";
+
+            /// A sixteen-bit width.
+            time_minute: u16 "TIME_MINUTE",
+            life "savenfo.md: part of the world-clock snapshot",
+            stamped 0, "savenfo.md: read with a literal zero default";
+
+            /// A signed width.
+            credits: i32 "CREDITS",
+            life "savenfo.md: folded in by UpdateStatus",
+            constructed 0, "savenfo.md: a pure skip onto the constructor zeroing";
+
+            /// A provisional value at a non-text width, so the kind is not
+            /// only ever exercised on one.
+            probe_provisional_u8: u8 "PROBEU8",
+            life "savenfo.md: read by the list menu on every slot",
+            provisional 0, "savenfo.md: no constant established for this label";
+
+            /// A constructed value at a resref width.
+            probe_constructed_resref: resref "PROBERES",
+            life "savenfo.md: read by the list menu on every slot",
+            constructed "", "savenfo.md: a pure skip onto an empty ResRef";
+        }
+    }
+
+    /// Every width the macro knows, against every absent kind it emits.
+    ///
+    /// The template is the one place a defect reaches every view at once, so
+    /// the probe covers the matrix rather than one cell of it. It cannot
+    /// cover the real views' data, which is the point: this is about the
+    /// shape the macro emits.
+    #[test]
+    fn every_width_and_kind_survives_a_round_trip() {
+        let view = ProbeView {
+            save_name: "named".to_owned(),
+            time_played: 11,
+            gameplay_hint: 2,
+            live1: "live".to_owned(),
+            portrait0: ::rakata_core::ResRef::new("po_pmhc4").expect("valid"),
+            time_minute: 3,
+            credits: -4,
+            probe_provisional_u8: 5,
+            probe_constructed_resref: ::rakata_core::ResRef::new("p_bastila").expect("valid"),
+        };
+        let mut root = GffStruct::new(-1);
+        view.write_declared_fields(&mut root);
+        assert_eq!(ProbeView::read_declared_fields(&root), view);
+
+        // And the whole matrix reaches the schema with the right shape.
+        assert_eq!(ProbeView::declared_schema().len(), 9);
+        for entry in ProbeView::declared_schema() {
+            assert!(entry.absent.citation().is_some(), "{}", entry.label);
         }
     }
 

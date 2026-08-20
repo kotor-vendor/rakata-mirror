@@ -454,7 +454,7 @@ pub enum AbsentDefault {
     ///
     /// The one variant with no citation, because nothing has been read.
     Unexamined,
-    /// A value our reader substitutes where the engine has no constant.
+    /// A value that is ours rather than the engine's.
     ///
     /// The four variants above that carry no value each record a real audit
     /// finding: the engine's answer is not one literal, or is whatever memory
@@ -463,12 +463,22 @@ pub enum AbsentDefault {
     /// only in the reader's `unwrap_or`, where the write path could not see
     /// it.
     ///
-    /// **The citation is not evidence for the value.** It names the audit
-    /// finding that established the engine has no constant here, which is
-    /// exactly what makes the value provisional rather than traced. That keeps
-    /// the axis's invariant that every variant but [`Self::Unexamined`] says
-    /// where somebody looked, and it stops a reader's need for a value erasing
-    /// an audit that found none.
+    /// **The citation is not evidence for the value.** It says why the
+    /// engine's own answer is unavailable, which is what makes the value
+    /// provisional rather than traced. Two findings reach here and they are
+    /// different claims: the audit established there is no constant, or the
+    /// audit could not determine which constant. `LIVE1` through `LIVE6` are
+    /// the second, where the page records the substitute as unresolved and
+    /// declines to guess.
+    ///
+    /// That distinction is worth keeping because only the first is a closed
+    /// question. An entry citing the second is one a later trace can still
+    /// answer, and folding the two together would lose which entries those
+    /// are.
+    ///
+    /// Either way the axis's invariant holds, that every variant but
+    /// [`Self::Unexamined`] says where somebody looked, and a reader's need
+    /// for a value does not erase what the audit found.
     ///
     /// May be read, may not be written. [`Self::value`] answers `None` here
     /// alongside the other four, so the omit rule cannot reach it and a writer

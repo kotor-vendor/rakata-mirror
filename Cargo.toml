@@ -18,12 +18,16 @@ encoding_rs = "0.8"
 rakata-core = { path = "crates/rakata-core" }
 rakata-extract = { path = "crates/rakata-extract" }
 rakata-formats = { path = "crates/rakata-formats" }
+rakata-formats-derive = { path = "crates/rakata-formats-derive" }
 rakata-generics = { path = "crates/rakata-generics" }
 rakata-save = { path = "crates/rakata-save" }
 lzma-rust2 = { version = "0.13", default-features = false, features = ["std", "encoder"] }
 num_enum = "0.7"
+proc-macro2 = "1"
+quote = "1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+syn = { version = "2", features = ["full"] }
 tempfile = "3"
 thiserror = "2"
 tinytga = "0.5"

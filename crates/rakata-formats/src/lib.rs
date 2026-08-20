@@ -56,6 +56,14 @@ pub mod gff_compare;
 pub mod gff_schema;
 /// One declaration per field, emitting reader, writer and schema entry.
 pub mod gff_view;
+
+/// Generates a typed view's reader, writer, schema and `Default` from one
+/// declaration per field.
+///
+/// Re-exported unconditionally so a consumer never names the proc-macro
+/// crate. Generated code refers to `::rakata_formats::` paths, so anything
+/// deriving this needs `rakata-formats` in scope under its own name.
+pub use rakata_formats_derive::GffView;
 /// KEY index support.
 pub mod key;
 /// LIP binary lip-sync support.

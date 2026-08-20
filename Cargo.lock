@@ -2778,11 +2778,21 @@ dependencies = [
  "lzma-rust2",
  "num_enum",
  "rakata-core",
+ "rakata-formats-derive",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
  "tinytga",
  "tracing",
+]
+
+[[package]]
+name = "rakata-formats-derive"
+version = "0.3.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.115",
 ]
 
 [[package]]

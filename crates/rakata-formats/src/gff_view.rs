@@ -105,7 +105,7 @@ macro_rules! gff_view {
         )
     };
 
-    // -- the entry point --
+    // -- the entry point, for a view whose every field the macro can emit --
     (
         $(#[$meta:meta])*
         $vis:vis struct $name:ident {
@@ -117,12 +117,56 @@ macro_rules! gff_view {
             )*
         }
     ) => {
+        $crate::gff_view! {
+            $(#[$meta])*
+            $vis struct $name {
+                $(
+                    $(#[$fmeta])*
+                    $field : $width $label,
+                    life $life,
+                    $kind $default, $cite;
+                )*
+            }
+            beyond the macro {}
+        }
+    };
+
+    // -- and for one carrying fields it cannot --
+    //
+    // `beyond the macro` holds what no width describes: a nested struct, a
+    // default chained off a sibling, a decoded blob. The macro puts them in
+    // the struct and in `Default` and stops there, so their reader, writer and
+    // schema entry are hand-written. Nothing about them is declared twice
+    // here, which is the point: an escape hatch that also restated the label
+    // would be the duplication coming back.
+    (
+        $(#[$meta:meta])*
+        $vis:vis struct $name:ident {
+            $(
+                $(#[$fmeta:meta])*
+                $field:ident : $width:tt $label:literal,
+                life $life:literal,
+                $kind:ident $default:expr, $cite:literal;
+            )*
+        }
+        beyond the macro {
+            $(
+                $(#[$hmeta:meta])*
+                $hfield:ident : $hty:ty = $hdefault:expr,
+                schema $hschema:expr;
+            )*
+        }
+    ) => {
         $(#[$meta])*
         #[derive(Debug, Clone, PartialEq)]
         $vis struct $name {
             $(
                 $(#[$fmeta])*
                 pub $field: $crate::gff_view!(@ty $width),
+            )*
+            $(
+                $(#[$hmeta])*
+                pub $hfield: $hty,
             )*
         }
 
@@ -136,6 +180,7 @@ macro_rules! gff_view {
             fn default() -> Self {
                 Self {
                     $( $field: $crate::gff_view!(@owned $width, $default), )*
+                    $( $hfield: $hdefault, )*
                 }
             }
         }
@@ -149,6 +194,7 @@ macro_rules! gff_view {
                         $field: $crate::gff_view!(@read $width, root, $label)
                             .unwrap_or_else(|| $crate::gff_view!(@owned $width, $default)),
                     )*
+                    $( $hfield: $hdefault, )*
                 }
             }
 
@@ -163,9 +209,12 @@ macro_rules! gff_view {
                 )*
             }
 
-            /// The schema entries for the declared fields.
-            pub fn declared_schema() -> &'static [$crate::gff_schema::FieldSchema] {
-                static DECLARED: &[$crate::gff_schema::FieldSchema] = &[
+            /// Every schema entry this view declares.
+            ///
+            /// A `const` rather than a `static` so a nested field's `children`
+            /// can name it: a static cannot be read from a const context, and
+            /// a schema entry pointing at a child type has to be.
+            pub const DECLARED_SCHEMA: &'static [$crate::gff_schema::FieldSchema] = &[
                     $(
                         $crate::gff_schema::FieldSchema {
                             label: $label,
@@ -179,8 +228,12 @@ macro_rules! gff_view {
                             constraint: None,
                         },
                     )*
+                    $( $hschema, )*
                 ];
-                DECLARED
+
+            /// Every schema entry this view declares.
+            pub const fn declared_schema() -> &'static [$crate::gff_schema::FieldSchema] {
+                Self::DECLARED_SCHEMA
             }
         }
     };

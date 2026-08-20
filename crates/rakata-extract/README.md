@@ -19,7 +19,7 @@ Higher-level lookup composition built on `rakata-formats` and `rakata-core`. Han
 - **`Chitin`**: Wrapper for one game root's `chitin.key`.
 - **`TalkTable`**: Convenience wrapper for `dialog.tlk`.
 - **`OverrideSource`**: Deterministic in-memory override layer. `OverrideSource::load_from_directory(path)` walks a real `Override/` directory case-insensitively and classifies loose files by extension; `GameVfs::from_game_root` calls into it.
-- **`TwoDaCache`**: GameVfs-backed lazy cache of parsed 2DA tables. `LintContext` holds one for the duration of a lint pass; typed decoded views borrow one at `resolve()` construction time (e.g. `Uti::resolve(&mut cache)`).
+- **`TwoDaCache`**: GameVfs-backed lazy cache of parsed 2DA tables. `LintContext` holds one for the duration of a lint pass.
 - **`tables`**: Compile-time-validated `TwoDaName` constants for vanilla K1 tables (`tables::ITEMPROPDEF`, `tables::BASEITEMS`, etc.).
 
 ## Out of Scope

@@ -20,7 +20,7 @@ The workspace is organized into focused crates and tools:
 
 - **`rakata-core`**: Foundational primitives (`ResRef`, `ResourceType`, `ResourceId`, `StrRef`) and core utilities (text encoding, filesystem helpers, resource-type detection).
 - **`rakata-formats`**: Binary readers/writers for the K1 file formats: GFF, ERF, RIM, KEY/BIF, MDL/MDX, TPC, TGA, 2DA, TLK, and more. See [FORMATS](https://synchro.codeberg.page/rakata/formats/index.html).
-- **`rakata-generics`**: Typed wrappers around all 13 GFF-backed game resources (UTC, UTI, UTD, UTE, UTM, UTP, UTS, UTT, UTW, ARE, DLG, GIT, IFO) plus decoded views over their semantic content.
+- **`rakata-generics`**: Typed wrappers around all 13 GFF-backed game resources (UTC, UTI, UTD, UTE, UTM, UTP, UTS, UTT, UTW, ARE, DLG, GIT, IFO).
 - **`rakata-extract`**: Tiered resource VFS (`GameVfs`) that mirrors engine precedence across overrides, the active module, and chitin/BIFs; composite module handling (`.rim` + `_s.rim` + `_dlg.erf`); 2DA caching; and game-installation access.
 - **`rakata-lint`**: Resource validation against engine-derived field schemas. Catches crash-causing mod errors before they hit the engine.
 - **`rakata-save`**: K1 save-game model and read/write helpers for the canonical split-save layout.

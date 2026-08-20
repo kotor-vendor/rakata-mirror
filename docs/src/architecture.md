@@ -169,7 +169,7 @@ The corpus tells you where to look, never what to model.
 
 Same engine, same load, adjacent fields, opposite winner. What decides it is whether an overlay step exists for that field, not which struct the read was handed. **So the question to ask of a new field is "does anything write over this after the read"**, and a finding reporting only which struct a value came from has not answered it.
 
-**"Path" means the GFF path, not a decode-time variant.** The rule stops at the structural position and does not reach inside a decoded enum. `PropertyList[].Subtype` is read at its path, so it is modelled, even though which property kinds actually consume it varies; `decoded/uti.rs` keeping `subtype_id` on the kinds that ignore it is shape parity across variants, and correct.
+**"Path" means the GFF path, not a decode-time variant.** The rule stops at the structural position and does not reach inside a decoded enum. `PropertyList[].Subtype` is read at its path, so it is modelled, even though which property kinds actually consume it varies.
 
 Ask whether there is *any* configuration in which the engine reads this label at this structural position. For `Subtype`, yes. For `WaypointList[].TemplateResRef`, never.
 
@@ -177,27 +177,20 @@ The point of the lint rule is that a dead field is a modder trap: someone sets i
 
 `Ifo.Mod_Hak`, `Utc.SaveWill` and `Utc.SaveFortitude` are modelled and documented dead. They predate this rule and round-trip harmlessly, so they stay. Treat them as legacy exceptions rather than precedent; the next field's case has to stand on the criterion above rather than on their existence.
 
-The one place where projection meets enumeration-by-design is `rakata_generics::decoded::DecodedProperty`. UTI item properties carry a `PropertyName` that indexes into `itempropdef.2da`, a table mods can extend with new rows. The enum has an `Unknown` variant that preserves the raw fields for one entry within an enumerated list, so an unrecognized property kind still surfaces through the decode pass instead of being dropped. It is a per-entry catch-all, not a struct-level accumulator, and the staleness risk is low because property entries are independent records.
-
 When in doubt: if you need byte-exact preservation across a parse-then-write cycle, work with the raw `Gff`. If you need ergonomic, type-safe access to the fields Rakata has audited, work with the typed view.
 
-#### Decoded Views: Projection and Resolution
+#### Decoded Views: Removed, Pending a Consumer
 
-The typed structs (`Uti`, `Utc`, etc.) bring file-native fields into Rust types. A second layer on top, the **decoded view**, resolves those file-native fields against external context. For UTI, that context is the 2DA tables the engine consults at item-property evaluation time: `itempropdef.2da` for property-kind dispatch, `baseitems.2da` for combat / equip metadata, the `iprp_*` cost tables for magnitude resolution.
+A second layer used to sit on top of the typed structs. A **decoded view** resolved file-native ids against the 2DA tables the engine consults, so a caller could ask a creature for its race *label* rather than its race id. It covered UTI and UTC, and it has been removed.
 
-A decoded view splits into two stages so cross-scope analysis is a first-class operation:
+Nothing irreplaceable went with it. A decoded view resolved through `ContentSource` at run time, so the interpretation lived in the game's own tables rather than in our source; rebuilding it re-derives from data we still read. What made it worth removing is that it was built against an architecture we have since replaced, it reached two of the fourteen typed views, and no consumer ever stated what it needed. It returns once one can, which is after `MountedSave` and the write path.
 
-*   **`Uti::project(itempropdef) -> UtiProjection<'_>`**. File-native typed-variant dispatch. Cheap, scope-free, takes only the minimal context (the property-kind dispatch table) needed to pick variants. The projection is the intermediate from which one or many resolutions are built.
-*   **`UtiProjection::resolve(&mut impl TwoDaSource) -> UtiResolved<'_>`**. Resolves the projection against a full per-scope context. Loads every table the resolved view's query methods could need and caches the values. All query methods on the resolved view are `&self` borrow-free reads against that cache.
-*   **`Uti::resolve(&mut impl TwoDaSource) -> UtiResolved<'_>`**. Single-scope shortcut for `project(...).resolve(...)`. Most callers want this.
+Two things the rebuild inherits rather than re-deciding:
 
-The split exists because tools, the linter, and a future engine shim want to ask "what does this UTI look like under condition X" without re-running the file-native dispatch step for each context. Mod conflict analysis (does this item resolve differently with mod A loaded?), vanilla-vs-modded diffs, and reading a resource as a mounted save sees it all reduce to "build one projection, resolve under several contexts, compare." The projection step is shared across resolutions; only the per-scope resolution repeats.
+*   **Projection and resolution are separate stages.** File-native variant dispatch is scope-free and runs once; resolving against a context runs per scope. Mod-conflict analysis, vanilla-versus-modded diffs, and "read this the way a mounted save sees it" all reduce to one projection resolved several ways.
+*   **A mod-extensible table needs an `Unknown` variant.** Mods add rows to `itempropdef.2da`, so a decode that cannot name a kind has to surface the raw entry instead of dropping it. Per entry, rather than a struct-level accumulator.
 
-A resolved view does not retain the cache borrow once constructed. To query under a different scope, call `projection.resolve(&mut other_cache)` again on the same projection. The typed-variant dispatch is not redone.
-
-The cost-table magnitude resolution recipe each resolved UTI view bakes in is documented in the [Cost-Table Magnitude Resolution](formats/gff/uti.md#cost-table-magnitude-resolution) subsection of the UTI engine audit: which `iprp_costtable.2da` index every typed property kind dispatches through, which column carries the magnitude, and which handlers bypass the dispatch chain entirely.
-
-UTC follows the same shape with format-specific differences: `Utc::project()` takes no minimal context (UTC has no single dispatch table; typed list dispatch happens at resolve time against per-list 2DAs), while `UtcProjection::resolve(&mut impl TwoDaSource)` loads `racialtypes.2da` / `appearance.2da` / `portraits.2da` / `soundset.2da` / `classes.2da` / `spells.2da` and caches scalar-id resolutions, typed `DecodedClass` variants, and typed `DecodedSpecialAbility` variants. `UtcResolved` exposes the same `&self` borrow-free query surface (`race_label`, `classes`, `total_level`, `is_force_user`, `is_droid`, `has_class`, `special_abilities`, `equipment`, `inventory`, etc.). Any future generic that grows a decoded view follows the same two-stage rule.
+`ContentSource`, `NoSource` and `InstallContent` stay put for it.
 
 ### High-Level Interaction (`rakata-save` & `rakata-lint`)
 

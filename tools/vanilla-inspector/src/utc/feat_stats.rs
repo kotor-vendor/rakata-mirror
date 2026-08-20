@@ -10,8 +10,8 @@
 //!
 //! Output cross-references `feat.2da` so each row is labelled and
 //! sorts by item-count descending so the most load-bearing feats
-//! surface first. Used to prioritize which feat ids need typed
-//! `DecodedFeat` variants in the UTC decoded view.
+//! surface first, which is what makes it useful for deciding where
+//! interpretation effort goes.
 
 use std::collections::BTreeMap;
 use std::path::Path;

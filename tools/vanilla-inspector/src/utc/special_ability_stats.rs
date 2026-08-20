@@ -12,8 +12,8 @@
 //!
 //! Output cross-references `spells.2da` so each row is labelled and
 //! sorts by item-count descending so the most load-bearing spells
-//! surface first. Used to prioritize which spell ids need typed
-//! `DecodedSpecialAbility` variants in the UTC decoded view.
+//! surface first, which is what makes it useful for deciding where
+//! interpretation effort goes.
 
 use std::collections::BTreeMap;
 use std::path::Path;

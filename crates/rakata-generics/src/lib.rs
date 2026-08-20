@@ -45,8 +45,6 @@ mod gff_helpers;
 pub mod are;
 /// The gap between what a view's schema enumerates and what its struct models.
 pub mod coverage;
-/// Table-backed decoded views over typed generic models.
-pub mod decoded;
 /// Typed DLG (`.dlg`) dialogue tree and conversion helpers.
 pub mod dlg;
 /// Typed FAC (`.fac`) faction table and conversion helpers.
@@ -119,34 +117,6 @@ pub use are::AreMiniGameVehicleScripts;
 pub use are::AreRoom;
 /// The `BankID` value meaning the engine skips a gun bank.
 pub use are::BANK_ID_NONE;
-/// Categorical filter for [`UtcResolved::has_class`].
-pub use decoded::ClassKindFilter;
-/// One decoded UTC class entry surfaced via [`UtcResolved::classes`].
-pub use decoded::DecodedClass;
-/// One decoded UTC feat entry surfaced via [`UtcResolved::feats`].
-pub use decoded::DecodedFeat;
-/// One decoded item-property entry surfaced via [`UtiProjection`] /
-/// [`UtiResolved`].
-pub use decoded::DecodedProperty;
-/// One decoded UTC special-ability entry surfaced via
-/// [`UtcResolved::special_abilities`].
-pub use decoded::DecodedSpecialAbility;
-/// Family / aggregation filter for [`UtcResolved::has_feat`].
-pub use decoded::FeatKindFilter;
-/// Categorical filter for [`UtiResolved::has_property_kind`].
-pub use decoded::PropertyKindFilter;
-/// File-native projection of a [`Utc`] (wraps the source UTC ready to
-/// feed one or more per-scope resolutions).
-pub use decoded::UtcProjection;
-/// Per-scope resolved view of a [`Utc`] built from a [`UtcProjection`] and
-/// a content source; queries read from cached resolutions and take `&self`.
-pub use decoded::UtcResolved;
-/// File-native projection of a [`Uti`] (typed-variant dispatch only,
-/// no per-scope resolution).
-pub use decoded::UtiProjection;
-/// Per-scope resolved view of a [`Uti`] built from a [`UtiProjection`] and
-/// a content source; queries read from cached resolutions and take `&self`.
-pub use decoded::UtiResolved;
 /// Reads typed DLG data from a reader.
 pub use dlg::read_dlg;
 /// Reads typed DLG data from bytes.

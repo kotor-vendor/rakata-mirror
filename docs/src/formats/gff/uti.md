@@ -319,7 +319,7 @@ The four rows the engine treats as **active** (loaded into the per-character usa
 | 58 | `Droid_Repair_Kit` | -- | |
 | 59 | `Disguise` | `appearance` | |
 
-Mod content extends this table with rows past index 59. The decoder's typed-variant dispatch matches by `Label`, so a mod-added kind surfaces as `DecodedProperty::Unknown { property_label: Some("ModLabel"), .. }` instead of as a dispatch hole.
+Mod content extends this table with rows past index 59, and the added rows carry labels this list does not have. A reader that dispatches on the numeric index therefore meets kinds it has no case for, on any install with mods. Matching on `Label` and carrying an explicit unknown case, one that keeps the label it could not place, is what turns that from a dispatch hole into an ordinary value.
 
 ### Fields the engine never reads
 What a *writer* should do with each is a separate question, and it has four possible answers: see [the engine ignores this is not you may leave it out](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).

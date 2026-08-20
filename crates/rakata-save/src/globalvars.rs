@@ -18,8 +18,8 @@
 //! Boolean values are bit-packed one to a bit, most significant first, so
 //! boolean `i` is bit `7 - (i & 7)` of byte `i >> 3` and the block runs
 //! `(count >> 3) + 1` bytes. Numbers are one unsigned byte each. Locations
-//! are a fixed [`LOCATION_BLOCK_BYTES`] array of [`LOCATION_SLOTS`] slots of
-//! [`LOCATION_SLOT_BYTES`], written whole whether or not the slots are used.
+//! are a fixed 2400-byte array of 100 slots of 24 bytes each, written whole
+//! whether or not the slots are used.
 //! Strings are an ordinary GFF list.
 //!
 //! ## An absent value block takes the catalogue with it

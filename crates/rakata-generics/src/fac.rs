@@ -97,8 +97,8 @@ impl Fac {
 
         let root = &gff.root;
         Ok(Self {
-            factions: read_list(root, "FactionList", FacFaction::from_struct)?,
-            reputations: read_list(root, "RepList", FacReputation::from_struct)?,
+            factions: read_list(root, "FactionList", FacFaction::from_struct),
+            reputations: read_list(root, "RepList", FacReputation::from_struct),
         })
     }
 
@@ -144,18 +144,10 @@ impl Fac {
 }
 
 /// Reads one list field, mapping each element through `build`.
-fn read_list<T>(
-    root: &GffStruct,
-    label: &'static str,
-    build: impl Fn(&GffStruct) -> T,
-) -> Result<Vec<T>, FacError> {
+fn read_list<T>(root: &GffStruct, label: &'static str, build: impl Fn(&GffStruct) -> T) -> Vec<T> {
     match root.field(label) {
-        Some(GffValue::List(entries)) => Ok(entries.iter().map(build).collect()),
-        Some(_) => Err(FacError::TypeMismatch {
-            field: label,
-            expected: "List",
-        }),
-        None => Ok(Vec::new()),
+        Some(GffValue::List(entries)) => entries.iter().map(build).collect(),
+        _ => Vec::new(),
     }
 }
 
@@ -327,14 +319,6 @@ pub enum FacError {
     /// Source file type is not supported by this parser.
     #[error("unsupported FAC file type: {0:?}")]
     UnsupportedFileType([u8; 4]),
-    /// A container field had an unexpected runtime type.
-    #[error("FAC field `{field}` has incompatible type (expected {expected})")]
-    TypeMismatch {
-        /// Field label where the mismatch occurred.
-        field: &'static str,
-        /// Expected runtime value kind.
-        expected: &'static str,
-    },
     /// Underlying GFF parser/writer error.
     #[error(transparent)]
     Gff(#[from] GffBinaryError),
@@ -620,20 +604,14 @@ mod tests {
     }
 
     #[test]
-    fn a_non_list_faction_field_is_rejected() {
+    fn a_non_list_faction_field_reads_as_empty() {
         let mut root = GffStruct::new(-1);
         root.push_field("FactionList", GffValue::UInt32(7));
         let gff = Gff::new(*b"FAC ", root);
 
-        let error = Fac::from_gff(&gff).expect_err("not a list");
+        let fac = Fac::from_gff(&gff).expect("a mistyped list is not a read failure");
 
-        assert!(matches!(
-            error,
-            FacError::TypeMismatch {
-                field: "FactionList",
-                ..
-            }
-        ));
+        assert!(fac.factions.is_empty());
     }
 
     #[test]

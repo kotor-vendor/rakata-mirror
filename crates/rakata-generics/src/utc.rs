@@ -368,27 +368,15 @@ impl Utc {
 
         let skills = match root.field("SkillList") {
             Some(GffValue::List(skill_structs)) => UtcSkills::from_list(skill_structs),
-            Some(_) => {
-                return Err(UtcError::TypeMismatch {
-                    field: "SkillList",
-                    expected: "List",
-                });
-            }
-            None => UtcSkills::default(),
+            _ => UtcSkills::default(),
         };
 
         let classes = match root.field("ClassList") {
             Some(GffValue::List(class_structs)) => class_structs
                 .iter()
                 .map(UtcClass::from_struct)
-                .collect::<Result<Vec<_>, _>>()?,
-            Some(_) => {
-                return Err(UtcError::TypeMismatch {
-                    field: "ClassList",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+                .collect::<Vec<_>>(),
+            _ => Vec::new(),
         };
 
         let special_abilities = match root.field("SpecAbilityList") {
@@ -396,13 +384,7 @@ impl Utc {
                 .iter()
                 .map(UtcSpecialAbility::from_struct)
                 .collect::<Vec<_>>(),
-            Some(_) => {
-                return Err(UtcError::TypeMismatch {
-                    field: "SpecAbilityList",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         let feats = match root.field("FeatList") {
@@ -410,13 +392,7 @@ impl Utc {
                 .iter()
                 .map(|feat_struct| get_u16(feat_struct, "Feat").unwrap_or(0))
                 .collect::<Vec<_>>(),
-            Some(_) => {
-                return Err(UtcError::TypeMismatch {
-                    field: "FeatList",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         let equipment = match root.field("Equip_ItemList") {
@@ -424,13 +400,7 @@ impl Utc {
                 .iter()
                 .map(UtcEquipmentItem::from_struct)
                 .collect::<Vec<_>>(),
-            Some(_) => {
-                return Err(UtcError::TypeMismatch {
-                    field: "Equip_ItemList",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         let inventory = match root.field("ItemList") {
@@ -438,13 +408,7 @@ impl Utc {
                 .iter()
                 .map(UtcInventoryItem::from_struct)
                 .collect::<Vec<_>>(),
-            Some(_) => {
-                return Err(UtcError::TypeMismatch {
-                    field: "ItemList",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         Ok(Self {
@@ -983,14 +947,12 @@ pub struct UtcClass {
 }
 
 impl UtcClass {
-    fn from_struct(structure: &GffStruct) -> Result<Self, UtcError> {
-        let powers = parse_known_list(structure, "KnownList0")?;
-
-        Ok(Self {
+    fn from_struct(structure: &GffStruct) -> Self {
+        Self {
             class_id: get_i32(structure, "Class").unwrap_or(0),
             class_level: get_i16(structure, "ClassLevel").unwrap_or(0),
-            powers,
-        })
+            powers: parse_known_list(structure, "KnownList0"),
+        }
     }
 
     fn to_struct(&self) -> GffStruct {
@@ -1053,23 +1015,19 @@ impl UtcSpecialAbility {
 /// the same branch.
 const SPELL_ABSENT: u16 = 0xFFFF;
 
-fn parse_known_list(structure: &GffStruct, label: &'static str) -> Result<Vec<u16>, UtcError> {
+fn parse_known_list(structure: &GffStruct, label: &'static str) -> Vec<u16> {
     match structure.field(label) {
         // A power whose `Spell` is absent, or explicitly the `0xFFFF`
         // sentinel, is dropped by the engine rather than loaded at some
         // default: `ReadSpellsFromGff` never appends the entry. Defaulting to
         // `0` and pushing it invented a power the creature does not have, and
         // `0` is a real `spells.2da` row rather than a harmless placeholder.
-        Some(GffValue::List(power_structs)) => Ok(power_structs
+        Some(GffValue::List(power_structs)) => power_structs
             .iter()
             .filter_map(|power_struct| get_u16(power_struct, "Spell"))
             .filter(|spell| *spell != SPELL_ABSENT)
-            .collect::<Vec<_>>()),
-        Some(_) => Err(UtcError::TypeMismatch {
-            field: label,
-            expected: "List",
-        }),
-        None => Ok(Vec::new()),
+            .collect::<Vec<_>>(),
+        _ => Vec::new(),
     }
 }
 
@@ -1196,14 +1154,6 @@ pub enum UtcError {
     /// Source file type is not supported by this parser.
     #[error("unsupported UTC file type: {0:?}")]
     UnsupportedFileType([u8; 4]),
-    /// A required container field had an unexpected runtime type.
-    #[error("UTC field `{field}` has incompatible type (expected {expected})")]
-    TypeMismatch {
-        /// Field label where mismatch occurred.
-        field: &'static str,
-        /// Expected runtime value kind.
-        expected: &'static str,
-    },
     /// Underlying GFF parser/writer error.
     #[error(transparent)]
     Gff(#[from] GffBinaryError),
@@ -2726,7 +2676,7 @@ mod tests {
             ]),
         );
 
-        let powers = parse_known_list(&list, "KnownList0").expect("a well-typed list parses");
+        let powers = parse_known_list(&list, "KnownList0");
         assert_eq!(
             powers,
             vec![7, 9],
@@ -3015,33 +2965,25 @@ mod tests {
     }
 
     #[test]
-    fn type_mismatch_on_class_list_is_error() {
+    fn a_mistyped_class_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
         root.push_field("ClassList", GffValue::UInt32(7));
         let gff = Gff::new(*b"UTC ", root);
-        let err = Utc::from_gff(&gff).expect_err("must fail");
-        assert!(matches!(
-            err,
-            UtcError::TypeMismatch {
-                field: "ClassList",
-                expected: "List"
-            }
-        ));
+
+        let utc = Utc::from_gff(&gff).expect("a mistyped list is not a read failure");
+
+        assert!(utc.classes.is_empty());
     }
 
     #[test]
-    fn type_mismatch_on_spec_ability_list_is_error() {
+    fn a_mistyped_spec_ability_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
         root.push_field("SpecAbilityList", GffValue::UInt32(7));
         let gff = Gff::new(*b"UTC ", root);
-        let err = Utc::from_gff(&gff).expect_err("must fail");
-        assert!(matches!(
-            err,
-            UtcError::TypeMismatch {
-                field: "SpecAbilityList",
-                expected: "List"
-            }
-        ));
+
+        let utc = Utc::from_gff(&gff).expect("a mistyped list is not a read failure");
+
+        assert!(utc.special_abilities.is_empty());
     }
 
     #[test]

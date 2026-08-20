@@ -359,13 +359,7 @@ impl Are {
                 .iter()
                 .map(AreRoom::from_struct)
                 .collect::<Result<Vec<_>, _>>()?,
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "Rooms",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         let expansion_list = match root.field("Expansion_List") {
@@ -373,13 +367,7 @@ impl Are {
                 .iter()
                 .map(AreExpansionEntry::from_struct)
                 .collect::<Result<Vec<_>, _>>()?,
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "Expansion_List",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         let mini_game = match root.field("MiniGame") {
@@ -995,13 +983,7 @@ impl AreRoom {
                 .iter()
                 .map(ArePartSound::from_struct)
                 .collect::<Result<Vec<_>, _>>()?,
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "Rooms[].PartSounds",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         Ok(Self {
@@ -2573,18 +2555,14 @@ mod tests {
     }
 
     #[test]
-    fn type_mismatch_on_rooms_field_is_error() {
+    fn a_mistyped_rooms_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
         root.push_field("Rooms", GffValue::UInt32(7));
         let gff = Gff::new(*b"ARE ", root);
-        let err = Are::from_gff(&gff).expect_err("must fail");
-        assert!(matches!(
-            err,
-            AreError::TypeMismatch {
-                field: "Rooms",
-                expected: "List"
-            }
-        ));
+
+        let are = Are::from_gff(&gff).expect("a mistyped list is not a read failure");
+
+        assert!(are.rooms.is_empty());
     }
 
     #[test]
@@ -2604,35 +2582,27 @@ mod tests {
     }
 
     #[test]
-    fn type_mismatch_on_expansion_list_field_is_error() {
+    fn a_mistyped_expansion_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
         root.push_field("Expansion_List", GffValue::UInt32(7));
         let gff = Gff::new(*b"ARE ", root);
-        let err = Are::from_gff(&gff).expect_err("must fail");
-        assert!(matches!(
-            err,
-            AreError::TypeMismatch {
-                field: "Expansion_List",
-                expected: "List"
-            }
-        ));
+
+        let are = Are::from_gff(&gff).expect("a mistyped list is not a read failure");
+
+        assert!(are.expansion_list.is_empty());
     }
 
     #[test]
-    fn type_mismatch_on_room_part_sounds_field_is_error() {
+    fn a_mistyped_part_sounds_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
         let mut room = GffStruct::new(0);
         room.push_field("PartSounds", GffValue::UInt32(7));
         root.push_field("Rooms", GffValue::List(vec![room]));
         let gff = Gff::new(*b"ARE ", root);
-        let err = Are::from_gff(&gff).expect_err("must fail");
-        assert!(matches!(
-            err,
-            AreError::TypeMismatch {
-                field: "Rooms[].PartSounds",
-                expected: "List"
-            }
-        ));
+
+        let are = Are::from_gff(&gff).expect("a mistyped list is not a read failure");
+
+        assert!(are.rooms[0].part_sounds.is_empty());
     }
 
     #[test]

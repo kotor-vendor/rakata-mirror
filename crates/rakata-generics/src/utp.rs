@@ -314,13 +314,7 @@ impl Utp {
                 .iter()
                 .map(UtpInventoryItem::from_struct)
                 .collect::<Vec<_>>(),
-            Some(_) => {
-                return Err(UtpError::TypeMismatch {
-                    field: "ItemList",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         let useable = get_bool(root, "Useable").unwrap_or(false);
@@ -682,14 +676,6 @@ pub enum UtpError {
     /// Source file type is not supported by this parser.
     #[error("unsupported UTP file type: {0:?}")]
     UnsupportedFileType([u8; 4]),
-    /// A required container field had an unexpected runtime type.
-    #[error("UTP field `{field}` has incompatible type (expected {expected})")]
-    TypeMismatch {
-        /// Field label where mismatch occurred.
-        field: &'static str,
-        /// Expected runtime value kind.
-        expected: &'static str,
-    },
     /// Underlying GFF parser/writer error.
     #[error(transparent)]
     Gff(#[from] GffBinaryError),
@@ -1737,18 +1723,14 @@ mod tests {
     }
 
     #[test]
-    fn type_mismatch_on_item_list_is_error() {
+    fn a_mistyped_item_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
         root.push_field("ItemList", GffValue::UInt32(7));
         let gff = Gff::new(*b"UTP ", root);
-        let err = Utp::from_gff(&gff).expect_err("must fail");
-        assert!(matches!(
-            err,
-            UtpError::TypeMismatch {
-                field: "ItemList",
-                expected: "List"
-            }
-        ));
+
+        let utp = Utp::from_gff(&gff).expect("a mistyped list is not a read failure");
+
+        assert!(utp.inventory.is_empty());
     }
 
     #[test]

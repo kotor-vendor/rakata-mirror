@@ -395,6 +395,10 @@ macro_rules! gff_view {
             _ => ::std::option::Option::None,
         }
     };
+    // A field carrying the wrong type reads as an empty list rather than as an
+    // error. `rakata-lint`'s SCHEMA-001 already reports a mistyped field
+    // against this same schema, so diagnosing it again here would only stop a
+    // caller from opening the file lint is complaining about.
     (@childread list, $t:ty, $root:expr, $label:expr) => {
         match $root.field($label) {
             ::std::option::Option::Some($crate::GffValue::List(items)) => {

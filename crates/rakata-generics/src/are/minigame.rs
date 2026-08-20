@@ -148,13 +148,7 @@ impl AreMiniGame {
                 .iter()
                 .map(AreMiniGameEnemy::from_struct)
                 .collect::<Result<Vec<_>, _>>()?,
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "MiniGame.Enemies",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         let obstacles = match structure.field("Obstacles") {
@@ -162,13 +156,7 @@ impl AreMiniGame {
                 .iter()
                 .map(AreMiniGameObstacle::from_struct)
                 .collect::<Result<Vec<_>, _>>()?,
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "MiniGame.Obstacles",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         Ok(Self {
@@ -601,26 +589,20 @@ impl AreMiniGameGunBank {
 /// carries a `&'static str`, so the paths cannot be built at read time. Two
 /// constants below cover both cases.
 struct VehiclePaths {
-    models: &'static str,
     scripts: &'static str,
     sounds: &'static str,
-    gun_banks: &'static str,
     bullet: &'static str,
 }
 
 const PLAYER_PATHS: VehiclePaths = VehiclePaths {
-    models: "MiniGame.Player.Models",
     scripts: "MiniGame.Player.Scripts",
     sounds: "MiniGame.Player.Sounds",
-    gun_banks: "MiniGame.Player.Gun_Banks",
     bullet: "MiniGame.Player.Gun_Banks[].Bullet",
 };
 
 const ENEMY_PATHS: VehiclePaths = VehiclePaths {
-    models: "MiniGame.Enemies[].Models",
     scripts: "MiniGame.Enemies[].Scripts",
     sounds: "MiniGame.Enemies[].Sounds",
-    gun_banks: "MiniGame.Enemies[].Gun_Banks",
     bullet: "MiniGame.Enemies[].Gun_Banks[].Bullet",
 };
 
@@ -715,13 +697,7 @@ impl AreMiniGameVehicle {
                 .iter()
                 .map(AreMiniGameModel::from_struct)
                 .collect::<Vec<_>>(),
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: paths.models,
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         let scripts = match structure.field("Scripts") {
@@ -751,13 +727,7 @@ impl AreMiniGameVehicle {
                 .iter()
                 .map(|item| AreMiniGameGunBank::from_struct(item, paths.bullet))
                 .collect::<Result<Vec<_>, _>>()?,
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: paths.gun_banks,
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         Ok(Self {

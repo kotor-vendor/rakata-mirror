@@ -315,20 +315,6 @@ impl Uti {
         }
         let root = &gff.root;
 
-        // The `children` construct reads a mistyped list as an empty one,
-        // which is more tolerant than this reader has been. Kept as a guard
-        // rather than dropped: a caller that hands us a `PropertiesList` of
-        // the wrong type currently learns about it, and the migration is not
-        // the place to decide it should not.
-        if let Some(value) = root.field("PropertiesList") {
-            if !matches!(value, GffValue::List(_)) {
-                return Err(UtiError::TypeMismatch {
-                    field: "PropertiesList",
-                    expected: "List",
-                });
-            }
-        }
-
         let mut uti = Self::read_declared_fields(root);
 
         uti.model_variation = get_u8(root, "ModelVariation")
@@ -374,14 +360,6 @@ pub enum UtiError {
     /// Source file type is not supported by this parser.
     #[error("unsupported UTI file type: {0:?}")]
     UnsupportedFileType([u8; 4]),
-    /// A required container field had an unexpected runtime type.
-    #[error("UTI field `{field}` has incompatible type (expected {expected})")]
-    TypeMismatch {
-        /// Field label where mismatch occurred.
-        field: &'static str,
-        /// Expected runtime value kind.
-        expected: &'static str,
-    },
     /// Underlying GFF parser/writer error.
     #[error(transparent)]
     Gff(#[from] GffBinaryError),
@@ -647,18 +625,14 @@ mod tests {
     }
 
     #[test]
-    fn type_mismatch_on_properties_list_is_error() {
+    fn a_mistyped_properties_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
         root.push_field("PropertiesList", GffValue::UInt32(7));
         let gff = Gff::new(*b"UTI ", root);
-        let err = Uti::from_gff(&gff).expect_err("must fail");
-        assert!(matches!(
-            err,
-            UtiError::TypeMismatch {
-                field: "PropertiesList",
-                expected: "List"
-            }
-        ));
+
+        let uti = Uti::from_gff(&gff).expect("a mistyped list is not a read failure");
+
+        assert!(uti.properties.is_empty());
     }
 
     #[test]

@@ -99,13 +99,7 @@ impl Utm {
                 .iter()
                 .map(UtmInventoryItem::from_struct)
                 .collect::<Vec<_>>(),
-            Some(_) => {
-                return Err(UtmError::TypeMismatch {
-                    field: "ItemList",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         // K1 `LoadStore` reads `BuySellFlag` as raw bits and runtime behavior
@@ -255,14 +249,6 @@ pub enum UtmError {
     /// Source file type is not supported by this parser.
     #[error("unsupported UTM file type: {0:?}")]
     UnsupportedFileType([u8; 4]),
-    /// A required container field had an unexpected runtime type.
-    #[error("UTM field `{field}` has incompatible type (expected {expected})")]
-    TypeMismatch {
-        /// Field label where mismatch occurred.
-        field: &'static str,
-        /// Expected runtime value kind.
-        expected: &'static str,
-    },
     /// Underlying GFF parser/writer error.
     #[error(transparent)]
     Gff(#[from] GffBinaryError),
@@ -605,19 +591,14 @@ mod tests {
     }
 
     #[test]
-    fn type_mismatch_on_item_list_is_error() {
+    fn a_mistyped_item_list_reads_as_empty() {
         let mut gff = read_gff_from_bytes(TEST_UTM).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "ItemList");
         gff.root.push_field("ItemList", GffValue::UInt32(99));
 
-        let err = Utm::from_gff(&gff).expect_err("type mismatch must be rejected");
-        assert!(matches!(
-            err,
-            UtmError::TypeMismatch {
-                field: "ItemList",
-                expected: "List",
-            }
-        ));
+        let utm = Utm::from_gff(&gff).expect("a mistyped list is not a read failure");
+
+        assert!(utm.inventory.is_empty());
     }
 
     #[test]

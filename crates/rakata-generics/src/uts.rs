@@ -152,13 +152,7 @@ impl Uts {
                 .iter()
                 .map(UtsSound::from_struct)
                 .collect::<Vec<_>>(),
-            Some(_) => {
-                return Err(UtsError::TypeMismatch {
-                    field: "Sounds",
-                    expected: "List",
-                });
-            }
-            None => Vec::new(),
+            _ => Vec::new(),
         };
 
         // TODO(rakata-generics/uts): add explicit runtime-evidence coverage for
@@ -883,19 +877,14 @@ mod tests {
     }
 
     #[test]
-    fn type_mismatch_on_sounds_list_is_error() {
+    fn a_mistyped_sounds_list_reads_as_empty() {
         let mut gff = read_gff_from_bytes(TEST_UTS).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "Sounds");
         gff.root.push_field("Sounds", GffValue::UInt32(123));
 
-        let err = Uts::from_gff(&gff).expect_err("type mismatch must be rejected");
-        assert!(matches!(
-            err,
-            UtsError::TypeMismatch {
-                field: "Sounds",
-                expected: "List",
-            }
-        ));
+        let uts = Uts::from_gff(&gff).expect("a mistyped list is not a read failure");
+
+        assert!(uts.sounds.is_empty());
     }
 
     #[test]

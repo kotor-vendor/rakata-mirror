@@ -24,9 +24,9 @@
 
 use std::io::{Cursor, Read, Write};
 
-use crate::gff_helpers::upsert_unless_default;
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::gff::get_u32_extended_signed as get_u32;
+use rakata_formats::gff::upsert_unless_default;
 use rakata_formats::gff::{
     get_bool, get_f32, get_locstring, get_resref, get_string, get_u8, upsert_field,
 };

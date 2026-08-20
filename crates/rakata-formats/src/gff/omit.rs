@@ -1,17 +1,18 @@
-//! Write helpers that consult the schema's own omit decision.
+//! Writes that consult the schema's own omit decision.
 //!
-//! The coercion helpers these sat beside moved to
-//! [`rakata_formats::gff`](rakata_formats::gff), which owns the types they
-//! work on. What stays is the omission decision.
+//! Both halves of that decision come from one schema entry: whether the label
+//! is one this view stops emitting, and the value that counts as its default.
+//! They used to come from two places, an opt-in table keyed by view and label
+//! beside the schema it described, and keeping a name in step across the two
+//! was a second description of every field it covered.
 //!
-//! Both halves of that decision now come from the same schema entry: whether
-//! the label is one this view stops emitting, and the value that counts as
-//! its default. They used to come from two places, an opt-in table keyed by
-//! view and label beside the schema it described, and keeping a name in step
-//! across the two was a second description of every field it covered.
+//! These live beside the coercions rather than in `rakata-generics` because
+//! they read nothing but [`FieldSchema`], and because
+//! [`gff_view!`](crate::gff_view) has to be able to name what it calls from
+//! whichever crate it is expanded in.
 
-use rakata_formats::gff::{upsert_field, GffStruct, GffValue};
-use rakata_formats::gff_schema::{FieldSchema, OmitWhen};
+use super::{upsert_field, GffStruct, GffValue};
+use crate::gff_schema::{FieldSchema, OmitWhen};
 
 /// The entry for a root-level label, if the schema declares one.
 fn entry(schema: &'static [FieldSchema], label: &str) -> Option<&'static FieldSchema> {
@@ -33,7 +34,7 @@ fn omit_when(schema: &'static [FieldSchema], label: &str) -> Option<OmitWhen> {
 /// That is not hypothetical: `SoundSetFile` sat at `0` and audited to `-1`.
 ///
 /// Writes unconditionally for any label whose entry declares no omission.
-pub(crate) fn upsert_unless_default(
+pub fn upsert_unless_default(
     structure: &mut GffStruct,
     schema: &'static [FieldSchema],
     label: &'static str,
@@ -54,7 +55,7 @@ pub(crate) fn upsert_unless_default(
 /// decision as [`upsert_unless_default`] reached by the only equality test a
 /// list has. Same fail-safe: a label whose entry declares no omission is
 /// written whatever it holds.
-pub(crate) fn upsert_unless_empty(
+pub fn upsert_unless_empty(
     structure: &mut GffStruct,
     schema: &'static [FieldSchema],
     label: &'static str,
@@ -73,7 +74,7 @@ pub(crate) fn upsert_unless_empty(
 /// done with it missing, which is to take the sibling. The entry names that
 /// sibling, so the schema records which chain the decision rests on rather
 /// than the write site being trusted to have picked the right one.
-pub(crate) fn upsert_unless_matching(
+pub fn upsert_unless_matching(
     structure: &mut GffStruct,
     schema: &'static [FieldSchema],
     label: &'static str,
@@ -89,11 +90,11 @@ pub(crate) fn upsert_unless_matching(
 #[cfg(test)]
 mod tests {
     use super::upsert_unless_default;
-    use rakata_formats::gff_schema::{
+    use crate::gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType, OmitAtDefault,
         OmitWhen, ReaderSubstitute,
     };
-    use rakata_formats::{GffStruct, GffValue};
+    use crate::{GffStruct, GffValue};
 
     /// A real row in the omit table, so the omit branch is actually reachable
     /// and the test is about the absent-value rather than about membership.

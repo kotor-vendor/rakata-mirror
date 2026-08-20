@@ -39,8 +39,6 @@
 #![warn(clippy::as_conversions)]
 #![deny(missing_docs)]
 
-mod gff_helpers;
-
 /// Typed ARE (`.are`) area environment and conversion helpers.
 pub mod are;
 /// The gap between what a view's schema enumerates and what its struct models.

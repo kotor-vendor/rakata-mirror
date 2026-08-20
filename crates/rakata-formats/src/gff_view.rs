@@ -48,9 +48,9 @@
 /// "..."`, where `<kind>` is `stamped` or `constructed` for an audited
 /// constant and `notaconstant`, `undefined`, `unanswered` or `unexamined`
 /// where the engine has none, and
-/// the widths are `text`, `resref`, `bool`, `u8`, `u16`, `u32`, `u64`, `i8`,
-/// `i16`, `i32`, `f32`, `void`, `vector3`, `vector4` and `locstring`. A
-/// `children`
+/// the widths are `text`, `resref`, `bool`, `bool16`, `u8`, `u16`, `u32`,
+/// `u64`, `i8`, `i16`, `i32`, `f32`, `void`, `vector3`, `vector4` and
+/// `locstring`. A `children`
 /// entry adds `id constant <n>`, which is the struct id its elements carry.
 ///
 /// See the module docs for why the width is spelled out and what is left to
@@ -67,6 +67,7 @@ macro_rules! gff_view {
     (@ty f32) => { f32 };
     (@ty void) => { ::std::vec::Vec<u8> };
     (@ty bool) => { bool };
+    (@ty bool16) => { bool };
     (@ty i8) => { i8 };
     (@ty i16) => { i16 };
     (@ty u64) => { u64 };
@@ -86,6 +87,7 @@ macro_rules! gff_view {
         $crate::gff::get_binary($root, $label).map(<[u8]>::to_vec)
     };
     (@read bool, $root:expr, $label:expr) => { $crate::gff::get_bool($root, $label) };
+    (@read bool16, $root:expr, $label:expr) => { $crate::gff::get_bool($root, $label) };
     (@read i8, $root:expr, $label:expr) => { $crate::gff::get_i8($root, $label) };
     (@read i16, $root:expr, $label:expr) => { $crate::gff::get_i16($root, $label) };
     (@read u64, $root:expr, $label:expr) => { $crate::gff::get_u64($root, $label) };
@@ -119,6 +121,7 @@ macro_rules! gff_view {
     (@value f32, $v:expr) => { $crate::GffValue::Single($v) };
     (@value void, $v:expr) => { $crate::GffValue::Binary($v.clone()) };
     (@value bool, $v:expr) => { $crate::GffValue::UInt8(u8::from($v)) };
+    (@value bool16, $v:expr) => { $crate::GffValue::UInt16(u16::from($v)) };
     (@value i8, $v:expr) => { $crate::GffValue::Int8($v) };
     (@value i16, $v:expr) => { $crate::GffValue::Int16($v) };
     (@value u64, $v:expr) => { $crate::GffValue::UInt64($v) };
@@ -136,6 +139,7 @@ macro_rules! gff_view {
     (@gfftype f32) => { $crate::gff_schema::GffType::Single };
     (@gfftype void) => { $crate::gff_schema::GffType::Binary };
     (@gfftype bool) => { $crate::gff_schema::GffType::UInt8 };
+    (@gfftype bool16) => { $crate::gff_schema::GffType::UInt16 };
     (@gfftype i8) => { $crate::gff_schema::GffType::Int8 };
     (@gfftype i16) => { $crate::gff_schema::GffType::Int16 };
     (@gfftype u64) => { $crate::gff_schema::GffType::UInt64 };
@@ -162,6 +166,12 @@ macro_rules! gff_view {
     (@dv bool, $d:expr) => {
         $crate::gff_schema::DefaultValue::UInt8(if $d { 1 } else { 0 })
     };
+    // A flag the file holds as a `WORD` rather than a `BYTE`. One field in
+    // the fourteen is like this, `Fac`'s `FactionGlobal`, and the width has
+    // to say so because the schema records the encoding the file uses.
+    (@dv bool16, $d:expr) => {
+        $crate::gff_schema::DefaultValue::UInt16(if $d { 1 } else { 0 })
+    };
     (@dv i8, $d:expr) => { $crate::gff_schema::DefaultValue::Int8($d) };
     (@dv i16, $d:expr) => { $crate::gff_schema::DefaultValue::Int16($d) };
     (@dv u64, $d:expr) => { $crate::gff_schema::DefaultValue::UInt64($d) };
@@ -185,6 +195,7 @@ macro_rules! gff_view {
     (@owned f32, $d:expr) => { $d };
     (@owned void, $d:expr) => { <[u8]>::to_vec($d) };
     (@owned bool, $d:expr) => { $d };
+    (@owned bool16, $d:expr) => { $d };
     (@owned i8, $d:expr) => { $d };
     (@owned i16, $d:expr) => { $d };
     (@owned u64, $d:expr) => { $d };
@@ -224,6 +235,13 @@ macro_rules! gff_view {
     (@required $v:literal) => { $v };
     (@constraint) => { ::std::option::Option::None };
     (@constraint $c:expr) => { ::std::option::Option::Some($c) };
+    (@omit) => { ::std::option::Option::None };
+    (@omit $when:ident, $files:literal) => {
+        ::std::option::Option::Some($crate::gff_schema::OmitAtDefault {
+            when: $crate::gff_schema::OmitWhen::$when,
+            files: $files,
+        })
+    };
 
     // -- the reader's substitute, where the finding carries no value --
     //
@@ -321,7 +339,7 @@ macro_rules! gff_view {
     // takes a constant.
     (@childid constant, $n:tt) => { $n };
 
-    (@childwrite nested, $root:expr, $label:expr, $v:expr, $ik:tt, $ia:tt) => {
+    (@childwrite nested, $root:expr, $label:expr, $v:expr, $ik:tt, $ia:tt, $schema:expr) => {
         if let ::std::option::Option::Some(child) = &$v {
             let mut inner = $crate::GffStruct::new($crate::gff_view!(@childid $ik, $ia));
             child.write_declared_fields(&mut inner);
@@ -332,20 +350,21 @@ macro_rules! gff_view {
             );
         }
     };
-    (@childwrite list, $root:expr, $label:expr, $v:expr, $ik:tt, $ia:tt) => {
-        $crate::gff::upsert_field(
+    // A list's own omission is the empty one, since a container has no
+    // audited constant to compare against.
+    (@childwrite list, $root:expr, $label:expr, $v:expr, $ik:tt, $ia:tt, $schema:expr) => {
+        $crate::gff::upsert_unless_empty(
             $root,
+            $schema,
             $label,
-            $crate::GffValue::List(
-                $v.iter()
-                    .map(|child| {
-                        let mut element =
-                            $crate::GffStruct::new($crate::gff_view!(@childid $ik, $ia));
-                        child.write_declared_fields(&mut element);
-                        element
-                    })
-                    .collect(),
-            ),
+            $v.iter()
+                .map(|child| {
+                    let mut element =
+                        $crate::GffStruct::new($crate::gff_view!(@childid $ik, $ia));
+                    child.write_declared_fields(&mut element);
+                    element
+                })
+                .collect(),
         );
     };
 
@@ -359,7 +378,8 @@ macro_rules! gff_view {
                 life $lifekind:ident $($lifewhy:literal)?,
                 $kind:ident $default:expr $(, $cite:literal)?
                 $(, required $required:literal)?
-                $(, constraint $constraint:expr)?;
+                $(, constraint $constraint:expr)?
+                $(, omit $omitwhen:ident, $omitfiles:literal)?;
             )*
         }
     ) => {
@@ -372,7 +392,8 @@ macro_rules! gff_view {
                     life $lifekind $($lifewhy)?,
                     $kind $default $(, $cite)?
                     $(, required $required)?
-                    $(, constraint $constraint)?;
+                    $(, constraint $constraint)?
+                    $(, omit $omitwhen, $omitfiles)?;
                 )*
             }
             children {}
@@ -398,7 +419,8 @@ macro_rules! gff_view {
                 life $lifekind:ident $($lifewhy:literal)?,
                 $kind:ident $default:expr $(, $cite:literal)?
                 $(, required $required:literal)?
-                $(, constraint $constraint:expr)?;
+                $(, constraint $constraint:expr)?
+                $(, omit $omitwhen:ident, $omitfiles:literal)?;
             )*
         }
         children {
@@ -474,18 +496,25 @@ macro_rules! gff_view {
                 }
             }
 
-            /// Writes every declared field.
+            /// Writes every declared field, omitting the ones this view's
+            /// schema says it stops emitting at the engine's own default.
+            ///
+            /// A field whose entry declares no omission is written whatever
+            /// it holds, so the fail-safe direction is the default and a
+            /// missing opt-in costs a redundant field rather than a value.
             pub fn write_declared_fields(&self, root: &mut $crate::GffStruct) {
                 $(
-                    $crate::gff::upsert_field(
+                    $crate::gff::upsert_unless_default(
                         root,
+                        Self::DECLARED_SCHEMA,
                         $label,
                         $crate::gff_view!(@value $width, self.$field),
                     );
                 )*
                 $(
                     $crate::gff_view!(
-                        @childwrite $ckind, root, $clabel, self.$cfield, $cidkind, $cid
+                        @childwrite $ckind, root, $clabel, self.$cfield, $cidkind, $cid,
+                        Self::DECLARED_SCHEMA
                     );
                 )*
             }
@@ -509,7 +538,7 @@ macro_rules! gff_view {
                             ),
                             children: None,
                             constraint: $crate::gff_view!(@constraint $($constraint)?),
-            omit_at_default: None,
+                            omit_at_default: $crate::gff_view!(@omit $($omitwhen, $omitfiles)?),
                         },
                     )*
                     $(
@@ -526,7 +555,7 @@ macro_rules! gff_view {
                             ),
                             children: ::std::option::Option::Some(<$cty>::DECLARED_SCHEMA),
                             constraint: None,
-            omit_at_default: None,
+                            omit_at_default: None,
                         },
                     )*
                     $(
@@ -542,7 +571,7 @@ macro_rules! gff_view {
                             ),
                             children: None,
                             constraint: None,
-            omit_at_default: None,
+                            omit_at_default: None,
                         },
                     )*
                     $( $hschema, )*
@@ -714,6 +743,14 @@ mod tests {
             life live "savenfo.md: read by the list menu on every slot",
             stamped [0.0, 0.0, 0.0, 1.0], "savenfo.md: read with an identity default";
 
+            /// A label the view stops emitting at its default, so the
+            /// generated writer's omit branch is exercised rather than only
+            /// its fall-through.
+            probe_omitted: u8 "PROBEOMIT",
+            life live "savenfo.md: read by the list menu on every slot",
+            stamped 0, "savenfo.md: read with a literal zero default",
+            omit AuditedConstant, 1234;
+
             /// A flag, whose model type is not a GFF type at all: the file
             /// holds a `BYTE` and the model holds a `bool`.
             probe_flag: bool "PROBEFLAG",
@@ -725,6 +762,13 @@ mod tests {
             probe_flag_off: bool "PROBEFLAGO",
             life live "savenfo.md: read by the list menu on every slot",
             stamped false, "savenfo.md: read with a literal default of zero";
+
+            /// A flag the file holds as a `WORD`, which is one field in the
+            /// fourteen and would otherwise surface at whichever view it
+            /// lives in.
+            probe_flag_word: bool16 "PROBEFLAGW",
+            life live "savenfo.md: read by the list menu on every slot",
+            stamped true, "savenfo.md: read with a literal default of one";
 
             /// A localized string. Its only default is the empty one, so the
             /// declaration writes `()` rather than a value.
@@ -791,8 +835,10 @@ mod tests {
             probe_u64: 8,
             probe_vector3: [1.0, 2.0, 3.0],
             probe_vector4: [4.0, 5.0, 6.0, 7.0],
+            probe_omitted: 0,
             probe_flag: false,
             probe_flag_off: true,
+            probe_flag_word: false,
             probe_locstring: GffLocalizedString::default(),
             nested_child: Some(ProbeChild {
                 tag: "nested".to_owned(),
@@ -822,7 +868,7 @@ mod tests {
         assert_eq!(ProbeView::read_declared_fields(&root), view);
 
         // And the whole matrix reaches the schema with the right shape.
-        assert_eq!(ProbeView::declared_schema().len(), 30);
+        assert_eq!(ProbeView::declared_schema().len(), 32);
         for entry in ProbeView::declared_schema() {
             // The axis's own invariant: every spelling but `Unexamined` says
             // where somebody looked.
@@ -993,9 +1039,43 @@ mod tests {
         // label the writer emitted disappears from it.
         assert_eq!(
             unwritten,
-            ["PROBESONLY", "PROBEUNDEF", "PROBEUNANS", "PROBEABSUNEX"],
-            "the unwritten labels are not exactly the schema-only ones"
+            [
+                "PROBEOMIT",
+                "PROBESONLY",
+                "PROBEUNDEF",
+                "PROBEUNANS",
+                "PROBEABSUNEX"
+            ],
+            "the unwritten labels are not exactly the schema-only ones plus the omitted one"
         );
+    }
+
+    /// A declared field whose entry opts into omission is dropped at its
+    /// default and written at anything else.
+    ///
+    /// Both directions, because a writer that always dropped it and one that
+    /// never did would each pass a single-value check.
+    #[test]
+    fn a_declared_field_is_omitted_only_at_its_declared_default() {
+        let at_default = ProbeView::default();
+        let mut root = GffStruct::new(-1);
+        at_default.write_declared_fields(&mut root);
+        assert!(
+            root.field("PROBEOMIT").is_none(),
+            "a value equal to the declared default should not be written"
+        );
+
+        let off_default = ProbeView {
+            probe_omitted: 9,
+            ..ProbeView::default()
+        };
+        let mut root = GffStruct::new(-1);
+        off_default.write_declared_fields(&mut root);
+        assert_eq!(root.field("PROBEOMIT"), Some(&GffValue::UInt8(9)));
+
+        // And a declared field with no opt-in is written at its default, so
+        // the omission is the exception rather than the rule.
+        assert!(root.field("PROBEU64").is_some());
     }
 
     /// The four value-less absent spellings reach the schema, and only the
@@ -1091,6 +1171,7 @@ mod tests {
             ("PROBEVEC4", GffValue::Vector4([0.0, 0.0, 0.0, 1.0])),
             ("PROBEFLAG", GffValue::UInt8(1)),
             ("PROBEFLAGO", GffValue::UInt8(0)),
+            ("PROBEFLAGW", GffValue::UInt16(1)),
         ] {
             let absent = entry(label).absent;
             let declared = absent.substitute().expect("a stamped default");

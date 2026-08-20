@@ -96,6 +96,10 @@ macro_rules! gff_view {
     (@gfftype i32) => { $crate::gff_schema::GffType::Int32 };
     (@gfftype f32) => { $crate::gff_schema::GffType::Single };
     (@gfftype void) => { $crate::gff_schema::GffType::Binary };
+    // No matching `@ty`, `@read` or `@dv`. A list has no scalar reading and
+    // no literal default, so this width only reaches a `schema only` entry
+    // declared `notaconstant`, where the type is all the entry needs.
+    (@gfftype list) => { $crate::gff_schema::GffType::List };
 
     // -- width -> the declared literal as a DefaultValue --
     (@dv text, $d:expr) => { $crate::gff_schema::DefaultValue::Text($d) };

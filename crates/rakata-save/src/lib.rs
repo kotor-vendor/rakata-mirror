@@ -13,6 +13,8 @@ pub mod io;
 pub mod model;
 /// `savenfo.res` load-menu metadata.
 pub mod nfo;
+/// `PARTYTABLE.res` party and session state.
+pub mod partytable;
 /// Save discovery from a folder and its sidecars, without opening the archive.
 pub mod slot;
 

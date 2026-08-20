@@ -45,7 +45,8 @@
 /// Emits a typed GFF view from one declaration per field.
 ///
 /// Each field reads `name: width "LABEL", life "...", <kind> <default>,
-/// "..."`, where `<kind>` is `stamped`, `constructed` or `provisional` and
+/// "..."`, where `<kind>` is `stamped`, `constructed`, `provisional` or (in
+/// `schema only`) `notaconstant`, and
 /// the widths are `text`, `resref`, `u8`, `u16`, `u32`, `i32`, `f32` and
 /// `void`. A `children`
 /// entry adds `id constant <n>`, which is the struct id its elements carry.
@@ -130,6 +131,15 @@ macro_rules! gff_view {
     (@absent constructed, $w:tt, $d:expr, $cite:expr) => {
         $crate::gff_schema::AbsentDefault::Constructed(
             $crate::gff_view!(@dv $w, $d),
+            $crate::gff_schema::DocCitation::new($cite),
+        )
+    };
+    // Takes `()` where the others take a literal, because there is no
+    // constant to take. Spelling it that way is what confines the kind to
+    // `schema only`: a declared field feeds the same token to `@owned`, where
+    // a unit reaching a `u8` field does not compile.
+    (@absent notaconstant, $w:tt, $d:expr, $cite:expr) => {
+        $crate::gff_schema::AbsentDefault::NotAConstant(
             $crate::gff_schema::DocCitation::new($cite),
         )
     };

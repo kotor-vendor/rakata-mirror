@@ -1,0 +1,301 @@
+//! One declaration per field, emitting the reader, the writer and the schema.
+//!
+//! A hand-written view states each field's default twice: once in the schema
+//! entry that records what the engine holds, and once in the reader's
+//! `unwrap_or`. Nothing stops the two drifting, which is what the absent-default
+//! guard existed to catch. [`gff_view!`] removes the second copy rather than
+//! checking it: there is one literal in the declaration and the reader, the
+//! writer and the schema entry are all emitted from it.
+//!
+//! ## The declaration names the width
+//!
+//! `macro_rules!` cannot dispatch on a field's Rust type, so each field says
+//! which width it is. That is not a workaround. The width picks the reader
+//! helper, the `GffValue` constructor, the `GffType` and how the declared
+//! literal becomes a value, so a default of the wrong shape for its field does
+//! not compile.
+//!
+//! ## What it does not express
+//!
+//! Fields the macro cannot emit are written by hand in the same `impl` blocks,
+//! which is why the generated halves are separate methods a hand-written one
+//! can call. An escape hatch that restates a label or a default is the
+//! duplication coming back, so a hand-written field carries its own schema
+//! entry and is not declared here at all.
+
+/// Emits a typed GFF view from one declaration per field.
+///
+/// Each field reads `name: width "LABEL", life "...", <kind> <default>,
+/// "..."`, where `<kind>` is `stamped`, `constructed` or `provisional` and
+/// the widths are `text`, `resref`, `u8`, `u16`, `u32` and `i32`.
+///
+/// See the module docs for why the width is spelled out and what is left to
+/// hand-written code.
+#[macro_export]
+macro_rules! gff_view {
+    // -- width -> Rust type --
+    (@ty text) => { ::std::string::String };
+    (@ty resref) => { $crate::__gff_view_resref!() };
+    (@ty u8) => { u8 };
+    (@ty u16) => { u16 };
+    (@ty u32) => { u32 };
+    (@ty i32) => { i32 };
+
+    // -- width -> the reader helper --
+    (@read text, $root:expr, $label:expr) => { $crate::gff::get_string($root, $label) };
+    (@read resref, $root:expr, $label:expr) => { $crate::gff::get_resref($root, $label) };
+    (@read u8, $root:expr, $label:expr) => { $crate::gff::get_u8($root, $label) };
+    (@read u16, $root:expr, $label:expr) => { $crate::gff::get_u16($root, $label) };
+    (@read u32, $root:expr, $label:expr) => { $crate::gff::get_u32($root, $label) };
+    (@read i32, $root:expr, $label:expr) => { $crate::gff::get_i32($root, $label) };
+
+    // -- width -> the GffValue constructor --
+    (@value text, $v:expr) => { $crate::GffValue::String($v.clone()) };
+    (@value resref, $v:expr) => { $crate::GffValue::ResRef($v) };
+    (@value u8, $v:expr) => { $crate::GffValue::UInt8($v) };
+    (@value u16, $v:expr) => { $crate::GffValue::UInt16($v) };
+    (@value u32, $v:expr) => { $crate::GffValue::UInt32($v) };
+    (@value i32, $v:expr) => { $crate::GffValue::Int32($v) };
+
+    // -- width -> the schema's declared type --
+    (@gfftype text) => { $crate::gff_schema::GffType::String };
+    (@gfftype resref) => { $crate::gff_schema::GffType::ResRef };
+    (@gfftype u8) => { $crate::gff_schema::GffType::UInt8 };
+    (@gfftype u16) => { $crate::gff_schema::GffType::UInt16 };
+    (@gfftype u32) => { $crate::gff_schema::GffType::UInt32 };
+    (@gfftype i32) => { $crate::gff_schema::GffType::Int32 };
+
+    // -- width -> the declared literal as a DefaultValue --
+    (@dv text, $d:expr) => { $crate::gff_schema::DefaultValue::Text($d) };
+    (@dv resref, $d:expr) => { $crate::gff_schema::DefaultValue::Text($d) };
+    (@dv u8, $d:expr) => { $crate::gff_schema::DefaultValue::UInt8($d) };
+    (@dv u16, $d:expr) => { $crate::gff_schema::DefaultValue::UInt16($d) };
+    (@dv u32, $d:expr) => { $crate::gff_schema::DefaultValue::UInt32($d) };
+    (@dv i32, $d:expr) => { $crate::gff_schema::DefaultValue::Int32($d) };
+
+    // -- width -> the declared literal as a live value --
+    //
+    // The same token that becomes the schema's DefaultValue becomes the
+    // reader's fallback and the view's `Default`, which is what makes them one
+    // fact rather than three copies of one.
+    (@owned text, $d:expr) => { ::std::string::String::from($d) };
+    (@owned resref, $d:expr) => { $crate::__gff_view_resref_from!($d) };
+    (@owned u8, $d:expr) => { $d };
+    (@owned u16, $d:expr) => { $d };
+    (@owned u32, $d:expr) => { $d };
+    (@owned i32, $d:expr) => { $d };
+
+    // -- absent-variant keyword -> the AbsentDefault it builds --
+    (@absent stamped, $w:tt, $d:expr, $cite:expr) => {
+        $crate::gff_schema::AbsentDefault::Stamped(
+            $crate::gff_view!(@dv $w, $d),
+            $crate::gff_schema::DocCitation::new($cite),
+        )
+    };
+    (@absent constructed, $w:tt, $d:expr, $cite:expr) => {
+        $crate::gff_schema::AbsentDefault::Constructed(
+            $crate::gff_view!(@dv $w, $d),
+            $crate::gff_schema::DocCitation::new($cite),
+        )
+    };
+    (@absent provisional, $w:tt, $d:expr, $cite:expr) => {
+        $crate::gff_schema::AbsentDefault::Provisional(
+            $crate::gff_view!(@dv $w, $d),
+            $crate::gff_schema::DocCitation::new($cite),
+        )
+    };
+
+    // -- the entry point --
+    (
+        $(#[$meta:meta])*
+        $vis:vis struct $name:ident {
+            $(
+                $(#[$fmeta:meta])*
+                $field:ident : $width:tt $label:literal,
+                life $life:literal,
+                $kind:ident $default:expr, $cite:literal;
+            )*
+        }
+    ) => {
+        $(#[$meta])*
+        #[derive(Debug, Clone, PartialEq)]
+        $vis struct $name {
+            $(
+                $(#[$fmeta])*
+                pub $field: $crate::gff_view!(@ty $width),
+            )*
+        }
+
+        impl ::std::default::Default for $name {
+            /// What the engine holds for a file omitting every label.
+            ///
+            /// Generated from the same absent-values the schema declares, so
+            /// correcting one moves this with it. Never derived: a derive
+            /// would be Rust's zeroes, which agree with the audit only by
+            /// coincidence and stop agreeing the moment a value is corrected.
+            fn default() -> Self {
+                Self {
+                    $( $field: $crate::gff_view!(@owned $width, $default), )*
+                }
+            }
+        }
+
+        impl $name {
+            /// Reads every declared field, substituting the engine's own
+            /// absent-value where the file omits one.
+            pub fn read_declared_fields(root: &$crate::GffStruct) -> Self {
+                Self {
+                    $(
+                        $field: $crate::gff_view!(@read $width, root, $label)
+                            .unwrap_or_else(|| $crate::gff_view!(@owned $width, $default)),
+                    )*
+                }
+            }
+
+            /// Writes every declared field.
+            pub fn write_declared_fields(&self, root: &mut $crate::GffStruct) {
+                $(
+                    $crate::gff::upsert_field(
+                        root,
+                        $label,
+                        $crate::gff_view!(@value $width, self.$field),
+                    );
+                )*
+            }
+
+            /// The schema entries for the declared fields.
+            pub fn declared_schema() -> &'static [$crate::gff_schema::FieldSchema] {
+                static DECLARED: &[$crate::gff_schema::FieldSchema] = &[
+                    $(
+                        $crate::gff_schema::FieldSchema {
+                            label: $label,
+                            expected_type: $crate::gff_view!(@gfftype $width),
+                            life: $crate::gff_schema::FieldLife::Live(
+                                $crate::gff_schema::DocCitation::new($life),
+                            ),
+                            required: false,
+                            absent: $crate::gff_view!(@absent $kind, $width, $default, $cite),
+                            children: None,
+                            constraint: None,
+                        },
+                    )*
+                ];
+                DECLARED
+            }
+        }
+    };
+}
+
+/// `ResRef` lives in `rakata-core`, which the macro cannot name from a caller
+/// that has not imported it, so the path is spelled here once.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __gff_view_resref {
+    () => {
+        ::rakata_core::ResRef
+    };
+}
+
+/// Builds a `ResRef` from a declared literal, rejecting an invalid one at
+/// compile time rather than substituting a blank.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __gff_view_resref_from {
+    ("") => {
+        ::rakata_core::ResRef::blank()
+    };
+    ($d:expr) => {
+        const {
+            match ::rakata_core::ResRef::const_new($d) {
+                Ok(value) => value,
+                Err(_) => panic!("a declared resref default is not a valid resref"),
+            }
+        }
+    };
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::gff_schema::{AbsentDefault, DefaultValue};
+    use crate::GffStruct;
+
+    gff_view! {
+        /// A slice of `savenfo.res`, standing in for a real view.
+        pub struct ProbeView {
+            /// Absent means the engine's substitute, not an empty string.
+            save_name: text "SAVEGAMENAME",
+            life "savenfo.md: read by the list menu on every slot",
+            stamped "Old Save Game", "savenfo.md: a genuinely absent label assigns the literal";
+
+            /// A literal-zero read.
+            time_played: u32 "TIMEPLAYED",
+            life "savenfo.md: read by the list menu on every slot",
+            stamped 0, "savenfo.md: read with a literal zero default";
+
+            /// A pure skip onto the constructed value.
+            gameplay_hint: u8 "GAMEPLAYHINT",
+            life "savenfo.md: read by the list menu on every slot",
+            constructed 0, "savenfo.md: a pure skip, read with the destination member as its default";
+
+            /// A value that is ours rather than the engine's.
+            live1: text "LIVE1",
+            life "savenfo.md: read only when LIVECONTENT is non-zero",
+            provisional "", "savenfo.md: what the read substitutes is unresolved";
+
+            /// A resref width.
+            portrait0: resref "PORTRAIT0",
+            life "savenfo.md: read by the list menu on every slot",
+            stamped "", "savenfo.md: each portrait slot defaults to an empty ResRef";
+        }
+    }
+
+    #[test]
+    fn the_generated_default_is_what_reading_an_empty_struct_gives() {
+        // One declaration drives both sides, so this cannot disagree. It is
+        // the property the hand-written views needed a guard for, holding by
+        // construction instead.
+        assert_eq!(
+            ProbeView::read_declared_fields(&GffStruct::new(-1)),
+            ProbeView::default()
+        );
+        assert_eq!(ProbeView::default().save_name, "Old Save Game");
+    }
+
+    #[test]
+    fn one_literal_reaches_the_schema_the_reader_and_the_default() {
+        let entry = |label| {
+            ProbeView::declared_schema()
+                .iter()
+                .find(|f| f.label == label)
+                .expect("declared")
+        };
+        assert_eq!(
+            entry("SAVEGAMENAME").absent.substitute(),
+            Some(DefaultValue::Text("Old Save Game"))
+        );
+        assert!(matches!(
+            entry("GAMEPLAYHINT").absent,
+            AbsentDefault::Constructed(..)
+        ));
+
+        // A provisional value is readable and stays invisible to the omit
+        // rule, which reaches defaults through `value()`.
+        assert_eq!(entry("LIVE1").absent.value(), None);
+        assert_eq!(
+            entry("LIVE1").absent.substitute(),
+            Some(DefaultValue::Text(""))
+        );
+    }
+
+    #[test]
+    fn a_round_trip_over_generated_fields_cannot_be_asymmetric() {
+        let view = ProbeView {
+            save_name: "Before Malak".to_owned(),
+            time_played: 3111,
+            ..ProbeView::default()
+        };
+        let mut root = GffStruct::new(-1);
+        view.write_declared_fields(&mut root);
+        assert_eq!(ProbeView::read_declared_fields(&root), view);
+    }
+}

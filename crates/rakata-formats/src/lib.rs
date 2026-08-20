@@ -54,6 +54,8 @@ pub mod gff;
 pub mod gff_compare;
 /// GFF schema types for field validation.
 pub mod gff_schema;
+/// One declaration per field, emitting reader, writer and schema entry.
+pub mod gff_view;
 /// KEY index support.
 pub mod key;
 /// LIP binary lip-sync support.

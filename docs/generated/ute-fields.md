@@ -7,8 +7,11 @@ Whether the engine reads these has not been established, which is not the same a
 
 | Field | Type | When absent |
 |---|---|---|
-| `Tag` | CExoString | the page does not say \[1\] |
+| `TemplateResRef` | CResRef | **NOT EXAMINED** |
+| `Tag` | CExoString | the page does not say; we substitute `""` \[1\] |
 | `LocalizedName` | CExoLocString | keeps `empty` \[2\] |
+| `Comment` | CExoString | **NOT EXAMINED** |
+| `PaletteID` | BYTE | **NOT EXAMINED** |
 | `Active` | BYTE | keeps `1` \[3\] |
 | `Reset` | BYTE | keeps `0` \[2\] |
 | `ResetTime` | INT | keeps `60` \[2\] |
@@ -18,8 +21,8 @@ Whether the engine reads these has not been established, which is not the same a
 | `RecCreatures` | INT | keeps `2` \[2\] |
 | `PlayerOnly` | BYTE | keeps `0` \[2\] |
 | `Faction` | DWORD | keeps `1` \[2\] |
-| `DifficultyIndex` | INT | the page does not say \[4\] |
-| `Difficulty` | INT | the page does not say \[4\] |
+| `DifficultyIndex` | INT | the page does not say; we substitute `0` \[4\] |
+| `Difficulty` | INT | the page does not say; we substitute `0` \[4\] |
 | `XPosition` | FLOAT | keeps `0.0` \[5\] |
 | `YPosition` | FLOAT | keeps `0.0` \[5\] |
 | `ZPosition` | FLOAT | keeps `0.0` \[5\] |
@@ -38,31 +41,28 @@ Whether the engine reads these has not been established, which is not the same a
 | `Started` | BYTE | keeps `0` \[9\] |
 | `Exhausted` | BYTE | keeps `0` \[9\] |
 | `CurrentSpawns` | INT | keeps `0` \[7\] |
-| `CustomScriptId` | INT | whatever the memory held \[10\] |
+| `CustomScriptId` | INT | whatever the memory held; we substitute `0` \[10\] |
 | `AreaListMaxSize` | INT | keeps `16` \[7\] |
 | `SpawnPoolActive` | FLOAT | keeps `0.0` \[11\] |
-| `AreaPoints` | FLOAT | whatever the memory held \[10\] |
-| `Geometry` | List | not one constant \[12\] |
-| `Geometry.X` | FLOAT | **NOT EXAMINED** |
-| `Geometry.Y` | FLOAT | **NOT EXAMINED** |
-| `Geometry.Z` | FLOAT | **NOT EXAMINED** |
-| `CreatureList` | List | not one constant \[13\] |
+| `AreaPoints` | FLOAT | whatever the memory held; we substitute `0.0` \[10\] |
+| `CreatureList` | List | not one constant \[12\] |
 | `CreatureList.ResRef` | CResRef | **NOT EXAMINED** |
 | `CreatureList.CR` | FLOAT | **NOT EXAMINED** |
 | `CreatureList.SingleSpawn` | BYTE | **NOT EXAMINED** |
-| `SpawnPointList` | List | not one constant \[13\] |
+| `Geometry` | List | not one constant \[13\] |
+| `Geometry.X` | FLOAT | **NOT EXAMINED** |
+| `Geometry.Y` | FLOAT | **NOT EXAMINED** |
+| `Geometry.Z` | FLOAT | **NOT EXAMINED** |
+| `SpawnPointList` | List | not one constant \[12\] |
 | `SpawnPointList.X` | FLOAT | **NOT EXAMINED** |
 | `SpawnPointList.Y` | FLOAT | **NOT EXAMINED** |
 | `SpawnPointList.Z` | FLOAT | **NOT EXAMINED** |
 | `SpawnPointList.Orientation` | FLOAT | **NOT EXAMINED** |
-| `AreaList` | List | not one constant \[13\] |
+| `AreaList` | List | not one constant \[12\] |
 | `AreaList.AreaObject` | DWORD | **NOT EXAMINED** |
-| `SpawnList` | List | not one constant \[13\] |
+| `SpawnList` | List | not one constant \[12\] |
 | `SpawnList.SpawnResRef` | CResRef | **NOT EXAMINED** |
 | `SpawnList.SpawnCR` | FLOAT | **NOT EXAMINED** |
-| `TemplateResRef` | CResRef | **NOT EXAMINED** |
-| `Comment` | CExoString | **NOT EXAMINED** |
-| `PaletteID` | BYTE | **NOT EXAMINED** |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 
@@ -77,5 +77,5 @@ Whether the engine reads these has not been established, which is not the same a
 9. [ute.md](ute.md): every scalar the encounter reader reads shares one idiom, the read call's own default-if-absent argument being the field's already-constructed value, so an absent field resolves to whatever a freshly constructed CSWSEncounter held; Started and Exhausted both construct to false
 10. [ute.md](ute.md): the constructor never assigns this member and the object is allocated unzeroed with no memset, so an absent field carries over whatever heap garbage was there rather than a stable value
 11. [ute.md](ute.md): SpawnPoolActive is a float, confirmed against both the struct layout and the ReadFieldFLOAT call, not the integer its neighbours suggest
-12. [ute.md](ute.md): the geometry fallback that synthesises a four-vertex box only fires under a spawn-position-override mode the encounter loader's sole caller never enables, so no real load path reaches it and an omitted list stays as already built
-13. [ute.md](ute.md): each list is only reloaded if present and non-empty, so omitting it leaves that list exactly as already built, empty on a fresh encounter
+12. [ute.md](ute.md): each list is only reloaded if present and non-empty, so omitting it leaves that list exactly as already built, empty on a fresh encounter
+13. [ute.md](ute.md): the geometry fallback that synthesises a four-vertex box only fires under a spawn-position-override mode the encounter loader's sole caller never enables, so no real load path reaches it and an omitted list stays as already built

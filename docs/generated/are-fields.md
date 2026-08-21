@@ -129,10 +129,10 @@ Whether the engine reads these has not been established, which is not the same a
 | `MiniGame.Player.Track` | CResRef | **NOT EXAMINED** |
 | `MiniGame.Player.Hit_Points` | DWORD | the page does not say \[18\] |
 | `MiniGame.Player.Max_HPs` | DWORD | the page does not say \[18\] |
-| `MiniGame.Player.Sphere_Radius` | FLOAT | the page does not say \[18\] |
+| `MiniGame.Player.Sphere_Radius` | FLOAT | the page does not say; we substitute `-1.0` \[18\] |
 | `MiniGame.Player.Invince_Period` | FLOAT | stamps `0.0` \[19\] |
 | `MiniGame.Player.Bump_Damage` | INT | stamps `0` \[20\] |
-| `MiniGame.Player.Num_Loops` | INT | the page does not say \[21\] |
+| `MiniGame.Player.Num_Loops` | INT | the page does not say; we substitute `-10` \[21\] |
 | `MiniGame.Player.Scripts` | Struct | **NOT EXAMINED** |
 | `MiniGame.Player.Scripts.OnCreate` | CResRef | stamps `""` \[22\] |
 | `MiniGame.Player.Scripts.OnHeartbeat` | CResRef | stamps `""` \[22\] |
@@ -165,9 +165,9 @@ Whether the engine reads these has not been established, which is not the same a
 | `MiniGame.Player.Gun_Banks.Inaccuracy` | FLOAT | not one constant \[26\] |
 | `MiniGame.Player.Camera` | CResRef | **NOT EXAMINED** |
 | `MiniGame.Player.CameraRotate` | BYTE | **NOT EXAMINED** |
-| `MiniGame.Player.Minimum_Speed` | FLOAT | the page does not say \[29\] |
+| `MiniGame.Player.Minimum_Speed` | FLOAT | the page does not say; we substitute `-1.0` \[29\] |
 | `MiniGame.Player.Maximum_Speed` | FLOAT | stamps `100.0` \[30\] |
-| `MiniGame.Player.Accel_Secs` | FLOAT | not one constant \[31\] |
+| `MiniGame.Player.Accel_Secs` | FLOAT | not one constant; we substitute `-1.0` \[31\] |
 | `MiniGame.Player.TunnelXPos` | FLOAT | stamps `0.0` \[32\] |
 | `MiniGame.Player.TunnelXNeg` | FLOAT | stamps `0.0` \[32\] |
 | `MiniGame.Player.TunnelYPos` | FLOAT | **NOT EXAMINED** |
@@ -193,10 +193,10 @@ Whether the engine reads these has not been established, which is not the same a
 | `MiniGame.Enemies.Track` | CResRef | **NOT EXAMINED** |
 | `MiniGame.Enemies.Hit_Points` | DWORD | the page does not say \[18\] |
 | `MiniGame.Enemies.Max_HPs` | DWORD | the page does not say \[18\] |
-| `MiniGame.Enemies.Sphere_Radius` | FLOAT | the page does not say \[18\] |
+| `MiniGame.Enemies.Sphere_Radius` | FLOAT | the page does not say; we substitute `-1.0` \[18\] |
 | `MiniGame.Enemies.Invince_Period` | FLOAT | stamps `0.0` \[19\] |
 | `MiniGame.Enemies.Bump_Damage` | INT | stamps `0` \[20\] |
-| `MiniGame.Enemies.Num_Loops` | INT | the page does not say \[21\] |
+| `MiniGame.Enemies.Num_Loops` | INT | the page does not say; we substitute `-10` \[21\] |
 | `MiniGame.Enemies.Scripts` | Struct | **NOT EXAMINED** |
 | `MiniGame.Enemies.Scripts.OnCreate` | CResRef | stamps `""` \[22\] |
 | `MiniGame.Enemies.Scripts.OnHeartbeat` | CResRef | stamps `""` \[22\] |

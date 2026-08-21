@@ -544,8 +544,8 @@ const UNOPPOSED: usize = 112;
 ///
 /// Named rather than counted, because the total hides that they are mostly
 /// three coherent groups rather than a scatter: mini-game sub-structures
-/// (`Bullet`, `Gun_Banks`, `Models`, `Sounds`, `Track`, `Num_Loops`,
-/// `Sphere_Radius`, `RotatingModel`), geometry vertices and spawn points
+/// (`Bullet`, `Gun_Banks`, `Models`, `Sounds`, `Track`,
+/// `RotatingModel`), geometry vertices and spawn points
 /// (`X`, `Y`, `Z`, `PointX`, `PointY`, `PointZ`, `Orientation`), and creature
 /// sub-tables (`ClassList`, `Class`, `ClassLevel`, `Feat`, `Spell`, `Race`,
 /// `Rank`, `Equip_ItemList`). A group is one reading session, not forty-four.
@@ -573,7 +573,6 @@ const NONE_EXAMINED: &[&str] = &[
     "Max_HPs:DWORD",
     "Model:CResRef",
     "Models:List",
-    "Num_Loops:INT",
     "Orientation:FLOAT",
     "Participant:CExoString",
     "PointX:FLOAT",
@@ -589,7 +588,6 @@ const NONE_EXAMINED: &[&str] = &[
     "Sounds:List",
     "Sounds:Struct",
     "Spell:WORD",
-    "Sphere_Radius:FLOAT",
     "Text:CExoLocString",
     "Track:CResRef",
     "X:FLOAT",

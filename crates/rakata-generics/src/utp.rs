@@ -1137,7 +1137,7 @@ impl GffSchema for Utp {
                 // discarded, so what the loader ends up holding is the same
                 // whether or not the file carried the field, and the read's own
                 // fallback is both undocumented and unobservable.
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
+                absent: AbsentDefault::Unexamined(ReaderSubstitute::Invented(DefaultValue::UInt8(1))),
                 children: None,
                 constraint: None,
                 omit_at_default: None,

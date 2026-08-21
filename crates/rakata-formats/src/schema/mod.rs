@@ -143,11 +143,11 @@ pub enum Life {
 /// actors, and one slot cannot hold both without one standing in for the
 /// other. Splitting them is also what makes a substitute unrepresentable where
 /// the engine already has a value: [`Absent::Resolves`] has no room for one.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Absent {
     /// The engine resolves the missing label to a value, and our reader takes
     /// the same one.
-    Resolves(Resolution, fn() -> GffValue),
+    Resolves(Resolution, Produced),
     /// The engine's answer names no value, so the reader decides for itself.
     Silent(Silence, Substitute),
 }
@@ -183,40 +183,60 @@ pub enum Silence {
 /// an `unwrap_or` beside an entry that says no value is known, which is how
 /// twelve non-obvious literals came to sit in readers with nothing recording
 /// them.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Substitute {
     /// The field's Rust type decides, so a rebuild regenerates it.
     TypeDefault,
     /// A specific value this layer chose. Not an engine fact.
-    Ours(fn() -> GffValue),
+    Ours(Produced),
 }
 
-/// Compares what the values are, not where the code that makes them lives.
+/// A value produced on demand, because a `const` cannot hold a `String`.
 ///
-/// A derived `PartialEq` over a function pointer compares addresses, and
-/// nothing guarantees two pointers producing the same value are equal, or that
-/// two producing different values are not. That is the cost of holding the
-/// default as a call rather than a value, and it is paid once here rather than
-/// at every site that wants to compare two entries.
-impl PartialEq for Absent {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Absent::Resolves(a, left), Absent::Resolves(b, right)) => a == b && left() == right(),
-            (Absent::Silent(a, left), Absent::Silent(b, right)) => a == b && left == right,
-            _ => false,
-        }
+/// # Why this is a type rather than a bare `fn` pointer
+///
+/// Holding the default as a call is what keeps the schema a `const`, and the
+/// pointer that makes that work poisons every trait that reflects over it.
+/// A derived `Debug` prints an address, which changes between runs and says
+/// nothing about the entry; the extraction records values through `Debug`, so
+/// a raw pointer would put addresses in the audit file. A derived `PartialEq`
+/// compares addresses, and identical-code folding merges two closures with the
+/// same body only when optimising, so the answer depends on the build profile.
+///
+/// Fixing those one trait at a time is what let `Debug` through after
+/// `PartialEq` had been handled. Wrapping the pointer once fixes the class:
+/// the containing types derive normally and are right by construction.
+#[derive(Clone, Copy)]
+pub struct Produced(fn() -> GffValue);
+
+impl Produced {
+    /// Wraps a producer. Takes a plain function pointer, so a non-capturing
+    /// closure coerces at the call site.
+    pub const fn new(make: fn() -> GffValue) -> Self {
+        Self(make)
+    }
+
+    /// Runs the producer. A text value allocates on each call.
+    pub fn get(self) -> GffValue {
+        (self.0)()
     }
 }
 
-impl PartialEq for Substitute {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Substitute::TypeDefault, Substitute::TypeDefault) => true,
-            (Substitute::Ours(left), Substitute::Ours(right)) => left() == right(),
-            _ => false,
-        }
+impl std::fmt::Debug for Produced {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(&self.get(), f)
     }
 }
+
+impl PartialEq for Produced {
+    fn eq(&self, other: &Self) -> bool {
+        self.get() == other.get()
+    }
+}
+
+// `Hash` and `Ord` are left off deliberately. Deriving either on an entry then
+// fails to build rather than hashing or ordering an address, which turns the
+// next instance of this trap into a compile error instead of a wrong answer.
 
 /// A range the engine clamps a read value into.
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -37,7 +37,10 @@ const SCHEMA: [Field; 4] = [
         label: gff_label!("Charges"),
         shape: Shape::Scalar(<u8 as GffScalar>::GFF_TYPE),
         life: Life::Live,
-        absent: Absent::Resolves(Resolution::Stamped, || <u8 as GffScalar>::to_gff_value(50)),
+        absent: Absent::Resolves(
+            Resolution::Stamped,
+            Produced::new(|| <u8 as GffScalar>::to_gff_value(50)),
+        ),
         required: false,
         constraint: Some(Constraint::RangeInt(0, 255)),
         omission: Some(Omission {
@@ -53,7 +56,9 @@ const SCHEMA: [Field; 4] = [
         life: Life::ReadOnlyDead("the toolset writes it and no loader reads it back"),
         absent: Absent::Silent(
             Silence::NotAConstant,
-            Substitute::Ours(|| <String as GffScalar>::to_gff_value(String::new())),
+            Substitute::Ours(Produced::new(|| {
+                <String as GffScalar>::to_gff_value(String::new())
+            })),
         ),
         required: false,
         constraint: None,
@@ -64,9 +69,10 @@ const SCHEMA: [Field; 4] = [
         label: gff_label!("CreatorId"),
         shape: Shape::Scalar(<ObjectId as GffScalar>::GFF_TYPE),
         life: Life::Live,
-        absent: Absent::Resolves(Resolution::Constructed, || {
-            <ObjectId as GffScalar>::to_gff_value(ObjectId(0x7F00_0000))
-        }),
+        absent: Absent::Resolves(
+            Resolution::Constructed,
+            Produced::new(|| <ObjectId as GffScalar>::to_gff_value(ObjectId(0x7F00_0000))),
+        ),
         required: false,
         constraint: None,
         omission: None,
@@ -94,7 +100,7 @@ fn a_schema_holding_heap_values_is_still_a_const() {
     let Absent::Silent(_, Substitute::Ours(make)) = SCHEMA[1].absent else {
         panic!("Comment declares a substitute");
     };
-    assert_eq!(make(), GffValue::String(String::new()));
+    assert_eq!(make.get(), GffValue::String(String::new()));
 }
 
 #[test]
@@ -105,7 +111,7 @@ fn a_resolved_value_leaves_no_room_for_a_substitute() {
         panic!("Charges resolves");
     };
     assert_eq!(kind, Resolution::Stamped);
-    assert_eq!(value(), GffValue::UInt8(50));
+    assert_eq!(value.get(), GffValue::UInt8(50));
 }
 
 #[test]
@@ -150,4 +156,30 @@ fn a_resref_round_trips_through_the_trait() {
         ResRef::from_gff_value(&GffValue::ResRef(resref)),
         Some(resref)
     );
+}
+
+/// `Debug` is how the extraction records a value, so an address here would put
+/// addresses in the audit file rather than the entries.
+#[test]
+fn debug_prints_the_value_rather_than_the_pointer() {
+    let rendered = format!("{:?}", SCHEMA[0].absent);
+    assert!(
+        rendered.contains("UInt8(50)"),
+        "expected the produced value, got {rendered}"
+    );
+    assert!(
+        !rendered.contains("0x"),
+        "an address leaked into {rendered}"
+    );
+}
+
+/// Two producers with the same body are one pointer under optimisation and two
+/// without it, so comparing pointers would answer differently per profile.
+#[test]
+fn equality_compares_the_values_not_the_pointers() {
+    let left = Produced::new(|| GffValue::UInt8(0));
+    let right = Produced::new(|| GffValue::UInt8(0));
+    let other = Produced::new(|| GffValue::UInt8(1));
+    assert_eq!(left, right);
+    assert_ne!(left, other);
 }

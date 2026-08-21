@@ -642,10 +642,12 @@ impl AbsenceCensus {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::gff::GffLabel;
+    use crate::gff_label;
 
-    fn scalar(label: &str, value: u8) -> GffStruct {
+    fn scalar(label: &'static str, value: u8) -> GffStruct {
         let mut s = GffStruct::new(0);
-        s.push_field(label, GffValue::UInt8(value));
+        s.push_field(GffLabel::from_static(label), GffValue::UInt8(value));
         s
     }
 
@@ -675,7 +677,10 @@ mod tests {
     fn nested_struct_fields_are_compared() {
         let nest = |value| {
             let mut root = GffStruct::new(0);
-            root.push_field("Inner", GffValue::Struct(Box::new(scalar("Deep", value))));
+            root.push_field(
+                gff_label!("Inner"),
+                GffValue::Struct(Box::new(scalar("Deep", value))),
+            );
             root
         };
 
@@ -689,7 +694,10 @@ mod tests {
     fn lists_are_skipped_because_their_order_is_the_writers() {
         let list = |value| {
             let mut root = GffStruct::new(0);
-            root.push_field("Items", GffValue::List(vec![scalar("Id", value)]));
+            root.push_field(
+                gff_label!("Items"),
+                GffValue::List(vec![scalar("Id", value)]),
+            );
             root
         };
 
@@ -699,8 +707,11 @@ mod tests {
     #[test]
     fn paths_reach_into_lists_and_structs() {
         let mut root = GffStruct::new(0);
-        root.push_field("Items", GffValue::List(vec![scalar("Id", 1)]));
-        root.push_field("Inner", GffValue::Struct(Box::new(scalar("Deep", 1))));
+        root.push_field(gff_label!("Items"), GffValue::List(vec![scalar("Id", 1)]));
+        root.push_field(
+            gff_label!("Inner"),
+            GffValue::Struct(Box::new(scalar("Deep", 1))),
+        );
 
         let mut census = LabelCensus::new();
         census.observe(&root, &GffStruct::new(0));
@@ -756,6 +767,7 @@ mod tests {
 #[cfg(test)]
 mod prevalence_tests {
     use super::*;
+    use crate::gff_label;
 
     #[test]
     fn an_unmodelled_label_carries_how_many_files_had_it() {
@@ -763,10 +775,10 @@ mod prevalence_tests {
         // identically without the count, and they are not the same finding.
         let mut census = LabelCensus::new();
         let mut common = GffStruct::new(0);
-        common.push_field("Everywhere", GffValue::UInt8(1));
+        common.push_field(gff_label!("Everywhere"), GffValue::UInt8(1));
         let mut rare = GffStruct::new(0);
-        rare.push_field("Everywhere", GffValue::UInt8(1));
-        rare.push_field("Once", GffValue::UInt8(1));
+        rare.push_field(gff_label!("Everywhere"), GffValue::UInt8(1));
+        rare.push_field(gff_label!("Once"), GffValue::UInt8(1));
 
         census.observe(&common, &GffStruct::new(0));
         census.observe(&common, &GffStruct::new(0));
@@ -786,12 +798,17 @@ mod prevalence_tests {
 #[cfg(test)]
 mod wiring_tests {
     use super::*;
+    use crate::gff::GffLabel;
+    use crate::gff_label;
 
-    fn nested(parent: &str, child: &str) -> GffStruct {
+    fn nested(parent: &'static str, child: &'static str) -> GffStruct {
         let mut inner = GffStruct::new(0);
-        inner.push_field(child, GffValue::UInt8(1));
+        inner.push_field(GffLabel::from_static(child), GffValue::UInt8(1));
         let mut root = GffStruct::new(0);
-        root.push_field(parent, GffValue::Struct(Box::new(inner)));
+        root.push_field(
+            GffLabel::from_static(parent),
+            GffValue::Struct(Box::new(inner)),
+        );
         root
     }
 
@@ -803,15 +820,15 @@ mod wiring_tests {
         // stable, and both labels are modelled.
         let mut original = GffStruct::new(0);
         let mut game = GffStruct::new(0);
-        game.push_field("Thing", GffValue::UInt8(7));
-        original.push_field("Game", GffValue::Struct(Box::new(game)));
+        game.push_field(gff_label!("Thing"), GffValue::UInt8(7));
+        original.push_field(gff_label!("Game"), GffValue::Struct(Box::new(game)));
 
         let mut rewritten = GffStruct::new(0);
         let mut game_out = GffStruct::new(0);
         let mut player = GffStruct::new(0);
-        player.push_field("Thing", GffValue::UInt8(7));
-        game_out.push_field("Player", GffValue::Struct(Box::new(player)));
-        rewritten.push_field("Game", GffValue::Struct(Box::new(game_out)));
+        player.push_field(gff_label!("Thing"), GffValue::UInt8(7));
+        game_out.push_field(gff_label!("Player"), GffValue::Struct(Box::new(player)));
+        rewritten.push_field(gff_label!("Game"), GffValue::Struct(Box::new(game_out)));
 
         assert!(
             value_differences(&original, &rewritten).is_empty(),
@@ -836,14 +853,14 @@ mod wiring_tests {
         // the name and moves on, which is how the real one survived a scan
         // built to catch it.
         let mut original = GffStruct::new(0);
-        original.push_field("OnHeartbeat", GffValue::UInt8(1));
+        original.push_field(gff_label!("OnHeartbeat"), GffValue::UInt8(1));
         let mut scripts = GffStruct::new(0);
-        scripts.push_field("OnHeartbeat", GffValue::UInt8(2));
-        original.push_field("Scripts", GffValue::Struct(Box::new(scripts)));
+        scripts.push_field(gff_label!("OnHeartbeat"), GffValue::UInt8(2));
+        original.push_field(gff_label!("Scripts"), GffValue::Struct(Box::new(scripts)));
 
         // The view writes only the root one.
         let mut rewritten = GffStruct::new(0);
-        rewritten.push_field("OnHeartbeat", GffValue::UInt8(1));
+        rewritten.push_field(gff_label!("OnHeartbeat"), GffValue::UInt8(1));
 
         let mut census = LabelCensus::new();
         census.observe(&original, &rewritten);
@@ -870,10 +887,10 @@ mod wiring_tests {
     #[test]
     fn a_leaf_covered_at_every_path_it_appears_at_is_not_reported() {
         let mut structure = GffStruct::new(0);
-        structure.push_field("OnHeartbeat", GffValue::UInt8(1));
+        structure.push_field(gff_label!("OnHeartbeat"), GffValue::UInt8(1));
         let mut scripts = GffStruct::new(0);
-        scripts.push_field("OnHeartbeat", GffValue::UInt8(2));
-        structure.push_field("Scripts", GffValue::Struct(Box::new(scripts)));
+        scripts.push_field(gff_label!("OnHeartbeat"), GffValue::UInt8(2));
+        structure.push_field(gff_label!("Scripts"), GffValue::Struct(Box::new(scripts)));
 
         let mut census = LabelCensus::new();
         census.observe(&structure, &structure);
@@ -919,18 +936,19 @@ mod wiring_tests {
 #[cfg(test)]
 mod absence_tests {
     use super::*;
+    use crate::gff_label;
 
     /// One list of creatures, two of which carry `Tag` and one of which does
     /// not, inside a root that also carries a top-level `Flag`.
     fn creature_list() -> GffStruct {
         let mut tagged = GffStruct::new(0);
-        tagged.push_field("Tag", GffValue::UInt8(1));
+        tagged.push_field(gff_label!("Tag"), GffValue::UInt8(1));
         let untagged = GffStruct::new(0);
 
         let mut root = GffStruct::new(0);
-        root.push_field("Flag", GffValue::UInt8(1));
+        root.push_field(gff_label!("Flag"), GffValue::UInt8(1));
         root.push_field(
-            "Creature List",
+            gff_label!("Creature List"),
             GffValue::List(vec![tagged.clone(), tagged, untagged]),
         );
         root
@@ -1023,9 +1041,9 @@ mod absence_tests {
     #[test]
     fn a_struct_field_is_the_parent_of_what_hangs_under_it() {
         let mut inner = GffStruct::new(0);
-        inner.push_field("Deep", GffValue::UInt8(1));
+        inner.push_field(gff_label!("Deep"), GffValue::UInt8(1));
         let mut root = GffStruct::new(0);
-        root.push_field("Inner", GffValue::Struct(Box::new(inner)));
+        root.push_field(gff_label!("Inner"), GffValue::Struct(Box::new(inner)));
 
         let mut census = AbsenceCensus::new();
         census.observe(&root);

@@ -673,6 +673,7 @@ fn read_i32(bytes: &[u8], offset: usize) -> Result<i32, GffBinaryError> {
 mod tests {
     use super::*;
     use crate::gff::write_gff_to_vec;
+    use crate::gff_label;
 
     const TEST_GFF: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -686,20 +687,23 @@ mod tests {
     #[test]
     fn roundtrip_gff_binary_with_all_core_field_variants() {
         let mut root = GffStruct::new(-1);
-        root.push_field("uint8", GffValue::UInt8(255));
-        root.push_field("int8", GffValue::Int8(-127));
-        root.push_field("uint16", GffValue::UInt16(65535));
-        root.push_field("int16", GffValue::Int16(-32768));
-        root.push_field("uint32", GffValue::UInt32(u32::MAX));
-        root.push_field("int32", GffValue::Int32(i32::MIN));
-        root.push_field("uint64", GffValue::UInt64(4_294_967_296));
-        root.push_field("int64", GffValue::Int64(2_147_483_647));
-        root.push_field("single", GffValue::Single(12.34567));
-        root.push_field("double", GffValue::Double(12.345678901234));
-        root.push_field("string", GffValue::String("abcdefghij123456789".into()));
-        root.push_field("resref", GffValue::resref_lit("resref01"));
+        root.push_field(gff_label!("uint8"), GffValue::UInt8(255));
+        root.push_field(gff_label!("int8"), GffValue::Int8(-127));
+        root.push_field(gff_label!("uint16"), GffValue::UInt16(65535));
+        root.push_field(gff_label!("int16"), GffValue::Int16(-32768));
+        root.push_field(gff_label!("uint32"), GffValue::UInt32(u32::MAX));
+        root.push_field(gff_label!("int32"), GffValue::Int32(i32::MIN));
+        root.push_field(gff_label!("uint64"), GffValue::UInt64(4_294_967_296));
+        root.push_field(gff_label!("int64"), GffValue::Int64(2_147_483_647));
+        root.push_field(gff_label!("single"), GffValue::Single(12.34567));
+        root.push_field(gff_label!("double"), GffValue::Double(12.345678901234));
         root.push_field(
-            "locstring",
+            gff_label!("string"),
+            GffValue::String("abcdefghij123456789".into()),
+        );
+        root.push_field(gff_label!("resref"), GffValue::resref_lit("resref01"));
+        root.push_field(
+            gff_label!("locstring"),
             GffValue::LocalizedString(GffLocalizedString {
                 string_ref: StrRef::invalid(),
                 substrings: vec![
@@ -714,15 +718,27 @@ mod tests {
                 ],
             }),
         );
-        root.push_field("binary", GffValue::Binary(b"binarydata".to_vec()));
-        root.push_field("orientation", GffValue::Vector4([1.0, 2.0, 3.0, 4.0]));
-        root.push_field("position", GffValue::Vector3([11.0, 22.0, 33.0]));
+        root.push_field(
+            gff_label!("binary"),
+            GffValue::Binary(b"binarydata".to_vec()),
+        );
+        root.push_field(
+            gff_label!("orientation"),
+            GffValue::Vector4([1.0, 2.0, 3.0, 4.0]),
+        );
+        root.push_field(
+            gff_label!("position"),
+            GffValue::Vector3([11.0, 22.0, 33.0]),
+        );
 
         let mut child = GffStruct::new(0);
-        child.push_field("child_uint8", GffValue::UInt8(4));
-        root.push_field("child_struct", GffValue::Struct(Box::new(child)));
+        child.push_field(gff_label!("child_uint8"), GffValue::UInt8(4));
         root.push_field(
-            "list",
+            gff_label!("child_struct"),
+            GffValue::Struct(Box::new(child)),
+        );
+        root.push_field(
+            gff_label!("list"),
             GffValue::List(vec![GffStruct::new(1), GffStruct::new(2)]),
         );
 
@@ -785,16 +801,19 @@ mod tests {
     #[test]
     fn roundtrip_preserves_list_order_and_struct_ids() {
         let mut first = GffStruct::new(500);
-        first.push_field("marker", GffValue::UInt16(11));
+        first.push_field(gff_label!("marker"), GffValue::UInt16(11));
 
         let mut second = GffStruct::new(2);
-        second.push_field("marker", GffValue::UInt16(22));
+        second.push_field(gff_label!("marker"), GffValue::UInt16(22));
 
         let mut third = GffStruct::new(9_999);
-        third.push_field("marker", GffValue::UInt16(33));
+        third.push_field(gff_label!("marker"), GffValue::UInt16(33));
 
         let mut root = GffStruct::new(-1);
-        root.push_field("ordered", GffValue::List(vec![first, second, third]));
+        root.push_field(
+            gff_label!("ordered"),
+            GffValue::List(vec![first, second, third]),
+        );
 
         let gff = Gff::generic(root);
         let bytes = write_gff_to_vec(&gff).expect("write should succeed");
@@ -889,11 +908,11 @@ mod tests {
         // entry's fields legitimately needs depth 3. About a quarter
         // of vanilla K1 .uti blueprints hit this shape.
         let mut entry = GffStruct::new(0);
-        entry.push_field("PropertyName", GffValue::UInt16(11));
-        entry.push_field("Subtype", GffValue::UInt16(5));
+        entry.push_field(gff_label!("PropertyName"), GffValue::UInt16(11));
+        entry.push_field(gff_label!("Subtype"), GffValue::UInt16(5));
 
         let mut root = GffStruct::new(-1);
-        root.push_field("PropertiesList", GffValue::List(vec![entry]));
+        root.push_field(gff_label!("PropertiesList"), GffValue::List(vec![entry]));
 
         let gff = Gff::generic(root);
         let bytes = write_gff_to_vec(&gff).expect("write should succeed");
@@ -910,7 +929,7 @@ mod tests {
     fn writer_rejects_unsupported_locstring_language_ids() {
         let mut root = GffStruct::new(-1);
         root.push_field(
-            "locstring",
+            gff_label!("locstring"),
             GffValue::LocalizedString(GffLocalizedString {
                 string_ref: StrRef::invalid(),
                 substrings: vec![GffLocalizedSubstring {

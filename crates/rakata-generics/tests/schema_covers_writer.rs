@@ -66,6 +66,7 @@ use rakata_formats::{GffStruct, GffValue};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
 mod support;
+use rakata_formats::gff::GffLabel;
 use support::populated_variants;
 
 /// Collects every written label the schema does not declare at its level.
@@ -231,7 +232,7 @@ fn strip_label(structure: &mut GffStruct, label: &str) {
 /// Blanket rather than targeted: a struct whose reader ignores the label is
 /// unaffected, and naming the paths that do read it would put the schema back
 /// in charge of the input.
-fn inject_label(structure: &mut GffStruct, label: &str, value: &GffValue) {
+fn inject_label(structure: &mut GffStruct, label: &'static str, value: &GffValue) {
     for field in &mut structure.fields {
         match &mut field.value {
             GffValue::Struct(inner) => inject_label(inner, label, value),
@@ -243,7 +244,7 @@ fn inject_label(structure: &mut GffStruct, label: &str, value: &GffValue) {
             _ => {}
         }
     }
-    structure.push_field(label, value.clone());
+    structure.push_field(GffLabel::from_static(label), value.clone());
 }
 
 /// Whether `label` appears anywhere in the written tree.

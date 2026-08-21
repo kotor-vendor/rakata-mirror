@@ -36,6 +36,7 @@ use rakata_formats::gff::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u64,
     get_u8, upsert_field,
 };
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
@@ -468,18 +469,18 @@ impl Ifo {
         // --- Root flags ---
         upsert_field(
             &mut root,
-            "Mod_IsSaveGame",
+            gff_label!("Mod_IsSaveGame"),
             GffValue::UInt8(u8::from(self.is_save_game)),
         );
         upsert_field(
             &mut root,
-            "Mod_IsNWMFile",
+            gff_label!("Mod_IsNWMFile"),
             GffValue::UInt8(u8::from(self.is_nwm_file)),
         );
         if self.is_nwm_file {
             upsert_field(
                 &mut root,
-                "Mod_NWMResName",
+                gff_label!("Mod_NWMResName"),
                 GffValue::String(self.nwm_res_name.clone()),
             );
         }
@@ -487,209 +488,257 @@ impl Ifo {
         // --- Module identity ---
         upsert_field(
             &mut root,
-            "Mod_ID",
+            gff_label!("Mod_ID"),
             GffValue::Binary(self.module_id.clone()),
         );
         upsert_field(
             &mut root,
-            "Mod_Creator_ID",
+            gff_label!("Mod_Creator_ID"),
             GffValue::Int32(self.creator_id),
         );
-        upsert_field(&mut root, "Mod_Version", GffValue::UInt32(self.version));
-        upsert_field(&mut root, "Mod_Tag", GffValue::String(self.tag.clone()));
         upsert_field(
             &mut root,
-            "Mod_Name",
+            gff_label!("Mod_Version"),
+            GffValue::UInt32(self.version),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Mod_Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Mod_Name"),
             GffValue::LocalizedString(self.name.clone()),
         );
         upsert_field(
             &mut root,
-            "Mod_Description",
+            gff_label!("Mod_Description"),
             GffValue::LocalizedString(self.description.clone()),
         );
 
         // --- Entry point ---
         upsert_field(
             &mut root,
-            "Mod_StartMovie",
+            gff_label!("Mod_StartMovie"),
             GffValue::ResRef(self.start_movie),
         );
         upsert_field(
             &mut root,
-            "Mod_Entry_Area",
+            gff_label!("Mod_Entry_Area"),
             GffValue::ResRef(self.entry_area),
         );
-        upsert_field(&mut root, "Mod_Entry_X", GffValue::Single(self.entry_x));
-        upsert_field(&mut root, "Mod_Entry_Y", GffValue::Single(self.entry_y));
-        upsert_field(&mut root, "Mod_Entry_Z", GffValue::Single(self.entry_z));
         upsert_field(
             &mut root,
-            "Mod_Entry_Dir_X",
+            gff_label!("Mod_Entry_X"),
+            GffValue::Single(self.entry_x),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Mod_Entry_Y"),
+            GffValue::Single(self.entry_y),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Mod_Entry_Z"),
+            GffValue::Single(self.entry_z),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Mod_Entry_Dir_X"),
             GffValue::Single(self.entry_dir_x),
         );
         upsert_field(
             &mut root,
-            "Mod_Entry_Dir_Y",
+            gff_label!("Mod_Entry_Dir_Y"),
             GffValue::Single(self.entry_dir_y),
         );
 
         // --- Time / day-night ---
         upsert_field(
             &mut root,
-            "Mod_MinPerHour",
+            gff_label!("Mod_MinPerHour"),
             GffValue::UInt8(self.min_per_hour),
         );
-        upsert_field(&mut root, "Mod_DawnHour", GffValue::UInt8(self.dawn_hour));
-        upsert_field(&mut root, "Mod_DuskHour", GffValue::UInt8(self.dusk_hour));
-        upsert_field(&mut root, "Mod_XPScale", GffValue::UInt8(self.xp_scale));
+        upsert_field(
+            &mut root,
+            gff_label!("Mod_DawnHour"),
+            GffValue::UInt8(self.dawn_hour),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Mod_DuskHour"),
+            GffValue::UInt8(self.dusk_hour),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Mod_XPScale"),
+            GffValue::UInt8(self.xp_scale),
+        );
 
         // --- Save-game-only: calendar state ---
         upsert_field(
             &mut root,
-            "Mod_StartYear",
+            gff_label!("Mod_StartYear"),
             GffValue::UInt32(self.start_year),
         );
         upsert_field(
             &mut root,
-            "Mod_StartMonth",
+            gff_label!("Mod_StartMonth"),
             GffValue::UInt8(self.start_month),
         );
-        upsert_field(&mut root, "Mod_StartDay", GffValue::UInt8(self.start_day));
-        upsert_field(&mut root, "Mod_StartHour", GffValue::UInt8(self.start_hour));
         upsert_field(
             &mut root,
-            "Mod_StartMinute",
+            gff_label!("Mod_StartDay"),
+            GffValue::UInt8(self.start_day),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Mod_StartHour"),
+            GffValue::UInt8(self.start_hour),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Mod_StartMinute"),
             GffValue::UInt16(self.start_minute),
         );
         upsert_field(
             &mut root,
-            "Mod_StartSecond",
+            gff_label!("Mod_StartSecond"),
             GffValue::UInt16(self.start_second),
         );
         upsert_field(
             &mut root,
-            "Mod_StartMiliSec",
+            gff_label!("Mod_StartMiliSec"),
             GffValue::UInt16(self.start_millisecond),
         );
         upsert_field(
             &mut root,
-            "Mod_Transition",
+            gff_label!("Mod_Transition"),
             GffValue::UInt32(self.transition),
         );
         upsert_field(
             &mut root,
-            "Mod_PauseTime",
+            gff_label!("Mod_PauseTime"),
             GffValue::UInt32(self.pause_time),
         );
-        upsert_field(&mut root, "Mod_PauseDay", GffValue::UInt32(self.pause_day));
+        upsert_field(
+            &mut root,
+            gff_label!("Mod_PauseDay"),
+            GffValue::UInt32(self.pause_day),
+        );
 
         // --- Save-game-only: ID counters ---
         upsert_field(
             &mut root,
-            "Mod_Effect_NxtId",
+            gff_label!("Mod_Effect_NxtId"),
             GffValue::UInt64(self.effect_next_id),
         );
         upsert_field(
             &mut root,
-            "Mod_NextCharId0",
+            gff_label!("Mod_NextCharId0"),
             GffValue::UInt32(self.next_char_id_0),
         );
         upsert_field(
             &mut root,
-            "Mod_NextCharId1",
+            gff_label!("Mod_NextCharId1"),
             GffValue::UInt32(self.next_char_id_1),
         );
         upsert_field(
             &mut root,
-            "Mod_NextObjId0",
+            gff_label!("Mod_NextObjId0"),
             GffValue::UInt32(self.next_obj_id_0),
         );
         upsert_field(
             &mut root,
-            "Mod_NextObjId1",
+            gff_label!("Mod_NextObjId1"),
             GffValue::UInt32(self.next_obj_id_1),
         );
 
         // --- Save-game-only: Mod_Hak ---
         if !self.hak.is_empty() {
-            upsert_field(&mut root, "Mod_Hak", GffValue::String(self.hak.clone()));
+            upsert_field(
+                &mut root,
+                gff_label!("Mod_Hak"),
+                GffValue::String(self.hak.clone()),
+            );
         }
 
         // --- Scripts ---
         upsert_field(
             &mut root,
-            "Mod_OnHeartbeat",
+            gff_label!("Mod_OnHeartbeat"),
             GffValue::ResRef(self.on_heartbeat),
         );
         upsert_field(
             &mut root,
-            "Mod_OnUsrDefined",
+            gff_label!("Mod_OnUsrDefined"),
             GffValue::ResRef(self.on_user_defined),
         );
         upsert_field(
             &mut root,
-            "Mod_OnModLoad",
+            gff_label!("Mod_OnModLoad"),
             GffValue::ResRef(self.on_mod_load),
         );
         upsert_field(
             &mut root,
-            "Mod_OnModStart",
+            gff_label!("Mod_OnModStart"),
             GffValue::ResRef(self.on_mod_start),
         );
         upsert_field(
             &mut root,
-            "Mod_OnClientEntr",
+            gff_label!("Mod_OnClientEntr"),
             GffValue::ResRef(self.on_client_enter),
         );
         upsert_field(
             &mut root,
-            "Mod_OnClientLeav",
+            gff_label!("Mod_OnClientLeav"),
             GffValue::ResRef(self.on_client_leave),
         );
         upsert_field(
             &mut root,
-            "Mod_OnActvtItem",
+            gff_label!("Mod_OnActvtItem"),
             GffValue::ResRef(self.on_activate_item),
         );
         upsert_field(
             &mut root,
-            "Mod_OnAcquirItem",
+            gff_label!("Mod_OnAcquirItem"),
             GffValue::ResRef(self.on_acquire_item),
         );
         upsert_field(
             &mut root,
-            "Mod_OnUnAqreItem",
+            gff_label!("Mod_OnUnAqreItem"),
             GffValue::ResRef(self.on_unacquire_item),
         );
         upsert_field(
             &mut root,
-            "Mod_OnPlrDeath",
+            gff_label!("Mod_OnPlrDeath"),
             GffValue::ResRef(self.on_player_death),
         );
         upsert_field(
             &mut root,
-            "Mod_OnPlrDying",
+            gff_label!("Mod_OnPlrDying"),
             GffValue::ResRef(self.on_player_dying),
         );
         upsert_field(
             &mut root,
-            "Mod_OnSpawnBtnDn",
+            gff_label!("Mod_OnSpawnBtnDn"),
             GffValue::ResRef(self.on_spawn_btn_down),
         );
         upsert_field(
             &mut root,
-            "Mod_OnPlrRest",
+            gff_label!("Mod_OnPlrRest"),
             GffValue::ResRef(self.on_player_rest),
         );
         upsert_field(
             &mut root,
-            "Mod_OnPlrLvlUp",
+            gff_label!("Mod_OnPlrLvlUp"),
             GffValue::ResRef(self.on_player_level_up),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "Mod_OnEquipItem",
+            gff_label!("Mod_OnEquipItem"),
             GffValue::ResRef(self.on_equip_item),
         );
 
@@ -699,18 +748,25 @@ impl Ifo {
             .iter()
             .map(|area| {
                 let mut s = GffStruct::new(6);
-                s.push_field("Area_Name", GffValue::ResRef(area.area_name));
+                s.push_field(gff_label!("Area_Name"), GffValue::ResRef(area.area_name));
                 // Omit at the placeholder, not at zero. The read defaults an
                 // absent `ObjectId` to `OBJECT_INVALID`, so comparing against
                 // zero here would write the placeholder back onto every module
                 // IFO that never carried the label.
                 if area.object_id.is_valid() {
-                    s.push_field("ObjectId", GffValue::UInt32(area.object_id.get()));
+                    s.push_field(
+                        gff_label!("ObjectId"),
+                        GffValue::UInt32(area.object_id.get()),
+                    );
                 }
                 s
             })
             .collect();
-        upsert_field(&mut root, "Mod_Area_list", GffValue::List(area_structs));
+        upsert_field(
+            &mut root,
+            gff_label!("Mod_Area_list"),
+            GffValue::List(area_structs),
+        );
 
         // --- Expansion list ---
         let expansion_structs: Vec<GffStruct> = self
@@ -719,16 +775,19 @@ impl Ifo {
             .map(|exp| {
                 let mut s = GffStruct::new(0);
                 s.push_field(
-                    "Expansion_Name",
+                    gff_label!("Expansion_Name"),
                     GffValue::LocalizedString(exp.expansion_name.clone()),
                 );
-                s.push_field("Expansion_ID", GffValue::Int32(exp.expansion_id));
+                s.push_field(
+                    gff_label!("Expansion_ID"),
+                    GffValue::Int32(exp.expansion_id),
+                );
                 s
             })
             .collect();
         upsert_field(
             &mut root,
-            "Mod_Expan_List",
+            gff_label!("Mod_Expan_List"),
             GffValue::List(expansion_structs),
         );
 
@@ -738,14 +797,17 @@ impl Ifo {
             .iter()
             .map(|cs| {
                 let mut s = GffStruct::new(1);
-                s.push_field("CutScene_Name", GffValue::ResRef(cs.cutscene_name));
-                s.push_field("CutScene_ID", GffValue::UInt32(cs.cutscene_id));
+                s.push_field(
+                    gff_label!("CutScene_Name"),
+                    GffValue::ResRef(cs.cutscene_name),
+                );
+                s.push_field(gff_label!("CutScene_ID"), GffValue::UInt32(cs.cutscene_id));
                 s
             })
             .collect();
         upsert_field(
             &mut root,
-            "Mod_CutSceneList",
+            gff_label!("Mod_CutSceneList"),
             GffValue::List(cutscene_structs),
         );
 
@@ -757,25 +819,29 @@ impl Ifo {
                 .map(|p| {
                     let mut s = GffStruct::new(0);
                     s.push_field(
-                        "Mod_CommntyName",
+                        gff_label!("Mod_CommntyName"),
                         GffValue::String(p.community_name.clone()),
                     );
                     s.push_field(
-                        "Mod_FirstName",
+                        gff_label!("Mod_FirstName"),
                         GffValue::LocalizedString(p.first_name.clone()),
                     );
                     s.push_field(
-                        "Mod_LastName",
+                        gff_label!("Mod_LastName"),
                         GffValue::LocalizedString(p.last_name.clone()),
                     );
                     s.push_field(
-                        "Mod_IsPrimaryPlr",
+                        gff_label!("Mod_IsPrimaryPlr"),
                         GffValue::UInt8(u8::from(p.is_primary_player)),
                     );
                     s
                 })
                 .collect();
-            upsert_field(&mut root, "Mod_PlayerList", GffValue::List(player_structs));
+            upsert_field(
+                &mut root,
+                gff_label!("Mod_PlayerList"),
+                GffValue::List(player_structs),
+            );
         }
 
         // --- Tokens ---
@@ -785,12 +851,22 @@ impl Ifo {
                 .iter()
                 .map(|t| {
                     let mut s = GffStruct::new(7);
-                    s.push_field("Mod_TokensNumber", GffValue::UInt32(t.token_number));
-                    s.push_field("Mod_TokensValue", GffValue::String(t.token_value.clone()));
+                    s.push_field(
+                        gff_label!("Mod_TokensNumber"),
+                        GffValue::UInt32(t.token_number),
+                    );
+                    s.push_field(
+                        gff_label!("Mod_TokensValue"),
+                        GffValue::String(t.token_value.clone()),
+                    );
                     s
                 })
                 .collect();
-            upsert_field(&mut root, "Mod_Tokens", GffValue::List(token_structs));
+            upsert_field(
+                &mut root,
+                gff_label!("Mod_Tokens"),
+                GffValue::List(token_structs),
+            );
         }
 
         Gff::new(*b"IFO ", root)
@@ -1609,58 +1685,88 @@ mod tests {
     /// Build a minimal IFO GFF for testing.
     fn make_test_ifo_gff() -> Gff {
         let mut root = GffStruct::new(-1);
-        root.push_field("Mod_IsSaveGame", GffValue::UInt8(0));
-        root.push_field("Mod_IsNWMFile", GffValue::UInt8(0));
-        root.push_field("Mod_ID", GffValue::Binary(vec![0xAB; 32]));
-        root.push_field("Mod_Creator_ID", GffValue::Int32(42));
-        root.push_field("Mod_Version", GffValue::UInt32(3));
-        root.push_field("Mod_Tag", GffValue::String("end_m01aa".into()));
+        root.push_field(gff_label!("Mod_IsSaveGame"), GffValue::UInt8(0));
+        root.push_field(gff_label!("Mod_IsNWMFile"), GffValue::UInt8(0));
+        root.push_field(gff_label!("Mod_ID"), GffValue::Binary(vec![0xAB; 32]));
+        root.push_field(gff_label!("Mod_Creator_ID"), GffValue::Int32(42));
+        root.push_field(gff_label!("Mod_Version"), GffValue::UInt32(3));
+        root.push_field(gff_label!("Mod_Tag"), GffValue::String("end_m01aa".into()));
         root.push_field(
-            "Mod_Name",
+            gff_label!("Mod_Name"),
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(42000))),
         );
         root.push_field(
-            "Mod_Description",
+            gff_label!("Mod_Description"),
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(42001))),
         );
-        root.push_field("Mod_StartMovie", GffValue::resref_lit("leclogo"));
-        root.push_field("Mod_Entry_Area", GffValue::resref_lit("m01aa"));
-        root.push_field("Mod_Entry_X", GffValue::Single(10.5));
-        root.push_field("Mod_Entry_Y", GffValue::Single(20.3));
-        root.push_field("Mod_Entry_Z", GffValue::Single(0.0));
-        root.push_field("Mod_Entry_Dir_X", GffValue::Single(0.0));
-        root.push_field("Mod_Entry_Dir_Y", GffValue::Single(1.0));
-        root.push_field("Mod_MinPerHour", GffValue::UInt8(2));
-        root.push_field("Mod_DawnHour", GffValue::UInt8(6));
-        root.push_field("Mod_DuskHour", GffValue::UInt8(18));
-        root.push_field("Mod_XPScale", GffValue::UInt8(10));
+        root.push_field(
+            gff_label!("Mod_StartMovie"),
+            GffValue::resref_lit("leclogo"),
+        );
+        root.push_field(gff_label!("Mod_Entry_Area"), GffValue::resref_lit("m01aa"));
+        root.push_field(gff_label!("Mod_Entry_X"), GffValue::Single(10.5));
+        root.push_field(gff_label!("Mod_Entry_Y"), GffValue::Single(20.3));
+        root.push_field(gff_label!("Mod_Entry_Z"), GffValue::Single(0.0));
+        root.push_field(gff_label!("Mod_Entry_Dir_X"), GffValue::Single(0.0));
+        root.push_field(gff_label!("Mod_Entry_Dir_Y"), GffValue::Single(1.0));
+        root.push_field(gff_label!("Mod_MinPerHour"), GffValue::UInt8(2));
+        root.push_field(gff_label!("Mod_DawnHour"), GffValue::UInt8(6));
+        root.push_field(gff_label!("Mod_DuskHour"), GffValue::UInt8(18));
+        root.push_field(gff_label!("Mod_XPScale"), GffValue::UInt8(10));
 
-        root.push_field("Mod_OnHeartbeat", GffValue::resref_lit("k_mod_hb"));
-        root.push_field("Mod_OnUsrDefined", GffValue::resref_lit(""));
-        root.push_field("Mod_OnModLoad", GffValue::resref_lit("k_mod_load"));
-        root.push_field("Mod_OnModStart", GffValue::resref_lit("k_mod_start"));
-        root.push_field("Mod_OnClientEntr", GffValue::resref_lit("k_mod_enter"));
-        root.push_field("Mod_OnClientLeav", GffValue::resref_lit(""));
-        root.push_field("Mod_OnActvtItem", GffValue::resref_lit("k_act_item"));
-        root.push_field("Mod_OnAcquirItem", GffValue::resref_lit("k_acq_item"));
-        root.push_field("Mod_OnUnAqreItem", GffValue::resref_lit(""));
-        root.push_field("Mod_OnPlrDeath", GffValue::resref_lit("k_plr_death"));
-        root.push_field("Mod_OnPlrDying", GffValue::resref_lit("k_plr_dying"));
-        root.push_field("Mod_OnSpawnBtnDn", GffValue::resref_lit(""));
-        root.push_field("Mod_OnPlrRest", GffValue::resref_lit("k_plr_rest"));
-        root.push_field("Mod_OnPlrLvlUp", GffValue::resref_lit(""));
-        root.push_field("Mod_OnEquipItem", GffValue::resref_lit(""));
+        root.push_field(
+            gff_label!("Mod_OnHeartbeat"),
+            GffValue::resref_lit("k_mod_hb"),
+        );
+        root.push_field(gff_label!("Mod_OnUsrDefined"), GffValue::resref_lit(""));
+        root.push_field(
+            gff_label!("Mod_OnModLoad"),
+            GffValue::resref_lit("k_mod_load"),
+        );
+        root.push_field(
+            gff_label!("Mod_OnModStart"),
+            GffValue::resref_lit("k_mod_start"),
+        );
+        root.push_field(
+            gff_label!("Mod_OnClientEntr"),
+            GffValue::resref_lit("k_mod_enter"),
+        );
+        root.push_field(gff_label!("Mod_OnClientLeav"), GffValue::resref_lit(""));
+        root.push_field(
+            gff_label!("Mod_OnActvtItem"),
+            GffValue::resref_lit("k_act_item"),
+        );
+        root.push_field(
+            gff_label!("Mod_OnAcquirItem"),
+            GffValue::resref_lit("k_acq_item"),
+        );
+        root.push_field(gff_label!("Mod_OnUnAqreItem"), GffValue::resref_lit(""));
+        root.push_field(
+            gff_label!("Mod_OnPlrDeath"),
+            GffValue::resref_lit("k_plr_death"),
+        );
+        root.push_field(
+            gff_label!("Mod_OnPlrDying"),
+            GffValue::resref_lit("k_plr_dying"),
+        );
+        root.push_field(gff_label!("Mod_OnSpawnBtnDn"), GffValue::resref_lit(""));
+        root.push_field(
+            gff_label!("Mod_OnPlrRest"),
+            GffValue::resref_lit("k_plr_rest"),
+        );
+        root.push_field(gff_label!("Mod_OnPlrLvlUp"), GffValue::resref_lit(""));
+        root.push_field(gff_label!("Mod_OnEquipItem"), GffValue::resref_lit(""));
 
         // Area list with two areas.
         let mut a1 = GffStruct::new(6);
-        a1.push_field("Area_Name", GffValue::resref_lit("m01aa"));
+        a1.push_field(gff_label!("Area_Name"), GffValue::resref_lit("m01aa"));
         let mut a2 = GffStruct::new(6);
-        a2.push_field("Area_Name", GffValue::resref_lit("m01ab"));
-        root.push_field("Mod_Area_list", GffValue::List(vec![a1, a2]));
+        a2.push_field(gff_label!("Area_Name"), GffValue::resref_lit("m01ab"));
+        root.push_field(gff_label!("Mod_Area_list"), GffValue::List(vec![a1, a2]));
 
         // Empty expansion and cutscene lists.
-        root.push_field("Mod_Expan_List", GffValue::List(Vec::new()));
-        root.push_field("Mod_CutSceneList", GffValue::List(Vec::new()));
+        root.push_field(gff_label!("Mod_Expan_List"), GffValue::List(Vec::new()));
+        root.push_field(gff_label!("Mod_CutSceneList"), GffValue::List(Vec::new()));
 
         Gff::new(*b"IFO ", root)
     }
@@ -1676,41 +1782,57 @@ mod tests {
         }
 
         // Save-game calendar state.
-        gff.root.push_field("Mod_StartYear", GffValue::UInt32(1340));
-        gff.root.push_field("Mod_StartMonth", GffValue::UInt8(6));
-        gff.root.push_field("Mod_StartDay", GffValue::UInt8(1));
-        gff.root.push_field("Mod_StartHour", GffValue::UInt8(23));
-        gff.root.push_field("Mod_StartMinute", GffValue::UInt16(30));
-        gff.root.push_field("Mod_StartSecond", GffValue::UInt16(15));
         gff.root
-            .push_field("Mod_StartMiliSec", GffValue::UInt16(500));
-        gff.root.push_field("Mod_Transition", GffValue::UInt32(1));
-        gff.root.push_field("Mod_PauseTime", GffValue::UInt32(1000));
-        gff.root.push_field("Mod_PauseDay", GffValue::UInt32(5));
+            .push_field(gff_label!("Mod_StartYear"), GffValue::UInt32(1340));
+        gff.root
+            .push_field(gff_label!("Mod_StartMonth"), GffValue::UInt8(6));
+        gff.root
+            .push_field(gff_label!("Mod_StartDay"), GffValue::UInt8(1));
+        gff.root
+            .push_field(gff_label!("Mod_StartHour"), GffValue::UInt8(23));
+        gff.root
+            .push_field(gff_label!("Mod_StartMinute"), GffValue::UInt16(30));
+        gff.root
+            .push_field(gff_label!("Mod_StartSecond"), GffValue::UInt16(15));
+        gff.root
+            .push_field(gff_label!("Mod_StartMiliSec"), GffValue::UInt16(500));
+        gff.root
+            .push_field(gff_label!("Mod_Transition"), GffValue::UInt32(1));
+        gff.root
+            .push_field(gff_label!("Mod_PauseTime"), GffValue::UInt32(1000));
+        gff.root
+            .push_field(gff_label!("Mod_PauseDay"), GffValue::UInt32(5));
 
         // ID counters.
         gff.root
-            .push_field("Mod_Effect_NxtId", GffValue::UInt64(999));
-        gff.root.push_field("Mod_NextCharId0", GffValue::UInt32(10));
-        gff.root.push_field("Mod_NextCharId1", GffValue::UInt32(20));
-        gff.root.push_field("Mod_NextObjId0", GffValue::UInt32(100));
-        gff.root.push_field("Mod_NextObjId1", GffValue::UInt32(200));
+            .push_field(gff_label!("Mod_Effect_NxtId"), GffValue::UInt64(999));
+        gff.root
+            .push_field(gff_label!("Mod_NextCharId0"), GffValue::UInt32(10));
+        gff.root
+            .push_field(gff_label!("Mod_NextCharId1"), GffValue::UInt32(20));
+        gff.root
+            .push_field(gff_label!("Mod_NextObjId0"), GffValue::UInt32(100));
+        gff.root
+            .push_field(gff_label!("Mod_NextObjId1"), GffValue::UInt32(200));
 
         // Hak.
         gff.root
-            .push_field("Mod_Hak", GffValue::String("my_hak".into()));
+            .push_field(gff_label!("Mod_Hak"), GffValue::String("my_hak".into()));
 
         // Area with ObjectId.
         gff.root.fields.retain(|f| f.label != "Mod_Area_list");
         let mut a1 = GffStruct::new(6);
-        a1.push_field("Area_Name", GffValue::resref_lit("m01aa"));
-        a1.push_field("ObjectId", GffValue::UInt32(0x7F00_0001));
+        a1.push_field(gff_label!("Area_Name"), GffValue::resref_lit("m01aa"));
+        a1.push_field(gff_label!("ObjectId"), GffValue::UInt32(0x7F00_0001));
         gff.root
-            .push_field("Mod_Area_list", GffValue::List(vec![a1]));
+            .push_field(gff_label!("Mod_Area_list"), GffValue::List(vec![a1]));
 
         // Player list.
         let mut player = GffStruct::new(0);
-        player.push_field("Mod_CommntyName", GffValue::String("TestPlayer".into()));
+        player.push_field(
+            gff_label!("Mod_CommntyName"),
+            GffValue::String("TestPlayer".into()),
+        );
         use rakata_formats::GffLocalizedSubstring;
         let first = GffLocalizedString {
             string_ref: StrRef::invalid(),
@@ -1719,40 +1841,49 @@ mod tests {
                 text: "Revan".into(),
             }],
         };
-        player.push_field("Mod_FirstName", GffValue::LocalizedString(first));
         player.push_field(
-            "Mod_LastName",
+            gff_label!("Mod_FirstName"),
+            GffValue::LocalizedString(first),
+        );
+        player.push_field(
+            gff_label!("Mod_LastName"),
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
         );
-        player.push_field("Mod_IsPrimaryPlr", GffValue::UInt8(1));
+        player.push_field(gff_label!("Mod_IsPrimaryPlr"), GffValue::UInt8(1));
         gff.root
-            .push_field("Mod_PlayerList", GffValue::List(vec![player]));
+            .push_field(gff_label!("Mod_PlayerList"), GffValue::List(vec![player]));
 
         // Tokens.
         let mut token = GffStruct::new(7);
-        token.push_field("Mod_TokensNumber", GffValue::UInt32(0));
-        token.push_field("Mod_TokensValue", GffValue::String("Revan".into()));
+        token.push_field(gff_label!("Mod_TokensNumber"), GffValue::UInt32(0));
+        token.push_field(
+            gff_label!("Mod_TokensValue"),
+            GffValue::String("Revan".into()),
+        );
         gff.root
-            .push_field("Mod_Tokens", GffValue::List(vec![token]));
+            .push_field(gff_label!("Mod_Tokens"), GffValue::List(vec![token]));
 
         // Expansion list.
         gff.root.fields.retain(|f| f.label != "Mod_Expan_List");
         let mut exp = GffStruct::new(0);
         exp.push_field(
-            "Expansion_Name",
+            gff_label!("Expansion_Name"),
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(100))),
         );
-        exp.push_field("Expansion_ID", GffValue::Int32(1));
+        exp.push_field(gff_label!("Expansion_ID"), GffValue::Int32(1));
         gff.root
-            .push_field("Mod_Expan_List", GffValue::List(vec![exp]));
+            .push_field(gff_label!("Mod_Expan_List"), GffValue::List(vec![exp]));
 
         // Cutscene list.
         gff.root.fields.retain(|f| f.label != "Mod_CutSceneList");
         let mut cs = GffStruct::new(1);
-        cs.push_field("CutScene_Name", GffValue::resref_lit("cs_intro"));
-        cs.push_field("CutScene_ID", GffValue::UInt32(0));
+        cs.push_field(
+            gff_label!("CutScene_Name"),
+            GffValue::resref_lit("cs_intro"),
+        );
+        cs.push_field(gff_label!("CutScene_ID"), GffValue::UInt32(0));
         gff.root
-            .push_field("Mod_CutSceneList", GffValue::List(vec![cs]));
+            .push_field(gff_label!("Mod_CutSceneList"), GffValue::List(vec![cs]));
 
         gff
     }
@@ -1798,7 +1929,7 @@ mod tests {
         // on every vanilla module in the game.
         for length in [0, 1, 15, 16, 17, 31, 32, 33, 64] {
             let mut root = GffStruct::new(-1);
-            root.push_field("Mod_ID", GffValue::Binary(vec![0xCD; length]));
+            root.push_field(gff_label!("Mod_ID"), GffValue::Binary(vec![0xCD; length]));
             let ifo = Ifo::from_gff(&Gff::new(*b"IFO ", root)).expect("must parse");
 
             assert_eq!(
@@ -2066,8 +2197,10 @@ mod tests {
     #[test]
     fn nwm_res_name_only_read_when_nwm_file() {
         let mut gff = make_test_ifo_gff();
-        gff.root
-            .push_field("Mod_NWMResName", GffValue::String("some_nwm".into()));
+        gff.root.push_field(
+            gff_label!("Mod_NWMResName"),
+            GffValue::String("some_nwm".into()),
+        );
 
         // With IsNWMFile=0, nwm_res_name should be empty.
         let ifo = Ifo::from_gff(&gff).expect("must parse");

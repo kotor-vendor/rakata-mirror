@@ -10,6 +10,7 @@ use rakata_formats::{
 use super::object_id_or_invalid;
 use crate::shared::ObjectId;
 use rakata_formats::gff::{get_bool, get_f32, get_locstring, get_string, upsert_field};
+use rakata_formats::gff_label;
 
 /// A waypoint placed in the area (struct type 5).
 ///
@@ -112,43 +113,75 @@ impl GitWaypoint {
     /// Writes this waypoint back into a `WaypointList` element.
     pub fn to_gff_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(5);
-        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         upsert_field(
             &mut s,
-            "LocalizedName",
+            gff_label!("Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LocalizedName"),
             GffValue::LocalizedString(self.localized_name.clone()),
         );
         upsert_field(
             &mut s,
-            "Commandable",
+            gff_label!("Commandable"),
             GffValue::UInt8(self.commandable.into()),
         );
 
         upsert_field(
             &mut s,
-            "HasMapNote",
+            gff_label!("HasMapNote"),
             GffValue::UInt8(self.map_note.is_some().into()),
         );
         if let Some(note) = &self.map_note {
             upsert_field(
                 &mut s,
-                "MapNote",
+                gff_label!("MapNote"),
                 GffValue::LocalizedString(note.text.clone()),
             );
             upsert_field(
                 &mut s,
-                "MapNoteEnabled",
+                gff_label!("MapNoteEnabled"),
                 GffValue::UInt8(note.enabled.into()),
             );
         }
 
-        upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
-        upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
-        upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
-        upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
-        upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
-        upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
+        upsert_field(
+            &mut s,
+            gff_label!("XPosition"),
+            GffValue::Single(self.x_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YPosition"),
+            GffValue::Single(self.y_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZPosition"),
+            GffValue::Single(self.z_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("XOrientation"),
+            GffValue::Single(self.x_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YOrientation"),
+            GffValue::Single(self.y_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZOrientation"),
+            GffValue::Single(self.z_orientation),
+        );
         s
     }
 }

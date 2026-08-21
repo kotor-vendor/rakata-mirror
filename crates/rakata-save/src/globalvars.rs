@@ -37,7 +37,9 @@
 //! Field-by-field absent-value findings are on
 //! `docs/src/formats/save/globalvars.md` under "Absent-value behaviour".
 
+use rakata_formats::gff::GffLabel;
 use rakata_formats::gff::{get_binary, upsert_field};
+use rakata_formats::gff_label;
 use rakata_formats::gff_schema::{FieldSchema, GffSchema};
 use rakata_formats::{GffStruct, GffValue, GffView};
 
@@ -212,7 +214,7 @@ fn catalogue(root: &GffStruct, label: &str, cap: usize) -> Vec<String> {
 /// Writes a catalogue from the names of a paired list.
 fn write_catalogue<'a, T>(
     root: &mut GffStruct,
-    label: &str,
+    label: GffLabel,
     globals: &'a [T],
     cap: usize,
     name_of: fn(&'a T) -> &'a str,
@@ -324,7 +326,7 @@ impl GlobalVars {
 
         write_catalogue(
             &mut root,
-            "CatBoolean",
+            gff_label!("CatBoolean"),
             &self.booleans,
             BOOLEAN_CAP,
             |global| &global.name,
@@ -335,18 +337,18 @@ impl GlobalVars {
                 bits[slot >> 3] |= 1u8 << (7 - (slot & 7));
             }
         }
-        upsert_field(&mut root, "ValBoolean", GffValue::Binary(bits));
+        upsert_field(&mut root, gff_label!("ValBoolean"), GffValue::Binary(bits));
 
         write_catalogue(
             &mut root,
-            "CatNumber",
+            gff_label!("CatNumber"),
             &self.numbers,
             NUMBER_CAP,
             |global| &global.name,
         );
         upsert_field(
             &mut root,
-            "ValNumber",
+            gff_label!("ValNumber"),
             GffValue::Binary(
                 self.numbers
                     .iter()
@@ -358,7 +360,7 @@ impl GlobalVars {
 
         write_catalogue(
             &mut root,
-            "CatLocation",
+            gff_label!("CatLocation"),
             &self.locations,
             LOCATION_SLOTS,
             |global| &global.name,
@@ -367,11 +369,15 @@ impl GlobalVars {
         for (slot, global) in self.locations.iter().take(LOCATION_SLOTS).enumerate() {
             global.value.write_slot(&mut slots, slot);
         }
-        upsert_field(&mut root, "ValLocation", GffValue::Binary(slots));
+        upsert_field(
+            &mut root,
+            gff_label!("ValLocation"),
+            GffValue::Binary(slots),
+        );
 
         write_catalogue(
             &mut root,
-            "CatString",
+            gff_label!("CatString"),
             &self.strings,
             STRING_CAP,
             |global| &global.name,
@@ -389,7 +395,7 @@ impl GlobalVars {
                 element
             })
             .collect();
-        upsert_field(&mut root, "ValString", GffValue::List(values));
+        upsert_field(&mut root, gff_label!("ValString"), GffValue::List(values));
 
         root
     }
@@ -433,13 +439,16 @@ mod tests {
     fn an_absent_value_block_contributes_no_globals_even_with_a_catalogue() {
         let mut root = GffStruct::new(-1);
         let mut entry = GffStruct::new(0);
-        entry.push_field("Name", GffValue::String("Tar_GortonAl".to_owned()));
-        root.push_field("CatBoolean", GffValue::List(vec![entry]));
+        entry.push_field(
+            gff_label!("Name"),
+            GffValue::String("Tar_GortonAl".to_owned()),
+        );
+        root.push_field(gff_label!("CatBoolean"), GffValue::List(vec![entry]));
 
         assert!(GlobalVars::from_gff(&root).booleans.is_empty());
 
         // And with the block there, the same catalogue does produce one.
-        root.push_field("ValBoolean", GffValue::Binary(vec![0]));
+        root.push_field(gff_label!("ValBoolean"), GffValue::Binary(vec![0]));
         assert_eq!(GlobalVars::from_gff(&root).booleans.len(), 1);
     }
 

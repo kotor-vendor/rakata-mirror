@@ -4,6 +4,8 @@
 //! field groups (for example trap settings and common trap-related scripts).
 
 use rakata_core::ResRef;
+use rakata_formats::gff::GffLabel;
+use rakata_formats::gff_label;
 use rakata_formats::GffValue;
 
 /// A runtime object handle, as the engine hands them out.
@@ -128,12 +130,12 @@ impl Placement {
     /// Writes the placement block via caller-provided upsert callback.
     pub(crate) fn write<FUpsert>(&self, mut upsert: FUpsert)
     where
-        FUpsert: FnMut(&str, GffValue),
+        FUpsert: FnMut(GffLabel, GffValue),
     {
-        upsert("X", GffValue::Single(self.x));
-        upsert("Y", GffValue::Single(self.y));
-        upsert("Z", GffValue::Single(self.z));
-        upsert("Bearing", GffValue::Single(self.bearing));
+        upsert(gff_label!("X"), GffValue::Single(self.x));
+        upsert(gff_label!("Y"), GffValue::Single(self.y));
+        upsert(gff_label!("Z"), GffValue::Single(self.z));
+        upsert(gff_label!("Bearing"), GffValue::Single(self.bearing));
     }
 }
 
@@ -171,11 +173,11 @@ impl SavingThrows {
     /// Writes the saving-throw block via caller-provided upsert callback.
     pub(crate) fn write<FUpsert>(&self, mut upsert: FUpsert)
     where
-        FUpsert: FnMut(&str, GffValue),
+        FUpsert: FnMut(GffLabel, GffValue),
     {
-        upsert("Fort", GffValue::UInt8(self.fortitude));
-        upsert("Ref", GffValue::UInt8(self.reflex));
-        upsert("Will", GffValue::UInt8(self.will));
+        upsert(gff_label!("Fort"), GffValue::UInt8(self.fortitude));
+        upsert(gff_label!("Ref"), GffValue::UInt8(self.reflex));
+        upsert(gff_label!("Will"), GffValue::UInt8(self.will));
     }
 }
 
@@ -243,18 +245,30 @@ impl LockState {
     /// Writes the lock block via caller-provided upsert callback.
     pub(crate) fn write<FUpsert>(&self, mut upsert: FUpsert)
     where
-        FUpsert: FnMut(&str, GffValue),
+        FUpsert: FnMut(GffLabel, GffValue),
     {
-        upsert("Lockable", GffValue::UInt8(u8::from(self.lockable)));
-        upsert("Locked", GffValue::UInt8(u8::from(self.locked)));
-        upsert("KeyRequired", GffValue::UInt8(u8::from(self.key_required)));
-        upsert("KeyName", GffValue::String(self.key_name.clone()));
         upsert(
-            "AutoRemoveKey",
+            gff_label!("Lockable"),
+            GffValue::UInt8(u8::from(self.lockable)),
+        );
+        upsert(gff_label!("Locked"), GffValue::UInt8(u8::from(self.locked)));
+        upsert(
+            gff_label!("KeyRequired"),
+            GffValue::UInt8(u8::from(self.key_required)),
+        );
+        upsert(
+            gff_label!("KeyName"),
+            GffValue::String(self.key_name.clone()),
+        );
+        upsert(
+            gff_label!("AutoRemoveKey"),
             GffValue::UInt8(u8::from(self.auto_remove_key)),
         );
-        upsert("OpenLockDC", GffValue::UInt8(self.open_lock_dc));
-        upsert("CloseLockDC", GffValue::UInt8(self.close_lock_dc));
+        upsert(gff_label!("OpenLockDC"), GffValue::UInt8(self.open_lock_dc));
+        upsert(
+            gff_label!("CloseLockDC"),
+            GffValue::UInt8(self.close_lock_dc),
+        );
     }
 }
 
@@ -408,12 +422,21 @@ impl TrapCore {
     /// Writes the shared trap core via caller-provided upsert callback.
     pub(crate) fn write<FUpsert>(&self, mut upsert: FUpsert)
     where
-        FUpsert: FnMut(&str, GffValue),
+        FUpsert: FnMut(GffLabel, GffValue),
     {
-        upsert("TrapDetectable", GffValue::UInt8(u8::from(self.detectable)));
-        upsert("TrapDisarmable", GffValue::UInt8(u8::from(self.disarmable)));
-        upsert("TrapOneShot", GffValue::UInt8(u8::from(self.one_shot)));
-        upsert("TrapType", GffValue::UInt8(self.trap_type));
+        upsert(
+            gff_label!("TrapDetectable"),
+            GffValue::UInt8(u8::from(self.detectable)),
+        );
+        upsert(
+            gff_label!("TrapDisarmable"),
+            GffValue::UInt8(u8::from(self.disarmable)),
+        );
+        upsert(
+            gff_label!("TrapOneShot"),
+            GffValue::UInt8(u8::from(self.one_shot)),
+        );
+        upsert(gff_label!("TrapType"), GffValue::UInt8(self.trap_type));
     }
 }
 
@@ -439,12 +462,12 @@ impl TrapSettings {
     /// Writes the full trap block via caller-provided upsert callback.
     pub(crate) fn write<FUpsert>(&self, mut upsert: FUpsert)
     where
-        FUpsert: FnMut(&str, GffValue),
+        FUpsert: FnMut(GffLabel, GffValue),
     {
         self.core.write(&mut upsert);
-        upsert("TrapDetectDC", GffValue::UInt8(self.detect_dc));
-        upsert("DisarmDC", GffValue::UInt8(self.disarm_dc));
-        upsert("TrapFlag", GffValue::UInt8(self.flag));
+        upsert(gff_label!("TrapDetectDC"), GffValue::UInt8(self.detect_dc));
+        upsert(gff_label!("DisarmDC"), GffValue::UInt8(self.disarm_dc));
+        upsert(gff_label!("TrapFlag"), GffValue::UInt8(self.flag));
     }
 }
 
@@ -521,20 +544,35 @@ impl CommonTrapScripts {
     /// Writes the shared script bundle via caller-provided upsert callback.
     pub(crate) fn write<FUpsert>(&self, mut upsert: FUpsert)
     where
-        FUpsert: FnMut(&str, GffValue),
+        FUpsert: FnMut(GffLabel, GffValue),
     {
-        upsert("OnClosed", GffValue::ResRef(self.on_closed));
-        upsert("OnDamaged", GffValue::ResRef(self.on_damaged));
-        upsert("OnDeath", GffValue::ResRef(self.on_death));
-        upsert("OnDisarm", GffValue::ResRef(self.on_disarm));
-        upsert("OnHeartbeat", GffValue::ResRef(self.on_heartbeat));
-        upsert("OnLock", GffValue::ResRef(self.on_lock));
-        upsert("OnMeleeAttacked", GffValue::ResRef(self.on_melee_attacked));
-        upsert("OnOpen", GffValue::ResRef(self.on_open));
-        upsert("OnSpellCastAt", GffValue::ResRef(self.on_spell_cast_at));
-        upsert("OnTrapTriggered", GffValue::ResRef(self.on_trap_triggered));
-        upsert("OnUnlock", GffValue::ResRef(self.on_unlock));
-        upsert("OnUserDefined", GffValue::ResRef(self.on_user_defined));
+        upsert(gff_label!("OnClosed"), GffValue::ResRef(self.on_closed));
+        upsert(gff_label!("OnDamaged"), GffValue::ResRef(self.on_damaged));
+        upsert(gff_label!("OnDeath"), GffValue::ResRef(self.on_death));
+        upsert(gff_label!("OnDisarm"), GffValue::ResRef(self.on_disarm));
+        upsert(
+            gff_label!("OnHeartbeat"),
+            GffValue::ResRef(self.on_heartbeat),
+        );
+        upsert(gff_label!("OnLock"), GffValue::ResRef(self.on_lock));
+        upsert(
+            gff_label!("OnMeleeAttacked"),
+            GffValue::ResRef(self.on_melee_attacked),
+        );
+        upsert(gff_label!("OnOpen"), GffValue::ResRef(self.on_open));
+        upsert(
+            gff_label!("OnSpellCastAt"),
+            GffValue::ResRef(self.on_spell_cast_at),
+        );
+        upsert(
+            gff_label!("OnTrapTriggered"),
+            GffValue::ResRef(self.on_trap_triggered),
+        );
+        upsert(gff_label!("OnUnlock"), GffValue::ResRef(self.on_unlock));
+        upsert(
+            gff_label!("OnUserDefined"),
+            GffValue::ResRef(self.on_user_defined),
+        );
     }
 }
 
@@ -593,11 +631,11 @@ impl SavedPortrait {
     /// Writes back the one field this portrait uses, and only that one.
     pub(crate) fn write<F>(&self, mut upsert: F)
     where
-        F: FnMut(&str, GffValue),
+        F: FnMut(GffLabel, GffValue),
     {
         match self {
-            Self::ResRef(resref) => upsert("Portrait", GffValue::ResRef(*resref)),
-            Self::Id(id) => upsert("PortraitId", GffValue::UInt16(*id)),
+            Self::ResRef(resref) => upsert(gff_label!("Portrait"), GffValue::ResRef(*resref)),
+            Self::Id(id) => upsert(gff_label!("PortraitId"), GffValue::UInt16(*id)),
         }
     }
 }
@@ -637,9 +675,9 @@ impl GitTriggerPoint {
     pub fn to_gff_struct(&self) -> rakata_formats::GffStruct {
         use rakata_formats::gff::upsert_field;
         let mut s = rakata_formats::GffStruct::new(0);
-        upsert_field(&mut s, "PointX", GffValue::Single(self.point_x));
-        upsert_field(&mut s, "PointY", GffValue::Single(self.point_y));
-        upsert_field(&mut s, "PointZ", GffValue::Single(self.point_z));
+        upsert_field(&mut s, gff_label!("PointX"), GffValue::Single(self.point_x));
+        upsert_field(&mut s, gff_label!("PointY"), GffValue::Single(self.point_y));
+        upsert_field(&mut s, gff_label!("PointZ"), GffValue::Single(self.point_z));
         s
     }
 }

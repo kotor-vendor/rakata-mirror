@@ -135,13 +135,14 @@ impl GffStruct {
     }
 
     /// Appends a new field.
-    pub fn push_field(&mut self, label: impl TryInto<GffLabel>, value: GffValue) {
-        self.fields.push(GffField {
-            label: label
-                .try_into()
-                .unwrap_or_else(|_| panic!("failed to push field with invalid label")),
-            value,
-        });
+    ///
+    /// Takes a built [`GffLabel`] rather than converting one, so the decision
+    /// about an unrepresentable label belongs to whoever supplied it. A source
+    /// literal goes through [`gff_label!`](crate::gff_label) and fails the
+    /// build; a label read out of a file or a user's input goes through
+    /// [`GffLabel::new`] and carries a `Result` the caller has to answer.
+    pub fn push_field(&mut self, label: GffLabel, value: GffValue) {
+        self.fields.push(GffField { label, value });
     }
 
     /// Returns the first field value that matches `label`, or `None` when the

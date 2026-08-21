@@ -39,6 +39,7 @@ use std::io::{Cursor, Read, Write};
 
 use rakata_core::ResRef;
 use rakata_formats::gff::upsert_field;
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -334,7 +335,11 @@ impl Ute {
                     element
                 })
                 .collect();
-            upsert_field(&mut root, "Geometry", GffValue::List(geometry_structs));
+            upsert_field(
+                &mut root,
+                gff_label!("Geometry"),
+                GffValue::List(geometry_structs),
+            );
         }
 
         Gff::new(*b"UTE ", root)
@@ -438,43 +443,52 @@ mod tests {
     /// Build a minimal UTE GFF for testing.
     fn make_test_ute_gff() -> Gff {
         let mut root = GffStruct::new(-1);
-        root.push_field("Tag", GffValue::String("TestEncounter".into()));
-        root.push_field("TemplateResRef", GffValue::resref_lit("enc_test001"));
+        root.push_field(gff_label!("Tag"), GffValue::String("TestEncounter".into()));
         root.push_field(
-            "LocalizedName",
+            gff_label!("TemplateResRef"),
+            GffValue::resref_lit("enc_test001"),
+        );
+        root.push_field(
+            gff_label!("LocalizedName"),
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(12345))),
         );
-        root.push_field("Comment", GffValue::String("test comment".into()));
-        root.push_field("PaletteID", GffValue::UInt8(3));
-        root.push_field("Active", GffValue::UInt8(1));
-        root.push_field("Reset", GffValue::UInt8(1));
-        root.push_field("ResetTime", GffValue::Int32(120));
-        root.push_field("Respawns", GffValue::Int32(-1));
-        root.push_field("SpawnOption", GffValue::Int32(1));
-        root.push_field("MaxCreatures", GffValue::Int32(4));
-        root.push_field("RecCreatures", GffValue::Int32(2));
-        root.push_field("PlayerOnly", GffValue::UInt8(0));
-        root.push_field("Faction", GffValue::UInt32(1));
-        root.push_field("DifficultyIndex", GffValue::Int32(3));
-        root.push_field("Difficulty", GffValue::Int32(2));
-        root.push_field("OnEntered", GffValue::resref_lit("k_enc_enter"));
-        root.push_field("OnExit", GffValue::resref_lit("k_enc_exit"));
-        root.push_field("OnHeartbeat", GffValue::resref_lit(""));
-        root.push_field("OnExhausted", GffValue::resref_lit("k_enc_exhaust"));
-        root.push_field("OnUserDefined", GffValue::resref_lit(""));
+        root.push_field(
+            gff_label!("Comment"),
+            GffValue::String("test comment".into()),
+        );
+        root.push_field(gff_label!("PaletteID"), GffValue::UInt8(3));
+        root.push_field(gff_label!("Active"), GffValue::UInt8(1));
+        root.push_field(gff_label!("Reset"), GffValue::UInt8(1));
+        root.push_field(gff_label!("ResetTime"), GffValue::Int32(120));
+        root.push_field(gff_label!("Respawns"), GffValue::Int32(-1));
+        root.push_field(gff_label!("SpawnOption"), GffValue::Int32(1));
+        root.push_field(gff_label!("MaxCreatures"), GffValue::Int32(4));
+        root.push_field(gff_label!("RecCreatures"), GffValue::Int32(2));
+        root.push_field(gff_label!("PlayerOnly"), GffValue::UInt8(0));
+        root.push_field(gff_label!("Faction"), GffValue::UInt32(1));
+        root.push_field(gff_label!("DifficultyIndex"), GffValue::Int32(3));
+        root.push_field(gff_label!("Difficulty"), GffValue::Int32(2));
+        root.push_field(gff_label!("OnEntered"), GffValue::resref_lit("k_enc_enter"));
+        root.push_field(gff_label!("OnExit"), GffValue::resref_lit("k_enc_exit"));
+        root.push_field(gff_label!("OnHeartbeat"), GffValue::resref_lit(""));
+        root.push_field(
+            gff_label!("OnExhausted"),
+            GffValue::resref_lit("k_enc_exhaust"),
+        );
+        root.push_field(gff_label!("OnUserDefined"), GffValue::resref_lit(""));
 
         // Creature list with two entries.
         let mut c1 = GffStruct::new(0);
-        c1.push_field("ResRef", GffValue::resref_lit("k_def_yourpaty"));
-        c1.push_field("CR", GffValue::Single(3.0));
-        c1.push_field("SingleSpawn", GffValue::UInt8(0));
+        c1.push_field(gff_label!("ResRef"), GffValue::resref_lit("k_def_yourpaty"));
+        c1.push_field(gff_label!("CR"), GffValue::Single(3.0));
+        c1.push_field(gff_label!("SingleSpawn"), GffValue::UInt8(0));
 
         let mut c2 = GffStruct::new(0);
-        c2.push_field("ResRef", GffValue::resref_lit("k_def_darkjedi"));
-        c2.push_field("CR", GffValue::Single(5.5));
-        c2.push_field("SingleSpawn", GffValue::UInt8(1));
+        c2.push_field(gff_label!("ResRef"), GffValue::resref_lit("k_def_darkjedi"));
+        c2.push_field(gff_label!("CR"), GffValue::Single(5.5));
+        c2.push_field(gff_label!("SingleSpawn"), GffValue::UInt8(1));
 
-        root.push_field("CreatureList", GffValue::List(vec![c1, c2]));
+        root.push_field(gff_label!("CreatureList"), GffValue::List(vec![c1, c2]));
 
         Gff::new(*b"UTE ", root)
     }
@@ -484,96 +498,99 @@ mod tests {
         let mut root = GffStruct::new(-1);
 
         // Identity
-        root.push_field("Tag", GffValue::String("FullEncounter".into()));
-        root.push_field("TemplateResRef", GffValue::resref_lit("enc_full001"));
+        root.push_field(gff_label!("Tag"), GffValue::String("FullEncounter".into()));
         root.push_field(
-            "LocalizedName",
+            gff_label!("TemplateResRef"),
+            GffValue::resref_lit("enc_full001"),
+        );
+        root.push_field(
+            gff_label!("LocalizedName"),
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(99999))),
         );
-        root.push_field("Comment", GffValue::String("full test".into()));
-        root.push_field("PaletteID", GffValue::UInt8(7));
+        root.push_field(gff_label!("Comment"), GffValue::String("full test".into()));
+        root.push_field(gff_label!("PaletteID"), GffValue::UInt8(7));
 
         // Spawn config
-        root.push_field("Active", GffValue::UInt8(1));
-        root.push_field("Reset", GffValue::UInt8(0));
-        root.push_field("ResetTime", GffValue::Int32(60));
-        root.push_field("Respawns", GffValue::Int32(3));
-        root.push_field("SpawnOption", GffValue::Int32(2));
-        root.push_field("MaxCreatures", GffValue::Int32(6));
-        root.push_field("RecCreatures", GffValue::Int32(3));
-        root.push_field("PlayerOnly", GffValue::UInt8(1));
-        root.push_field("Faction", GffValue::UInt32(42));
+        root.push_field(gff_label!("Active"), GffValue::UInt8(1));
+        root.push_field(gff_label!("Reset"), GffValue::UInt8(0));
+        root.push_field(gff_label!("ResetTime"), GffValue::Int32(60));
+        root.push_field(gff_label!("Respawns"), GffValue::Int32(3));
+        root.push_field(gff_label!("SpawnOption"), GffValue::Int32(2));
+        root.push_field(gff_label!("MaxCreatures"), GffValue::Int32(6));
+        root.push_field(gff_label!("RecCreatures"), GffValue::Int32(3));
+        root.push_field(gff_label!("PlayerOnly"), GffValue::UInt8(1));
+        root.push_field(gff_label!("Faction"), GffValue::UInt32(42));
 
         // Difficulty
-        root.push_field("DifficultyIndex", GffValue::Int32(5));
-        root.push_field("Difficulty", GffValue::Int32(4));
+        root.push_field(gff_label!("DifficultyIndex"), GffValue::Int32(5));
+        root.push_field(gff_label!("Difficulty"), GffValue::Int32(4));
 
         // Position
-        root.push_field("XPosition", GffValue::Single(10.5));
-        root.push_field("YPosition", GffValue::Single(20.25));
-        root.push_field("ZPosition", GffValue::Single(-3.0));
+        root.push_field(gff_label!("XPosition"), GffValue::Single(10.5));
+        root.push_field(gff_label!("YPosition"), GffValue::Single(20.25));
+        root.push_field(gff_label!("ZPosition"), GffValue::Single(-3.0));
 
         // Scripts
-        root.push_field("OnEntered", GffValue::resref_lit("s_enter"));
-        root.push_field("OnExit", GffValue::resref_lit("s_exit"));
-        root.push_field("OnHeartbeat", GffValue::resref_lit("s_hb"));
-        root.push_field("OnExhausted", GffValue::resref_lit("s_exhaust"));
-        root.push_field("OnUserDefined", GffValue::resref_lit("s_ud"));
+        root.push_field(gff_label!("OnEntered"), GffValue::resref_lit("s_enter"));
+        root.push_field(gff_label!("OnExit"), GffValue::resref_lit("s_exit"));
+        root.push_field(gff_label!("OnHeartbeat"), GffValue::resref_lit("s_hb"));
+        root.push_field(gff_label!("OnExhausted"), GffValue::resref_lit("s_exhaust"));
+        root.push_field(gff_label!("OnUserDefined"), GffValue::resref_lit("s_ud"));
 
         // Runtime state
-        root.push_field("NumberSpawned", GffValue::Int32(12));
-        root.push_field("HeartbeatDay", GffValue::UInt32(100));
-        root.push_field("HeartbeatTime", GffValue::UInt32(200));
-        root.push_field("LastSpawnDay", GffValue::UInt32(101));
-        root.push_field("LastSpawnTime", GffValue::UInt32(201));
-        root.push_field("LastEntered", GffValue::UInt32(555));
-        root.push_field("LastLeft", GffValue::UInt32(444));
-        root.push_field("Started", GffValue::UInt8(1));
-        root.push_field("Exhausted", GffValue::UInt8(0));
-        root.push_field("CurrentSpawns", GffValue::Int32(3));
-        root.push_field("CustomScriptId", GffValue::Int32(77));
+        root.push_field(gff_label!("NumberSpawned"), GffValue::Int32(12));
+        root.push_field(gff_label!("HeartbeatDay"), GffValue::UInt32(100));
+        root.push_field(gff_label!("HeartbeatTime"), GffValue::UInt32(200));
+        root.push_field(gff_label!("LastSpawnDay"), GffValue::UInt32(101));
+        root.push_field(gff_label!("LastSpawnTime"), GffValue::UInt32(201));
+        root.push_field(gff_label!("LastEntered"), GffValue::UInt32(555));
+        root.push_field(gff_label!("LastLeft"), GffValue::UInt32(444));
+        root.push_field(gff_label!("Started"), GffValue::UInt8(1));
+        root.push_field(gff_label!("Exhausted"), GffValue::UInt8(0));
+        root.push_field(gff_label!("CurrentSpawns"), GffValue::Int32(3));
+        root.push_field(gff_label!("CustomScriptId"), GffValue::Int32(77));
 
         // Area tracking
-        root.push_field("AreaListMaxSize", GffValue::Int32(10));
-        root.push_field("SpawnPoolActive", GffValue::Single(1.5));
-        root.push_field("AreaPoints", GffValue::Single(2.75));
+        root.push_field(gff_label!("AreaListMaxSize"), GffValue::Int32(10));
+        root.push_field(gff_label!("SpawnPoolActive"), GffValue::Single(1.5));
+        root.push_field(gff_label!("AreaPoints"), GffValue::Single(2.75));
 
         // Creature list
         let mut c1 = GffStruct::new(0);
-        c1.push_field("ResRef", GffValue::resref_lit("cr_sith01"));
-        c1.push_field("CR", GffValue::Single(4.0));
-        c1.push_field("SingleSpawn", GffValue::UInt8(1));
-        root.push_field("CreatureList", GffValue::List(vec![c1]));
+        c1.push_field(gff_label!("ResRef"), GffValue::resref_lit("cr_sith01"));
+        c1.push_field(gff_label!("CR"), GffValue::Single(4.0));
+        c1.push_field(gff_label!("SingleSpawn"), GffValue::UInt8(1));
+        root.push_field(gff_label!("CreatureList"), GffValue::List(vec![c1]));
 
         // Geometry
         let mut g1 = GffStruct::new(0);
-        g1.push_field("X", GffValue::Single(1.0));
-        g1.push_field("Y", GffValue::Single(2.0));
-        g1.push_field("Z", GffValue::Single(3.0));
+        g1.push_field(gff_label!("X"), GffValue::Single(1.0));
+        g1.push_field(gff_label!("Y"), GffValue::Single(2.0));
+        g1.push_field(gff_label!("Z"), GffValue::Single(3.0));
         let mut g2 = GffStruct::new(0);
-        g2.push_field("X", GffValue::Single(4.0));
-        g2.push_field("Y", GffValue::Single(5.0));
-        g2.push_field("Z", GffValue::Single(6.0));
-        root.push_field("Geometry", GffValue::List(vec![g1, g2]));
+        g2.push_field(gff_label!("X"), GffValue::Single(4.0));
+        g2.push_field(gff_label!("Y"), GffValue::Single(5.0));
+        g2.push_field(gff_label!("Z"), GffValue::Single(6.0));
+        root.push_field(gff_label!("Geometry"), GffValue::List(vec![g1, g2]));
 
         // SpawnPointList
         let mut sp = GffStruct::new(0);
-        sp.push_field("X", GffValue::Single(11.0));
-        sp.push_field("Y", GffValue::Single(22.0));
-        sp.push_field("Z", GffValue::Single(33.0));
-        sp.push_field("Orientation", GffValue::Single(1.57));
-        root.push_field("SpawnPointList", GffValue::List(vec![sp]));
+        sp.push_field(gff_label!("X"), GffValue::Single(11.0));
+        sp.push_field(gff_label!("Y"), GffValue::Single(22.0));
+        sp.push_field(gff_label!("Z"), GffValue::Single(33.0));
+        sp.push_field(gff_label!("Orientation"), GffValue::Single(1.57));
+        root.push_field(gff_label!("SpawnPointList"), GffValue::List(vec![sp]));
 
         // AreaList
         let mut ae = GffStruct::new(0);
-        ae.push_field("AreaObject", GffValue::UInt32(9001));
-        root.push_field("AreaList", GffValue::List(vec![ae]));
+        ae.push_field(gff_label!("AreaObject"), GffValue::UInt32(9001));
+        root.push_field(gff_label!("AreaList"), GffValue::List(vec![ae]));
 
         // SpawnList
         let mut se = GffStruct::new(0);
-        se.push_field("SpawnResRef", GffValue::resref_lit("sp_ref01"));
-        se.push_field("SpawnCR", GffValue::Single(2.5));
-        root.push_field("SpawnList", GffValue::List(vec![se]));
+        se.push_field(gff_label!("SpawnResRef"), GffValue::resref_lit("sp_ref01"));
+        se.push_field(gff_label!("SpawnCR"), GffValue::Single(2.5));
+        root.push_field(gff_label!("SpawnList"), GffValue::List(vec![se]));
 
         Gff::new(*b"UTE ", root)
     }
@@ -744,7 +761,8 @@ mod tests {
         gff.root
             .fields
             .retain(|field| field.label != "LocalizedName");
-        gff.root.push_field("LocalizedName", GffValue::UInt32(5));
+        gff.root
+            .push_field(gff_label!("LocalizedName"), GffValue::UInt32(5));
 
         let ute = Ute::from_gff(&gff).expect("a mistyped field is not a read failure");
 

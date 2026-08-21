@@ -191,6 +191,8 @@ fn mismatch(field: String, found: i32, expected: i32) -> LintDiagnostic {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rakata_formats::gff::GffLabel;
+    use rakata_formats::gff_label;
 
     use rakata_formats::read_gff_from_bytes;
 
@@ -231,9 +233,9 @@ mod tests {
         let mut correct = GffStruct::new(-1);
         let mut wrong = GffStruct::new(-1);
         for (label, expected) in PLACEMENT_LIST_IDS {
-            correct.push_field(label, elements(&[expected]));
+            correct.push_field(GffLabel::from_static(label), elements(&[expected]));
             // 99 is no list's constant, so every entry is a real mismatch.
-            wrong.push_field(label, elements(&[99]));
+            wrong.push_field(GffLabel::from_static(label), elements(&[99]));
         }
 
         assert!(
@@ -257,7 +259,7 @@ mod tests {
         // A door struct copied into the placeable list keeps 8 and the
         // placeable loader drops it.
         let mut root = GffStruct::new(-1);
-        root.push_field("Placeable List", elements(&[9, 8, 9]));
+        root.push_field(gff_label!("Placeable List"), elements(&[9, 8, 9]));
 
         let found = placement_struct_ids(&root);
         assert_eq!(found.len(), 1, "{:?}", findings(&root));
@@ -273,9 +275,9 @@ mod tests {
         // Nested one level down, so a walk written for top-level lists misses
         // them while still passing every assertion above.
         let mut trigger = GffStruct::new(1);
-        trigger.push_field("Geometry", elements(&[3, 4, 3]));
+        trigger.push_field(gff_label!("Geometry"), elements(&[3, 4, 3]));
         let mut root = GffStruct::new(-1);
-        root.push_field("TriggerList", GffValue::List(vec![trigger]));
+        root.push_field(gff_label!("TriggerList"), GffValue::List(vec![trigger]));
 
         assert_eq!(
             fields_only(&root),
@@ -289,7 +291,7 @@ mod tests {
         // never reads an element's struct id, so any value here is a problem
         // the engine does not have.
         let mut root = GffStruct::new(-1);
-        root.push_field("CameraList", elements(&[14, 0, 99]));
+        root.push_field(gff_label!("CameraList"), elements(&[14, 0, 99]));
 
         assert!(placement_struct_ids(&root).is_empty());
     }
@@ -300,7 +302,7 @@ mod tests {
         // holds. This pins the known weak spot rather than letting the
         // coverage read as uniform across the eleven checks.
         let mut root = GffStruct::new(-1);
-        root.push_field("List", elements(&[0, 5]));
+        root.push_field(gff_label!("List"), elements(&[0, 5]));
 
         assert_eq!(fields_only(&root), vec!["List[1]".to_string()]);
     }

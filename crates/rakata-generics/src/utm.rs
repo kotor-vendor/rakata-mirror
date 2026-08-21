@@ -19,6 +19,7 @@ use std::io::{Cursor, Read, Write};
 use crate::shared::InventoryGridPosition;
 use rakata_core::ResRef;
 use rakata_formats::gff::{get_u16, get_u8, upsert_field};
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -116,7 +117,11 @@ impl Utm {
 
         let buy_sell_flag =
             self.buy_sell_unknown_bits | u8::from(self.can_buy) | (u8::from(self.can_sell) << 1);
-        upsert_field(&mut root, "BuySellFlag", GffValue::UInt8(buy_sell_flag));
+        upsert_field(
+            &mut root,
+            gff_label!("BuySellFlag"),
+            GffValue::UInt8(buy_sell_flag),
+        );
 
         let item_structs = self
             .inventory
@@ -124,7 +129,11 @@ impl Utm {
             .enumerate()
             .map(|(index, item)| item.to_struct(index))
             .collect::<Vec<GffStruct>>();
-        upsert_field(&mut root, "ItemList", GffValue::List(item_structs));
+        upsert_field(
+            &mut root,
+            gff_label!("ItemList"),
+            GffValue::List(item_structs),
+        );
 
         Gff::new(*b"UTM ", root)
     }
@@ -297,7 +306,7 @@ mod tests {
         let mut gff = read_gff_from_bytes(TEST_UTM).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "BuySellFlag");
         gff.root
-            .push_field("BuySellFlag", GffValue::UInt8(0b0000_0100));
+            .push_field(gff_label!("BuySellFlag"), GffValue::UInt8(0b0000_0100));
 
         let utm = Utm::from_gff(&gff).expect("typed parse");
         assert!(!utm.can_buy);
@@ -353,7 +362,8 @@ mod tests {
     fn a_mistyped_item_list_reads_as_empty() {
         let mut gff = read_gff_from_bytes(TEST_UTM).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "ItemList");
-        gff.root.push_field("ItemList", GffValue::UInt32(99));
+        gff.root
+            .push_field(gff_label!("ItemList"), GffValue::UInt32(99));
 
         let utm = Utm::from_gff(&gff).expect("a mistyped list is not a read failure");
 

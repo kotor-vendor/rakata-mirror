@@ -18,6 +18,7 @@ use rakata_formats::gff::{
     get_bool, get_f32, get_i16, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
+use rakata_formats::gff_label;
 
 /// A placeable instance placed in the area (struct type 9).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -53,13 +54,21 @@ impl GitPlaceable {
         let mut s = GffStruct::new(9);
         upsert_field(
             &mut s,
-            "TemplateResRef",
+            gff_label!("TemplateResRef"),
             GffValue::ResRef(self.template_resref),
         );
         self.placement
             .write(|label, value| upsert_field(&mut s, label, value));
-        upsert_field(&mut s, "Appearance", GffValue::UInt32(self.appearance));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
+        upsert_field(
+            &mut s,
+            gff_label!("Appearance"),
+            GffValue::UInt32(self.appearance),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
         s
     }
 }
@@ -933,19 +942,35 @@ impl SavedPlaceable {
     pub fn to_struct(&self, index: usize) -> GffStruct {
         let mut s = GffStruct::new(i32::try_from(index).expect("placeable index fits i32"));
 
-        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
-
-        upsert_field(&mut s, "Appearance", GffValue::UInt32(self.appearance));
-        upsert_field(&mut s, "Animation", GffValue::Int32(self.animation));
         upsert_field(
             &mut s,
-            "LocName",
+            gff_label!("Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
+
+        upsert_field(
+            &mut s,
+            gff_label!("Appearance"),
+            GffValue::UInt32(self.appearance),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Animation"),
+            GffValue::Int32(self.animation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LocName"),
             GffValue::LocalizedString(self.loc_name.clone()),
         );
         upsert_field(
             &mut s,
-            "Description",
+            gff_label!("Description"),
             GffValue::LocalizedString(self.description.clone()),
         );
         self.portrait
@@ -954,62 +979,106 @@ impl SavedPlaceable {
         self.placement
             .write(|label, value| upsert_field(&mut s, label, value));
 
-        upsert_field(&mut s, "CurrentHP", GffValue::Int16(self.current_hp));
-        upsert_field(&mut s, "HP", GffValue::Int16(self.hp));
-        upsert_field(&mut s, "Hardness", GffValue::UInt8(self.hardness));
+        upsert_field(
+            &mut s,
+            gff_label!("CurrentHP"),
+            GffValue::Int16(self.current_hp),
+        );
+        upsert_field(&mut s, gff_label!("HP"), GffValue::Int16(self.hp));
+        upsert_field(
+            &mut s,
+            gff_label!("Hardness"),
+            GffValue::UInt8(self.hardness),
+        );
         self.saves
             .write(|label, value| upsert_field(&mut s, label, value));
-        upsert_field(&mut s, "Min1HP", GffValue::UInt8(self.min1_hp.into()));
-        upsert_field(&mut s, "Plot", GffValue::UInt8(self.plot.into()));
-        upsert_field(&mut s, "Static", GffValue::UInt8(self.is_static.into()));
         upsert_field(
             &mut s,
-            "Commandable",
+            gff_label!("Min1HP"),
+            GffValue::UInt8(self.min1_hp.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Plot"),
+            GffValue::UInt8(self.plot.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Static"),
+            GffValue::UInt8(self.is_static.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Commandable"),
             GffValue::UInt8(self.commandable.into()),
         );
-        upsert_field(&mut s, "Faction", GffValue::UInt32(self.faction));
-
-        upsert_field(&mut s, "Useable", GffValue::UInt8(self.useable.into()));
         upsert_field(
             &mut s,
-            "PartyInteract",
+            gff_label!("Faction"),
+            GffValue::UInt32(self.faction),
+        );
+
+        upsert_field(
+            &mut s,
+            gff_label!("Useable"),
+            GffValue::UInt8(self.useable.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("PartyInteract"),
             GffValue::UInt8(self.party_interact.into()),
         );
-        upsert_field(&mut s, "Open", GffValue::UInt8(self.open.into()));
-        upsert_field(&mut s, "LightState", GffValue::UInt8(self.light_state));
+        upsert_field(
+            &mut s,
+            gff_label!("Open"),
+            GffValue::UInt8(self.open.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LightState"),
+            GffValue::UInt8(self.light_state),
+        );
 
         upsert_field(
             &mut s,
-            "HasInventory",
+            gff_label!("HasInventory"),
             GffValue::UInt8(self.has_inventory.into()),
         );
         upsert_field(
             &mut s,
-            "DieWhenEmpty",
+            gff_label!("DieWhenEmpty"),
             GffValue::UInt8(self.die_when_empty.into()),
         );
         upsert_field(
             &mut s,
-            "GroundPile",
+            gff_label!("GroundPile"),
             GffValue::UInt8(self.ground_pile.into()),
         );
-        upsert_field(&mut s, "BodyBag", GffValue::UInt8(self.body_bag));
         upsert_field(
             &mut s,
-            "IsBodyBag",
+            gff_label!("BodyBag"),
+            GffValue::UInt8(self.body_bag),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("IsBodyBag"),
             GffValue::UInt8(self.is_body_bag.into()),
         );
         upsert_field(
             &mut s,
-            "IsBodyBagVisible",
+            gff_label!("IsBodyBagVisible"),
             GffValue::UInt8(self.is_body_bag_visible.into()),
         );
-        upsert_field(&mut s, "IsCorpse", GffValue::UInt8(self.is_corpse.into()));
+        upsert_field(
+            &mut s,
+            gff_label!("IsCorpse"),
+            GffValue::UInt8(self.is_corpse.into()),
+        );
         // Presence tracks contents: an empty container has no ItemList at all.
         if !self.items.is_empty() {
             upsert_field(
                 &mut s,
-                "ItemList",
+                gff_label!("ItemList"),
                 GffValue::List(
                     self.items
                         .iter()
@@ -1026,22 +1095,30 @@ impl SavedPlaceable {
         self.trap
             .write(|label, value| upsert_field(&mut s, label, value));
 
-        upsert_field(&mut s, "Conversation", GffValue::ResRef(self.conversation));
+        upsert_field(
+            &mut s,
+            gff_label!("Conversation"),
+            GffValue::ResRef(self.conversation),
+        );
 
         self.scripts
             .write(|label, value| upsert_field(&mut s, label, value));
-        upsert_field(&mut s, "OnDialog", GffValue::ResRef(self.on_dialog));
         upsert_field(
             &mut s,
-            "OnEndDialogue",
+            gff_label!("OnDialog"),
+            GffValue::ResRef(self.on_dialog),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("OnEndDialogue"),
             GffValue::ResRef(self.on_end_dialogue),
         );
         upsert_field(
             &mut s,
-            "OnInvDisturbed",
+            gff_label!("OnInvDisturbed"),
             GffValue::ResRef(self.on_inv_disturbed),
         );
-        upsert_field(&mut s, "OnUsed", GffValue::ResRef(self.on_used));
+        upsert_field(&mut s, gff_label!("OnUsed"), GffValue::ResRef(self.on_used));
 
         s
     }

@@ -5,23 +5,24 @@ mod tests {
         read_gff_from_json, write_gff_to_json, Gff, GffLocalizedString, GffLocalizedSubstring,
         GffStruct, GffValue,
     };
+    use rakata_formats::gff_label;
 
     fn make_complex_gff() -> Gff {
         let mut root = GffStruct::new(-1);
-        root.push_field("uint8", GffValue::UInt8(255));
-        root.push_field("int8", GffValue::Int8(-127));
-        root.push_field("uint16", GffValue::UInt16(65535));
-        root.push_field("int16", GffValue::Int16(-32768));
-        root.push_field("uint32", GffValue::UInt32(u32::MAX));
-        root.push_field("int32", GffValue::Int32(i32::MIN));
-        root.push_field("uint64", GffValue::UInt64(4_294_967_296));
-        root.push_field("int64", GffValue::Int64(2_147_483_647));
-        root.push_field("single", GffValue::Single(12.345));
-        root.push_field("double", GffValue::Double(12.345678901234));
-        root.push_field("string", GffValue::String("test_string".into()));
-        root.push_field("resref", GffValue::resref_lit("test_resref"));
+        root.push_field(gff_label!("uint8"), GffValue::UInt8(255));
+        root.push_field(gff_label!("int8"), GffValue::Int8(-127));
+        root.push_field(gff_label!("uint16"), GffValue::UInt16(65535));
+        root.push_field(gff_label!("int16"), GffValue::Int16(-32768));
+        root.push_field(gff_label!("uint32"), GffValue::UInt32(u32::MAX));
+        root.push_field(gff_label!("int32"), GffValue::Int32(i32::MIN));
+        root.push_field(gff_label!("uint64"), GffValue::UInt64(4_294_967_296));
+        root.push_field(gff_label!("int64"), GffValue::Int64(2_147_483_647));
+        root.push_field(gff_label!("single"), GffValue::Single(12.345));
+        root.push_field(gff_label!("double"), GffValue::Double(12.345678901234));
+        root.push_field(gff_label!("string"), GffValue::String("test_string".into()));
+        root.push_field(gff_label!("resref"), GffValue::resref_lit("test_resref"));
         root.push_field(
-            "locstring",
+            gff_label!("locstring"),
             GffValue::LocalizedString(GffLocalizedString {
                 string_ref: StrRef::from(12345),
                 substrings: vec![GffLocalizedSubstring {
@@ -30,21 +31,30 @@ mod tests {
                 }],
             }),
         );
-        root.push_field("binary", GffValue::Binary(vec![0xDE, 0xAD, 0xBE, 0xEF]));
-        root.push_field("vector3", GffValue::Vector3([1.0, 2.0, 3.0]));
-        root.push_field("vector4", GffValue::Vector4([1.0, 2.0, 3.0, 4.0]));
+        root.push_field(
+            gff_label!("binary"),
+            GffValue::Binary(vec![0xDE, 0xAD, 0xBE, 0xEF]),
+        );
+        root.push_field(gff_label!("vector3"), GffValue::Vector3([1.0, 2.0, 3.0]));
+        root.push_field(
+            gff_label!("vector4"),
+            GffValue::Vector4([1.0, 2.0, 3.0, 4.0]),
+        );
 
         // Nested struct
         let mut nested = GffStruct::new(100);
-        nested.push_field("nested_int", GffValue::Int32(42));
-        root.push_field("struct", GffValue::Struct(Box::new(nested)));
+        nested.push_field(gff_label!("nested_int"), GffValue::Int32(42));
+        root.push_field(gff_label!("struct"), GffValue::Struct(Box::new(nested)));
 
         // List
         let mut list_item1 = GffStruct::new(200);
-        list_item1.push_field("item_val", GffValue::Int32(1));
+        list_item1.push_field(gff_label!("item_val"), GffValue::Int32(1));
         let mut list_item2 = GffStruct::new(200);
-        list_item2.push_field("item_val", GffValue::Int32(2));
-        root.push_field("list", GffValue::List(vec![list_item1, list_item2]));
+        list_item2.push_field(gff_label!("item_val"), GffValue::Int32(2));
+        root.push_field(
+            gff_label!("list"),
+            GffValue::List(vec![list_item1, list_item2]),
+        );
 
         Gff::new(*b"TEST", root)
     }

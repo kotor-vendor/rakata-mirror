@@ -151,8 +151,18 @@ fn read_expression(field: &Declared) -> Result<TokenStream> {
     })
 }
 
+/// The write path takes a built `GffLabel`, so the generated code builds one
+/// in a `const` block. A declaration whose label does not fit sixteen bytes or
+/// carries a character the format disallows then fails the build at the
+/// declaration rather than when that view is first written out.
+fn label_token(label: &syn::LitStr) -> TokenStream {
+    quote! {
+        const { ::rakata_formats::gff::GffLabel::from_static(#label) }
+    }
+}
+
 fn write_statement(field: &Declared) -> TokenStream {
-    let label = &field.label;
+    let label = label_token(&field.label);
     let ident = &field.ident;
     match &field.shape {
         Shape::Scalar(scalar) => {

@@ -8,6 +8,7 @@
 //! Run this whenever the on-disk binary format changes or a new fixture is needed.
 
 use rakata_core::{ResRef, ResourceId, ResourceTypeCode};
+use rakata_formats::gff_label;
 use rakata_formats::{
     pack_resource_id, read_dds_from_bytes, write_bif_to_vec, write_dds_to_vec, write_erf_to_vec,
     write_gff_to_vec, write_key_to_vec, write_lip_to_vec, write_ltr_to_vec, write_lyt_to_vec,
@@ -700,20 +701,23 @@ fn generate_test_gff() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("uint8", GffValue::UInt8(255));
-    root.push_field("int8", GffValue::Int8(-127));
-    root.push_field("uint16", GffValue::UInt16(65535));
-    root.push_field("int16", GffValue::Int16(-32768));
-    root.push_field("uint32", GffValue::UInt32(u32::MAX));
-    root.push_field("int32", GffValue::Int32(i32::MIN));
-    root.push_field("uint64", GffValue::UInt64(4_294_967_296));
-    root.push_field("int64", GffValue::Int64(2_147_483_647));
-    root.push_field("single", GffValue::Single(12.34567));
-    root.push_field("double", GffValue::Double(12.345678901234));
-    root.push_field("string", GffValue::String("abcdefghij123456789".into()));
-    root.push_field("resref", GffValue::resref_lit("resref01"));
+    root.push_field(gff_label!("uint8"), GffValue::UInt8(255));
+    root.push_field(gff_label!("int8"), GffValue::Int8(-127));
+    root.push_field(gff_label!("uint16"), GffValue::UInt16(65535));
+    root.push_field(gff_label!("int16"), GffValue::Int16(-32768));
+    root.push_field(gff_label!("uint32"), GffValue::UInt32(u32::MAX));
+    root.push_field(gff_label!("int32"), GffValue::Int32(i32::MIN));
+    root.push_field(gff_label!("uint64"), GffValue::UInt64(4_294_967_296));
+    root.push_field(gff_label!("int64"), GffValue::Int64(2_147_483_647));
+    root.push_field(gff_label!("single"), GffValue::Single(12.34567));
+    root.push_field(gff_label!("double"), GffValue::Double(12.345678901234));
     root.push_field(
-        "locstring",
+        gff_label!("string"),
+        GffValue::String("abcdefghij123456789".into()),
+    );
+    root.push_field(gff_label!("resref"), GffValue::resref_lit("resref01"));
+    root.push_field(
+        gff_label!("locstring"),
         GffValue::LocalizedString(GffLocalizedString {
             string_ref: StrRef::invalid(),
             substrings: vec![
@@ -728,15 +732,27 @@ fn generate_test_gff() {
             ],
         }),
     );
-    root.push_field("binary", GffValue::Binary(b"binarydata".to_vec()));
-    root.push_field("orientation", GffValue::Vector4([1.0, 2.0, 3.0, 4.0]));
-    root.push_field("position", GffValue::Vector3([11.0, 22.0, 33.0]));
+    root.push_field(
+        gff_label!("binary"),
+        GffValue::Binary(b"binarydata".to_vec()),
+    );
+    root.push_field(
+        gff_label!("orientation"),
+        GffValue::Vector4([1.0, 2.0, 3.0, 4.0]),
+    );
+    root.push_field(
+        gff_label!("position"),
+        GffValue::Vector3([11.0, 22.0, 33.0]),
+    );
 
     let mut child = GffStruct::new(0);
-    child.push_field("child_uint8", GffValue::UInt8(4));
-    root.push_field("child_struct", GffValue::Struct(Box::new(child)));
+    child.push_field(gff_label!("child_uint8"), GffValue::UInt8(4));
     root.push_field(
-        "list",
+        gff_label!("child_struct"),
+        GffValue::Struct(Box::new(child)),
+    );
+    root.push_field(
+        gff_label!("list"),
         GffValue::List(vec![GffStruct::new(1), GffStruct::new(2)]),
     );
 
@@ -794,35 +810,44 @@ fn generate_test_utm() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("ResRef", GffValue::resref_lit("dan_droid"));
-    root.push_field("Tag", GffValue::String("dan_droid".into()));
+    root.push_field(gff_label!("ResRef"), GffValue::resref_lit("dan_droid"));
+    root.push_field(gff_label!("Tag"), GffValue::String("dan_droid".into()));
     root.push_field(
-        "LocName",
+        gff_label!("LocName"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(33_399))),
     );
-    root.push_field("MarkUp", GffValue::Int32(100));
-    root.push_field("MarkDown", GffValue::Int32(25));
-    root.push_field("OnOpenStore", GffValue::resref_lit("onopenstore"));
-    root.push_field("Comment", GffValue::String("comment".into()));
-    root.push_field("ID", GffValue::UInt8(5));
+    root.push_field(gff_label!("MarkUp"), GffValue::Int32(100));
+    root.push_field(gff_label!("MarkDown"), GffValue::Int32(25));
+    root.push_field(
+        gff_label!("OnOpenStore"),
+        GffValue::resref_lit("onopenstore"),
+    );
+    root.push_field(gff_label!("Comment"), GffValue::String("comment".into()));
+    root.push_field(gff_label!("ID"), GffValue::UInt8(5));
     // BuySellFlag: bit 0 = can_buy, bit 1 = can_sell -> 0b11 = 3
-    root.push_field("BuySellFlag", GffValue::UInt8(3));
+    root.push_field(gff_label!("BuySellFlag"), GffValue::UInt8(3));
 
     let mut item0 = GffStruct::new(0);
-    item0.push_field("InventoryRes", GffValue::resref_lit("g_i_drdltplat001"));
-    item0.push_field("Dropable", GffValue::UInt8(0));
-    item0.push_field("Infinite", GffValue::UInt8(0));
-    item0.push_field("Repos_PosX", GffValue::UInt16(0));
-    item0.push_field("Repos_PosY", GffValue::UInt16(0));
+    item0.push_field(
+        gff_label!("InventoryRes"),
+        GffValue::resref_lit("g_i_drdltplat001"),
+    );
+    item0.push_field(gff_label!("Dropable"), GffValue::UInt8(0));
+    item0.push_field(gff_label!("Infinite"), GffValue::UInt8(0));
+    item0.push_field(gff_label!("Repos_PosX"), GffValue::UInt16(0));
+    item0.push_field(gff_label!("Repos_PosY"), GffValue::UInt16(0));
 
     let mut item1 = GffStruct::new(1);
-    item1.push_field("InventoryRes", GffValue::resref_lit("g_i_drdltplat002"));
-    item1.push_field("Dropable", GffValue::UInt8(0));
-    item1.push_field("Infinite", GffValue::UInt8(1));
-    item1.push_field("Repos_PosX", GffValue::UInt16(1));
-    item1.push_field("Repos_PosY", GffValue::UInt16(0));
+    item1.push_field(
+        gff_label!("InventoryRes"),
+        GffValue::resref_lit("g_i_drdltplat002"),
+    );
+    item1.push_field(gff_label!("Dropable"), GffValue::UInt8(0));
+    item1.push_field(gff_label!("Infinite"), GffValue::UInt8(1));
+    item1.push_field(gff_label!("Repos_PosX"), GffValue::UInt16(1));
+    item1.push_field(gff_label!("Repos_PosY"), GffValue::UInt16(0));
 
-    root.push_field("ItemList", GffValue::List(vec![item0, item1]));
+    root.push_field(gff_label!("ItemList"), GffValue::List(vec![item0, item1]));
 
     write_gff_fixture(b"UTM ", root, "test.utm");
 }
@@ -834,26 +859,29 @@ fn generate_test_utw() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::resref_lit("sw_mapnote011"));
-    root.push_field("Tag", GffValue::String("MN_106PER2".into()));
     root.push_field(
-        "LocalizedName",
+        gff_label!("TemplateResRef"),
+        GffValue::resref_lit("sw_mapnote011"),
+    );
+    root.push_field(gff_label!("Tag"), GffValue::String("MN_106PER2".into()));
+    root.push_field(
+        gff_label!("LocalizedName"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(76_857))),
     );
     root.push_field(
-        "Description",
+        gff_label!("Description"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
     );
-    root.push_field("Appearance", GffValue::UInt8(1));
-    root.push_field("HasMapNote", GffValue::UInt8(1));
-    root.push_field("MapNoteEnabled", GffValue::UInt8(1));
+    root.push_field(gff_label!("Appearance"), GffValue::UInt8(1));
+    root.push_field(gff_label!("HasMapNote"), GffValue::UInt8(1));
+    root.push_field(gff_label!("MapNoteEnabled"), GffValue::UInt8(1));
     root.push_field(
-        "MapNote",
+        gff_label!("MapNote"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(76_858))),
     );
-    root.push_field("PaletteID", GffValue::UInt8(5));
-    root.push_field("Comment", GffValue::String("comment".into()));
-    root.push_field("LinkedTo", GffValue::String(String::new()));
+    root.push_field(gff_label!("PaletteID"), GffValue::UInt8(5));
+    root.push_field(gff_label!("Comment"), GffValue::String("comment".into()));
+    root.push_field(gff_label!("LinkedTo"), GffValue::String(String::new()));
 
     write_gff_fixture(b"UTW ", root, "test.utw");
 }
@@ -866,26 +894,29 @@ fn generate_tar05_utw() {
     use rakata_core::{ResRef, StrRef};
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::ResRef(ResRef::blank()));
-    root.push_field("Tag", GffValue::String(String::new()));
     root.push_field(
-        "LocalizedName",
+        gff_label!("TemplateResRef"),
+        GffValue::ResRef(ResRef::blank()),
+    );
+    root.push_field(gff_label!("Tag"), GffValue::String(String::new()));
+    root.push_field(
+        gff_label!("LocalizedName"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
     );
     root.push_field(
-        "Description",
+        gff_label!("Description"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
     );
-    root.push_field("Appearance", GffValue::UInt8(0));
-    root.push_field("HasMapNote", GffValue::UInt8(0));
-    root.push_field("MapNoteEnabled", GffValue::UInt8(0));
+    root.push_field(gff_label!("Appearance"), GffValue::UInt8(0));
+    root.push_field(gff_label!("HasMapNote"), GffValue::UInt8(0));
+    root.push_field(gff_label!("MapNoteEnabled"), GffValue::UInt8(0));
     root.push_field(
-        "MapNote",
+        gff_label!("MapNote"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
     );
-    root.push_field("PaletteID", GffValue::UInt8(0));
-    root.push_field("Comment", GffValue::String(String::new()));
-    root.push_field("LinkedTo", GffValue::String(String::new()));
+    root.push_field(gff_label!("PaletteID"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Comment"), GffValue::String(String::new()));
+    root.push_field(gff_label!("LinkedTo"), GffValue::String(String::new()));
 
     write_gff_fixture(b"UTW ", root, "tar05_sw05aa10.utw");
 }
@@ -899,22 +930,25 @@ fn generate_newtransition_utt() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::resref_lit("newtransition9"));
-    root.push_field("Tag", GffValue::String("AreaTransition".into()));
     root.push_field(
-        "LocalizedName",
+        gff_label!("TemplateResRef"),
+        GffValue::resref_lit("newtransition9"),
+    );
+    root.push_field(gff_label!("Tag"), GffValue::String("AreaTransition".into()));
+    root.push_field(
+        gff_label!("LocalizedName"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
     );
-    root.push_field("Cursor", GffValue::UInt8(1));
-    root.push_field("Faction", GffValue::UInt32(1));
-    root.push_field("Type", GffValue::Int32(1));
-    root.push_field("AutoRemoveKey", GffValue::UInt8(0));
-    root.push_field("TrapFlag", GffValue::UInt8(0));
-    root.push_field("ScriptOnEnter", GffValue::resref_lit("ebon_11"));
-    root.push_field("PaletteID", GffValue::UInt8(5));
-    root.push_field("LinkedTo", GffValue::String(String::new()));
-    root.push_field("LinkedToFlags", GffValue::UInt8(0));
-    root.push_field("PartyRequired", GffValue::UInt8(0));
+    root.push_field(gff_label!("Cursor"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Faction"), GffValue::UInt32(1));
+    root.push_field(gff_label!("Type"), GffValue::Int32(1));
+    root.push_field(gff_label!("AutoRemoveKey"), GffValue::UInt8(0));
+    root.push_field(gff_label!("TrapFlag"), GffValue::UInt8(0));
+    root.push_field(gff_label!("ScriptOnEnter"), GffValue::resref_lit("ebon_11"));
+    root.push_field(gff_label!("PaletteID"), GffValue::UInt8(5));
+    root.push_field(gff_label!("LinkedTo"), GffValue::String(String::new()));
+    root.push_field(gff_label!("LinkedToFlags"), GffValue::UInt8(0));
+    root.push_field(gff_label!("PartyRequired"), GffValue::UInt8(0));
 
     write_gff_fixture(b"UTT ", root, "newtransition9.utt");
 }
@@ -929,36 +963,51 @@ fn generate_test_utt() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::resref_lit("generictrigge001"));
-    root.push_field("Tag", GffValue::String("GenericTrigger001".into()));
     root.push_field(
-        "LocalizedName",
+        gff_label!("TemplateResRef"),
+        GffValue::resref_lit("generictrigge001"),
+    );
+    root.push_field(
+        gff_label!("Tag"),
+        GffValue::String("GenericTrigger001".into()),
+    );
+    root.push_field(
+        gff_label!("LocalizedName"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(42968))),
     );
-    root.push_field("Comment", GffValue::String("comment".into()));
-    root.push_field("AutoRemoveKey", GffValue::UInt8(1));
-    root.push_field("Faction", GffValue::UInt32(1));
-    root.push_field("Cursor", GffValue::UInt8(1));
-    root.push_field("HighlightHeight", GffValue::Single(3.0));
-    root.push_field("KeyName", GffValue::String("somekey".into()));
-    root.push_field("Type", GffValue::Int32(1));
-    root.push_field("TrapDetectable", GffValue::UInt8(1));
-    root.push_field("TrapDetectDC", GffValue::UInt8(10));
-    root.push_field("TrapDisarmable", GffValue::UInt8(1));
-    root.push_field("DisarmDC", GffValue::UInt8(10));
-    root.push_field("TrapFlag", GffValue::UInt8(1));
-    root.push_field("TrapOneShot", GffValue::UInt8(1));
-    root.push_field("TrapType", GffValue::UInt8(1));
-    root.push_field("OnDisarm", GffValue::resref_lit("ondisarm"));
-    root.push_field("OnTrapTriggered", GffValue::resref_lit("ontraptriggered"));
-    root.push_field("OnClick", GffValue::resref_lit("onclick"));
-    root.push_field("ScriptHeartbeat", GffValue::resref_lit("onheartbeat"));
-    root.push_field("ScriptOnEnter", GffValue::resref_lit("onenter"));
-    root.push_field("ScriptOnExit", GffValue::resref_lit("onexit"));
-    root.push_field("ScriptUserDefine", GffValue::resref_lit("onuserdefined"));
-    root.push_field("PaletteID", GffValue::UInt8(6));
-    root.push_field("PortraitId", GffValue::UInt16(0));
-    root.push_field("LoadScreenID", GffValue::UInt16(0));
+    root.push_field(gff_label!("Comment"), GffValue::String("comment".into()));
+    root.push_field(gff_label!("AutoRemoveKey"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Faction"), GffValue::UInt32(1));
+    root.push_field(gff_label!("Cursor"), GffValue::UInt8(1));
+    root.push_field(gff_label!("HighlightHeight"), GffValue::Single(3.0));
+    root.push_field(gff_label!("KeyName"), GffValue::String("somekey".into()));
+    root.push_field(gff_label!("Type"), GffValue::Int32(1));
+    root.push_field(gff_label!("TrapDetectable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("TrapDetectDC"), GffValue::UInt8(10));
+    root.push_field(gff_label!("TrapDisarmable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("DisarmDC"), GffValue::UInt8(10));
+    root.push_field(gff_label!("TrapFlag"), GffValue::UInt8(1));
+    root.push_field(gff_label!("TrapOneShot"), GffValue::UInt8(1));
+    root.push_field(gff_label!("TrapType"), GffValue::UInt8(1));
+    root.push_field(gff_label!("OnDisarm"), GffValue::resref_lit("ondisarm"));
+    root.push_field(
+        gff_label!("OnTrapTriggered"),
+        GffValue::resref_lit("ontraptriggered"),
+    );
+    root.push_field(gff_label!("OnClick"), GffValue::resref_lit("onclick"));
+    root.push_field(
+        gff_label!("ScriptHeartbeat"),
+        GffValue::resref_lit("onheartbeat"),
+    );
+    root.push_field(gff_label!("ScriptOnEnter"), GffValue::resref_lit("onenter"));
+    root.push_field(gff_label!("ScriptOnExit"), GffValue::resref_lit("onexit"));
+    root.push_field(
+        gff_label!("ScriptUserDefine"),
+        GffValue::resref_lit("onuserdefined"),
+    );
+    root.push_field(gff_label!("PaletteID"), GffValue::UInt8(6));
+    root.push_field(gff_label!("PortraitId"), GffValue::UInt16(0));
+    root.push_field(gff_label!("LoadScreenID"), GffValue::UInt16(0));
 
     write_gff_fixture(b"UTT ", root, "test.utt");
 }
@@ -973,44 +1022,47 @@ fn generate_test_uts() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::resref_lit("3csounds"));
-    root.push_field("Tag", GffValue::String("3Csounds".into()));
     root.push_field(
-        "LocName",
+        gff_label!("TemplateResRef"),
+        GffValue::resref_lit("3csounds"),
+    );
+    root.push_field(gff_label!("Tag"), GffValue::String("3Csounds".into()));
+    root.push_field(
+        gff_label!("LocName"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(128551))),
     );
-    root.push_field("Comment", GffValue::String("comment".into()));
-    root.push_field("Active", GffValue::UInt8(1));
-    root.push_field("Continuous", GffValue::UInt8(1));
-    root.push_field("Looping", GffValue::UInt8(1));
-    root.push_field("Positional", GffValue::UInt8(1));
-    root.push_field("RandomPosition", GffValue::UInt8(1));
-    root.push_field("Random", GffValue::UInt8(1));
-    root.push_field("Elevation", GffValue::Single(1.5));
-    root.push_field("MaxDistance", GffValue::Single(8.0));
-    root.push_field("MinDistance", GffValue::Single(5.0));
-    root.push_field("RandomRangeX", GffValue::Single(0.1));
-    root.push_field("RandomRangeY", GffValue::Single(0.2));
-    root.push_field("Interval", GffValue::UInt32(4000));
-    root.push_field("IntervalVrtn", GffValue::UInt32(100));
-    root.push_field("PitchVariation", GffValue::Single(0.1));
-    root.push_field("Priority", GffValue::UInt8(22));
-    root.push_field("Volume", GffValue::UInt8(120));
-    root.push_field("VolumeVrtn", GffValue::UInt8(7));
-    root.push_field("Hours", GffValue::UInt32(0));
-    root.push_field("Times", GffValue::UInt8(3));
-    root.push_field("PaletteID", GffValue::UInt8(6));
+    root.push_field(gff_label!("Comment"), GffValue::String("comment".into()));
+    root.push_field(gff_label!("Active"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Continuous"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Looping"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Positional"), GffValue::UInt8(1));
+    root.push_field(gff_label!("RandomPosition"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Random"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Elevation"), GffValue::Single(1.5));
+    root.push_field(gff_label!("MaxDistance"), GffValue::Single(8.0));
+    root.push_field(gff_label!("MinDistance"), GffValue::Single(5.0));
+    root.push_field(gff_label!("RandomRangeX"), GffValue::Single(0.1));
+    root.push_field(gff_label!("RandomRangeY"), GffValue::Single(0.2));
+    root.push_field(gff_label!("Interval"), GffValue::UInt32(4000));
+    root.push_field(gff_label!("IntervalVrtn"), GffValue::UInt32(100));
+    root.push_field(gff_label!("PitchVariation"), GffValue::Single(0.1));
+    root.push_field(gff_label!("Priority"), GffValue::UInt8(22));
+    root.push_field(gff_label!("Volume"), GffValue::UInt8(120));
+    root.push_field(gff_label!("VolumeVrtn"), GffValue::UInt8(7));
+    root.push_field(gff_label!("Hours"), GffValue::UInt32(0));
+    root.push_field(gff_label!("Times"), GffValue::UInt8(3));
+    root.push_field(gff_label!("PaletteID"), GffValue::UInt8(6));
 
     let mut sound0 = GffStruct::new(0);
-    sound0.push_field("Sound", GffValue::resref_lit("c_drdastro_dead"));
+    sound0.push_field(gff_label!("Sound"), GffValue::resref_lit("c_drdastro_dead"));
     let mut sound1 = GffStruct::new(1);
-    sound1.push_field("Sound", GffValue::resref_lit("c_drdastro_atk1"));
+    sound1.push_field(gff_label!("Sound"), GffValue::resref_lit("c_drdastro_atk1"));
     let mut sound2 = GffStruct::new(2);
-    sound2.push_field("Sound", GffValue::resref_lit("p_t3-m4_dead"));
+    sound2.push_field(gff_label!("Sound"), GffValue::resref_lit("p_t3-m4_dead"));
     let mut sound3 = GffStruct::new(3);
-    sound3.push_field("Sound", GffValue::resref_lit("c_drdastro_atk2"));
+    sound3.push_field(gff_label!("Sound"), GffValue::resref_lit("c_drdastro_atk2"));
     root.push_field(
-        "Sounds",
+        gff_label!("Sounds"),
         GffValue::List(vec![sound0, sound1, sound2, sound3]),
     );
 
@@ -1026,33 +1078,51 @@ fn generate_test_k1_uts() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::resref_lit("computersoundsrn"));
-    root.push_field("Tag", GffValue::String("computersoundsrnd".into()));
     root.push_field(
-        "LocName",
+        gff_label!("TemplateResRef"),
+        GffValue::resref_lit("computersoundsrn"),
+    );
+    root.push_field(
+        gff_label!("Tag"),
+        GffValue::String("computersoundsrnd".into()),
+    );
+    root.push_field(
+        gff_label!("LocName"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(45774))),
     );
-    root.push_field("Comment", GffValue::String(String::new()));
-    root.push_field("Active", GffValue::UInt8(1));
-    root.push_field("Continuous", GffValue::UInt8(1));
-    root.push_field("Looping", GffValue::UInt8(0));
-    root.push_field("Positional", GffValue::UInt8(1));
-    root.push_field("RandomPosition", GffValue::UInt8(0));
-    root.push_field("Random", GffValue::UInt8(1));
-    root.push_field("MinDistance", GffValue::Single(3.0));
-    root.push_field("MaxDistance", GffValue::Single(10.0));
-    root.push_field("Interval", GffValue::UInt32(7000));
-    root.push_field("IntervalVrtn", GffValue::UInt32(4000));
-    root.push_field("Volume", GffValue::UInt8(70));
-    root.push_field("VolumeVrtn", GffValue::UInt8(0));
+    root.push_field(gff_label!("Comment"), GffValue::String(String::new()));
+    root.push_field(gff_label!("Active"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Continuous"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Looping"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Positional"), GffValue::UInt8(1));
+    root.push_field(gff_label!("RandomPosition"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Random"), GffValue::UInt8(1));
+    root.push_field(gff_label!("MinDistance"), GffValue::Single(3.0));
+    root.push_field(gff_label!("MaxDistance"), GffValue::Single(10.0));
+    root.push_field(gff_label!("Interval"), GffValue::UInt32(7000));
+    root.push_field(gff_label!("IntervalVrtn"), GffValue::UInt32(4000));
+    root.push_field(gff_label!("Volume"), GffValue::UInt8(70));
+    root.push_field(gff_label!("VolumeVrtn"), GffValue::UInt8(0));
 
     let mut sound0 = GffStruct::new(0);
-    sound0.push_field("Sound", GffValue::resref_lit("as_el_compsnd_01"));
+    sound0.push_field(
+        gff_label!("Sound"),
+        GffValue::resref_lit("as_el_compsnd_01"),
+    );
     let mut sound1 = GffStruct::new(1);
-    sound1.push_field("Sound", GffValue::resref_lit("as_el_compsnd_02"));
+    sound1.push_field(
+        gff_label!("Sound"),
+        GffValue::resref_lit("as_el_compsnd_02"),
+    );
     let mut sound2 = GffStruct::new(2);
-    sound2.push_field("Sound", GffValue::resref_lit("as_el_compsnd_04"));
-    root.push_field("Sounds", GffValue::List(vec![sound0, sound1, sound2]));
+    sound2.push_field(
+        gff_label!("Sound"),
+        GffValue::resref_lit("as_el_compsnd_04"),
+    );
+    root.push_field(
+        gff_label!("Sounds"),
+        GffValue::List(vec![sound0, sound1, sound2]),
+    );
 
     write_gff_fixture(b"UTS ", root, "test_k1.uts");
 }
@@ -1067,66 +1137,90 @@ fn generate_test_utd() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::resref_lit("door_tel014"));
-    root.push_field("Tag", GffValue::String("TelosDoor13".into()));
     root.push_field(
-        "LocName",
+        gff_label!("TemplateResRef"),
+        GffValue::resref_lit("door_tel014"),
+    );
+    root.push_field(gff_label!("Tag"), GffValue::String("TelosDoor13".into()));
+    root.push_field(
+        gff_label!("LocName"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(123731))),
     );
     root.push_field(
-        "Description",
+        gff_label!("Description"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
     );
-    root.push_field("Comment", GffValue::String("abcdefg".into()));
-    root.push_field("Conversation", GffValue::resref_lit("convoresref"));
-    root.push_field("Interruptable", GffValue::UInt8(1));
-    root.push_field("Faction", GffValue::UInt32(1));
-    root.push_field("GenericType", GffValue::UInt8(110));
-    root.push_field("Appearance", GffValue::UInt32(1));
-    root.push_field("OpenState", GffValue::UInt8(1));
-    root.push_field("AnimationState", GffValue::UInt8(1));
-    root.push_field("AutoRemoveKey", GffValue::UInt8(1));
-    root.push_field("KeyName", GffValue::String("keyname".into()));
-    root.push_field("KeyRequired", GffValue::UInt8(1));
-    root.push_field("Lockable", GffValue::UInt8(1));
-    root.push_field("Locked", GffValue::UInt8(1));
-    root.push_field("OpenLockDC", GffValue::UInt8(28));
-    root.push_field("CloseLockDC", GffValue::UInt8(0));
-    root.push_field("OpenLockDiff", GffValue::UInt8(1));
-    root.push_field("OpenLockDiffMod", GffValue::Int8(1));
-    root.push_field("CurrentHP", GffValue::Int16(60));
-    root.push_field("HP", GffValue::Int16(20));
-    root.push_field("Hardness", GffValue::UInt8(5));
-    root.push_field("Fort", GffValue::UInt8(28));
-    root.push_field("Ref", GffValue::UInt8(0));
-    root.push_field("Will", GffValue::UInt8(0));
-    root.push_field("Plot", GffValue::UInt8(1));
-    root.push_field("Min1HP", GffValue::UInt8(1));
-    root.push_field("Static", GffValue::UInt8(1));
-    root.push_field("NotBlastable", GffValue::UInt8(1));
-    root.push_field("PortraitId", GffValue::UInt16(0));
-    root.push_field("PaletteID", GffValue::UInt8(1));
-    root.push_field("TrapDetectable", GffValue::UInt8(1));
-    root.push_field("TrapDetectDC", GffValue::UInt8(0));
-    root.push_field("TrapDisarmable", GffValue::UInt8(1));
-    root.push_field("DisarmDC", GffValue::UInt8(28));
-    root.push_field("TrapFlag", GffValue::UInt8(0));
-    root.push_field("TrapOneShot", GffValue::UInt8(1));
-    root.push_field("TrapType", GffValue::UInt8(2));
-    root.push_field("OnClosed", GffValue::resref_lit("onclosed"));
-    root.push_field("OnDamaged", GffValue::resref_lit("ondamaged"));
-    root.push_field("OnDeath", GffValue::resref_lit("ondeath"));
-    root.push_field("OnDisarm", GffValue::resref_lit("ondisarm"));
-    root.push_field("OnHeartbeat", GffValue::resref_lit("onheartbeat"));
-    root.push_field("OnLock", GffValue::resref_lit("onlock"));
-    root.push_field("OnMeleeAttacked", GffValue::resref_lit("onmeleeattacked"));
-    root.push_field("OnOpen", GffValue::resref_lit("onopen"));
-    root.push_field("OnSpellCastAt", GffValue::resref_lit("onspellcastat"));
-    root.push_field("OnTrapTriggered", GffValue::resref_lit("ontraptriggered"));
-    root.push_field("OnUnlock", GffValue::resref_lit("onunlock"));
-    root.push_field("OnUserDefined", GffValue::resref_lit("onuserdefined"));
-    root.push_field("OnClick", GffValue::resref_lit("onclick"));
-    root.push_field("OnFailToOpen", GffValue::resref_lit("onfailtoopen"));
+    root.push_field(gff_label!("Comment"), GffValue::String("abcdefg".into()));
+    root.push_field(
+        gff_label!("Conversation"),
+        GffValue::resref_lit("convoresref"),
+    );
+    root.push_field(gff_label!("Interruptable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Faction"), GffValue::UInt32(1));
+    root.push_field(gff_label!("GenericType"), GffValue::UInt8(110));
+    root.push_field(gff_label!("Appearance"), GffValue::UInt32(1));
+    root.push_field(gff_label!("OpenState"), GffValue::UInt8(1));
+    root.push_field(gff_label!("AnimationState"), GffValue::UInt8(1));
+    root.push_field(gff_label!("AutoRemoveKey"), GffValue::UInt8(1));
+    root.push_field(gff_label!("KeyName"), GffValue::String("keyname".into()));
+    root.push_field(gff_label!("KeyRequired"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Lockable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Locked"), GffValue::UInt8(1));
+    root.push_field(gff_label!("OpenLockDC"), GffValue::UInt8(28));
+    root.push_field(gff_label!("CloseLockDC"), GffValue::UInt8(0));
+    root.push_field(gff_label!("OpenLockDiff"), GffValue::UInt8(1));
+    root.push_field(gff_label!("OpenLockDiffMod"), GffValue::Int8(1));
+    root.push_field(gff_label!("CurrentHP"), GffValue::Int16(60));
+    root.push_field(gff_label!("HP"), GffValue::Int16(20));
+    root.push_field(gff_label!("Hardness"), GffValue::UInt8(5));
+    root.push_field(gff_label!("Fort"), GffValue::UInt8(28));
+    root.push_field(gff_label!("Ref"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Will"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Plot"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Min1HP"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Static"), GffValue::UInt8(1));
+    root.push_field(gff_label!("NotBlastable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("PortraitId"), GffValue::UInt16(0));
+    root.push_field(gff_label!("PaletteID"), GffValue::UInt8(1));
+    root.push_field(gff_label!("TrapDetectable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("TrapDetectDC"), GffValue::UInt8(0));
+    root.push_field(gff_label!("TrapDisarmable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("DisarmDC"), GffValue::UInt8(28));
+    root.push_field(gff_label!("TrapFlag"), GffValue::UInt8(0));
+    root.push_field(gff_label!("TrapOneShot"), GffValue::UInt8(1));
+    root.push_field(gff_label!("TrapType"), GffValue::UInt8(2));
+    root.push_field(gff_label!("OnClosed"), GffValue::resref_lit("onclosed"));
+    root.push_field(gff_label!("OnDamaged"), GffValue::resref_lit("ondamaged"));
+    root.push_field(gff_label!("OnDeath"), GffValue::resref_lit("ondeath"));
+    root.push_field(gff_label!("OnDisarm"), GffValue::resref_lit("ondisarm"));
+    root.push_field(
+        gff_label!("OnHeartbeat"),
+        GffValue::resref_lit("onheartbeat"),
+    );
+    root.push_field(gff_label!("OnLock"), GffValue::resref_lit("onlock"));
+    root.push_field(
+        gff_label!("OnMeleeAttacked"),
+        GffValue::resref_lit("onmeleeattacked"),
+    );
+    root.push_field(gff_label!("OnOpen"), GffValue::resref_lit("onopen"));
+    root.push_field(
+        gff_label!("OnSpellCastAt"),
+        GffValue::resref_lit("onspellcastat"),
+    );
+    root.push_field(
+        gff_label!("OnTrapTriggered"),
+        GffValue::resref_lit("ontraptriggered"),
+    );
+    root.push_field(gff_label!("OnUnlock"), GffValue::resref_lit("onunlock"));
+    root.push_field(
+        gff_label!("OnUserDefined"),
+        GffValue::resref_lit("onuserdefined"),
+    );
+    root.push_field(gff_label!("OnClick"), GffValue::resref_lit("onclick"));
+    root.push_field(
+        gff_label!("OnFailToOpen"),
+        GffValue::resref_lit("onfailtoopen"),
+    );
 
     write_gff_fixture(b"UTD ", root, "test.utd");
 }
@@ -1141,62 +1235,68 @@ fn generate_test_uti() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::resref_lit("g_a_class4001"));
-    root.push_field("BaseItem", GffValue::Int32(38));
     root.push_field(
-        "LocalizedName",
+        gff_label!("TemplateResRef"),
+        GffValue::resref_lit("g_a_class4001"),
+    );
+    root.push_field(gff_label!("BaseItem"), GffValue::Int32(38));
+    root.push_field(
+        gff_label!("LocalizedName"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(5632))),
     );
     root.push_field(
-        "Description",
+        gff_label!("Description"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(456))),
     );
     root.push_field(
-        "DescIdentified",
+        gff_label!("DescIdentified"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(5633))),
     );
-    root.push_field("Tag", GffValue::String("G_A_CLASS4001".into()));
-    root.push_field("Charges", GffValue::UInt8(13));
-    root.push_field("MaxCharges", GffValue::UInt8(13));
-    root.push_field("Cost", GffValue::UInt32(50));
-    root.push_field("StackSize", GffValue::UInt16(1));
-    root.push_field("Plot", GffValue::UInt8(1));
-    root.push_field("AddCost", GffValue::UInt32(50));
-    root.push_field("PaletteID", GffValue::UInt8(1));
-    root.push_field("Comment", GffValue::String("itemo".into()));
-    root.push_field("ModelVariation", GffValue::UInt8(2));
-    root.push_field("BodyVariation", GffValue::UInt8(3));
-    root.push_field("TextureVar", GffValue::UInt8(1));
-    root.push_field("UpgradeLevel", GffValue::UInt8(0));
-    root.push_field("Stolen", GffValue::UInt8(1));
-    root.push_field("Identified", GffValue::UInt8(1));
-    root.push_field("Dropable", GffValue::UInt8(0));
-    root.push_field("Pickpocketable", GffValue::UInt8(0));
-    root.push_field("NonEquippable", GffValue::UInt8(0));
-    root.push_field("NewItem", GffValue::UInt8(0));
-    root.push_field("DELETING", GffValue::UInt8(0));
-    root.push_field("Upgrades", GffValue::UInt32(0));
+    root.push_field(gff_label!("Tag"), GffValue::String("G_A_CLASS4001".into()));
+    root.push_field(gff_label!("Charges"), GffValue::UInt8(13));
+    root.push_field(gff_label!("MaxCharges"), GffValue::UInt8(13));
+    root.push_field(gff_label!("Cost"), GffValue::UInt32(50));
+    root.push_field(gff_label!("StackSize"), GffValue::UInt16(1));
+    root.push_field(gff_label!("Plot"), GffValue::UInt8(1));
+    root.push_field(gff_label!("AddCost"), GffValue::UInt32(50));
+    root.push_field(gff_label!("PaletteID"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Comment"), GffValue::String("itemo".into()));
+    root.push_field(gff_label!("ModelVariation"), GffValue::UInt8(2));
+    root.push_field(gff_label!("BodyVariation"), GffValue::UInt8(3));
+    root.push_field(gff_label!("TextureVar"), GffValue::UInt8(1));
+    root.push_field(gff_label!("UpgradeLevel"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Stolen"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Identified"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Dropable"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Pickpocketable"), GffValue::UInt8(0));
+    root.push_field(gff_label!("NonEquippable"), GffValue::UInt8(0));
+    root.push_field(gff_label!("NewItem"), GffValue::UInt8(0));
+    root.push_field(gff_label!("DELETING"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Upgrades"), GffValue::UInt32(0));
 
     let mut prop0 = GffStruct::new(0);
-    prop0.push_field("PropertyName", GffValue::UInt16(45));
-    prop0.push_field("Subtype", GffValue::UInt16(6));
-    prop0.push_field("CostTable", GffValue::UInt8(1));
-    prop0.push_field("CostValue", GffValue::UInt16(1));
-    prop0.push_field("Param1", GffValue::UInt8(255));
-    prop0.push_field("Param1Value", GffValue::UInt8(1));
-    prop0.push_field("ChanceAppear", GffValue::UInt8(100));
+    prop0.push_field(gff_label!("PropertyName"), GffValue::UInt16(45));
+    prop0.push_field(gff_label!("Subtype"), GffValue::UInt16(6));
+    prop0.push_field(gff_label!("CostTable"), GffValue::UInt8(1));
+    prop0.push_field(gff_label!("CostValue"), GffValue::UInt16(1));
+    prop0.push_field(gff_label!("Param1"), GffValue::UInt8(255));
+    prop0.push_field(gff_label!("Param1Value"), GffValue::UInt8(1));
+    prop0.push_field(gff_label!("ChanceAppear"), GffValue::UInt8(100));
 
     let mut prop1 = GffStruct::new(0);
-    prop1.push_field("PropertyName", GffValue::UInt16(45));
-    prop1.push_field("Subtype", GffValue::UInt16(6));
-    prop1.push_field("CostTable", GffValue::UInt8(1));
-    prop1.push_field("CostValue", GffValue::UInt16(1));
-    prop1.push_field("Param1", GffValue::UInt8(255));
-    prop1.push_field("Param1Value", GffValue::UInt8(1));
-    prop1.push_field("ChanceAppear", GffValue::UInt8(100));
-    prop1.push_field("UpgradeType", GffValue::UInt8(24));
+    prop1.push_field(gff_label!("PropertyName"), GffValue::UInt16(45));
+    prop1.push_field(gff_label!("Subtype"), GffValue::UInt16(6));
+    prop1.push_field(gff_label!("CostTable"), GffValue::UInt8(1));
+    prop1.push_field(gff_label!("CostValue"), GffValue::UInt16(1));
+    prop1.push_field(gff_label!("Param1"), GffValue::UInt8(255));
+    prop1.push_field(gff_label!("Param1Value"), GffValue::UInt8(1));
+    prop1.push_field(gff_label!("ChanceAppear"), GffValue::UInt8(100));
+    prop1.push_field(gff_label!("UpgradeType"), GffValue::UInt8(24));
 
-    root.push_field("PropertiesList", GffValue::List(vec![prop0, prop1]));
+    root.push_field(
+        gff_label!("PropertiesList"),
+        GffValue::List(vec![prop0, prop1]),
+    );
 
     write_gff_fixture(b"UTI ", root, "test.uti");
 }
@@ -1211,85 +1311,124 @@ fn generate_test_utp() {
     use rakata_core::StrRef;
 
     let mut root = GffStruct::new(-1);
-    root.push_field("TemplateResRef", GffValue::resref_lit("lockerlg002"));
-    root.push_field("Tag", GffValue::String("SecLoc".into()));
     root.push_field(
-        "LocName",
+        gff_label!("TemplateResRef"),
+        GffValue::resref_lit("lockerlg002"),
+    );
+    root.push_field(gff_label!("Tag"), GffValue::String("SecLoc".into()));
+    root.push_field(
+        gff_label!("LocName"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(74450))),
     );
     root.push_field(
-        "Description",
+        gff_label!("Description"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::invalid())),
     );
-    root.push_field("Comment", GffValue::String("Large standup locker".into()));
-    root.push_field("Conversation", GffValue::resref_lit("conversation"));
-    root.push_field("Interruptable", GffValue::UInt8(1));
-    root.push_field("Faction", GffValue::UInt32(1));
-    root.push_field("Appearance", GffValue::UInt32(67));
-    root.push_field("AnimationState", GffValue::UInt8(2));
-    root.push_field("AutoRemoveKey", GffValue::UInt8(1));
-    root.push_field("KeyName", GffValue::String("somekey".into()));
-    root.push_field("KeyRequired", GffValue::UInt8(1));
-    root.push_field("Lockable", GffValue::UInt8(0));
-    root.push_field("Locked", GffValue::UInt8(1));
-    root.push_field("OpenLockDC", GffValue::UInt8(28));
-    root.push_field("CloseLockDC", GffValue::UInt8(13));
-    root.push_field("OpenLockDiff", GffValue::UInt8(1));
-    root.push_field("OpenLockDiffMod", GffValue::Int8(1));
-    root.push_field("CurrentHP", GffValue::Int16(15));
-    root.push_field("HP", GffValue::Int16(15));
-    root.push_field("Hardness", GffValue::UInt8(5));
-    root.push_field("Fort", GffValue::UInt8(16));
-    root.push_field("Ref", GffValue::UInt8(0));
-    root.push_field("Will", GffValue::UInt8(0));
-    root.push_field("Plot", GffValue::UInt8(1));
-    root.push_field("Min1HP", GffValue::UInt8(1));
-    root.push_field("Static", GffValue::UInt8(1));
-    root.push_field("NotBlastable", GffValue::UInt8(1));
-    root.push_field("Useable", GffValue::UInt8(1));
-    root.push_field("PartyInteract", GffValue::UInt8(1));
-    root.push_field("HasInventory", GffValue::UInt8(1));
-    root.push_field("PortraitId", GffValue::UInt16(0));
-    root.push_field("PaletteID", GffValue::UInt8(6));
-    root.push_field("BodyBag", GffValue::UInt8(0));
-    root.push_field("Type", GffValue::UInt8(0));
-    root.push_field("TrapDetectable", GffValue::UInt8(1));
-    root.push_field("TrapDetectDC", GffValue::UInt8(0));
-    root.push_field("TrapDisarmable", GffValue::UInt8(1));
-    root.push_field("DisarmDC", GffValue::UInt8(15));
-    root.push_field("TrapFlag", GffValue::UInt8(0));
-    root.push_field("TrapOneShot", GffValue::UInt8(1));
-    root.push_field("TrapType", GffValue::UInt8(0));
-    root.push_field("OnClosed", GffValue::resref_lit("onclosed"));
-    root.push_field("OnDamaged", GffValue::resref_lit("ondamaged"));
-    root.push_field("OnDeath", GffValue::resref_lit("ondeath"));
-    root.push_field("OnDisarm", GffValue::resref_lit("ondisarm"));
-    root.push_field("OnHeartbeat", GffValue::resref_lit("onheartbeat"));
-    root.push_field("OnLock", GffValue::resref_lit("onlock"));
-    root.push_field("OnMeleeAttacked", GffValue::resref_lit("onmeleeattacked"));
-    root.push_field("OnOpen", GffValue::resref_lit("onopen"));
-    root.push_field("OnSpellCastAt", GffValue::resref_lit("onspellcastat"));
-    root.push_field("OnTrapTriggered", GffValue::resref_lit("ontraptriggered"));
-    root.push_field("OnUnlock", GffValue::resref_lit("onunlock"));
-    root.push_field("OnUserDefined", GffValue::resref_lit("onuserdefined"));
-    root.push_field("OnInvDisturbed", GffValue::resref_lit("oninvdisturbed"));
-    root.push_field("OnUsed", GffValue::resref_lit("onused"));
-    root.push_field("OnEndDialogue", GffValue::resref_lit("onenddialogue"));
-    root.push_field("OnFailToOpen", GffValue::resref_lit("onfailtoopen"));
+    root.push_field(
+        gff_label!("Comment"),
+        GffValue::String("Large standup locker".into()),
+    );
+    root.push_field(
+        gff_label!("Conversation"),
+        GffValue::resref_lit("conversation"),
+    );
+    root.push_field(gff_label!("Interruptable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Faction"), GffValue::UInt32(1));
+    root.push_field(gff_label!("Appearance"), GffValue::UInt32(67));
+    root.push_field(gff_label!("AnimationState"), GffValue::UInt8(2));
+    root.push_field(gff_label!("AutoRemoveKey"), GffValue::UInt8(1));
+    root.push_field(gff_label!("KeyName"), GffValue::String("somekey".into()));
+    root.push_field(gff_label!("KeyRequired"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Lockable"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Locked"), GffValue::UInt8(1));
+    root.push_field(gff_label!("OpenLockDC"), GffValue::UInt8(28));
+    root.push_field(gff_label!("CloseLockDC"), GffValue::UInt8(13));
+    root.push_field(gff_label!("OpenLockDiff"), GffValue::UInt8(1));
+    root.push_field(gff_label!("OpenLockDiffMod"), GffValue::Int8(1));
+    root.push_field(gff_label!("CurrentHP"), GffValue::Int16(15));
+    root.push_field(gff_label!("HP"), GffValue::Int16(15));
+    root.push_field(gff_label!("Hardness"), GffValue::UInt8(5));
+    root.push_field(gff_label!("Fort"), GffValue::UInt8(16));
+    root.push_field(gff_label!("Ref"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Will"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Plot"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Min1HP"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Static"), GffValue::UInt8(1));
+    root.push_field(gff_label!("NotBlastable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Useable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("PartyInteract"), GffValue::UInt8(1));
+    root.push_field(gff_label!("HasInventory"), GffValue::UInt8(1));
+    root.push_field(gff_label!("PortraitId"), GffValue::UInt16(0));
+    root.push_field(gff_label!("PaletteID"), GffValue::UInt8(6));
+    root.push_field(gff_label!("BodyBag"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Type"), GffValue::UInt8(0));
+    root.push_field(gff_label!("TrapDetectable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("TrapDetectDC"), GffValue::UInt8(0));
+    root.push_field(gff_label!("TrapDisarmable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("DisarmDC"), GffValue::UInt8(15));
+    root.push_field(gff_label!("TrapFlag"), GffValue::UInt8(0));
+    root.push_field(gff_label!("TrapOneShot"), GffValue::UInt8(1));
+    root.push_field(gff_label!("TrapType"), GffValue::UInt8(0));
+    root.push_field(gff_label!("OnClosed"), GffValue::resref_lit("onclosed"));
+    root.push_field(gff_label!("OnDamaged"), GffValue::resref_lit("ondamaged"));
+    root.push_field(gff_label!("OnDeath"), GffValue::resref_lit("ondeath"));
+    root.push_field(gff_label!("OnDisarm"), GffValue::resref_lit("ondisarm"));
+    root.push_field(
+        gff_label!("OnHeartbeat"),
+        GffValue::resref_lit("onheartbeat"),
+    );
+    root.push_field(gff_label!("OnLock"), GffValue::resref_lit("onlock"));
+    root.push_field(
+        gff_label!("OnMeleeAttacked"),
+        GffValue::resref_lit("onmeleeattacked"),
+    );
+    root.push_field(gff_label!("OnOpen"), GffValue::resref_lit("onopen"));
+    root.push_field(
+        gff_label!("OnSpellCastAt"),
+        GffValue::resref_lit("onspellcastat"),
+    );
+    root.push_field(
+        gff_label!("OnTrapTriggered"),
+        GffValue::resref_lit("ontraptriggered"),
+    );
+    root.push_field(gff_label!("OnUnlock"), GffValue::resref_lit("onunlock"));
+    root.push_field(
+        gff_label!("OnUserDefined"),
+        GffValue::resref_lit("onuserdefined"),
+    );
+    root.push_field(
+        gff_label!("OnInvDisturbed"),
+        GffValue::resref_lit("oninvdisturbed"),
+    );
+    root.push_field(gff_label!("OnUsed"), GffValue::resref_lit("onused"));
+    root.push_field(
+        gff_label!("OnEndDialogue"),
+        GffValue::resref_lit("onenddialogue"),
+    );
+    root.push_field(
+        gff_label!("OnFailToOpen"),
+        GffValue::resref_lit("onfailtoopen"),
+    );
 
     let mut inv0 = GffStruct::new(0);
-    inv0.push_field("InventoryRes", GffValue::resref_lit("g_w_iongren01"));
-    inv0.push_field("Repos_PosX", GffValue::UInt16(0));
-    inv0.push_field("Repos_PosY", GffValue::UInt16(0));
-    inv0.push_field("Dropable", GffValue::UInt8(0));
+    inv0.push_field(
+        gff_label!("InventoryRes"),
+        GffValue::resref_lit("g_w_iongren01"),
+    );
+    inv0.push_field(gff_label!("Repos_PosX"), GffValue::UInt16(0));
+    inv0.push_field(gff_label!("Repos_PosY"), GffValue::UInt16(0));
+    inv0.push_field(gff_label!("Dropable"), GffValue::UInt8(0));
 
     let mut inv1 = GffStruct::new(1);
-    inv1.push_field("InventoryRes", GffValue::resref_lit("g_w_iongren02"));
-    inv1.push_field("Repos_PosX", GffValue::UInt16(1));
-    inv1.push_field("Repos_PosY", GffValue::UInt16(0));
-    inv1.push_field("Dropable", GffValue::UInt8(1));
+    inv1.push_field(
+        gff_label!("InventoryRes"),
+        GffValue::resref_lit("g_w_iongren02"),
+    );
+    inv1.push_field(gff_label!("Repos_PosX"), GffValue::UInt16(1));
+    inv1.push_field(gff_label!("Repos_PosY"), GffValue::UInt16(0));
+    inv1.push_field(gff_label!("Dropable"), GffValue::UInt8(1));
 
-    root.push_field("ItemList", GffValue::List(vec![inv0, inv1]));
+    root.push_field(gff_label!("ItemList"), GffValue::List(vec![inv0, inv1]));
 
     write_gff_fixture(b"UTP ", root, "test.utp");
 }
@@ -1306,111 +1445,126 @@ fn generate_test_are() {
 
     let mut root = GffStruct::new(-1);
 
-    root.push_field("ID", GffValue::Int32(0));
-    root.push_field("Creator_ID", GffValue::Int32(0));
-    root.push_field("Version", GffValue::UInt32(88));
-    root.push_field("Tag", GffValue::String("Untitled".into()));
+    root.push_field(gff_label!("ID"), GffValue::Int32(0));
+    root.push_field(gff_label!("Creator_ID"), GffValue::Int32(0));
+    root.push_field(gff_label!("Version"), GffValue::UInt32(88));
+    root.push_field(gff_label!("Tag"), GffValue::String("Untitled".into()));
     root.push_field(
-        "Name",
+        gff_label!("Name"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(75_101))),
     );
-    root.push_field("Comments", GffValue::String("comments".into()));
-    root.push_field("AlphaTest", GffValue::Single(0.2));
-    root.push_field("CameraStyle", GffValue::Int32(1));
-    root.push_field("DefaultEnvMap", GffValue::resref_lit("defaultenvmap"));
-    root.push_field("Grass_TexName", GffValue::resref_lit("grasstexture"));
-    root.push_field("Grass_Density", GffValue::Single(1.0));
-    root.push_field("Grass_QuadSize", GffValue::Single(1.0));
-    root.push_field("Grass_Prob_LL", GffValue::Single(0.25));
-    root.push_field("Grass_Prob_LR", GffValue::Single(0.25));
-    root.push_field("Grass_Prob_UL", GffValue::Single(0.25));
-    root.push_field("Grass_Prob_UR", GffValue::Single(0.25));
+    root.push_field(gff_label!("Comments"), GffValue::String("comments".into()));
+    root.push_field(gff_label!("AlphaTest"), GffValue::Single(0.2));
+    root.push_field(gff_label!("CameraStyle"), GffValue::Int32(1));
+    root.push_field(
+        gff_label!("DefaultEnvMap"),
+        GffValue::resref_lit("defaultenvmap"),
+    );
+    root.push_field(
+        gff_label!("Grass_TexName"),
+        GffValue::resref_lit("grasstexture"),
+    );
+    root.push_field(gff_label!("Grass_Density"), GffValue::Single(1.0));
+    root.push_field(gff_label!("Grass_QuadSize"), GffValue::Single(1.0));
+    root.push_field(gff_label!("Grass_Prob_LL"), GffValue::Single(0.25));
+    root.push_field(gff_label!("Grass_Prob_LR"), GffValue::Single(0.25));
+    root.push_field(gff_label!("Grass_Prob_UL"), GffValue::Single(0.25));
+    root.push_field(gff_label!("Grass_Prob_UR"), GffValue::Single(0.25));
 
-    root.push_field("SunAmbientColor", GffValue::UInt32(16_777_215));
-    root.push_field("SunDiffuseColor", GffValue::UInt32(16_777_215));
-    root.push_field("DynAmbientColor", GffValue::UInt32(16_777_215));
-    root.push_field("SunFogColor", GffValue::UInt32(16_777_215));
-    root.push_field("Grass_Ambient", GffValue::UInt32(16_777_215));
-    root.push_field("Grass_Diffuse", GffValue::UInt32(16_777_215));
-    root.push_field("Grass_Emissive", GffValue::UInt32(16_777_215));
+    root.push_field(gff_label!("SunAmbientColor"), GffValue::UInt32(16_777_215));
+    root.push_field(gff_label!("SunDiffuseColor"), GffValue::UInt32(16_777_215));
+    root.push_field(gff_label!("DynAmbientColor"), GffValue::UInt32(16_777_215));
+    root.push_field(gff_label!("SunFogColor"), GffValue::UInt32(16_777_215));
+    root.push_field(gff_label!("Grass_Ambient"), GffValue::UInt32(16_777_215));
+    root.push_field(gff_label!("Grass_Diffuse"), GffValue::UInt32(16_777_215));
+    root.push_field(gff_label!("Grass_Emissive"), GffValue::UInt32(16_777_215));
 
-    root.push_field("SunFogOn", GffValue::UInt8(1));
-    root.push_field("SunFogNear", GffValue::Single(99.0));
-    root.push_field("SunFogFar", GffValue::Single(100.0));
-    root.push_field("SunShadows", GffValue::UInt8(1));
-    root.push_field("ShadowOpacity", GffValue::UInt8(205));
-    root.push_field("WindPower", GffValue::Int32(1));
+    root.push_field(gff_label!("SunFogOn"), GffValue::UInt8(1));
+    root.push_field(gff_label!("SunFogNear"), GffValue::Single(99.0));
+    root.push_field(gff_label!("SunFogFar"), GffValue::Single(100.0));
+    root.push_field(gff_label!("SunShadows"), GffValue::UInt8(1));
+    root.push_field(gff_label!("ShadowOpacity"), GffValue::UInt8(205));
+    root.push_field(gff_label!("WindPower"), GffValue::Int32(1));
 
-    root.push_field("Unescapable", GffValue::UInt8(1));
-    root.push_field("DisableTransit", GffValue::UInt8(1));
-    root.push_field("StealthXPEnabled", GffValue::UInt8(1));
-    root.push_field("StealthXPLoss", GffValue::UInt32(25));
-    root.push_field("StealthXPMax", GffValue::UInt32(25));
+    root.push_field(gff_label!("Unescapable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("DisableTransit"), GffValue::UInt8(1));
+    root.push_field(gff_label!("StealthXPEnabled"), GffValue::UInt8(1));
+    root.push_field(gff_label!("StealthXPLoss"), GffValue::UInt32(25));
+    root.push_field(gff_label!("StealthXPMax"), GffValue::UInt32(25));
 
-    root.push_field("OnEnter", GffValue::resref_lit("k_on_enter"));
-    root.push_field("OnExit", GffValue::resref_lit("onexit"));
-    root.push_field("OnHeartbeat", GffValue::resref_lit("onheartbeat"));
-    root.push_field("OnUserDefined", GffValue::resref_lit("onuserdefined"));
+    root.push_field(gff_label!("OnEnter"), GffValue::resref_lit("k_on_enter"));
+    root.push_field(gff_label!("OnExit"), GffValue::resref_lit("onexit"));
+    root.push_field(
+        gff_label!("OnHeartbeat"),
+        GffValue::resref_lit("onheartbeat"),
+    );
+    root.push_field(
+        gff_label!("OnUserDefined"),
+        GffValue::resref_lit("onuserdefined"),
+    );
 
-    root.push_field("Flags", GffValue::UInt32(0));
-    root.push_field("ChanceRain", GffValue::Int32(99));
-    root.push_field("ChanceSnow", GffValue::Int32(99));
-    root.push_field("ChanceLightning", GffValue::Int32(99));
+    root.push_field(gff_label!("Flags"), GffValue::UInt32(0));
+    root.push_field(gff_label!("ChanceRain"), GffValue::Int32(99));
+    root.push_field(gff_label!("ChanceSnow"), GffValue::Int32(99));
+    root.push_field(gff_label!("ChanceLightning"), GffValue::Int32(99));
 
-    root.push_field("ModSpotCheck", GffValue::Int32(0));
-    root.push_field("ModListenCheck", GffValue::Int32(0));
+    root.push_field(gff_label!("ModSpotCheck"), GffValue::Int32(0));
+    root.push_field(gff_label!("ModListenCheck"), GffValue::Int32(0));
 
-    root.push_field("MoonAmbientColor", GffValue::UInt32(0));
-    root.push_field("MoonDiffuseColor", GffValue::UInt32(0));
-    root.push_field("MoonFogColor", GffValue::UInt32(0));
-    root.push_field("MoonFogOn", GffValue::UInt8(0));
-    root.push_field("MoonFogNear", GffValue::Single(99.0));
-    root.push_field("MoonFogFar", GffValue::Single(100.0));
-    root.push_field("MoonShadows", GffValue::UInt8(0));
+    root.push_field(gff_label!("MoonAmbientColor"), GffValue::UInt32(0));
+    root.push_field(gff_label!("MoonDiffuseColor"), GffValue::UInt32(0));
+    root.push_field(gff_label!("MoonFogColor"), GffValue::UInt32(0));
+    root.push_field(gff_label!("MoonFogOn"), GffValue::UInt8(0));
+    root.push_field(gff_label!("MoonFogNear"), GffValue::Single(99.0));
+    root.push_field(gff_label!("MoonFogFar"), GffValue::Single(100.0));
+    root.push_field(gff_label!("MoonShadows"), GffValue::UInt8(0));
 
-    root.push_field("DirtyARGBOne", GffValue::Int32(123));
-    root.push_field("DirtySizeOne", GffValue::Int32(1));
-    root.push_field("DirtyFormulaOne", GffValue::Int32(1));
-    root.push_field("DirtyFuncOne", GffValue::Int32(1));
+    root.push_field(gff_label!("DirtyARGBOne"), GffValue::Int32(123));
+    root.push_field(gff_label!("DirtySizeOne"), GffValue::Int32(1));
+    root.push_field(gff_label!("DirtyFormulaOne"), GffValue::Int32(1));
+    root.push_field(gff_label!("DirtyFuncOne"), GffValue::Int32(1));
 
-    root.push_field("DirtyARGBTwo", GffValue::Int32(1234));
-    root.push_field("DirtySizeTwo", GffValue::Int32(1));
-    root.push_field("DirtyFormulaTwo", GffValue::Int32(1));
-    root.push_field("DirtyFuncTwo", GffValue::Int32(1));
+    root.push_field(gff_label!("DirtyARGBTwo"), GffValue::Int32(1234));
+    root.push_field(gff_label!("DirtySizeTwo"), GffValue::Int32(1));
+    root.push_field(gff_label!("DirtyFormulaTwo"), GffValue::Int32(1));
+    root.push_field(gff_label!("DirtyFuncTwo"), GffValue::Int32(1));
 
-    root.push_field("DirtyARGBThree", GffValue::Int32(12_345));
-    root.push_field("DirtySizeThree", GffValue::Int32(1));
+    root.push_field(gff_label!("DirtyARGBThree"), GffValue::Int32(12_345));
+    root.push_field(gff_label!("DirtySizeThree"), GffValue::Int32(1));
     // Note: truncated label (GFF labels are max 16 chars).
-    root.push_field("DirtyFormulaThre", GffValue::Int32(1));
-    root.push_field("DirtyFuncThree", GffValue::Int32(1));
+    root.push_field(gff_label!("DirtyFormulaThre"), GffValue::Int32(1));
+    root.push_field(gff_label!("DirtyFuncThree"), GffValue::Int32(1));
 
-    root.push_field("IsNight", GffValue::UInt8(0));
-    root.push_field("LightingScheme", GffValue::UInt8(0));
-    root.push_field("DayNightCycle", GffValue::UInt8(0));
-    root.push_field("NoRest", GffValue::UInt8(0));
-    root.push_field("NoHangBack", GffValue::UInt8(0));
-    root.push_field("PlayerOnly", GffValue::UInt8(0));
-    root.push_field("PlayerVsPlayer", GffValue::UInt8(3));
+    root.push_field(gff_label!("IsNight"), GffValue::UInt8(0));
+    root.push_field(gff_label!("LightingScheme"), GffValue::UInt8(0));
+    root.push_field(gff_label!("DayNightCycle"), GffValue::UInt8(0));
+    root.push_field(gff_label!("NoRest"), GffValue::UInt8(0));
+    root.push_field(gff_label!("NoHangBack"), GffValue::UInt8(0));
+    root.push_field(gff_label!("PlayerOnly"), GffValue::UInt8(0));
+    root.push_field(gff_label!("PlayerVsPlayer"), GffValue::UInt8(3));
 
     // Map struct (struct_id 14)
     let mut map = GffStruct::new(14);
-    map.push_field("MapZoom", GffValue::Int32(1));
-    map.push_field("MapResX", GffValue::Int32(18));
-    root.push_field("Map", GffValue::Struct(Box::new(map)));
+    map.push_field(gff_label!("MapZoom"), GffValue::Int32(1));
+    map.push_field(gff_label!("MapResX"), GffValue::Int32(18));
+    root.push_field(gff_label!("Map"), GffValue::Struct(Box::new(map)));
 
     // Rooms list
     let mut room0 = GffStruct::new(6);
-    room0.push_field("RoomName", GffValue::String("002ebo".into()));
-    room0.push_field("DisableWeather", GffValue::UInt8(1));
-    room0.push_field("PartSounds", GffValue::List(vec![]));
+    room0.push_field(gff_label!("RoomName"), GffValue::String("002ebo".into()));
+    room0.push_field(gff_label!("DisableWeather"), GffValue::UInt8(1));
+    room0.push_field(gff_label!("PartSounds"), GffValue::List(vec![]));
 
     let mut room1 = GffStruct::new(6);
-    room1.push_field("RoomName", GffValue::String("002ebo_lava".into()));
-    room1.push_field("DisableWeather", GffValue::UInt8(0));
-    room1.push_field("PartSounds", GffValue::List(vec![]));
+    room1.push_field(
+        gff_label!("RoomName"),
+        GffValue::String("002ebo_lava".into()),
+    );
+    room1.push_field(gff_label!("DisableWeather"), GffValue::UInt8(0));
+    room1.push_field(gff_label!("PartSounds"), GffValue::List(vec![]));
 
-    root.push_field("Rooms", GffValue::List(vec![room0, room1]));
-    root.push_field("Expansion_List", GffValue::List(vec![]));
+    root.push_field(gff_label!("Rooms"), GffValue::List(vec![room0, room1]));
+    root.push_field(gff_label!("Expansion_List"), GffValue::List(vec![]));
 
     write_gff_fixture(b"ARE ", root, "test.are");
 }
@@ -1427,173 +1581,245 @@ fn generate_test_utc() {
 
     let mut root = GffStruct::new(-1);
 
-    root.push_field("TemplateResRef", GffValue::resref_lit("n_minecoorta"));
-    root.push_field("Tag", GffValue::String("Coorta".into()));
-    root.push_field("Comment", GffValue::String("comment".into()));
-    root.push_field("Conversation", GffValue::resref_lit("coorta"));
+    root.push_field(
+        gff_label!("TemplateResRef"),
+        GffValue::resref_lit("n_minecoorta"),
+    );
+    root.push_field(gff_label!("Tag"), GffValue::String("Coorta".into()));
+    root.push_field(gff_label!("Comment"), GffValue::String("comment".into()));
+    root.push_field(gff_label!("Conversation"), GffValue::resref_lit("coorta"));
 
     root.push_field(
-        "FirstName",
+        gff_label!("FirstName"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(76_046))),
     );
     root.push_field(
-        "LastName",
+        gff_label!("LastName"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(123))),
     );
     root.push_field(
-        "Description",
+        gff_label!("Description"),
         GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(123))),
     );
 
-    root.push_field("Age", GffValue::Int32(25));
-    root.push_field("StartingPackage", GffValue::UInt8(3));
-    root.push_field("Gold", GffValue::UInt32(500));
-    root.push_field("Invulnerable", GffValue::UInt8(1));
-    root.push_field("Experience", GffValue::UInt32(1200));
+    root.push_field(gff_label!("Age"), GffValue::Int32(25));
+    root.push_field(gff_label!("StartingPackage"), GffValue::UInt8(3));
+    root.push_field(gff_label!("Gold"), GffValue::UInt32(500));
+    root.push_field(gff_label!("Invulnerable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Experience"), GffValue::UInt32(1200));
 
-    root.push_field("Color_Skin", GffValue::UInt8(2));
-    root.push_field("Color_Hair", GffValue::UInt8(4));
-    root.push_field("Color_Tattoo1", GffValue::UInt8(1));
-    root.push_field("Color_Tattoo2", GffValue::UInt8(3));
-    root.push_field("Appearance_Head", GffValue::UInt8(5));
-    root.push_field("DuplicatingHead", GffValue::UInt8(0));
-    root.push_field("UseBackupHead", GffValue::UInt8(0));
+    root.push_field(gff_label!("Color_Skin"), GffValue::UInt8(2));
+    root.push_field(gff_label!("Color_Hair"), GffValue::UInt8(4));
+    root.push_field(gff_label!("Color_Tattoo1"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Color_Tattoo2"), GffValue::UInt8(3));
+    root.push_field(gff_label!("Appearance_Head"), GffValue::UInt8(5));
+    root.push_field(gff_label!("DuplicatingHead"), GffValue::UInt8(0));
+    root.push_field(gff_label!("UseBackupHead"), GffValue::UInt8(0));
 
-    root.push_field("Appearance_Type", GffValue::UInt16(636));
-    root.push_field("Gender", GffValue::UInt8(2));
-    root.push_field("Race", GffValue::UInt8(6));
-    root.push_field("FactionID", GffValue::UInt16(5));
-    root.push_field("PerceptionRange", GffValue::UInt8(11));
-    root.push_field("WalkRate", GffValue::Int32(7));
-    root.push_field("AIState", GffValue::Int32(100));
-    root.push_field("SkillPoints", GffValue::UInt16(8));
-    root.push_field("MovementRate", GffValue::UInt8(7));
-    root.push_field("SoundSetFile", GffValue::UInt16(46));
-    root.push_field("PortraitId", GffValue::UInt16(1));
-    root.push_field("Portrait", GffValue::resref_lit(""));
+    root.push_field(gff_label!("Appearance_Type"), GffValue::UInt16(636));
+    root.push_field(gff_label!("Gender"), GffValue::UInt8(2));
+    root.push_field(gff_label!("Race"), GffValue::UInt8(6));
+    root.push_field(gff_label!("FactionID"), GffValue::UInt16(5));
+    root.push_field(gff_label!("PerceptionRange"), GffValue::UInt8(11));
+    root.push_field(gff_label!("WalkRate"), GffValue::Int32(7));
+    root.push_field(gff_label!("AIState"), GffValue::Int32(100));
+    root.push_field(gff_label!("SkillPoints"), GffValue::UInt16(8));
+    root.push_field(gff_label!("MovementRate"), GffValue::UInt8(7));
+    root.push_field(gff_label!("SoundSetFile"), GffValue::UInt16(46));
+    root.push_field(gff_label!("PortraitId"), GffValue::UInt16(1));
+    root.push_field(gff_label!("Portrait"), GffValue::resref_lit(""));
 
-    root.push_field("SaveWill", GffValue::UInt8(0));
-    root.push_field("SaveFortitude", GffValue::UInt8(0));
-    root.push_field("Morale", GffValue::UInt8(0));
-    root.push_field("MoraleRecovery", GffValue::UInt8(0));
-    root.push_field("MoraleBreakpoint", GffValue::UInt8(0));
+    root.push_field(gff_label!("SaveWill"), GffValue::UInt8(0));
+    root.push_field(gff_label!("SaveFortitude"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Morale"), GffValue::UInt8(0));
+    root.push_field(gff_label!("MoraleRecovery"), GffValue::UInt8(0));
+    root.push_field(gff_label!("MoraleBreakpoint"), GffValue::UInt8(0));
 
-    root.push_field("GoodEvil", GffValue::UInt8(50));
-    root.push_field("ChallengeRating", GffValue::Single(1.0));
-    root.push_field("BlindSpot", GffValue::Single(120.0));
-    root.push_field("NaturalAC", GffValue::UInt8(1));
+    root.push_field(gff_label!("GoodEvil"), GffValue::UInt8(50));
+    root.push_field(gff_label!("ChallengeRating"), GffValue::Single(1.0));
+    root.push_field(gff_label!("BlindSpot"), GffValue::Single(120.0));
+    root.push_field(gff_label!("NaturalAC"), GffValue::UInt8(1));
 
-    root.push_field("refbonus", GffValue::Int16(1));
-    root.push_field("willbonus", GffValue::Int16(1));
-    root.push_field("fortbonus", GffValue::Int16(1));
+    root.push_field(gff_label!("refbonus"), GffValue::Int16(1));
+    root.push_field(gff_label!("willbonus"), GffValue::Int16(1));
+    root.push_field(gff_label!("fortbonus"), GffValue::Int16(1));
 
-    root.push_field("Str", GffValue::UInt8(10));
-    root.push_field("Dex", GffValue::UInt8(10));
-    root.push_field("Con", GffValue::UInt8(10));
-    root.push_field("Int", GffValue::UInt8(10));
-    root.push_field("Wis", GffValue::UInt8(10));
-    root.push_field("Cha", GffValue::UInt8(10));
+    root.push_field(gff_label!("Str"), GffValue::UInt8(10));
+    root.push_field(gff_label!("Dex"), GffValue::UInt8(10));
+    root.push_field(gff_label!("Con"), GffValue::UInt8(10));
+    root.push_field(gff_label!("Int"), GffValue::UInt8(10));
+    root.push_field(gff_label!("Wis"), GffValue::UInt8(10));
+    root.push_field(gff_label!("Cha"), GffValue::UInt8(10));
 
-    root.push_field("CurrentHitPoints", GffValue::Int16(8));
-    root.push_field("MaxHitPoints", GffValue::Int16(8));
-    root.push_field("HitPoints", GffValue::Int16(8));
-    root.push_field("CurrentForce", GffValue::Int16(1));
-    root.push_field("ForcePoints", GffValue::Int16(1));
+    root.push_field(gff_label!("CurrentHitPoints"), GffValue::Int16(8));
+    root.push_field(gff_label!("MaxHitPoints"), GffValue::Int16(8));
+    root.push_field(gff_label!("HitPoints"), GffValue::Int16(8));
+    root.push_field(gff_label!("CurrentForce"), GffValue::Int16(1));
+    root.push_field(gff_label!("ForcePoints"), GffValue::Int16(1));
 
-    root.push_field("NotReorienting", GffValue::UInt8(1));
-    root.push_field("PartyInteract", GffValue::UInt8(1));
-    root.push_field("NoPermDeath", GffValue::UInt8(1));
-    root.push_field("Min1HP", GffValue::UInt8(1));
-    root.push_field("Plot", GffValue::UInt8(1));
-    root.push_field("Interruptable", GffValue::UInt8(1));
-    root.push_field("IsPC", GffValue::UInt8(1));
-    root.push_field("Disarmable", GffValue::UInt8(1));
-    root.push_field("IgnoreCrePath", GffValue::UInt8(1));
-    root.push_field("Hologram", GffValue::UInt8(1));
+    root.push_field(gff_label!("NotReorienting"), GffValue::UInt8(1));
+    root.push_field(gff_label!("PartyInteract"), GffValue::UInt8(1));
+    root.push_field(gff_label!("NoPermDeath"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Min1HP"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Plot"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Interruptable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("IsPC"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Disarmable"), GffValue::UInt8(1));
+    root.push_field(gff_label!("IgnoreCrePath"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Hologram"), GffValue::UInt8(1));
 
-    root.push_field("LawfulChaotic", GffValue::UInt8(0));
-    root.push_field("Phenotype", GffValue::Int32(0));
-    root.push_field("Deity", GffValue::String("".into()));
-    root.push_field("Subrace", GffValue::String("".into()));
+    root.push_field(gff_label!("LawfulChaotic"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Phenotype"), GffValue::Int32(0));
+    root.push_field(gff_label!("Deity"), GffValue::String("".into()));
+    root.push_field(gff_label!("Subrace"), GffValue::String("".into()));
 
     // Script hooks
-    root.push_field("ScriptAttacked", GffValue::resref_lit("k_def_attacked01"));
-    root.push_field("ScriptDamaged", GffValue::resref_lit("k_def_damage01"));
-    root.push_field("ScriptDeath", GffValue::resref_lit("k_def_death01"));
-    root.push_field("ScriptDialogue", GffValue::resref_lit("k_def_dialogue01"));
-    root.push_field("ScriptDisturbed", GffValue::resref_lit("k_def_disturb01"));
-    root.push_field("ScriptEndDialogu", GffValue::resref_lit("k_def_endconv"));
-    root.push_field("ScriptEndRound", GffValue::resref_lit("k_def_combend01"));
-    root.push_field("ScriptHeartbeat", GffValue::resref_lit("k_def_heartbt01"));
-    root.push_field("ScriptOnBlocked", GffValue::resref_lit("k_def_blocked01"));
-    root.push_field("ScriptOnNotice", GffValue::resref_lit("k_def_percept01"));
-    root.push_field("ScriptSpawn", GffValue::resref_lit("k_def_spawn01"));
-    root.push_field("ScriptSpellAt", GffValue::resref_lit("k_def_spellat01"));
-    root.push_field("ScriptUserDefine", GffValue::resref_lit("k_def_userdef01"));
+    root.push_field(
+        gff_label!("ScriptAttacked"),
+        GffValue::resref_lit("k_def_attacked01"),
+    );
+    root.push_field(
+        gff_label!("ScriptDamaged"),
+        GffValue::resref_lit("k_def_damage01"),
+    );
+    root.push_field(
+        gff_label!("ScriptDeath"),
+        GffValue::resref_lit("k_def_death01"),
+    );
+    root.push_field(
+        gff_label!("ScriptDialogue"),
+        GffValue::resref_lit("k_def_dialogue01"),
+    );
+    root.push_field(
+        gff_label!("ScriptDisturbed"),
+        GffValue::resref_lit("k_def_disturb01"),
+    );
+    root.push_field(
+        gff_label!("ScriptEndDialogu"),
+        GffValue::resref_lit("k_def_endconv"),
+    );
+    root.push_field(
+        gff_label!("ScriptEndRound"),
+        GffValue::resref_lit("k_def_combend01"),
+    );
+    root.push_field(
+        gff_label!("ScriptHeartbeat"),
+        GffValue::resref_lit("k_def_heartbt01"),
+    );
+    root.push_field(
+        gff_label!("ScriptOnBlocked"),
+        GffValue::resref_lit("k_def_blocked01"),
+    );
+    root.push_field(
+        gff_label!("ScriptOnNotice"),
+        GffValue::resref_lit("k_def_percept01"),
+    );
+    root.push_field(
+        gff_label!("ScriptSpawn"),
+        GffValue::resref_lit("k_def_spawn01"),
+    );
+    root.push_field(
+        gff_label!("ScriptSpellAt"),
+        GffValue::resref_lit("k_def_spellat01"),
+    );
+    root.push_field(
+        gff_label!("ScriptUserDefine"),
+        GffValue::resref_lit("k_def_userdef01"),
+    );
 
     // SkillList: 8 skills with ranks 1..=8
     let skills: Vec<GffStruct> = (1..=8u8)
         .map(|rank| {
             let mut s = GffStruct::new(0);
-            s.push_field("Rank", GffValue::UInt8(rank));
+            s.push_field(gff_label!("Rank"), GffValue::UInt8(rank));
             s
         })
         .collect();
-    root.push_field("SkillList", GffValue::List(skills));
+    root.push_field(gff_label!("SkillList"), GffValue::List(skills));
 
     // ClassList: two classes
     let mut class0 = GffStruct::new(2);
-    class0.push_field("Class", GffValue::Int32(0));
-    class0.push_field("ClassLevel", GffValue::Int16(1));
+    class0.push_field(gff_label!("Class"), GffValue::Int32(0));
+    class0.push_field(gff_label!("ClassLevel"), GffValue::Int16(1));
 
     let mut class1 = GffStruct::new(2);
-    class1.push_field("Class", GffValue::Int32(1));
-    class1.push_field("ClassLevel", GffValue::Int16(3));
+    class1.push_field(gff_label!("Class"), GffValue::Int32(1));
+    class1.push_field(gff_label!("ClassLevel"), GffValue::Int16(3));
 
     let mut power0 = GffStruct::new(3);
-    power0.push_field("Spell", GffValue::UInt16(9));
+    power0.push_field(gff_label!("Spell"), GffValue::UInt16(9));
     let mut power1 = GffStruct::new(3);
-    power1.push_field("Spell", GffValue::UInt16(11));
-    class1.push_field("KnownList0", GffValue::List(vec![power0, power1]));
+    power1.push_field(gff_label!("Spell"), GffValue::UInt16(11));
+    class1.push_field(
+        gff_label!("KnownList0"),
+        GffValue::List(vec![power0, power1]),
+    );
 
-    root.push_field("ClassList", GffValue::List(vec![class0, class1]));
+    root.push_field(
+        gff_label!("ClassList"),
+        GffValue::List(vec![class0, class1]),
+    );
 
     // FeatList
     let mut feat0 = GffStruct::new(1);
-    feat0.push_field("Feat", GffValue::UInt16(93));
+    feat0.push_field(gff_label!("Feat"), GffValue::UInt16(93));
     let mut feat1 = GffStruct::new(1);
-    feat1.push_field("Feat", GffValue::UInt16(94));
-    root.push_field("FeatList", GffValue::List(vec![feat0, feat1]));
+    feat1.push_field(gff_label!("Feat"), GffValue::UInt16(94));
+    root.push_field(gff_label!("FeatList"), GffValue::List(vec![feat0, feat1]));
 
     // Equip_ItemList: body (struct_id 2) and creature hide (struct_id 131072)
     let mut equip0 = GffStruct::new(2);
-    equip0.push_field("EquippedRes", GffValue::resref_lit("mineruniform"));
-    equip0.push_field("Dropable", GffValue::UInt8(1));
+    equip0.push_field(
+        gff_label!("EquippedRes"),
+        GffValue::resref_lit("mineruniform"),
+    );
+    equip0.push_field(gff_label!("Dropable"), GffValue::UInt8(1));
 
     let mut equip1 = GffStruct::new(131_072);
-    equip1.push_field("EquippedRes", GffValue::resref_lit("g_i_crhide008"));
-    equip1.push_field("Dropable", GffValue::UInt8(0));
+    equip1.push_field(
+        gff_label!("EquippedRes"),
+        GffValue::resref_lit("g_i_crhide008"),
+    );
+    equip1.push_field(gff_label!("Dropable"), GffValue::UInt8(0));
 
-    root.push_field("Equip_ItemList", GffValue::List(vec![equip0, equip1]));
+    root.push_field(
+        gff_label!("Equip_ItemList"),
+        GffValue::List(vec![equip0, equip1]),
+    );
 
     // ItemList: 4 inventory items
     let mut inv0 = GffStruct::new(0);
-    inv0.push_field("InventoryRes", GffValue::resref_lit("g_w_thermldet01"));
-    inv0.push_field("Dropable", GffValue::UInt8(1));
+    inv0.push_field(
+        gff_label!("InventoryRes"),
+        GffValue::resref_lit("g_w_thermldet01"),
+    );
+    inv0.push_field(gff_label!("Dropable"), GffValue::UInt8(1));
 
     let mut inv1 = GffStruct::new(1);
-    inv1.push_field("InventoryRes", GffValue::resref_lit("g_w_thermldet01"));
-    inv1.push_field("Dropable", GffValue::UInt8(0));
+    inv1.push_field(
+        gff_label!("InventoryRes"),
+        GffValue::resref_lit("g_w_thermldet01"),
+    );
+    inv1.push_field(gff_label!("Dropable"), GffValue::UInt8(0));
 
     let mut inv2 = GffStruct::new(2);
-    inv2.push_field("InventoryRes", GffValue::resref_lit("g_w_thermldet01"));
+    inv2.push_field(
+        gff_label!("InventoryRes"),
+        GffValue::resref_lit("g_w_thermldet01"),
+    );
 
     let mut inv3 = GffStruct::new(3);
-    inv3.push_field("InventoryRes", GffValue::resref_lit("g_w_thermldet02"));
-    inv3.push_field("Repos_PosX", GffValue::UInt16(3));
-    inv3.push_field("Repos_Posy", GffValue::UInt16(0));
+    inv3.push_field(
+        gff_label!("InventoryRes"),
+        GffValue::resref_lit("g_w_thermldet02"),
+    );
+    inv3.push_field(gff_label!("Repos_PosX"), GffValue::UInt16(3));
+    inv3.push_field(gff_label!("Repos_Posy"), GffValue::UInt16(0));
 
-    root.push_field("ItemList", GffValue::List(vec![inv0, inv1, inv2, inv3]));
+    root.push_field(
+        gff_label!("ItemList"),
+        GffValue::List(vec![inv0, inv1, inv2, inv3]),
+    );
 
     write_gff_fixture(b"UTC ", root, "test.utc");
 }
@@ -1827,31 +2053,34 @@ fn generate_test_git() {
 
     // One creature so instance total > 0
     let mut creature = GffStruct::new(4);
-    creature.push_field("TemplateResRef", GffValue::resref_lit("test_creature"));
-    creature.push_field("XPosition", GffValue::Single(1.0));
-    creature.push_field("YPosition", GffValue::Single(2.0));
-    creature.push_field("ZPosition", GffValue::Single(0.0));
-    creature.push_field("XOrientation", GffValue::Single(0.0));
-    creature.push_field("YOrientation", GffValue::Single(1.0));
-    creature.push_field("ZOrientation", GffValue::Single(0.0));
-    root.push_field("Creature List", GffValue::List(vec![creature]));
+    creature.push_field(
+        gff_label!("TemplateResRef"),
+        GffValue::resref_lit("test_creature"),
+    );
+    creature.push_field(gff_label!("XPosition"), GffValue::Single(1.0));
+    creature.push_field(gff_label!("YPosition"), GffValue::Single(2.0));
+    creature.push_field(gff_label!("ZPosition"), GffValue::Single(0.0));
+    creature.push_field(gff_label!("XOrientation"), GffValue::Single(0.0));
+    creature.push_field(gff_label!("YOrientation"), GffValue::Single(1.0));
+    creature.push_field(gff_label!("ZOrientation"), GffValue::Single(0.0));
+    root.push_field(gff_label!("Creature List"), GffValue::List(vec![creature]));
 
     // One waypoint
     let mut waypoint = GffStruct::new(5);
-    waypoint.push_field("XPosition", GffValue::Single(5.0));
-    waypoint.push_field("YPosition", GffValue::Single(5.0));
-    waypoint.push_field("ZPosition", GffValue::Single(0.0));
-    root.push_field("WaypointList", GffValue::List(vec![waypoint]));
+    waypoint.push_field(gff_label!("XPosition"), GffValue::Single(5.0));
+    waypoint.push_field(gff_label!("YPosition"), GffValue::Single(5.0));
+    waypoint.push_field(gff_label!("ZPosition"), GffValue::Single(0.0));
+    root.push_field(gff_label!("WaypointList"), GffValue::List(vec![waypoint]));
 
     // Empty lists for remaining instance types
-    root.push_field("List", GffValue::List(Vec::new())); // items
-    root.push_field("Door List", GffValue::List(Vec::new()));
-    root.push_field("Placeable List", GffValue::List(Vec::new()));
-    root.push_field("SoundList", GffValue::List(Vec::new()));
-    root.push_field("TriggerList", GffValue::List(Vec::new()));
-    root.push_field("StoreList", GffValue::List(Vec::new()));
-    root.push_field("Encounter List", GffValue::List(Vec::new()));
-    root.push_field("CameraList", GffValue::List(Vec::new()));
+    root.push_field(gff_label!("List"), GffValue::List(Vec::new())); // items
+    root.push_field(gff_label!("Door List"), GffValue::List(Vec::new()));
+    root.push_field(gff_label!("Placeable List"), GffValue::List(Vec::new()));
+    root.push_field(gff_label!("SoundList"), GffValue::List(Vec::new()));
+    root.push_field(gff_label!("TriggerList"), GffValue::List(Vec::new()));
+    root.push_field(gff_label!("StoreList"), GffValue::List(Vec::new()));
+    root.push_field(gff_label!("Encounter List"), GffValue::List(Vec::new()));
+    root.push_field(gff_label!("CameraList"), GffValue::List(Vec::new()));
 
     write_gff_fixture(b"GIT ", root, "test.git");
 }
@@ -1868,44 +2097,56 @@ fn generate_k1_git() {
 
     // Door with tag "ldr_static" (asserted in io_integration tests)
     let mut door = GffStruct::new(8);
-    door.push_field("Tag", GffValue::String("ldr_static".into()));
-    door.push_field("TemplateResRef", GffValue::resref_lit("ldr_door001"));
-    door.push_field("Bearing", GffValue::Single(0.0));
-    door.push_field("X", GffValue::Single(10.0));
-    door.push_field("Y", GffValue::Single(20.0));
-    door.push_field("Z", GffValue::Single(0.0));
-    door.push_field("Locked", GffValue::UInt8(0));
-    door.push_field("OpenState", GffValue::UInt8(0));
-    root.push_field("Door List", GffValue::List(vec![door]));
+    door.push_field(gff_label!("Tag"), GffValue::String("ldr_static".into()));
+    door.push_field(
+        gff_label!("TemplateResRef"),
+        GffValue::resref_lit("ldr_door001"),
+    );
+    door.push_field(gff_label!("Bearing"), GffValue::Single(0.0));
+    door.push_field(gff_label!("X"), GffValue::Single(10.0));
+    door.push_field(gff_label!("Y"), GffValue::Single(20.0));
+    door.push_field(gff_label!("Z"), GffValue::Single(0.0));
+    door.push_field(gff_label!("Locked"), GffValue::UInt8(0));
+    door.push_field(gff_label!("OpenState"), GffValue::UInt8(0));
+    root.push_field(gff_label!("Door List"), GffValue::List(vec![door]));
 
     // One creature so instance total > 0
     let mut creature = GffStruct::new(4);
-    creature.push_field("TemplateResRef", GffValue::resref_lit("n_testcreature"));
-    creature.push_field("XPosition", GffValue::Single(5.0));
-    creature.push_field("YPosition", GffValue::Single(5.0));
-    creature.push_field("ZPosition", GffValue::Single(0.0));
-    creature.push_field("XOrientation", GffValue::Single(0.0));
-    creature.push_field("YOrientation", GffValue::Single(1.0));
-    creature.push_field("ZOrientation", GffValue::Single(0.0));
-    root.push_field("Creature List", GffValue::List(vec![creature]));
+    creature.push_field(
+        gff_label!("TemplateResRef"),
+        GffValue::resref_lit("n_testcreature"),
+    );
+    creature.push_field(gff_label!("XPosition"), GffValue::Single(5.0));
+    creature.push_field(gff_label!("YPosition"), GffValue::Single(5.0));
+    creature.push_field(gff_label!("ZPosition"), GffValue::Single(0.0));
+    creature.push_field(gff_label!("XOrientation"), GffValue::Single(0.0));
+    creature.push_field(gff_label!("YOrientation"), GffValue::Single(1.0));
+    creature.push_field(gff_label!("ZOrientation"), GffValue::Single(0.0));
+    root.push_field(gff_label!("Creature List"), GffValue::List(vec![creature]));
 
     // One placeable
     let mut placeable = GffStruct::new(9);
-    placeable.push_field("TemplateResRef", GffValue::resref_lit("plc_footlckr"));
-    placeable.push_field("Bearing", GffValue::Single(0.0));
-    placeable.push_field("X", GffValue::Single(15.0));
-    placeable.push_field("Y", GffValue::Single(15.0));
-    placeable.push_field("Z", GffValue::Single(0.0));
-    root.push_field("Placeable List", GffValue::List(vec![placeable]));
+    placeable.push_field(
+        gff_label!("TemplateResRef"),
+        GffValue::resref_lit("plc_footlckr"),
+    );
+    placeable.push_field(gff_label!("Bearing"), GffValue::Single(0.0));
+    placeable.push_field(gff_label!("X"), GffValue::Single(15.0));
+    placeable.push_field(gff_label!("Y"), GffValue::Single(15.0));
+    placeable.push_field(gff_label!("Z"), GffValue::Single(0.0));
+    root.push_field(
+        gff_label!("Placeable List"),
+        GffValue::List(vec![placeable]),
+    );
 
     // Empty lists for remaining instance types
-    root.push_field("List", GffValue::List(Vec::new())); // items
-    root.push_field("WaypointList", GffValue::List(Vec::new()));
-    root.push_field("SoundList", GffValue::List(Vec::new()));
-    root.push_field("TriggerList", GffValue::List(Vec::new()));
-    root.push_field("StoreList", GffValue::List(Vec::new()));
-    root.push_field("Encounter List", GffValue::List(Vec::new()));
-    root.push_field("CameraList", GffValue::List(Vec::new()));
+    root.push_field(gff_label!("List"), GffValue::List(Vec::new())); // items
+    root.push_field(gff_label!("WaypointList"), GffValue::List(Vec::new()));
+    root.push_field(gff_label!("SoundList"), GffValue::List(Vec::new()));
+    root.push_field(gff_label!("TriggerList"), GffValue::List(Vec::new()));
+    root.push_field(gff_label!("StoreList"), GffValue::List(Vec::new()));
+    root.push_field(gff_label!("Encounter List"), GffValue::List(Vec::new()));
+    root.push_field(gff_label!("CameraList"), GffValue::List(Vec::new()));
 
     write_gff_fixture(b"GIT ", root, "k1_same_git_test.git");
 }

@@ -17,6 +17,7 @@ use rakata_formats::gff::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
+use rakata_formats::gff_label;
 
 /// A trigger instance placed in the area (struct type 1).
 ///
@@ -121,35 +122,67 @@ impl GitTrigger {
         let mut s = GffStruct::new(1);
         upsert_field(
             &mut s,
-            "TemplateResRef",
+            gff_label!("TemplateResRef"),
             GffValue::ResRef(self.template_resref),
         );
         upsert_field(
             &mut s,
-            "LinkedToModule",
+            gff_label!("LinkedToModule"),
             GffValue::ResRef(self.linked_to_module),
         );
         upsert_field(
             &mut s,
-            "TransitionDestin",
+            gff_label!("TransitionDestin"),
             GffValue::LocalizedString(self.transition_destination.clone()),
         );
-        upsert_field(&mut s, "LinkedTo", GffValue::String(self.linked_to.clone()));
         upsert_field(
             &mut s,
-            "LinkedToFlags",
+            gff_label!("LinkedTo"),
+            GffValue::String(self.linked_to.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LinkedToFlags"),
             GffValue::UInt8(self.linked_to_flags),
         );
-        upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
-        upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
-        upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
-        upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
-        upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
-        upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
+        upsert_field(
+            &mut s,
+            gff_label!("XPosition"),
+            GffValue::Single(self.x_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YPosition"),
+            GffValue::Single(self.y_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZPosition"),
+            GffValue::Single(self.z_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("XOrientation"),
+            GffValue::Single(self.x_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YOrientation"),
+            GffValue::Single(self.y_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZOrientation"),
+            GffValue::Single(self.z_orientation),
+        );
         let geom_structs: Vec<GffStruct> =
             self.geometry.iter().map(|p| p.to_gff_struct()).collect();
-        upsert_field(&mut s, "Geometry", GffValue::List(geom_structs));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
+        upsert_field(&mut s, gff_label!("Geometry"), GffValue::List(geom_structs));
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
         s
     }
 }
@@ -768,45 +801,89 @@ impl SavedTrigger {
     pub fn to_struct(&self, index: usize) -> GffStruct {
         let mut s = GffStruct::new(i32::try_from(index).expect("trigger index fits i32"));
 
-        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
-        upsert_field(&mut s, "CreatorId", GffValue::UInt32(self.creator_id));
-
-        upsert_field(&mut s, "Type", GffValue::Int32(self.trigger_type));
         upsert_field(
             &mut s,
-            "LocalizedName",
+            gff_label!("Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("CreatorId"),
+            GffValue::UInt32(self.creator_id),
+        );
+
+        upsert_field(
+            &mut s,
+            gff_label!("Type"),
+            GffValue::Int32(self.trigger_type),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LocalizedName"),
             GffValue::LocalizedString(self.localized_name.clone()),
         );
         self.portrait
             .write(|label, value| upsert_field(&mut s, label, value));
-        upsert_field(&mut s, "Faction", GffValue::UInt32(self.faction));
-        upsert_field(&mut s, "Cursor", GffValue::UInt8(self.cursor));
         upsert_field(
             &mut s,
-            "HighlightHeight",
+            gff_label!("Faction"),
+            GffValue::UInt32(self.faction),
+        );
+        upsert_field(&mut s, gff_label!("Cursor"), GffValue::UInt8(self.cursor));
+        upsert_field(
+            &mut s,
+            gff_label!("HighlightHeight"),
             GffValue::Single(self.highlight_height),
         );
         upsert_field(
             &mut s,
-            "Commandable",
+            gff_label!("Commandable"),
             GffValue::UInt8(self.commandable.into()),
         );
         upsert_field(
             &mut s,
-            "SetByPlayerParty",
+            gff_label!("SetByPlayerParty"),
             GffValue::UInt8(self.set_by_player_party.into()),
         );
 
-        upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
-        upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
-        upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
-        upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
-        upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
-        upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
         upsert_field(
             &mut s,
-            "Geometry",
+            gff_label!("XPosition"),
+            GffValue::Single(self.x_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YPosition"),
+            GffValue::Single(self.y_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZPosition"),
+            GffValue::Single(self.z_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("XOrientation"),
+            GffValue::Single(self.x_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YOrientation"),
+            GffValue::Single(self.y_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZOrientation"),
+            GffValue::Single(self.z_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Geometry"),
             GffValue::List(
                 self.geometry
                     .iter()
@@ -815,63 +892,79 @@ impl SavedTrigger {
             ),
         );
 
-        upsert_field(&mut s, "LinkedTo", GffValue::String(self.linked_to.clone()));
         upsert_field(
             &mut s,
-            "LinkedToFlags",
+            gff_label!("LinkedTo"),
+            GffValue::String(self.linked_to.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LinkedToFlags"),
             GffValue::UInt8(self.linked_to_flags),
         );
         upsert_field(
             &mut s,
-            "LinkedToModule",
+            gff_label!("LinkedToModule"),
             GffValue::ResRef(self.linked_to_module),
         );
         upsert_field(
             &mut s,
-            "TransitionDestin",
+            gff_label!("TransitionDestin"),
             GffValue::LocalizedString(self.transition_destin.clone()),
         );
         upsert_field(
             &mut s,
-            "LoadScreenID",
+            gff_label!("LoadScreenID"),
             GffValue::UInt16(self.load_screen_id),
         );
 
-        upsert_field(&mut s, "KeyName", GffValue::String(self.key_name.clone()));
         upsert_field(
             &mut s,
-            "AutoRemoveKey",
+            gff_label!("KeyName"),
+            GffValue::String(self.key_name.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("AutoRemoveKey"),
             GffValue::UInt8(self.auto_remove_key.into()),
         );
 
         self.trap
             .write(|label, value| upsert_field(&mut s, label, value));
 
-        upsert_field(&mut s, "OnClick", GffValue::ResRef(self.on_click));
-        upsert_field(&mut s, "OnDisarm", GffValue::ResRef(self.on_disarm));
         upsert_field(
             &mut s,
-            "OnTrapTriggered",
+            gff_label!("OnClick"),
+            GffValue::ResRef(self.on_click),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("OnDisarm"),
+            GffValue::ResRef(self.on_disarm),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("OnTrapTriggered"),
             GffValue::ResRef(self.on_trap_triggered),
         );
         upsert_field(
             &mut s,
-            "ScriptHeartbeat",
+            gff_label!("ScriptHeartbeat"),
             GffValue::ResRef(self.script_heartbeat),
         );
         upsert_field(
             &mut s,
-            "ScriptOnEnter",
+            gff_label!("ScriptOnEnter"),
             GffValue::ResRef(self.script_on_enter),
         );
         upsert_field(
             &mut s,
-            "ScriptOnExit",
+            gff_label!("ScriptOnExit"),
             GffValue::ResRef(self.script_on_exit),
         );
         upsert_field(
             &mut s,
-            "ScriptUserDefine",
+            gff_label!("ScriptUserDefine"),
             GffValue::ResRef(self.script_user_define),
         );
 

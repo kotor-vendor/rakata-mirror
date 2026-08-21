@@ -245,6 +245,7 @@ impl GffSchema for Nfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rakata_formats::gff_label;
 
     use rakata_core::ResRef;
     use rakata_formats::gff_schema::walk;
@@ -287,7 +288,7 @@ mod tests {
         // test asserting only the first would pass against a reader that
         // ignored the distinction.
         let mut present_and_empty = GffStruct::new(-1);
-        present_and_empty.push_field("SAVEGAMENAME", GffValue::String(String::new()));
+        present_and_empty.push_field(gff_label!("SAVEGAMENAME"), GffValue::String(String::new()));
         assert_eq!(Nfo::from_gff(&present_and_empty).save_name, "");
     }
 

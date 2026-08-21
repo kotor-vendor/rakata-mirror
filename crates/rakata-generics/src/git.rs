@@ -22,7 +22,9 @@ use crate::git::sound::SavedSound;
 use crate::git::store::SavedStore;
 use crate::git::trigger::SavedTrigger;
 use crate::shared::ObjectId;
+use rakata_formats::gff::GffLabel;
 use rakata_formats::gff::{get_bool, get_u32, get_u8, upsert_field};
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
@@ -360,21 +362,26 @@ impl Git {
 
         upsert_field(
             &mut root,
-            "CurrentWeather",
+            gff_label!("CurrentWeather"),
             GffValue::UInt8(self.current_weather),
         );
         upsert_field(
             &mut root,
-            "WeatherStarted",
+            gff_label!("WeatherStarted"),
             GffValue::UInt8(u8::from(self.weather_started)),
         );
         // A static module `.git` sets the flag; a savegame `GIT` omits it,
         // because `SaveGIT` never writes it and the loader defaults to 0.
         if self.creatures.uses_templates() {
-            upsert_field(&mut root, "UseTemplates", GffValue::UInt8(1));
+            upsert_field(&mut root, gff_label!("UseTemplates"), GffValue::UInt8(1));
         }
 
-        fn write_list<T>(root: &mut GffStruct, label: &str, items: &[T], f: fn(&T) -> GffStruct) {
+        fn write_list<T>(
+            root: &mut GffStruct,
+            label: GffLabel,
+            items: &[T],
+            f: fn(&T) -> GffStruct,
+        ) {
             let structs: Vec<GffStruct> = items.iter().map(f).collect();
             upsert_field(root, label, GffValue::List(structs));
         }
@@ -382,7 +389,7 @@ impl Git {
         /// Writes one object list back in whichever form it holds.
         fn write_objects<S, T>(
             root: &mut GffStruct,
-            label: &str,
+            label: GffLabel,
             objects: &GitObjects<S, T>,
             write_static: fn(&S) -> GffStruct,
             write_saved: fn(&T, usize) -> GffStruct,
@@ -400,68 +407,68 @@ impl Git {
 
         write_objects(
             &mut root,
-            "Creature List",
+            gff_label!("Creature List"),
             &self.creatures,
             GitCreature::to_gff_struct,
             SavedCreature::to_struct,
         );
         write_objects(
             &mut root,
-            "List",
+            gff_label!("List"),
             &self.items,
             GitItem::to_gff_struct,
             SavedItem::to_struct,
         );
         write_objects(
             &mut root,
-            "Door List",
+            gff_label!("Door List"),
             &self.doors,
             GitDoor::to_gff_struct,
             SavedDoor::to_struct,
         );
         write_objects(
             &mut root,
-            "Placeable List",
+            gff_label!("Placeable List"),
             &self.placeables,
             GitPlaceable::to_gff_struct,
             SavedPlaceable::to_struct,
         );
         write_list(
             &mut root,
-            "WaypointList",
+            gff_label!("WaypointList"),
             &self.waypoints,
             GitWaypoint::to_gff_struct,
         );
         write_objects(
             &mut root,
-            "SoundList",
+            gff_label!("SoundList"),
             &self.sounds,
             GitSound::to_gff_struct,
             SavedSound::to_struct,
         );
         write_objects(
             &mut root,
-            "TriggerList",
+            gff_label!("TriggerList"),
             &self.triggers,
             GitTrigger::to_gff_struct,
             SavedTrigger::to_struct,
         );
         write_objects(
             &mut root,
-            "StoreList",
+            gff_label!("StoreList"),
             &self.stores,
             GitStore::to_gff_struct,
             SavedStore::to_struct,
         );
         write_list(
             &mut root,
-            "Encounter List",
+            gff_label!("Encounter List"),
             &self.encounters,
             GitEncounter::to_gff_struct,
         );
         write_list(
             &mut root,
-            "AreaEffectList",
+            gff_label!("AreaEffectList"),
             &self.area_effects,
             GitAreaEffect::to_gff_struct,
         );
@@ -469,14 +476,14 @@ impl Git {
         if let Some(ref ap) = self.area_properties {
             upsert_field(
                 &mut root,
-                "AreaProperties",
+                gff_label!("AreaProperties"),
                 GffValue::Struct(Box::new(ap.to_gff_struct())),
             );
         }
 
         write_list(
             &mut root,
-            "CameraList",
+            gff_label!("CameraList"),
             &self.cameras,
             GitCamera::to_gff_struct,
         );
@@ -739,91 +746,109 @@ mod tests {
     /// Build a minimal GIT GFF for testing.
     fn make_test_git_gff() -> Gff {
         let mut root = GffStruct::new(-1);
-        root.push_field("CurrentWeather", GffValue::UInt8(0));
-        root.push_field("WeatherStarted", GffValue::UInt8(0));
-        root.push_field("UseTemplates", GffValue::UInt8(1));
+        root.push_field(gff_label!("CurrentWeather"), GffValue::UInt8(0));
+        root.push_field(gff_label!("WeatherStarted"), GffValue::UInt8(0));
+        root.push_field(gff_label!("UseTemplates"), GffValue::UInt8(1));
 
         // One creature.
         let mut creature = GffStruct::new(4);
-        creature.push_field("TemplateResRef", GffValue::resref_lit("n_darthbandon"));
-        creature.push_field("XPosition", GffValue::Single(10.0));
-        creature.push_field("YPosition", GffValue::Single(20.0));
-        creature.push_field("ZPosition", GffValue::Single(0.5));
-        creature.push_field("XOrientation", GffValue::Single(0.0));
-        creature.push_field("YOrientation", GffValue::Single(1.0));
-        creature.push_field("ZOrientation", GffValue::Single(0.0));
-        creature.push_field("ObjectId", GffValue::UInt32(0));
-        root.push_field("Creature List", GffValue::List(vec![creature]));
+        creature.push_field(
+            gff_label!("TemplateResRef"),
+            GffValue::resref_lit("n_darthbandon"),
+        );
+        creature.push_field(gff_label!("XPosition"), GffValue::Single(10.0));
+        creature.push_field(gff_label!("YPosition"), GffValue::Single(20.0));
+        creature.push_field(gff_label!("ZPosition"), GffValue::Single(0.5));
+        creature.push_field(gff_label!("XOrientation"), GffValue::Single(0.0));
+        creature.push_field(gff_label!("YOrientation"), GffValue::Single(1.0));
+        creature.push_field(gff_label!("ZOrientation"), GffValue::Single(0.0));
+        creature.push_field(gff_label!("ObjectId"), GffValue::UInt32(0));
+        root.push_field(gff_label!("Creature List"), GffValue::List(vec![creature]));
 
         // One placeable.
         let mut placeable = GffStruct::new(9);
-        placeable.push_field("TemplateResRef", GffValue::resref_lit("plc_footlkr"));
-        placeable.push_field("Bearing", GffValue::Single(1.57));
-        placeable.push_field("X", GffValue::Single(15.0));
-        placeable.push_field("Y", GffValue::Single(25.0));
-        placeable.push_field("Z", GffValue::Single(0.0));
-        placeable.push_field("ObjectId", GffValue::UInt32(0));
-        root.push_field("Placeable List", GffValue::List(vec![placeable]));
+        placeable.push_field(
+            gff_label!("TemplateResRef"),
+            GffValue::resref_lit("plc_footlkr"),
+        );
+        placeable.push_field(gff_label!("Bearing"), GffValue::Single(1.57));
+        placeable.push_field(gff_label!("X"), GffValue::Single(15.0));
+        placeable.push_field(gff_label!("Y"), GffValue::Single(25.0));
+        placeable.push_field(gff_label!("Z"), GffValue::Single(0.0));
+        placeable.push_field(gff_label!("ObjectId"), GffValue::UInt32(0));
+        root.push_field(
+            gff_label!("Placeable List"),
+            GffValue::List(vec![placeable]),
+        );
 
         // One trigger with geometry.
         let mut trigger = GffStruct::new(1);
-        trigger.push_field("TemplateResRef", GffValue::resref_lit("newtransition9"));
-        trigger.push_field("LinkedToModule", GffValue::resref_lit("tar_m02aa"));
         trigger.push_field(
-            "TransitionDestin",
+            gff_label!("TemplateResRef"),
+            GffValue::resref_lit("newtransition9"),
+        );
+        trigger.push_field(
+            gff_label!("LinkedToModule"),
+            GffValue::resref_lit("tar_m02aa"),
+        );
+        trigger.push_field(
+            gff_label!("TransitionDestin"),
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(12345))),
         );
-        trigger.push_field("LinkedTo", GffValue::String("wp_target".into()));
-        trigger.push_field("LinkedToFlags", GffValue::UInt8(2));
-        trigger.push_field("XPosition", GffValue::Single(5.0));
-        trigger.push_field("YPosition", GffValue::Single(5.0));
-        trigger.push_field("ZPosition", GffValue::Single(0.0));
+        trigger.push_field(gff_label!("LinkedTo"), GffValue::String("wp_target".into()));
+        trigger.push_field(gff_label!("LinkedToFlags"), GffValue::UInt8(2));
+        trigger.push_field(gff_label!("XPosition"), GffValue::Single(5.0));
+        trigger.push_field(gff_label!("YPosition"), GffValue::Single(5.0));
+        trigger.push_field(gff_label!("ZPosition"), GffValue::Single(0.0));
         let mut pt0 = GffStruct::new(0);
-        pt0.push_field("PointX", GffValue::Single(0.0));
-        pt0.push_field("PointY", GffValue::Single(0.0));
-        pt0.push_field("PointZ", GffValue::Single(0.0));
+        pt0.push_field(gff_label!("PointX"), GffValue::Single(0.0));
+        pt0.push_field(gff_label!("PointY"), GffValue::Single(0.0));
+        pt0.push_field(gff_label!("PointZ"), GffValue::Single(0.0));
         let mut pt1 = GffStruct::new(0);
-        pt1.push_field("PointX", GffValue::Single(5.0));
-        pt1.push_field("PointY", GffValue::Single(0.0));
-        pt1.push_field("PointZ", GffValue::Single(0.0));
+        pt1.push_field(gff_label!("PointX"), GffValue::Single(5.0));
+        pt1.push_field(gff_label!("PointY"), GffValue::Single(0.0));
+        pt1.push_field(gff_label!("PointZ"), GffValue::Single(0.0));
         let mut pt2 = GffStruct::new(0);
-        pt2.push_field("PointX", GffValue::Single(5.0));
-        pt2.push_field("PointY", GffValue::Single(5.0));
-        pt2.push_field("PointZ", GffValue::Single(0.0));
-        trigger.push_field("Geometry", GffValue::List(vec![pt0, pt1, pt2]));
-        trigger.push_field("ObjectId", GffValue::UInt32(0));
-        root.push_field("TriggerList", GffValue::List(vec![trigger]));
+        pt2.push_field(gff_label!("PointX"), GffValue::Single(5.0));
+        pt2.push_field(gff_label!("PointY"), GffValue::Single(5.0));
+        pt2.push_field(gff_label!("PointZ"), GffValue::Single(0.0));
+        trigger.push_field(gff_label!("Geometry"), GffValue::List(vec![pt0, pt1, pt2]));
+        trigger.push_field(gff_label!("ObjectId"), GffValue::UInt32(0));
+        root.push_field(gff_label!("TriggerList"), GffValue::List(vec![trigger]));
 
         // AreaProperties.
         let mut props = GffStruct::new(0);
-        props.push_field("Unescapable", GffValue::UInt8(0));
-        props.push_field("StealthXPMax", GffValue::UInt32(100));
-        props.push_field("StealthXPCurrent", GffValue::UInt32(0));
-        props.push_field("StealthXPLoss", GffValue::UInt32(10));
-        props.push_field("StealthXPEnabled", GffValue::UInt8(1));
-        props.push_field("TransPending", GffValue::UInt8(0));
-        props.push_field("TransPendNextID", GffValue::UInt8(0));
-        props.push_field("TransPendCurrID", GffValue::UInt8(0));
-        props.push_field("SunFogColor", GffValue::UInt32(0x00ABCDEF));
-        props.push_field("MusicDelay", GffValue::Int32(6000));
-        props.push_field("MusicDay", GffValue::Int32(48));
-        props.push_field("MusicNight", GffValue::Int32(49));
-        props.push_field("MusicBattle", GffValue::Int32(25));
-        props.push_field("AmbientSndDay", GffValue::Int32(12));
-        props.push_field("AmbientSndNight", GffValue::Int32(13));
-        props.push_field("AmbientSndDayVol", GffValue::Int32(50));
-        props.push_field("AmbientSndNitVol", GffValue::Int32(40));
-        root.push_field("AreaProperties", GffValue::Struct(Box::new(props)));
+        props.push_field(gff_label!("Unescapable"), GffValue::UInt8(0));
+        props.push_field(gff_label!("StealthXPMax"), GffValue::UInt32(100));
+        props.push_field(gff_label!("StealthXPCurrent"), GffValue::UInt32(0));
+        props.push_field(gff_label!("StealthXPLoss"), GffValue::UInt32(10));
+        props.push_field(gff_label!("StealthXPEnabled"), GffValue::UInt8(1));
+        props.push_field(gff_label!("TransPending"), GffValue::UInt8(0));
+        props.push_field(gff_label!("TransPendNextID"), GffValue::UInt8(0));
+        props.push_field(gff_label!("TransPendCurrID"), GffValue::UInt8(0));
+        props.push_field(gff_label!("SunFogColor"), GffValue::UInt32(0x00ABCDEF));
+        props.push_field(gff_label!("MusicDelay"), GffValue::Int32(6000));
+        props.push_field(gff_label!("MusicDay"), GffValue::Int32(48));
+        props.push_field(gff_label!("MusicNight"), GffValue::Int32(49));
+        props.push_field(gff_label!("MusicBattle"), GffValue::Int32(25));
+        props.push_field(gff_label!("AmbientSndDay"), GffValue::Int32(12));
+        props.push_field(gff_label!("AmbientSndNight"), GffValue::Int32(13));
+        props.push_field(gff_label!("AmbientSndDayVol"), GffValue::Int32(50));
+        props.push_field(gff_label!("AmbientSndNitVol"), GffValue::Int32(40));
+        root.push_field(
+            gff_label!("AreaProperties"),
+            GffValue::Struct(Box::new(props)),
+        );
 
         // Empty lists for remaining types.
-        root.push_field("List", GffValue::List(vec![]));
-        root.push_field("Door List", GffValue::List(vec![]));
-        root.push_field("WaypointList", GffValue::List(vec![]));
-        root.push_field("SoundList", GffValue::List(vec![]));
-        root.push_field("StoreList", GffValue::List(vec![]));
-        root.push_field("Encounter List", GffValue::List(vec![]));
-        root.push_field("AreaEffectList", GffValue::List(vec![]));
-        root.push_field("CameraList", GffValue::List(vec![]));
+        root.push_field(gff_label!("List"), GffValue::List(vec![]));
+        root.push_field(gff_label!("Door List"), GffValue::List(vec![]));
+        root.push_field(gff_label!("WaypointList"), GffValue::List(vec![]));
+        root.push_field(gff_label!("SoundList"), GffValue::List(vec![]));
+        root.push_field(gff_label!("StoreList"), GffValue::List(vec![]));
+        root.push_field(gff_label!("Encounter List"), GffValue::List(vec![]));
+        root.push_field(gff_label!("AreaEffectList"), GffValue::List(vec![]));
+        root.push_field(gff_label!("CameraList"), GffValue::List(vec![]));
 
         Gff::new(*b"GIT ", root)
     }
@@ -920,19 +945,22 @@ mod tests {
         // and no transition. Both are set in vanilla modules.
         let mut door = GffStruct::new(8);
         door.push_field(
-            "TemplateResRef",
+            gff_label!("TemplateResRef"),
             GffValue::ResRef(ResRef::new("m13aa_door01").expect("valid test resref")),
         );
-        door.push_field("Tag", GffValue::String("EnclaveDoor".into()));
-        door.push_field("Bearing", GffValue::Single(1.57));
+        door.push_field(gff_label!("Tag"), GffValue::String("EnclaveDoor".into()));
+        door.push_field(gff_label!("Bearing"), GffValue::Single(1.57));
         door.push_field(
-            "LinkedToModule",
+            gff_label!("LinkedToModule"),
             GffValue::ResRef(ResRef::new("danm14aa").expect("valid test resref")),
         );
-        door.push_field("LinkedTo", GffValue::String("from_courtyard".into()));
-        door.push_field("LinkedToFlags", GffValue::UInt8(2));
         door.push_field(
-            "TransitionDestin",
+            gff_label!("LinkedTo"),
+            GffValue::String("from_courtyard".into()),
+        );
+        door.push_field(gff_label!("LinkedToFlags"), GffValue::UInt8(2));
+        door.push_field(
+            gff_label!("TransitionDestin"),
             GffValue::LocalizedString(GffLocalizedString::new(
                 StrRef::from_index(31982).expect("valid test strref"),
             )),

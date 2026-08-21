@@ -164,6 +164,7 @@ fn lint_properties_list(root: &GffStruct) -> Vec<LintDiagnostic> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rakata_formats::gff_label;
 
     use rakata_formats::GffStruct;
 
@@ -171,19 +172,19 @@ mod tests {
     /// toolset-written item looks like and must stay silent.
     fn full_entry() -> GffStruct {
         let mut s = GffStruct::new(0);
-        s.push_field("PropertyName", GffValue::UInt16(1));
-        s.push_field("Subtype", GffValue::UInt16(0));
-        s.push_field("CostTable", GffValue::UInt8(0));
-        s.push_field("CostValue", GffValue::UInt16(0));
-        s.push_field("Param1", GffValue::UInt8(0));
-        s.push_field("Param1Value", GffValue::UInt8(0));
-        s.push_field("ChanceAppear", GffValue::UInt8(100));
+        s.push_field(gff_label!("PropertyName"), GffValue::UInt16(1));
+        s.push_field(gff_label!("Subtype"), GffValue::UInt16(0));
+        s.push_field(gff_label!("CostTable"), GffValue::UInt8(0));
+        s.push_field(gff_label!("CostValue"), GffValue::UInt16(0));
+        s.push_field(gff_label!("Param1"), GffValue::UInt8(0));
+        s.push_field(gff_label!("Param1Value"), GffValue::UInt8(0));
+        s.push_field(gff_label!("ChanceAppear"), GffValue::UInt8(100));
         s
     }
 
     fn root_with(entries: Vec<GffStruct>) -> GffStruct {
         let mut root = GffStruct::new(-1);
-        root.push_field("PropertiesList", GffValue::List(entries));
+        root.push_field(gff_label!("PropertiesList"), GffValue::List(entries));
         root
     }
 
@@ -243,7 +244,7 @@ mod tests {
         // garbage for all seven gated scalars. It is not empty, so it is
         // UTI-008 rather than UTI-009.
         let mut entry = GffStruct::new(0);
-        entry.push_field("Useable", GffValue::UInt8(1));
+        entry.push_field(gff_label!("Useable"), GffValue::UInt8(1));
 
         let diags = lint_properties_list(&root_with(vec![entry]));
         assert_eq!(only(&diags, "UTI-008"), 1);

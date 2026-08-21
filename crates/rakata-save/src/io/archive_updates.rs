@@ -18,6 +18,7 @@ use super::map_gff::{
     read_module_git_gff, set_field, set_text_field,
 };
 use super::{OpenedSave, SaveEditorError};
+use rakata_formats::gff_label;
 
 pub(super) fn apply_archive_updates(opened: &mut OpenedSave) -> Result<(), SaveEditorError> {
     update_inventory_archive(opened)?;
@@ -51,16 +52,36 @@ fn update_inventory_archive(opened: &mut OpenedSave) -> Result<(), SaveEditorErr
         let Some(structure) = list.get_mut(item.index) else {
             continue;
         };
-        set_field(structure, "Tag", GffValue::String(item.tag.clone()));
-        set_field(structure, "StackSize", GffValue::UInt16(item.stack_size));
-        set_field(structure, "Charges", GffValue::UInt8(item.charges));
-        set_field(structure, "MaxCharges", GffValue::UInt8(item.max_charges));
         set_field(
             structure,
-            "NewItem",
+            gff_label!("Tag"),
+            GffValue::String(item.tag.clone()),
+        );
+        set_field(
+            structure,
+            gff_label!("StackSize"),
+            GffValue::UInt16(item.stack_size),
+        );
+        set_field(
+            structure,
+            gff_label!("Charges"),
+            GffValue::UInt8(item.charges),
+        );
+        set_field(
+            structure,
+            gff_label!("MaxCharges"),
+            GffValue::UInt8(item.max_charges),
+        );
+        set_field(
+            structure,
+            gff_label!("NewItem"),
             GffValue::UInt8(u8::from(item.is_new_item)),
         );
-        set_field(structure, "Upgrades", GffValue::UInt32(item.upgrades));
+        set_field(
+            structure,
+            gff_label!("Upgrades"),
+            GffValue::UInt32(item.upgrades),
+        );
     }
     opened.archive.resources[inventory_index].data =
         write_gff_to_vec(&inventory_gff).map_err(|source| SaveEditorError::GffWrite {
@@ -127,9 +148,21 @@ fn update_module_doors(
         let Some(target) = list.get_mut(door.index) else {
             continue;
         };
-        set_field(target, "Tag", GffValue::String(door.tag.clone()));
-        set_field(target, "Locked", GffValue::UInt8(u8::from(door.locked)));
-        set_field(target, "OpenState", GffValue::UInt8(door.open_state));
+        set_field(
+            target,
+            gff_label!("Tag"),
+            GffValue::String(door.tag.clone()),
+        );
+        set_field(
+            target,
+            gff_label!("Locked"),
+            GffValue::UInt8(u8::from(door.locked)),
+        );
+        set_field(
+            target,
+            gff_label!("OpenState"),
+            GffValue::UInt8(door.open_state),
+        );
     }
     module_archive.resources[git_index].data =
         write_gff_to_vec(&git_gff).map_err(|source| SaveEditorError::GffWrite {
@@ -158,10 +191,14 @@ fn update_character_resource(
     })?;
     set_field(
         &mut gff.root,
-        "Tag",
+        gff_label!("Tag"),
         GffValue::String(character.tag.clone()),
     );
-    set_text_field(&mut gff.root, "FirstName", &character.first_name);
+    set_text_field(
+        &mut gff.root,
+        gff_label!("FirstName"),
+        &character.first_name,
+    );
     opened.archive.resources[index].data =
         write_gff_to_vec(&gff).map_err(|source| SaveEditorError::GffWrite {
             resource: "character",
@@ -219,8 +256,12 @@ fn update_module_leader(
             len: list.len(),
         });
     };
-    set_field(leader, "Tag", GffValue::String(character.tag.clone()));
-    set_text_field(leader, "FirstName", &character.first_name);
+    set_field(
+        leader,
+        gff_label!("Tag"),
+        GffValue::String(character.tag.clone()),
+    );
+    set_text_field(leader, gff_label!("FirstName"), &character.first_name);
     module_archive.resources[module_ifo_index].data =
         write_gff_to_vec(&module_ifo_gff).map_err(|source| SaveEditorError::GffWrite {
             resource: "module.ifo",
@@ -260,8 +301,12 @@ fn update_pifo_leader(
             len: list.len(),
         });
     };
-    set_field(leader, "Tag", GffValue::String(character.tag.clone()));
-    set_text_field(leader, "FirstName", &character.first_name);
+    set_field(
+        leader,
+        gff_label!("Tag"),
+        GffValue::String(character.tag.clone()),
+    );
+    set_text_field(leader, gff_label!("FirstName"), &character.first_name);
     opened.archive.resources[pifo_index].data =
         write_gff_to_vec(&pifo_gff).map_err(|source| SaveEditorError::GffWrite {
             resource: "pifo.ifo",

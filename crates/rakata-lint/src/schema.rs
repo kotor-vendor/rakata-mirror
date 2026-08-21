@@ -330,6 +330,7 @@ mod tests {
 
     use super::*;
     use rakata_formats::gff::{GffField, GffLocalizedString};
+    use rakata_formats::gff_label;
     use rakata_formats::gff_schema::{AbsentDefault, GffType, ReaderSubstitute};
 
     fn make_struct(fields: Vec<(&str, GffValue)>) -> GffStruct {
@@ -549,9 +550,12 @@ mod tests {
 
         let element = || make_struct(vec![("Description", GffValue::String("x".into()))]);
         let mut root = GffStruct::new(0);
-        root.push_field("DoorList", GffValue::List(vec![element(), element()]));
-        root.push_field("TriggerList", GffValue::List(vec![element()]));
-        root.push_field("WaypointList", GffValue::List(vec![element()]));
+        root.push_field(
+            gff_label!("DoorList"),
+            GffValue::List(vec![element(), element()]),
+        );
+        root.push_field(gff_label!("TriggerList"), GffValue::List(vec![element()]));
+        root.push_field(gff_label!("WaypointList"), GffValue::List(vec![element()]));
 
         let diags = validate_schema(&root, schema, "");
         assert_eq!(

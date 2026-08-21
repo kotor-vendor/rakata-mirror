@@ -6,6 +6,7 @@
 use std::str::FromStr;
 
 use rakata_core::ResRef;
+use rakata_formats::gff_label;
 use rakata_formats::{
     read_gff_from_bytes, write_gff_to_vec, Gff, GffPath, GffPathError, GffPathParseError,
     GffPathSegment, GffStruct, GffValue,
@@ -18,18 +19,18 @@ fn path(text: &str) -> GffPath {
 /// A root with a scalar, a nested struct and a two-element list.
 fn sample() -> GffStruct {
     let mut root = GffStruct::new(-1);
-    root.push_field("Tag", GffValue::String("original".into()));
-    root.push_field("Count", GffValue::UInt16(7));
+    root.push_field(gff_label!("Tag"), GffValue::String("original".into()));
+    root.push_field(gff_label!("Count"), GffValue::UInt16(7));
 
     let mut nested = GffStruct::new(0);
-    nested.push_field("Inner", GffValue::UInt8(1));
-    root.push_field("Nested", GffValue::Struct(Box::new(nested)));
+    nested.push_field(gff_label!("Inner"), GffValue::UInt8(1));
+    root.push_field(gff_label!("Nested"), GffValue::Struct(Box::new(nested)));
 
     let mut first = GffStruct::new(10);
-    first.push_field("Class", GffValue::Int32(3));
+    first.push_field(gff_label!("Class"), GffValue::Int32(3));
     let mut second = GffStruct::new(11);
-    second.push_field("Class", GffValue::Int32(4));
-    root.push_field("ClassList", GffValue::List(vec![first, second]));
+    second.push_field(gff_label!("Class"), GffValue::Int32(4));
+    root.push_field(gff_label!("ClassList"), GffValue::List(vec![first, second]));
 
     root
 }
@@ -183,12 +184,12 @@ fn insert_adds_a_field_and_refuses_one_already_there() {
 fn growing_a_one_field_struct_survives_the_binary_round_trip() {
     let mut equipped = GffStruct::new(2);
     equipped.push_field(
-        "EquippedRes",
+        gff_label!("EquippedRes"),
         GffValue::ResRef(ResRef::new("g_a_class4001").unwrap()),
     );
 
     let mut root = GffStruct::new(-1);
-    root.push_field("Equip_ItemList", GffValue::List(vec![equipped]));
+    root.push_field(gff_label!("Equip_ItemList"), GffValue::List(vec![equipped]));
     let mut gff = Gff::new(*b"UTC ", root);
 
     // The transition our own writer produces: a non-droppable equipped
@@ -253,7 +254,7 @@ fn removing_an_element_leaves_the_survivors_struct_ids_alone() {
 fn push_element_appends_with_the_struct_id_the_caller_chose() {
     let mut root = sample();
     let mut added = GffStruct::new(77);
-    added.push_field("Class", GffValue::Int32(5));
+    added.push_field(gff_label!("Class"), GffValue::Int32(5));
 
     let index = root
         .push_element(&path("ClassList"), added)
@@ -328,18 +329,21 @@ fn changing_an_equipment_slot_keeps_the_element_where_it_was() {
 
     let mut first = GffStruct::new(BODY);
     first.push_field(
-        "EquippedRes",
+        gff_label!("EquippedRes"),
         GffValue::ResRef(ResRef::new("g_a_class4001").unwrap()),
     );
-    first.push_field("Dropable", GffValue::UInt8(1));
+    first.push_field(gff_label!("Dropable"), GffValue::UInt8(1));
     let mut second = GffStruct::new(16);
     second.push_field(
-        "EquippedRes",
+        gff_label!("EquippedRes"),
         GffValue::ResRef(ResRef::new("g_w_blstr").unwrap()),
     );
 
     let mut root = GffStruct::new(-1);
-    root.push_field("Equip_ItemList", GffValue::List(vec![first, second]));
+    root.push_field(
+        gff_label!("Equip_ItemList"),
+        GffValue::List(vec![first, second]),
+    );
     let mut gff = Gff::new(*b"UTC ", root);
 
     let moved = path("Equip_ItemList[0]");

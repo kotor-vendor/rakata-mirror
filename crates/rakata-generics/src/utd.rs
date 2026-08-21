@@ -31,6 +31,7 @@ use rakata_formats::gff::{
     get_bool, get_f32, get_i16, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldConstraint, FieldLife, FieldSchema,
@@ -396,53 +397,65 @@ impl Utd {
 
         upsert_field(
             &mut root,
-            "TemplateResRef",
+            gff_label!("TemplateResRef"),
             GffValue::ResRef(self.template_resref),
         );
-        upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(
             &mut root,
-            "LocName",
+            gff_label!("Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("LocName"),
             GffValue::LocalizedString(self.name.clone()),
         );
         upsert_field(
             &mut root,
-            "Description",
+            gff_label!("Description"),
             GffValue::LocalizedString(self.description.clone()),
         );
-        upsert_field(&mut root, "Comment", GffValue::String(self.comment.clone()));
         upsert_field(
             &mut root,
-            "Conversation",
+            gff_label!("Comment"),
+            GffValue::String(self.comment.clone()),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Conversation"),
             GffValue::ResRef(self.conversation),
         );
 
-        upsert_field(&mut root, "Faction", GffValue::UInt32(self.faction_id));
         upsert_field(
             &mut root,
-            "GenericType",
+            gff_label!("Faction"),
+            GffValue::UInt32(self.faction_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("GenericType"),
             GffValue::UInt8(self.appearance_id),
         );
         upsert_field(
             &mut root,
-            "Appearance",
+            gff_label!("Appearance"),
             GffValue::UInt32(self.unused_appearance_id),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "OpenState",
+            gff_label!("OpenState"),
             GffValue::UInt8(self.open_state),
         );
         upsert_field(
             &mut root,
-            "AnimationState",
+            gff_label!("AnimationState"),
             GffValue::UInt8(self.animation_state),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "Bearing",
+            gff_label!("Bearing"),
             GffValue::Single(self.bearing),
         );
 
@@ -451,93 +464,129 @@ impl Utd {
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "SecretDoorDC",
+            gff_label!("SecretDoorDC"),
             GffValue::UInt8(self.secret_door_dc),
         );
         upsert_field(
             &mut root,
-            "OpenLockDiff",
+            gff_label!("OpenLockDiff"),
             GffValue::UInt8(self.open_lock_diff),
         );
         upsert_field(
             &mut root,
-            "OpenLockDiffMod",
+            gff_label!("OpenLockDiffMod"),
             GffValue::Int8(self.open_lock_diff_mod),
         );
 
-        upsert_field(&mut root, "CurrentHP", GffValue::Int16(self.current_hp));
-        upsert_field(&mut root, "HP", GffValue::Int16(self.maximum_hp));
-        upsert_field(&mut root, "Hardness", GffValue::UInt8(self.hardness));
+        upsert_field(
+            &mut root,
+            gff_label!("CurrentHP"),
+            GffValue::Int16(self.current_hp),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("HP"),
+            GffValue::Int16(self.maximum_hp),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Hardness"),
+            GffValue::UInt8(self.hardness),
+        );
         self.saves
             .write(|label, value| upsert_field(&mut root, label, value));
 
-        upsert_field(&mut root, "Plot", GffValue::UInt8(u8::from(self.plot)));
+        upsert_field(
+            &mut root,
+            gff_label!("Plot"),
+            GffValue::UInt8(u8::from(self.plot)),
+        );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "Invulnerable",
+            gff_label!("Invulnerable"),
             GffValue::UInt8(u8::from(self.invulnerable)),
         );
-        upsert_field(&mut root, "Min1HP", GffValue::UInt8(u8::from(self.min1_hp)));
         upsert_field(
             &mut root,
-            "Static",
+            gff_label!("Min1HP"),
+            GffValue::UInt8(u8::from(self.min1_hp)),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Static"),
             GffValue::UInt8(u8::from(self.is_static)),
         );
         upsert_field(
             &mut root,
-            "NotBlastable",
+            gff_label!("NotBlastable"),
             GffValue::UInt8(u8::from(self.not_blastable)),
         );
         upsert_field(
             &mut root,
-            "Interruptable",
+            gff_label!("Interruptable"),
             GffValue::UInt8(u8::from(self.interruptable)),
         );
-        upsert_field(&mut root, "PortraitId", GffValue::UInt16(self.portrait_id));
-        upsert_field(&mut root, "Portrait", GffValue::ResRef(self.portrait));
-        upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
+        upsert_field(
+            &mut root,
+            gff_label!("PortraitId"),
+            GffValue::UInt16(self.portrait_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Portrait"),
+            GffValue::ResRef(self.portrait),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("PaletteID"),
+            GffValue::UInt8(self.palette_id),
+        );
 
         self.trap_settings()
             .write(|label, value| upsert_field(&mut root, label, value));
         self.common_trap_scripts()
             .write(|label, value| upsert_field(&mut root, label, value));
-        upsert_field(&mut root, "OnClick", GffValue::ResRef(self.on_click));
         upsert_field(
             &mut root,
-            "OnFailToOpen",
+            gff_label!("OnClick"),
+            GffValue::ResRef(self.on_click),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("OnFailToOpen"),
             GffValue::ResRef(self.on_fail_to_open),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "OnDialog",
+            gff_label!("OnDialog"),
             GffValue::ResRef(self.on_dialog),
         );
 
         upsert_field(
             &mut root,
-            "LinkedToFlags",
+            gff_label!("LinkedToFlags"),
             GffValue::UInt8(self.linked_to_flags),
         );
         upsert_field(
             &mut root,
-            "LinkedTo",
+            gff_label!("LinkedTo"),
             GffValue::String(self.linked_to.clone()),
         );
         upsert_field(
             &mut root,
-            "LinkedToModule",
+            gff_label!("LinkedToModule"),
             GffValue::ResRef(self.linked_to_module),
         );
         upsert_field(
             &mut root,
-            "TransitionDestin",
+            gff_label!("TransitionDestin"),
             GffValue::LocalizedString(self.transition_destination.clone()),
         );
         upsert_field(
             &mut root,
-            "LoadScreenID",
+            gff_label!("LoadScreenID"),
             GffValue::UInt16(self.loadscreen_id),
         );
 
@@ -1321,7 +1370,7 @@ mod tests {
         // fired. A door's transition text was dropped on read and on write.
         let mut root = GffStruct::new(-1);
         root.push_field(
-            "TransitionDestin",
+            gff_label!("TransitionDestin"),
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(1234))),
         );
 
@@ -1454,7 +1503,8 @@ mod tests {
     fn a_mistyped_transition_destination_reads_as_absent() {
         let mut gff = read_gff_from_bytes(TEST_UTD).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "TransDest");
-        gff.root.push_field("TransDest", GffValue::UInt32(99));
+        gff.root
+            .push_field(gff_label!("TransDest"), GffValue::UInt32(99));
 
         let utd = Utd::from_gff(&gff).expect("a mistyped field is not a read failure");
 

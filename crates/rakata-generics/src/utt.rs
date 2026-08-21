@@ -29,6 +29,7 @@ use rakata_formats::gff::{
     upsert_field,
 };
 use rakata_formats::gff::{upsert_unless_default, upsert_unless_empty};
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
@@ -258,100 +259,149 @@ impl Utt {
 
         upsert_field(
             &mut root,
-            "TemplateResRef",
+            gff_label!("TemplateResRef"),
             GffValue::ResRef(self.template_resref),
         );
-        upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(
             &mut root,
-            "LocalizedName",
+            gff_label!("Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("LocalizedName"),
             GffValue::LocalizedString(self.name.clone()),
         );
-        upsert_field(&mut root, "Comment", GffValue::String(self.comment.clone()));
         upsert_field(
             &mut root,
-            "AutoRemoveKey",
+            gff_label!("Comment"),
+            GffValue::String(self.comment.clone()),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("AutoRemoveKey"),
             GffValue::UInt8(u8::from(self.auto_remove_key)),
         );
-        upsert_field(&mut root, "Faction", GffValue::UInt32(self.faction_id));
-        upsert_field(&mut root, "Cursor", GffValue::UInt8(self.cursor_id));
         upsert_field(
             &mut root,
-            "HighlightHeight",
+            gff_label!("Faction"),
+            GffValue::UInt32(self.faction_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Cursor"),
+            GffValue::UInt8(self.cursor_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("HighlightHeight"),
             GffValue::Single(self.highlight_height),
         );
         upsert_field(
             &mut root,
-            "KeyName",
+            gff_label!("KeyName"),
             GffValue::String(self.key_name.clone()),
         );
-        upsert_field(&mut root, "Type", GffValue::Int32(self.type_id));
+        upsert_field(&mut root, gff_label!("Type"), GffValue::Int32(self.type_id));
 
         self.trap_settings()
             .write(|label, value| upsert_field(&mut root, label, value));
-        upsert_field(&mut root, "OnDisarm", GffValue::ResRef(self.on_disarm));
         upsert_field(
             &mut root,
-            "OnTrapTriggered",
+            gff_label!("OnDisarm"),
+            GffValue::ResRef(self.on_disarm),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("OnTrapTriggered"),
             GffValue::ResRef(self.on_trap_triggered),
         );
-        upsert_field(&mut root, "OnClick", GffValue::ResRef(self.on_click));
         upsert_field(
             &mut root,
-            "ScriptHeartbeat",
+            gff_label!("OnClick"),
+            GffValue::ResRef(self.on_click),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("ScriptHeartbeat"),
             GffValue::ResRef(self.on_heartbeat),
         );
-        upsert_field(&mut root, "ScriptOnEnter", GffValue::ResRef(self.on_enter));
-        upsert_field(&mut root, "ScriptOnExit", GffValue::ResRef(self.on_exit));
         upsert_field(
             &mut root,
-            "ScriptUserDefine",
+            gff_label!("ScriptOnEnter"),
+            GffValue::ResRef(self.on_enter),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("ScriptOnExit"),
+            GffValue::ResRef(self.on_exit),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("ScriptUserDefine"),
             GffValue::ResRef(self.on_user_defined),
         );
 
         upsert_field(
             &mut root,
-            "LinkedTo",
+            gff_label!("LinkedTo"),
             GffValue::String(self.linked_to.clone()),
         );
         upsert_field(
             &mut root,
-            "LinkedToFlags",
+            gff_label!("LinkedToFlags"),
             GffValue::UInt8(self.linked_to_flags),
         );
         upsert_field(
             &mut root,
-            "LinkedToModule",
+            gff_label!("LinkedToModule"),
             GffValue::ResRef(self.linked_to_module),
         );
         upsert_field(
             &mut root,
-            "TransitionDestin",
+            gff_label!("TransitionDestin"),
             GffValue::LocalizedString(self.transition_destination.clone()),
         );
         upsert_field(
             &mut root,
-            "PartyRequired",
+            gff_label!("PartyRequired"),
             GffValue::UInt8(u8::from(self.party_required)),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "SetByPlayerParty",
+            gff_label!("SetByPlayerParty"),
             GffValue::UInt8(u8::from(self.set_by_player_party)),
         );
-        upsert_field(&mut root, "PortraitId", GffValue::UInt16(self.portrait_id));
-        upsert_field(&mut root, "Portrait", GffValue::ResRef(self.portrait));
         upsert_field(
             &mut root,
-            "LoadScreenID",
+            gff_label!("PortraitId"),
+            GffValue::UInt16(self.portrait_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Portrait"),
+            GffValue::ResRef(self.portrait),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("LoadScreenID"),
             GffValue::UInt16(self.loadscreen_id),
         );
-        upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
+        upsert_field(
+            &mut root,
+            gff_label!("PaletteID"),
+            GffValue::UInt8(self.palette_id),
+        );
 
         let geometry_list: Vec<rakata_formats::GffStruct> =
             self.geometry.iter().map(|p| p.to_gff_struct()).collect();
-        upsert_unless_empty(&mut root, Self::schema(), "Geometry", geometry_list);
+        upsert_unless_empty(
+            &mut root,
+            Self::schema(),
+            gff_label!("Geometry"),
+            geometry_list,
+        );
 
         Gff::new(*b"UTT ", root)
     }
@@ -1036,7 +1086,8 @@ mod tests {
         gff.root
             .fields
             .retain(|field| field.label != "LocalizedName");
-        gff.root.push_field("LocalizedName", GffValue::UInt32(5));
+        gff.root
+            .push_field(gff_label!("LocalizedName"), GffValue::UInt32(5));
 
         let utt = Utt::from_gff(&gff).expect("a mistyped field is not a read failure");
 

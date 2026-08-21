@@ -40,6 +40,7 @@ use rakata_formats::{
 
 use crate::are::AreError;
 use rakata_formats::gff::{get_bool, get_f32, get_i32, get_resref, get_u32, get_u8, upsert_field};
+use rakata_formats::gff_label;
 
 /// Typed view over the ARE `MiniGame` nested struct.
 #[derive(Debug, Clone, PartialEq)]
@@ -168,44 +169,64 @@ impl AreMiniGame {
 
     pub(crate) fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "Type", GffValue::UInt32(self.mini_game_type));
         upsert_field(
             &mut s,
-            "MovementPerSec",
+            gff_label!("Type"),
+            GffValue::UInt32(self.mini_game_type),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("MovementPerSec"),
             GffValue::Single(self.movement_per_sec),
         );
-        upsert_field(&mut s, "LateralAccel", GffValue::Single(self.lateral_accel));
-        upsert_field(&mut s, "Bump_Plane", GffValue::UInt32(self.bump_plane));
         upsert_field(
             &mut s,
-            "DoBumping",
+            gff_label!("LateralAccel"),
+            GffValue::Single(self.lateral_accel),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Bump_Plane"),
+            GffValue::UInt32(self.bump_plane),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("DoBumping"),
             GffValue::UInt8(u8::from(self.do_bumping)),
         );
         upsert_field(
             &mut s,
-            "UseInertia",
+            gff_label!("UseInertia"),
             GffValue::UInt8(u8::from(self.use_inertia)),
         );
-        upsert_field(&mut s, "DOF", GffValue::UInt32(self.dof));
-        upsert_field(&mut s, "Music", GffValue::ResRef(self.music));
-        upsert_field(&mut s, "Far_Clip", GffValue::Single(self.far_clip));
-        upsert_field(&mut s, "Near_Clip", GffValue::Single(self.near_clip));
+        upsert_field(&mut s, gff_label!("DOF"), GffValue::UInt32(self.dof));
+        upsert_field(&mut s, gff_label!("Music"), GffValue::ResRef(self.music));
         upsert_field(
             &mut s,
-            "CameraViewAngle",
+            gff_label!("Far_Clip"),
+            GffValue::Single(self.far_clip),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Near_Clip"),
+            GffValue::Single(self.near_clip),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("CameraViewAngle"),
             GffValue::Single(self.camera_view_angle),
         );
         if let Some(player) = &self.player {
             upsert_field(
                 &mut s,
-                "Player",
+                gff_label!("Player"),
                 GffValue::Struct(Box::new(player.to_struct())),
             );
         }
         if let Some(mouse) = &self.mouse {
             upsert_field(
                 &mut s,
-                "Mouse",
+                gff_label!("Mouse"),
                 GffValue::Struct(Box::new(mouse.to_struct())),
             );
         }
@@ -214,13 +235,17 @@ impl AreMiniGame {
             .iter()
             .map(AreMiniGameEnemy::to_struct)
             .collect();
-        upsert_field(&mut s, "Enemies", GffValue::List(enemy_structs));
+        upsert_field(&mut s, gff_label!("Enemies"), GffValue::List(enemy_structs));
         let obstacle_structs: Vec<GffStruct> = self
             .obstacles
             .iter()
             .map(AreMiniGameObstacle::to_struct)
             .collect();
-        upsert_field(&mut s, "Obstacles", GffValue::List(obstacle_structs));
+        upsert_field(
+            &mut s,
+            gff_label!("Obstacles"),
+            GffValue::List(obstacle_structs),
+        );
         s
     }
 }
@@ -266,11 +291,27 @@ impl AreMiniGameObjectScripts {
     }
 
     fn write_into(&self, s: &mut GffStruct) {
-        upsert_field(s, "OnCreate", GffValue::ResRef(self.on_create));
-        upsert_field(s, "OnHeartbeat", GffValue::ResRef(self.on_heartbeat));
-        upsert_field(s, "OnAnimEvent", GffValue::ResRef(self.on_anim_event));
-        upsert_field(s, "OnHitBullet", GffValue::ResRef(self.on_hit_bullet));
-        upsert_field(s, "OnHitFollower", GffValue::ResRef(self.on_hit_follower));
+        upsert_field(s, gff_label!("OnCreate"), GffValue::ResRef(self.on_create));
+        upsert_field(
+            s,
+            gff_label!("OnHeartbeat"),
+            GffValue::ResRef(self.on_heartbeat),
+        );
+        upsert_field(
+            s,
+            gff_label!("OnAnimEvent"),
+            GffValue::ResRef(self.on_anim_event),
+        );
+        upsert_field(
+            s,
+            gff_label!("OnHitBullet"),
+            GffValue::ResRef(self.on_hit_bullet),
+        );
+        upsert_field(
+            s,
+            gff_label!("OnHitFollower"),
+            GffValue::ResRef(self.on_hit_follower),
+        );
     }
 
     fn to_struct(&self) -> GffStruct {
@@ -316,15 +357,27 @@ impl AreMiniGameVehicleScripts {
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
         self.object.write_into(&mut s);
-        upsert_field(&mut s, "OnDamage", GffValue::ResRef(self.on_damage));
-        upsert_field(&mut s, "OnDeath", GffValue::ResRef(self.on_death));
-        upsert_field(&mut s, "OnFire", GffValue::ResRef(self.on_fire));
         upsert_field(
             &mut s,
-            "OnHitObstacle",
+            gff_label!("OnDamage"),
+            GffValue::ResRef(self.on_damage),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("OnDeath"),
+            GffValue::ResRef(self.on_death),
+        );
+        upsert_field(&mut s, gff_label!("OnFire"), GffValue::ResRef(self.on_fire));
+        upsert_field(
+            &mut s,
+            gff_label!("OnHitObstacle"),
             GffValue::ResRef(self.on_hit_obstacle),
         );
-        upsert_field(&mut s, "OnTrackLoop", GffValue::ResRef(self.on_track_loop));
+        upsert_field(
+            &mut s,
+            gff_label!("OnTrackLoop"),
+            GffValue::ResRef(self.on_track_loop),
+        );
         s
     }
 }
@@ -353,8 +406,8 @@ impl AreMiniGameSounds {
 
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "Engine", GffValue::ResRef(self.engine));
-        upsert_field(&mut s, "Death", GffValue::ResRef(self.death));
+        upsert_field(&mut s, gff_label!("Engine"), GffValue::ResRef(self.engine));
+        upsert_field(&mut s, gff_label!("Death"), GffValue::ResRef(self.death));
         s
     }
 }
@@ -416,15 +469,31 @@ impl AreMiniGameBullet {
 
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "Damage", GffValue::UInt32(self.damage));
-        upsert_field(&mut s, "Lifespan", GffValue::Single(self.lifespan));
-        upsert_field(&mut s, "Rate_Of_Fire", GffValue::Single(self.rate_of_fire));
-        upsert_field(&mut s, "Speed", GffValue::Single(self.speed));
-        upsert_field(&mut s, "Target_Type", GffValue::UInt32(self.target_type));
-        upsert_field(&mut s, "Bullet_Model", GffValue::ResRef(self.bullet_model));
+        upsert_field(&mut s, gff_label!("Damage"), GffValue::UInt32(self.damage));
         upsert_field(
             &mut s,
-            "Collision_Sound",
+            gff_label!("Lifespan"),
+            GffValue::Single(self.lifespan),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Rate_Of_Fire"),
+            GffValue::Single(self.rate_of_fire),
+        );
+        upsert_field(&mut s, gff_label!("Speed"), GffValue::Single(self.speed));
+        upsert_field(
+            &mut s,
+            gff_label!("Target_Type"),
+            GffValue::UInt32(self.target_type),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Bullet_Model"),
+            GffValue::ResRef(self.bullet_model),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Collision_Sound"),
             GffValue::ResRef(self.collision_sound),
         );
         s
@@ -482,10 +551,26 @@ impl AreMiniGameTargeting {
     }
 
     fn write_into(&self, s: &mut GffStruct) {
-        upsert_field(s, "Sensing_Radius", GffValue::Single(self.sensing_radius));
-        upsert_field(s, "Horiz_Spread", GffValue::Single(self.horiz_spread));
-        upsert_field(s, "Vert_Spread", GffValue::Single(self.vert_spread));
-        upsert_field(s, "Inaccuracy", GffValue::Single(self.inaccuracy));
+        upsert_field(
+            s,
+            gff_label!("Sensing_Radius"),
+            GffValue::Single(self.sensing_radius),
+        );
+        upsert_field(
+            s,
+            gff_label!("Horiz_Spread"),
+            GffValue::Single(self.horiz_spread),
+        );
+        upsert_field(
+            s,
+            gff_label!("Vert_Spread"),
+            GffValue::Single(self.vert_spread),
+        );
+        upsert_field(
+            s,
+            gff_label!("Inaccuracy"),
+            GffValue::Single(self.inaccuracy),
+        );
     }
 }
 
@@ -548,16 +633,24 @@ impl AreMiniGameGunBank {
 
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "BankID", GffValue::UInt32(self.bank_id));
-        upsert_field(&mut s, "Gun_Model", GffValue::ResRef(self.gun_model));
+        upsert_field(&mut s, gff_label!("BankID"), GffValue::UInt32(self.bank_id));
+        upsert_field(
+            &mut s,
+            gff_label!("Gun_Model"),
+            GffValue::ResRef(self.gun_model),
+        );
         if let Some(bullet) = &self.bullet {
             upsert_field(
                 &mut s,
-                "Bullet",
+                gff_label!("Bullet"),
                 GffValue::Struct(Box::new(bullet.to_struct())),
             );
         }
-        upsert_field(&mut s, "Fire_Sound", GffValue::ResRef(self.fire_sound));
+        upsert_field(
+            &mut s,
+            gff_label!("Fire_Sound"),
+            GffValue::ResRef(self.fire_sound),
+        );
         if let Some(targeting) = &self.targeting {
             targeting.write_into(&mut s);
         }
@@ -700,22 +793,38 @@ impl AreMiniGameVehicle {
             .iter()
             .map(AreMiniGameModel::to_struct)
             .collect();
-        upsert_field(s, "Models", GffValue::List(model_structs));
-        upsert_field(s, "Track", GffValue::ResRef(self.track));
-        upsert_field(s, "Hit_Points", GffValue::UInt32(self.hit_points));
-        upsert_field(s, "Max_HPs", GffValue::UInt32(self.max_hps));
-        upsert_field(s, "Sphere_Radius", GffValue::Single(self.sphere_radius));
-        upsert_field(s, "Invince_Period", GffValue::Single(self.invince_period));
-        upsert_field(s, "Bump_Damage", GffValue::Int32(self.bump_damage));
-        upsert_field(s, "Num_Loops", GffValue::Int32(self.num_loops));
+        upsert_field(s, gff_label!("Models"), GffValue::List(model_structs));
+        upsert_field(s, gff_label!("Track"), GffValue::ResRef(self.track));
         upsert_field(
             s,
-            "Scripts",
+            gff_label!("Hit_Points"),
+            GffValue::UInt32(self.hit_points),
+        );
+        upsert_field(s, gff_label!("Max_HPs"), GffValue::UInt32(self.max_hps));
+        upsert_field(
+            s,
+            gff_label!("Sphere_Radius"),
+            GffValue::Single(self.sphere_radius),
+        );
+        upsert_field(
+            s,
+            gff_label!("Invince_Period"),
+            GffValue::Single(self.invince_period),
+        );
+        upsert_field(
+            s,
+            gff_label!("Bump_Damage"),
+            GffValue::Int32(self.bump_damage),
+        );
+        upsert_field(s, gff_label!("Num_Loops"), GffValue::Int32(self.num_loops));
+        upsert_field(
+            s,
+            gff_label!("Scripts"),
             GffValue::Struct(Box::new(self.scripts.to_struct())),
         );
         upsert_field(
             s,
-            "Sounds",
+            gff_label!("Sounds"),
             GffValue::Struct(Box::new(self.sounds.to_struct())),
         );
         let bank_structs: Vec<GffStruct> = self
@@ -723,7 +832,7 @@ impl AreMiniGameVehicle {
             .iter()
             .map(AreMiniGameGunBank::to_struct)
             .collect();
-        upsert_field(s, "Gun_Banks", GffValue::List(bank_structs));
+        upsert_field(s, gff_label!("Gun_Banks"), GffValue::List(bank_structs));
     }
 }
 
@@ -849,62 +958,90 @@ impl AreMiniGamePlayer {
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
         self.vehicle.write_into(&mut s);
-        upsert_field(&mut s, "Camera", GffValue::ResRef(self.camera));
+        upsert_field(&mut s, gff_label!("Camera"), GffValue::ResRef(self.camera));
         upsert_field(
             &mut s,
-            "CameraRotate",
+            gff_label!("CameraRotate"),
             GffValue::UInt8(u8::from(self.camera_rotate)),
         );
         upsert_field(
             &mut s,
-            "Minimum_Speed",
+            gff_label!("Minimum_Speed"),
             GffValue::Single(self.minimum_speed),
         );
         upsert_field(
             &mut s,
-            "Maximum_Speed",
+            gff_label!("Maximum_Speed"),
             GffValue::Single(self.maximum_speed),
         );
-        upsert_field(&mut s, "Accel_Secs", GffValue::Single(self.accel_secs));
-        upsert_field(&mut s, "TunnelXPos", GffValue::Single(self.tunnel_x_pos));
-        upsert_field(&mut s, "TunnelXNeg", GffValue::Single(self.tunnel_x_neg));
-        upsert_field(&mut s, "TunnelYPos", GffValue::Single(self.tunnel_y_pos));
-        upsert_field(&mut s, "TunnelYNeg", GffValue::Single(self.tunnel_y_neg));
-        upsert_field(&mut s, "TunnelZPos", GffValue::Single(self.tunnel_z_pos));
-        upsert_field(&mut s, "TunnelZNeg", GffValue::Single(self.tunnel_z_neg));
         upsert_field(
             &mut s,
-            "TunnelInfinite",
+            gff_label!("Accel_Secs"),
+            GffValue::Single(self.accel_secs),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("TunnelXPos"),
+            GffValue::Single(self.tunnel_x_pos),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("TunnelXNeg"),
+            GffValue::Single(self.tunnel_x_neg),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("TunnelYPos"),
+            GffValue::Single(self.tunnel_y_pos),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("TunnelYNeg"),
+            GffValue::Single(self.tunnel_y_neg),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("TunnelZPos"),
+            GffValue::Single(self.tunnel_z_pos),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("TunnelZNeg"),
+            GffValue::Single(self.tunnel_z_neg),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("TunnelInfinite"),
             GffValue::Vector3(self.tunnel_infinite),
         );
         upsert_field(
             &mut s,
-            "Start_Offset_X",
+            gff_label!("Start_Offset_X"),
             GffValue::Single(self.start_offset_x),
         );
         upsert_field(
             &mut s,
-            "Start_Offset_Y",
+            gff_label!("Start_Offset_Y"),
             GffValue::Single(self.start_offset_y),
         );
         upsert_field(
             &mut s,
-            "Start_Offset_Z",
+            gff_label!("Start_Offset_Z"),
             GffValue::Single(self.start_offset_z),
         );
         upsert_field(
             &mut s,
-            "Target_Offset_X",
+            gff_label!("Target_Offset_X"),
             GffValue::Single(self.target_offset_x),
         );
         upsert_field(
             &mut s,
-            "Target_Offset_Y",
+            gff_label!("Target_Offset_Y"),
             GffValue::Single(self.target_offset_y),
         );
         upsert_field(
             &mut s,
-            "Target_Offset_Z",
+            gff_label!("Target_Offset_Z"),
             GffValue::Single(self.target_offset_z),
         );
         s
@@ -939,10 +1076,10 @@ impl AreMiniGameModel {
 
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "Model", GffValue::ResRef(self.model));
+        upsert_field(&mut s, gff_label!("Model"), GffValue::ResRef(self.model));
         upsert_field(
             &mut s,
-            "RotatingModel",
+            gff_label!("RotatingModel"),
             GffValue::UInt8(u8::from(self.rotating_model)),
         );
         s
@@ -974,16 +1111,16 @@ impl AreMiniGameMouse {
 
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "AxisX", GffValue::UInt32(self.axis_x));
-        upsert_field(&mut s, "AxisY", GffValue::UInt32(self.axis_y));
+        upsert_field(&mut s, gff_label!("AxisX"), GffValue::UInt32(self.axis_x));
+        upsert_field(&mut s, gff_label!("AxisY"), GffValue::UInt32(self.axis_y));
         upsert_field(
             &mut s,
-            "FlipAxisX",
+            gff_label!("FlipAxisX"),
             GffValue::UInt8(u8::from(self.flip_axis_x)),
         );
         upsert_field(
             &mut s,
-            "FlipAxisY",
+            gff_label!("FlipAxisY"),
             GffValue::UInt8(u8::from(self.flip_axis_y)),
         );
         s
@@ -1037,7 +1174,7 @@ impl AreMiniGameEnemy {
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
         self.vehicle.write_into(&mut s);
-        upsert_field(&mut s, "Trigger", GffValue::UInt8(self.trigger));
+        upsert_field(&mut s, gff_label!("Trigger"), GffValue::UInt8(self.trigger));
         s
     }
 }
@@ -1071,10 +1208,10 @@ impl AreMiniGameObstacle {
 
     fn to_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "Name", GffValue::ResRef(self.name));
+        upsert_field(&mut s, gff_label!("Name"), GffValue::ResRef(self.name));
         upsert_field(
             &mut s,
-            "Scripts",
+            gff_label!("Scripts"),
             GffValue::Struct(Box::new(self.scripts.to_struct())),
         );
         s
@@ -2192,7 +2329,7 @@ mod tests {
     #[test]
     fn a_mistyped_mini_game_field_reads_as_absent() {
         let mut root = GffStruct::new(-1);
-        root.push_field("MiniGame", GffValue::UInt32(7));
+        root.push_field(gff_label!("MiniGame"), GffValue::UInt32(7));
         let gff = Gff::new(*b"ARE ", root);
 
         let are = Are::from_gff(&gff).expect("a mistyped field is not a read failure");
@@ -2382,14 +2519,14 @@ mod tests {
         // dropped. Reporting that as a working targeting group would claim
         // the file says something it does not.
         let mut partial = GffStruct::new(0);
-        partial.push_field("Sensing_Radius", GffValue::Single(200.0));
-        partial.push_field("Horiz_Spread", GffValue::Single(70.0));
-        partial.push_field("Vert_Spread", GffValue::Single(70.0));
+        partial.push_field(gff_label!("Sensing_Radius"), GffValue::Single(200.0));
+        partial.push_field(gff_label!("Horiz_Spread"), GffValue::Single(70.0));
+        partial.push_field(gff_label!("Vert_Spread"), GffValue::Single(70.0));
         let bank = AreMiniGameGunBank::from_struct(&partial).expect("parses");
         assert!(bank.targeting.is_none(), "three of four is not a set");
 
         let mut full = partial.clone();
-        full.push_field("Inaccuracy", GffValue::Single(0.01));
+        full.push_field(gff_label!("Inaccuracy"), GffValue::Single(0.01));
         let bank = AreMiniGameGunBank::from_struct(&full).expect("parses");
         let targeting = bank.targeting.expect("all four present");
         assert!((targeting.sensing_radius - 200.0).abs() < f32::EPSILON);

@@ -31,6 +31,7 @@ use std::io::{Cursor, Read, Write};
 
 use rakata_core::ResRef;
 use rakata_formats::gff::{get_u8, upsert_field, upsert_unless_matching};
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -230,13 +231,13 @@ impl Uti {
         upsert_unless_matching(
             &mut root,
             Self::DECLARED_SCHEMA,
-            "MaxCharges",
+            gff_label!("MaxCharges"),
             GffValue::UInt8(self.max_charges),
             &GffValue::UInt8(self.charges),
         );
         upsert_field(
             &mut root,
-            "ModelVariation",
+            gff_label!("ModelVariation"),
             GffValue::UInt8(self.model_variation),
         );
 
@@ -319,15 +320,15 @@ mod tests {
         // this: the view writes the canonical label, so the old one is gone
         // on the second pass whether or not it was ever read.
         let mut root = GffStruct::new(-1);
-        root.push_field("ModelPart1", GffValue::UInt8(3));
+        root.push_field(gff_label!("ModelPart1"), GffValue::UInt8(3));
         let uti = Uti::from_gff(&Gff::new(*b"UTI ", root)).expect("parses");
         assert_eq!(uti.model_variation, 3, "the legacy label must be read");
 
         // Present but zero is not absent, so no fallback: the engine's own
         // zero-check handles that case and would otherwise be bypassed here.
         let mut both = GffStruct::new(-1);
-        both.push_field("ModelVariation", GffValue::UInt8(0));
-        both.push_field("ModelPart1", GffValue::UInt8(7));
+        both.push_field(gff_label!("ModelVariation"), GffValue::UInt8(0));
+        both.push_field(gff_label!("ModelPart1"), GffValue::UInt8(7));
         let uti = Uti::from_gff(&Gff::new(*b"UTI ", both)).expect("parses");
         assert_eq!(
             uti.model_variation, 0,
@@ -434,21 +435,24 @@ mod tests {
     #[test]
     fn applies_runtime_defaults_for_missing_charge_and_flag_fields() {
         let mut root = GffStruct::new(-1);
-        root.push_field("TemplateResRef", GffValue::resref_lit("g_i_test"));
-        root.push_field("BaseItem", GffValue::Int32(1));
         root.push_field(
-            "LocalizedName",
+            gff_label!("TemplateResRef"),
+            GffValue::resref_lit("g_i_test"),
+        );
+        root.push_field(gff_label!("BaseItem"), GffValue::Int32(1));
+        root.push_field(
+            gff_label!("LocalizedName"),
             GffValue::LocalizedString(GffLocalizedString::new(1)),
         );
         root.push_field(
-            "Description",
+            gff_label!("Description"),
             GffValue::LocalizedString(GffLocalizedString::new(2)),
         );
         root.push_field(
-            "DescIdentified",
+            gff_label!("DescIdentified"),
             GffValue::LocalizedString(GffLocalizedString::new(3)),
         );
-        root.push_field("PropertiesList", GffValue::List(Vec::new()));
+        root.push_field(gff_label!("PropertiesList"), GffValue::List(Vec::new()));
         let gff = Gff::new(*b"UTI ", root);
 
         let uti = Uti::from_gff(&gff).expect("must parse");
@@ -466,30 +470,33 @@ mod tests {
     #[test]
     fn reads_runtime_state_fields_from_gff() {
         let mut root = GffStruct::new(-1);
-        root.push_field("TemplateResRef", GffValue::resref_lit("g_i_test"));
-        root.push_field("BaseItem", GffValue::Int32(1));
         root.push_field(
-            "LocalizedName",
+            gff_label!("TemplateResRef"),
+            GffValue::resref_lit("g_i_test"),
+        );
+        root.push_field(gff_label!("BaseItem"), GffValue::Int32(1));
+        root.push_field(
+            gff_label!("LocalizedName"),
             GffValue::LocalizedString(GffLocalizedString::new(1)),
         );
         root.push_field(
-            "Description",
+            gff_label!("Description"),
             GffValue::LocalizedString(GffLocalizedString::new(2)),
         );
         root.push_field(
-            "DescIdentified",
+            gff_label!("DescIdentified"),
             GffValue::LocalizedString(GffLocalizedString::new(3)),
         );
-        root.push_field("Charges", GffValue::UInt8(9));
-        root.push_field("MaxCharges", GffValue::UInt8(12));
-        root.push_field("Identified", GffValue::UInt8(0));
-        root.push_field("Dropable", GffValue::UInt8(1));
-        root.push_field("Pickpocketable", GffValue::UInt8(1));
-        root.push_field("NonEquippable", GffValue::UInt8(1));
-        root.push_field("NewItem", GffValue::UInt8(1));
-        root.push_field("DELETING", GffValue::UInt8(1));
-        root.push_field("Upgrades", GffValue::UInt32(0x1234_5678));
-        root.push_field("PropertiesList", GffValue::List(Vec::new()));
+        root.push_field(gff_label!("Charges"), GffValue::UInt8(9));
+        root.push_field(gff_label!("MaxCharges"), GffValue::UInt8(12));
+        root.push_field(gff_label!("Identified"), GffValue::UInt8(0));
+        root.push_field(gff_label!("Dropable"), GffValue::UInt8(1));
+        root.push_field(gff_label!("Pickpocketable"), GffValue::UInt8(1));
+        root.push_field(gff_label!("NonEquippable"), GffValue::UInt8(1));
+        root.push_field(gff_label!("NewItem"), GffValue::UInt8(1));
+        root.push_field(gff_label!("DELETING"), GffValue::UInt8(1));
+        root.push_field(gff_label!("Upgrades"), GffValue::UInt32(0x1234_5678));
+        root.push_field(gff_label!("PropertiesList"), GffValue::List(Vec::new()));
         let gff = Gff::new(*b"UTI ", root);
 
         let uti = Uti::from_gff(&gff).expect("must parse");
@@ -523,7 +530,7 @@ mod tests {
     #[test]
     fn a_mistyped_properties_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
-        root.push_field("PropertiesList", GffValue::UInt32(7));
+        root.push_field(gff_label!("PropertiesList"), GffValue::UInt32(7));
         let gff = Gff::new(*b"UTI ", root);
 
         let uti = Uti::from_gff(&gff).expect("a mistyped list is not a read failure");

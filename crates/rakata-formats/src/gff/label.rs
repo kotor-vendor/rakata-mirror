@@ -138,6 +138,32 @@ impl GffLabel {
     }
 }
 
+/// Builds a [`GffLabel`] from a literal, rejecting an invalid one at compile
+/// time.
+///
+/// [`GffLabel::from_static`] is a `const fn`, but calling it in an ordinary
+/// expression evaluates it at run time, so a bad literal panics on the line
+/// that runs rather than on the line that is wrong. Wrapping the call in a
+/// `const` block forces the evaluation into the compile, which is the whole
+/// point at a call site that only ever passes a literal.
+///
+/// ```
+/// # use rakata_formats::gff_label;
+/// let tag = gff_label!("Tag");
+/// assert_eq!(tag.as_str(), "Tag");
+/// ```
+///
+/// ```compile_fail
+/// # use rakata_formats::gff_label;
+/// let bad = gff_label!("Tag!");
+/// ```
+#[macro_export]
+macro_rules! gff_label {
+    ($literal:literal) => {
+        const { $crate::gff::GffLabel::from_static($literal) }
+    };
+}
+
 impl std::fmt::Debug for GffLabel {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "GffLabel({:?})", self.as_str())

@@ -11,7 +11,7 @@
 //! model GFF resources need them, and a macro expanded in either has to be
 //! able to name what it calls.
 
-use super::{GffLocalizedString, GffStruct, GffValue};
+use super::{GffLabel, GffLocalizedString, GffStruct, GffValue};
 use rakata_core::ResRef;
 
 /// Updates an existing field value or inserts a new field when missing.
@@ -19,7 +19,7 @@ use rakata_core::ResRef;
 /// Updates the first field carrying `label`. On a struct that holds the label
 /// more than once, such as a `.dlg` node's six `SoundExists` copies, the others
 /// keep the value they had.
-pub fn upsert_field(structure: &mut GffStruct, label: &str, value: GffValue) {
+pub fn upsert_field(structure: &mut GffStruct, label: GffLabel, value: GffValue) {
     if let Some(field) = structure
         .fields
         .iter_mut()

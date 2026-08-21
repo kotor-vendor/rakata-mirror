@@ -14,6 +14,7 @@ use crate::shared::ObjectId;
 use rakata_formats::gff::{
     get_f32, get_i32, get_locstring, get_resref, get_string, get_u8, upsert_field,
 };
+use rakata_formats::gff_label;
 
 /// A store instance placed in the area (struct type 0xb).
 ///
@@ -54,14 +55,42 @@ impl GitStore {
 
     pub(crate) fn to_gff_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(11);
-        upsert_field(&mut s, "ResRef", GffValue::ResRef(self.resref));
-        upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
-        upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
-        upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
-        upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
-        upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
-        upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
+        upsert_field(&mut s, gff_label!("ResRef"), GffValue::ResRef(self.resref));
+        upsert_field(
+            &mut s,
+            gff_label!("XOrientation"),
+            GffValue::Single(self.x_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YOrientation"),
+            GffValue::Single(self.y_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZOrientation"),
+            GffValue::Single(self.z_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("XPosition"),
+            GffValue::Single(self.x_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YPosition"),
+            GffValue::Single(self.y_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZPosition"),
+            GffValue::Single(self.z_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
         s
     }
 }
@@ -334,20 +363,36 @@ impl SavedStore {
     pub fn to_struct(&self, index: usize) -> GffStruct {
         let mut s = GffStruct::new(i32::try_from(index).expect("store index fits i32"));
 
-        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         upsert_field(
             &mut s,
-            "LocName",
+            gff_label!("Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LocName"),
             GffValue::LocalizedString(self.loc_name.clone()),
         );
 
-        upsert_field(&mut s, "BuySellFlag", GffValue::UInt8(self.buy_sell_flag));
-        upsert_field(&mut s, "MarkUp", GffValue::Int32(self.mark_up));
-        upsert_field(&mut s, "MarkDown", GffValue::Int32(self.mark_down));
         upsert_field(
             &mut s,
-            "ItemList",
+            gff_label!("BuySellFlag"),
+            GffValue::UInt8(self.buy_sell_flag),
+        );
+        upsert_field(&mut s, gff_label!("MarkUp"), GffValue::Int32(self.mark_up));
+        upsert_field(
+            &mut s,
+            gff_label!("MarkDown"),
+            GffValue::Int32(self.mark_down),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ItemList"),
             GffValue::List(
                 self.items
                     .iter()
@@ -359,17 +404,45 @@ impl SavedStore {
 
         upsert_field(
             &mut s,
-            "Commandable",
+            gff_label!("Commandable"),
             GffValue::UInt8(self.commandable.into()),
         );
-        upsert_field(&mut s, "OnOpenStore", GffValue::ResRef(self.on_open_store));
+        upsert_field(
+            &mut s,
+            gff_label!("OnOpenStore"),
+            GffValue::ResRef(self.on_open_store),
+        );
 
-        upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
-        upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
-        upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
-        upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
-        upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
-        upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
+        upsert_field(
+            &mut s,
+            gff_label!("XPosition"),
+            GffValue::Single(self.x_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YPosition"),
+            GffValue::Single(self.y_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZPosition"),
+            GffValue::Single(self.z_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("XOrientation"),
+            GffValue::Single(self.x_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YOrientation"),
+            GffValue::Single(self.y_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZOrientation"),
+            GffValue::Single(self.z_orientation),
+        );
 
         s
     }

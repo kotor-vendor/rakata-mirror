@@ -233,6 +233,7 @@ pub fn lint_with_context(gff: &Gff, ctx: &mut LintContext<'_>) -> Vec<LintDiagno
 mod tests {
     use super::*;
     use rakata_extract::GameVfs;
+    use rakata_formats::gff_label;
     use rakata_formats::read_gff_from_bytes;
 
     const TEST_UTW: &[u8] = include_bytes!(concat!(
@@ -304,10 +305,10 @@ mod tests {
             .fields
             .retain(|f| f.label.as_str() != "PropertiesList");
         gff.root.push_field(
-            "PropertiesList",
+            gff_label!("PropertiesList"),
             GffValue::List(vec![GffStruct::new(0), {
                 let mut partial = GffStruct::new(0);
-                partial.push_field("PropertyName", GffValue::UInt16(1));
+                partial.push_field(gff_label!("PropertyName"), GffValue::UInt16(1));
                 partial
             }]),
         );

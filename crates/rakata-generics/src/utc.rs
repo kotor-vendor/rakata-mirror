@@ -38,10 +38,12 @@ use std::io::{Cursor, Read, Write};
 use crate::shared::{PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED, SOUNDSET_UNASSIGNED};
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::gff::upsert_unless_default;
+use rakata_formats::gff::GffLabel;
 use rakata_formats::gff::{
     get_bool, get_f32, get_i16, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldConstraint, FieldLife, FieldSchema,
@@ -543,298 +545,434 @@ impl Utc {
 
         upsert_field(
             &mut root,
-            "TemplateResRef",
+            gff_label!("TemplateResRef"),
             GffValue::ResRef(self.template_resref),
         );
-        upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut root, "Comment", GffValue::String(self.comment.clone()));
         upsert_field(
             &mut root,
-            "Conversation",
+            gff_label!("Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Comment"),
+            GffValue::String(self.comment.clone()),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Conversation"),
             GffValue::ResRef(self.conversation),
         );
         upsert_field(
             &mut root,
-            "FirstName",
+            gff_label!("FirstName"),
             GffValue::LocalizedString(self.first_name.clone()),
         );
         upsert_field(
             &mut root,
-            "LastName",
+            gff_label!("LastName"),
             GffValue::LocalizedString(self.last_name.clone()),
         );
 
-        upsert_field(&mut root, "Age", GffValue::Int32(self.age));
+        upsert_field(&mut root, gff_label!("Age"), GffValue::Int32(self.age));
         upsert_field(
             &mut root,
-            "StartingPackage",
+            gff_label!("StartingPackage"),
             GffValue::UInt8(self.starting_package),
         );
-        upsert_field(&mut root, "Gold", GffValue::UInt32(self.gold));
+        upsert_field(&mut root, gff_label!("Gold"), GffValue::UInt32(self.gold));
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "Invulnerable",
+            gff_label!("Invulnerable"),
             GffValue::UInt8(u8::from(self.invulnerable)),
         );
-        upsert_field(&mut root, "Experience", GffValue::UInt32(self.experience));
-
-        upsert_field(&mut root, "SubraceIndex", GffValue::UInt8(self.subrace_id));
         upsert_field(
             &mut root,
-            "PerceptionRange",
+            gff_label!("Experience"),
+            GffValue::UInt32(self.experience),
+        );
+
+        upsert_field(
+            &mut root,
+            gff_label!("SubraceIndex"),
+            GffValue::UInt8(self.subrace_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("PerceptionRange"),
             GffValue::UInt8(self.perception_id),
         );
-        upsert_field(&mut root, "Race", GffValue::UInt8(self.race_id));
-        upsert_field(&mut root, "Color_Skin", GffValue::UInt8(self.color_skin));
-        upsert_field(&mut root, "Color_Hair", GffValue::UInt8(self.color_hair));
+        upsert_field(&mut root, gff_label!("Race"), GffValue::UInt8(self.race_id));
         upsert_field(
             &mut root,
-            "Color_Tattoo1",
+            gff_label!("Color_Skin"),
+            GffValue::UInt8(self.color_skin),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Color_Hair"),
+            GffValue::UInt8(self.color_hair),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Color_Tattoo1"),
             GffValue::UInt8(self.color_tattoo1),
         );
         upsert_field(
             &mut root,
-            "Color_Tattoo2",
+            gff_label!("Color_Tattoo2"),
             GffValue::UInt8(self.color_tattoo2),
         );
         upsert_field(
             &mut root,
-            "Appearance_Head",
+            gff_label!("Appearance_Head"),
             GffValue::UInt8(self.appearance_head),
         );
         upsert_field(
             &mut root,
-            "DuplicatingHead",
+            gff_label!("DuplicatingHead"),
             GffValue::UInt8(self.duplicating_head),
         );
         upsert_field(
             &mut root,
-            "UseBackupHead",
+            gff_label!("UseBackupHead"),
             GffValue::UInt8(self.use_backup_head),
         );
         upsert_field(
             &mut root,
-            "Appearance_Type",
+            gff_label!("Appearance_Type"),
             GffValue::UInt16(self.appearance_id),
         );
-        upsert_field(&mut root, "Gender", GffValue::UInt8(self.gender_id));
-        upsert_field(&mut root, "FactionID", GffValue::UInt16(self.faction_id));
-        upsert_field(&mut root, "WalkRate", GffValue::Int32(self.walkrate_id));
+        upsert_field(
+            &mut root,
+            gff_label!("Gender"),
+            GffValue::UInt8(self.gender_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("FactionID"),
+            GffValue::UInt16(self.faction_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("WalkRate"),
+            GffValue::Int32(self.walkrate_id),
+        );
         // Engine reads AIState as INT but stores only ushort range.
         upsert_field(
             &mut root,
-            "AIState",
+            gff_label!("AIState"),
             GffValue::Int32(i32::from(self.ai_state)),
         );
         upsert_field(
             &mut root,
-            "SkillPoints",
+            gff_label!("SkillPoints"),
             GffValue::UInt16(self.skill_points),
         );
         upsert_field(
             &mut root,
-            "MovementRate",
+            gff_label!("MovementRate"),
             GffValue::UInt8(self.movement_rate),
         );
         upsert_field(
             &mut root,
-            "SoundSetFile",
+            gff_label!("SoundSetFile"),
             GffValue::UInt16(self.soundset_id),
         );
-        upsert_field(&mut root, "PortraitId", GffValue::UInt16(self.portrait_id));
         upsert_field(
             &mut root,
-            "Portrait",
+            gff_label!("PortraitId"),
+            GffValue::UInt16(self.portrait_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Portrait"),
             GffValue::ResRef(self.portrait_resref),
         );
-        upsert_field(&mut root, "SaveWill", GffValue::UInt8(self.save_will));
         upsert_field(
             &mut root,
-            "SaveFortitude",
+            gff_label!("SaveWill"),
+            GffValue::UInt8(self.save_will),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("SaveFortitude"),
             GffValue::UInt8(self.save_fortitude),
         );
-        upsert_field(&mut root, "Morale", GffValue::UInt8(self.morale));
         upsert_field(
             &mut root,
-            "MoraleRecovery",
+            gff_label!("Morale"),
+            GffValue::UInt8(self.morale),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("MoraleRecovery"),
             GffValue::UInt8(self.morale_recovery),
         );
         upsert_field(
             &mut root,
-            "MoraleBreakpoint",
+            gff_label!("MoraleBreakpoint"),
             GffValue::UInt8(self.morale_breakpoint),
         );
-        upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
-        upsert_field(&mut root, "BodyBag", GffValue::UInt8(self.bodybag_id));
         upsert_field(
             &mut root,
-            "BodyVariation",
+            gff_label!("PaletteID"),
+            GffValue::UInt8(self.palette_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("BodyBag"),
+            GffValue::UInt8(self.bodybag_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("BodyVariation"),
             GffValue::UInt8(self.body_variation),
         );
         upsert_field(
             &mut root,
-            "TextureVar",
+            gff_label!("TextureVar"),
             GffValue::UInt8(self.texture_variation),
         );
 
-        upsert_field(&mut root, "GoodEvil", GffValue::UInt8(self.alignment));
         upsert_field(
             &mut root,
-            "ChallengeRating",
+            gff_label!("GoodEvil"),
+            GffValue::UInt8(self.alignment),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("ChallengeRating"),
             GffValue::Single(self.challenge_rating),
         );
-        upsert_field(&mut root, "BlindSpot", GffValue::Single(self.blindspot));
         upsert_field(
             &mut root,
-            "MultiplierSet",
+            gff_label!("BlindSpot"),
+            GffValue::Single(self.blindspot),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("MultiplierSet"),
             GffValue::UInt8(self.multiplier_set),
         );
-        upsert_field(&mut root, "NaturalAC", GffValue::UInt8(self.natural_ac));
-        upsert_field(&mut root, "refbonus", GffValue::Int16(self.reflex_bonus));
         upsert_field(
             &mut root,
-            "willbonus",
+            gff_label!("NaturalAC"),
+            GffValue::UInt8(self.natural_ac),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("refbonus"),
+            GffValue::Int16(self.reflex_bonus),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("willbonus"),
             GffValue::Int16(self.willpower_bonus),
         );
         upsert_field(
             &mut root,
-            "fortbonus",
+            gff_label!("fortbonus"),
             GffValue::Int16(self.fortitude_bonus),
         );
 
-        upsert_field(&mut root, "Str", GffValue::UInt8(self.strength));
-        upsert_field(&mut root, "Dex", GffValue::UInt8(self.dexterity));
-        upsert_field(&mut root, "Con", GffValue::UInt8(self.constitution));
-        upsert_field(&mut root, "Int", GffValue::UInt8(self.intelligence));
-        upsert_field(&mut root, "Wis", GffValue::UInt8(self.wisdom));
-        upsert_field(&mut root, "Cha", GffValue::UInt8(self.charisma));
+        upsert_field(&mut root, gff_label!("Str"), GffValue::UInt8(self.strength));
+        upsert_field(
+            &mut root,
+            gff_label!("Dex"),
+            GffValue::UInt8(self.dexterity),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Con"),
+            GffValue::UInt8(self.constitution),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Int"),
+            GffValue::UInt8(self.intelligence),
+        );
+        upsert_field(&mut root, gff_label!("Wis"), GffValue::UInt8(self.wisdom));
+        upsert_field(&mut root, gff_label!("Cha"), GffValue::UInt8(self.charisma));
 
         upsert_field(
             &mut root,
-            "CurrentHitPoints",
+            gff_label!("CurrentHitPoints"),
             GffValue::Int16(self.current_hp),
         );
-        upsert_field(&mut root, "MaxHitPoints", GffValue::Int16(self.max_hp));
-        upsert_field(&mut root, "HitPoints", GffValue::Int16(self.hp));
-        upsert_field(&mut root, "CurrentForce", GffValue::Int16(self.fp));
-        upsert_field(&mut root, "ForcePoints", GffValue::Int16(self.max_fp));
+        upsert_field(
+            &mut root,
+            gff_label!("MaxHitPoints"),
+            GffValue::Int16(self.max_hp),
+        );
+        upsert_field(&mut root, gff_label!("HitPoints"), GffValue::Int16(self.hp));
+        upsert_field(
+            &mut root,
+            gff_label!("CurrentForce"),
+            GffValue::Int16(self.fp),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("ForcePoints"),
+            GffValue::Int16(self.max_fp),
+        );
 
         upsert_field(
             &mut root,
-            "NotReorienting",
+            gff_label!("NotReorienting"),
             GffValue::UInt8(u8::from(self.not_reorienting)),
         );
         upsert_field(
             &mut root,
-            "PartyInteract",
+            gff_label!("PartyInteract"),
             GffValue::UInt8(u8::from(self.party_interact)),
         );
         upsert_field(
             &mut root,
-            "NoPermDeath",
+            gff_label!("NoPermDeath"),
             GffValue::UInt8(u8::from(self.no_perm_death)),
         );
-        upsert_field(&mut root, "Min1HP", GffValue::UInt8(u8::from(self.min1_hp)));
-        upsert_field(&mut root, "Plot", GffValue::UInt8(u8::from(self.plot)));
         upsert_field(
             &mut root,
-            "Interruptable",
+            gff_label!("Min1HP"),
+            GffValue::UInt8(u8::from(self.min1_hp)),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Plot"),
+            GffValue::UInt8(u8::from(self.plot)),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Interruptable"),
             GffValue::UInt8(u8::from(self.interruptable)),
         );
-        upsert_field(&mut root, "IsPC", GffValue::UInt8(u8::from(self.is_pc)));
         upsert_field(
             &mut root,
-            "Disarmable",
+            gff_label!("IsPC"),
+            GffValue::UInt8(u8::from(self.is_pc)),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Disarmable"),
             GffValue::UInt8(u8::from(self.disarmable)),
         );
         upsert_field(
             &mut root,
-            "IgnoreCrePath",
+            gff_label!("IgnoreCrePath"),
             GffValue::UInt8(u8::from(self.ignore_cre_path)),
         );
         upsert_field(
             &mut root,
-            "Hologram",
+            gff_label!("Hologram"),
             GffValue::UInt8(u8::from(self.hologram)),
         );
         upsert_field(
             &mut root,
-            "WillNotRender",
+            gff_label!("WillNotRender"),
             GffValue::UInt8(u8::from(self.will_not_render)),
         );
-        upsert_field(&mut root, "Deity", GffValue::String(self.deity.clone()));
         upsert_field(
             &mut root,
-            "Description",
+            gff_label!("Deity"),
+            GffValue::String(self.deity.clone()),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Description"),
             GffValue::LocalizedString(self.description.clone()),
         );
-        upsert_field(&mut root, "LawfulChaotic", GffValue::UInt8(self.lawfulness));
-        upsert_field(&mut root, "Phenotype", GffValue::Int32(self.phenotype_id));
         upsert_field(
             &mut root,
-            "Subrace",
+            gff_label!("LawfulChaotic"),
+            GffValue::UInt8(self.lawfulness),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Phenotype"),
+            GffValue::Int32(self.phenotype_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Subrace"),
             GffValue::String(self.subrace_name.clone()),
         );
 
         upsert_field(
             &mut root,
-            "ScriptEndDialogu",
+            gff_label!("ScriptEndDialogu"),
             GffValue::ResRef(self.on_end_dialog),
         );
         upsert_field(
             &mut root,
-            "ScriptOnBlocked",
+            gff_label!("ScriptOnBlocked"),
             GffValue::ResRef(self.on_blocked),
         );
         upsert_field(
             &mut root,
-            "ScriptHeartbeat",
+            gff_label!("ScriptHeartbeat"),
             GffValue::ResRef(self.on_heartbeat),
         );
         upsert_field(
             &mut root,
-            "ScriptOnNotice",
+            gff_label!("ScriptOnNotice"),
             GffValue::ResRef(self.on_notice),
         );
-        upsert_field(&mut root, "ScriptSpellAt", GffValue::ResRef(self.on_spell));
         upsert_field(
             &mut root,
-            "ScriptAttacked",
+            gff_label!("ScriptSpellAt"),
+            GffValue::ResRef(self.on_spell),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("ScriptAttacked"),
             GffValue::ResRef(self.on_attacked),
         );
         upsert_field(
             &mut root,
-            "ScriptDamaged",
+            gff_label!("ScriptDamaged"),
             GffValue::ResRef(self.on_damaged),
         );
         upsert_field(
             &mut root,
-            "ScriptDisturbed",
+            gff_label!("ScriptDisturbed"),
             GffValue::ResRef(self.on_disturbed),
         );
         upsert_field(
             &mut root,
-            "ScriptEndRound",
+            gff_label!("ScriptEndRound"),
             GffValue::ResRef(self.on_end_round),
         );
         upsert_field(
             &mut root,
-            "ScriptDialogue",
+            gff_label!("ScriptDialogue"),
             GffValue::ResRef(self.on_dialog),
         );
-        upsert_field(&mut root, "ScriptSpawn", GffValue::ResRef(self.on_spawn));
-        upsert_field(&mut root, "ScriptRested", GffValue::ResRef(self.on_rested));
-        upsert_field(&mut root, "ScriptDeath", GffValue::ResRef(self.on_death));
         upsert_field(
             &mut root,
-            "ScriptUserDefine",
+            gff_label!("ScriptSpawn"),
+            GffValue::ResRef(self.on_spawn),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("ScriptRested"),
+            GffValue::ResRef(self.on_rested),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("ScriptDeath"),
+            GffValue::ResRef(self.on_death),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("ScriptUserDefine"),
             GffValue::ResRef(self.on_user_defined),
         );
 
         upsert_field(
             &mut root,
-            "SkillList",
+            gff_label!("SkillList"),
             GffValue::List(self.skills.to_list()),
         );
 
@@ -843,7 +981,11 @@ impl Utc {
             .iter()
             .map(UtcClass::to_struct)
             .collect::<Vec<GffStruct>>();
-        upsert_field(&mut root, "ClassList", GffValue::List(class_structs));
+        upsert_field(
+            &mut root,
+            gff_label!("ClassList"),
+            GffValue::List(class_structs),
+        );
 
         let special_ability_structs = self
             .special_abilities
@@ -852,13 +994,13 @@ impl Utc {
             .collect::<Vec<GffStruct>>();
         upsert_field(
             &mut root,
-            "SpecAbilityList",
+            gff_label!("SpecAbilityList"),
             GffValue::List(special_ability_structs),
         );
 
         upsert_field(
             &mut root,
-            "FeatList",
+            gff_label!("FeatList"),
             GffValue::List(write_feat_structs(&self.feats, None)),
         );
 
@@ -869,7 +1011,7 @@ impl Utc {
             .collect::<Vec<GffStruct>>();
         upsert_field(
             &mut root,
-            "Equip_ItemList",
+            gff_label!("Equip_ItemList"),
             GffValue::List(equipment_structs),
         );
 
@@ -878,7 +1020,11 @@ impl Utc {
             .iter()
             .map(UtcInventoryItem::to_struct)
             .collect::<Vec<GffStruct>>();
-        upsert_field(&mut root, "ItemList", GffValue::List(inventory_structs));
+        upsert_field(
+            &mut root,
+            gff_label!("ItemList"),
+            GffValue::List(inventory_structs),
+        );
 
         Gff::new(*b"UTC ", root)
     }
@@ -958,13 +1104,17 @@ impl UtcClass {
     fn to_struct(&self) -> GffStruct {
         let mut structure = GffStruct::new(2);
 
-        upsert_field(&mut structure, "Class", GffValue::Int32(self.class_id));
         upsert_field(
             &mut structure,
-            "ClassLevel",
+            gff_label!("Class"),
+            GffValue::Int32(self.class_id),
+        );
+        upsert_field(
+            &mut structure,
+            gff_label!("ClassLevel"),
             GffValue::Int16(self.class_level),
         );
-        write_known_list(&mut structure, "KnownList0", &self.powers);
+        write_known_list(&mut structure, gff_label!("KnownList0"), &self.powers);
         structure
     }
 }
@@ -992,15 +1142,19 @@ impl UtcSpecialAbility {
     fn to_struct(&self) -> GffStruct {
         let mut structure = GffStruct::new(4);
 
-        upsert_field(&mut structure, "Spell", GffValue::UInt16(self.spell_id));
         upsert_field(
             &mut structure,
-            "SpellFlags",
+            gff_label!("Spell"),
+            GffValue::UInt16(self.spell_id),
+        );
+        upsert_field(
+            &mut structure,
+            gff_label!("SpellFlags"),
             GffValue::UInt8(self.spell_flags),
         );
         upsert_field(
             &mut structure,
-            "SpellCasterLevel",
+            gff_label!("SpellCasterLevel"),
             GffValue::UInt8(self.spell_caster_level),
         );
         structure
@@ -1031,15 +1185,15 @@ fn parse_known_list(structure: &GffStruct, label: &'static str) -> Vec<u16> {
     }
 }
 
-fn write_known_list(structure: &mut GffStruct, label: &'static str, powers: &[u16]) {
+fn write_known_list(structure: &mut GffStruct, label: GffLabel, powers: &[u16]) {
     let power_structs = powers
         .iter()
         .copied()
         .map(|spell| {
             let mut s = GffStruct::new(3);
-            upsert_field(&mut s, "Spell", GffValue::UInt16(spell));
-            upsert_field(&mut s, "SpellFlags", GffValue::UInt8(1));
-            upsert_field(&mut s, "SpellMetaMagic", GffValue::UInt8(0));
+            upsert_field(&mut s, gff_label!("Spell"), GffValue::UInt16(spell));
+            upsert_field(&mut s, gff_label!("SpellFlags"), GffValue::UInt8(1));
+            upsert_field(&mut s, gff_label!("SpellMetaMagic"), GffValue::UInt8(0));
             s
         })
         .collect::<Vec<_>>();
@@ -1079,9 +1233,13 @@ impl UtcEquipmentItem {
     fn to_struct(&self) -> GffStruct {
         let mut structure = GffStruct::new(self.slot_id);
 
-        upsert_field(&mut structure, "EquippedRes", GffValue::ResRef(self.resref));
+        upsert_field(
+            &mut structure,
+            gff_label!("EquippedRes"),
+            GffValue::ResRef(self.resref),
+        );
         if self.droppable {
-            upsert_field(&mut structure, "Dropable", GffValue::UInt8(1));
+            upsert_field(&mut structure, gff_label!("Dropable"), GffValue::UInt8(1));
         }
 
         structure
@@ -1130,18 +1288,26 @@ impl UtcInventoryItem {
 
         upsert_field(
             &mut structure,
-            "InventoryRes",
+            gff_label!("InventoryRes"),
             GffValue::ResRef(self.resref),
         );
         if self.droppable {
-            upsert_field(&mut structure, "Dropable", GffValue::UInt8(1));
+            upsert_field(&mut structure, gff_label!("Dropable"), GffValue::UInt8(1));
         }
 
         if let Some(value) = self.repos_pos_x {
-            upsert_field(&mut structure, "Repos_PosX", GffValue::UInt16(value));
+            upsert_field(
+                &mut structure,
+                gff_label!("Repos_PosX"),
+                GffValue::UInt16(value),
+            );
         }
         if let Some(value) = self.repos_pos_y {
-            upsert_field(&mut structure, "Repos_Posy", GffValue::UInt16(value));
+            upsert_field(
+                &mut structure,
+                gff_label!("Repos_Posy"),
+                GffValue::UInt16(value),
+            );
         }
 
         structure
@@ -1210,7 +1376,7 @@ fn write_feat_structs(feats: &[u16], existing: Option<&[GffStruct]>) -> Vec<GffS
 
     for (idx, feat_id) in feats.iter().copied().enumerate() {
         let feat_struct = &mut feat_structs[idx];
-        upsert_field(feat_struct, "Feat", GffValue::UInt16(feat_id));
+        upsert_field(feat_struct, gff_label!("Feat"), GffValue::UInt16(feat_id));
     }
 
     feat_structs
@@ -1220,7 +1386,7 @@ fn default_skill_structs() -> Vec<GffStruct> {
     let mut list = Vec::with_capacity(8);
     for _ in 0..8 {
         let mut skill = GffStruct::new(0);
-        upsert_field(&mut skill, "Rank", GffValue::UInt8(0));
+        upsert_field(&mut skill, gff_label!("Rank"), GffValue::UInt8(0));
         list.push(skill);
     }
     list
@@ -1233,7 +1399,7 @@ fn read_skill_rank(list: &[GffStruct], index: usize) -> u8 {
 }
 
 fn write_skill_rank(skill: &mut GffStruct, rank: u8) {
-    upsert_field(skill, "Rank", GffValue::UInt8(rank));
+    upsert_field(skill, gff_label!("Rank"), GffValue::UInt8(rank));
 }
 
 /// UTC `ClassList` entry child schema.
@@ -2660,14 +2826,14 @@ mod tests {
         let entry = |spell: Option<u16>| {
             let mut s = GffStruct::new(3);
             if let Some(value) = spell {
-                upsert_field(&mut s, "Spell", GffValue::UInt16(value));
+                upsert_field(&mut s, gff_label!("Spell"), GffValue::UInt16(value));
             }
             s
         };
         let mut list = GffStruct::new(0);
         upsert_field(
             &mut list,
-            "KnownList0",
+            gff_label!("KnownList0"),
             GffValue::List(vec![
                 entry(Some(7)),
                 entry(Some(SPELL_ABSENT)),
@@ -2696,10 +2862,14 @@ mod tests {
         let build = |movement: Option<u8>, walk: Option<i32>| {
             let mut gff = Gff::new(*b"UTC ", GffStruct::new(0));
             if let Some(v) = movement {
-                upsert_field(&mut gff.root, "MovementRate", GffValue::UInt8(v));
+                upsert_field(
+                    &mut gff.root,
+                    gff_label!("MovementRate"),
+                    GffValue::UInt8(v),
+                );
             }
             if let Some(v) = walk {
-                upsert_field(&mut gff.root, "WalkRate", GffValue::Int32(v));
+                upsert_field(&mut gff.root, gff_label!("WalkRate"), GffValue::Int32(v));
             }
             Utc::from_gff(&gff).expect("a UTC with no required fields parses")
         };
@@ -2967,7 +3137,7 @@ mod tests {
     #[test]
     fn a_mistyped_class_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
-        root.push_field("ClassList", GffValue::UInt32(7));
+        root.push_field(gff_label!("ClassList"), GffValue::UInt32(7));
         let gff = Gff::new(*b"UTC ", root);
 
         let utc = Utc::from_gff(&gff).expect("a mistyped list is not a read failure");
@@ -2978,7 +3148,7 @@ mod tests {
     #[test]
     fn a_mistyped_spec_ability_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
-        root.push_field("SpecAbilityList", GffValue::UInt32(7));
+        root.push_field(gff_label!("SpecAbilityList"), GffValue::UInt32(7));
         let gff = Gff::new(*b"UTC ", root);
 
         let utc = Utc::from_gff(&gff).expect("a mistyped list is not a read failure");

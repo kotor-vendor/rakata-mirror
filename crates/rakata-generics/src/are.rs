@@ -50,6 +50,7 @@ use rakata_formats::gff::{
     upsert_field,
 };
 use rakata_formats::gff::{upsert_unless_default, upsert_unless_matching};
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldConstraint, FieldLife, FieldSchema,
@@ -472,344 +473,404 @@ impl Are {
     pub fn to_gff(&self) -> Gff {
         let mut root = GffStruct::new(-1);
 
-        upsert_field(&mut root, "ID", GffValue::Int32(self.unused_id));
-        upsert_field(&mut root, "Creator_ID", GffValue::Int32(self.creator_id));
-        upsert_field(&mut root, "Version", GffValue::UInt32(self.version));
-        upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
+        upsert_field(&mut root, gff_label!("ID"), GffValue::Int32(self.unused_id));
         upsert_field(
             &mut root,
-            "Name",
+            gff_label!("Creator_ID"),
+            GffValue::Int32(self.creator_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Version"),
+            GffValue::UInt32(self.version),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Name"),
             GffValue::LocalizedString(self.name.clone()),
         );
         upsert_field(
             &mut root,
-            "Comments",
+            gff_label!("Comments"),
             GffValue::String(self.comment.clone()),
         );
-        upsert_field(&mut root, "AlphaTest", GffValue::Single(self.alpha_test));
-        upsert_field(&mut root, "CameraStyle", GffValue::Int32(self.camera_style));
         upsert_field(
             &mut root,
-            "DefaultEnvMap",
+            gff_label!("AlphaTest"),
+            GffValue::Single(self.alpha_test),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("CameraStyle"),
+            GffValue::Int32(self.camera_style),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("DefaultEnvMap"),
             GffValue::ResRef(self.default_envmap),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "RestrictMode",
+            gff_label!("RestrictMode"),
             GffValue::UInt8(self.restrict_mode),
         );
         upsert_field(
             &mut root,
-            "Grass_TexName",
+            gff_label!("Grass_TexName"),
             GffValue::ResRef(self.grass_texture),
         );
         upsert_field(
             &mut root,
-            "Grass_Density",
+            gff_label!("Grass_Density"),
             GffValue::Single(self.grass_density),
         );
         upsert_field(
             &mut root,
-            "Grass_QuadSize",
+            gff_label!("Grass_QuadSize"),
             GffValue::Single(self.grass_size),
         );
         upsert_field(
             &mut root,
-            "Grass_Prob_LL",
+            gff_label!("Grass_Prob_LL"),
             GffValue::Single(self.grass_prob_ll),
         );
         upsert_field(
             &mut root,
-            "Grass_Prob_LR",
+            gff_label!("Grass_Prob_LR"),
             GffValue::Single(self.grass_prob_lr),
         );
         upsert_field(
             &mut root,
-            "Grass_Prob_UL",
+            gff_label!("Grass_Prob_UL"),
             GffValue::Single(self.grass_prob_ul),
         );
         upsert_field(
             &mut root,
-            "Grass_Prob_UR",
+            gff_label!("Grass_Prob_UR"),
             GffValue::Single(self.grass_prob_ur),
         );
         upsert_field(
             &mut root,
-            "SunFogOn",
+            gff_label!("SunFogOn"),
             GffValue::UInt8(u8::from(self.fog_enabled)),
         );
-        upsert_field(&mut root, "SunFogNear", GffValue::Single(self.fog_near));
-        upsert_field(&mut root, "SunFogFar", GffValue::Single(self.fog_far));
         upsert_field(
             &mut root,
-            "SunShadows",
+            gff_label!("SunFogNear"),
+            GffValue::Single(self.fog_near),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("SunFogFar"),
+            GffValue::Single(self.fog_far),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("SunShadows"),
             GffValue::UInt8(u8::from(self.shadows)),
         );
         upsert_field(
             &mut root,
-            "ShadowOpacity",
+            gff_label!("ShadowOpacity"),
             GffValue::UInt8(self.shadow_opacity),
         );
-        upsert_field(&mut root, "WindPower", GffValue::Int32(self.wind_power));
         upsert_field(
             &mut root,
-            "Unescapable",
+            gff_label!("WindPower"),
+            GffValue::Int32(self.wind_power),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Unescapable"),
             GffValue::UInt8(u8::from(self.unescapable)),
         );
         upsert_field(
             &mut root,
-            "DisableTransit",
+            gff_label!("DisableTransit"),
             GffValue::UInt8(u8::from(self.disable_transit)),
         );
         upsert_field(
             &mut root,
-            "StealthXPEnabled",
+            gff_label!("StealthXPEnabled"),
             GffValue::UInt8(u8::from(self.stealth_xp)),
         );
         upsert_field(
             &mut root,
-            "StealthXPLoss",
+            gff_label!("StealthXPLoss"),
             GffValue::UInt32(self.stealth_xp_loss),
         );
         upsert_field(
             &mut root,
-            "StealthXPMax",
+            gff_label!("StealthXPMax"),
             GffValue::UInt32(self.stealth_xp_max),
         );
         upsert_unless_matching(
             &mut root,
             Self::schema(),
-            "StealthXPCurrent",
+            gff_label!("StealthXPCurrent"),
             GffValue::UInt32(self.stealth_xp_current),
             &GffValue::UInt32(self.stealth_xp_max),
         );
-        upsert_field(&mut root, "OnEnter", GffValue::ResRef(self.on_enter));
-        upsert_field(&mut root, "OnExit", GffValue::ResRef(self.on_exit));
         upsert_field(
             &mut root,
-            "OnHeartbeat",
+            gff_label!("OnEnter"),
+            GffValue::ResRef(self.on_enter),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("OnExit"),
+            GffValue::ResRef(self.on_exit),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("OnHeartbeat"),
             GffValue::ResRef(self.on_heartbeat),
         );
         upsert_field(
             &mut root,
-            "OnUserDefined",
+            gff_label!("OnUserDefined"),
             GffValue::ResRef(self.on_user_defined),
         );
-        upsert_field(&mut root, "Flags", GffValue::UInt32(self.flags));
+        upsert_field(&mut root, gff_label!("Flags"), GffValue::UInt32(self.flags));
         upsert_field(
             &mut root,
-            "LoadScreenID",
+            gff_label!("LoadScreenID"),
             GffValue::UInt16(self.loadscreen_id),
         );
-        upsert_field(&mut root, "ChanceRain", GffValue::Int32(self.chance_rain));
-        upsert_field(&mut root, "ChanceSnow", GffValue::Int32(self.chance_snow));
         upsert_field(
             &mut root,
-            "ChanceLightning",
+            gff_label!("ChanceRain"),
+            GffValue::Int32(self.chance_rain),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("ChanceSnow"),
+            GffValue::Int32(self.chance_snow),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("ChanceLightning"),
             GffValue::Int32(self.chance_lightning),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "ChanceFog",
+            gff_label!("ChanceFog"),
             GffValue::Int32(self.chance_fog),
         );
         upsert_field(
             &mut root,
-            "ModSpotCheck",
+            gff_label!("ModSpotCheck"),
             GffValue::Int32(self.mod_spot_check),
         );
         upsert_field(
             &mut root,
-            "ModListenCheck",
+            gff_label!("ModListenCheck"),
             GffValue::Int32(self.mod_listen_check),
         );
         upsert_field(
             &mut root,
-            "MoonAmbientColor",
+            gff_label!("MoonAmbientColor"),
             GffValue::UInt32(self.moon_ambient_color),
         );
         upsert_field(
             &mut root,
-            "MoonDiffuseColor",
+            gff_label!("MoonDiffuseColor"),
             GffValue::UInt32(self.moon_diffuse_color),
         );
         upsert_field(
             &mut root,
-            "MoonFogOn",
+            gff_label!("MoonFogOn"),
             GffValue::UInt8(u8::from(self.moon_fog_enabled)),
         );
         upsert_field(
             &mut root,
-            "MoonFogNear",
+            gff_label!("MoonFogNear"),
             GffValue::Single(self.moon_fog_near),
         );
-        upsert_field(&mut root, "MoonFogFar", GffValue::Single(self.moon_fog_far));
         upsert_field(
             &mut root,
-            "MoonFogColor",
+            gff_label!("MoonFogFar"),
+            GffValue::Single(self.moon_fog_far),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("MoonFogColor"),
             GffValue::UInt32(self.moon_fog_color),
         );
         upsert_field(
             &mut root,
-            "MoonShadows",
+            gff_label!("MoonShadows"),
             GffValue::UInt8(u8::from(self.moon_shadows)),
         );
         upsert_field(
             &mut root,
-            "SunAmbientColor",
+            gff_label!("SunAmbientColor"),
             GffValue::UInt32(self.sun_ambient_color),
         );
         upsert_field(
             &mut root,
-            "SunDiffuseColor",
+            gff_label!("SunDiffuseColor"),
             GffValue::UInt32(self.sun_diffuse_color),
         );
         upsert_field(
             &mut root,
-            "DynAmbientColor",
+            gff_label!("DynAmbientColor"),
             GffValue::UInt32(self.dynamic_ambient_color),
         );
         upsert_field(
             &mut root,
-            "SunFogColor",
+            gff_label!("SunFogColor"),
             GffValue::UInt32(self.sun_fog_color),
         );
         upsert_field(
             &mut root,
-            "Grass_Ambient",
+            gff_label!("Grass_Ambient"),
             GffValue::UInt32(self.grass_ambient_color),
         );
         upsert_field(
             &mut root,
-            "Grass_Diffuse",
+            gff_label!("Grass_Diffuse"),
             GffValue::UInt32(self.grass_diffuse_color),
         );
         upsert_field(
             &mut root,
-            "Grass_Emissive",
+            gff_label!("Grass_Emissive"),
             GffValue::UInt32(self.grass_emissive_color),
         );
         upsert_field(
             &mut root,
-            "DirtyARGBOne",
+            gff_label!("DirtyARGBOne"),
             GffValue::Int32(self.dirty_argb_one),
         );
         upsert_field(
             &mut root,
-            "DirtySizeOne",
+            gff_label!("DirtySizeOne"),
             GffValue::Int32(self.dirty_size_one),
         );
         upsert_field(
             &mut root,
-            "DirtyFormulaOne",
+            gff_label!("DirtyFormulaOne"),
             GffValue::Int32(self.dirty_formula_one),
         );
         upsert_field(
             &mut root,
-            "DirtyFuncOne",
+            gff_label!("DirtyFuncOne"),
             GffValue::Int32(self.dirty_func_one),
         );
         upsert_field(
             &mut root,
-            "DirtyARGBTwo",
+            gff_label!("DirtyARGBTwo"),
             GffValue::Int32(self.dirty_argb_two),
         );
         upsert_field(
             &mut root,
-            "DirtySizeTwo",
+            gff_label!("DirtySizeTwo"),
             GffValue::Int32(self.dirty_size_two),
         );
         upsert_field(
             &mut root,
-            "DirtyFormulaTwo",
+            gff_label!("DirtyFormulaTwo"),
             GffValue::Int32(self.dirty_formula_two),
         );
         upsert_field(
             &mut root,
-            "DirtyFuncTwo",
+            gff_label!("DirtyFuncTwo"),
             GffValue::Int32(self.dirty_func_two),
         );
         upsert_field(
             &mut root,
-            "DirtyARGBThree",
+            gff_label!("DirtyARGBThree"),
             GffValue::Int32(self.dirty_argb_three),
         );
         upsert_field(
             &mut root,
-            "DirtySizeThree",
+            gff_label!("DirtySizeThree"),
             GffValue::Int32(self.dirty_size_three),
         );
         upsert_field(
             &mut root,
-            "DirtyFormulaThre",
+            gff_label!("DirtyFormulaThre"),
             GffValue::Int32(self.dirty_formula_three),
         );
         upsert_field(
             &mut root,
-            "DirtyFuncThree",
+            gff_label!("DirtyFuncThree"),
             GffValue::Int32(self.dirty_func_three),
         );
         upsert_field(
             &mut root,
-            "IsNight",
+            gff_label!("IsNight"),
             GffValue::UInt8(u8::from(self.is_night)),
         );
         upsert_field(
             &mut root,
-            "LightingScheme",
+            gff_label!("LightingScheme"),
             GffValue::UInt8(self.lighting_scheme),
         );
         upsert_field(
             &mut root,
-            "DayNightCycle",
+            gff_label!("DayNightCycle"),
             GffValue::UInt8(self.day_night_cycle),
         );
-        upsert_field(&mut root, "NoRest", GffValue::UInt8(u8::from(self.no_rest)));
         upsert_field(
             &mut root,
-            "NoHangBack",
+            gff_label!("NoRest"),
+            GffValue::UInt8(u8::from(self.no_rest)),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("NoHangBack"),
             GffValue::UInt8(u8::from(self.no_hang_back)),
         );
         upsert_field(
             &mut root,
-            "PlayerOnly",
+            gff_label!("PlayerOnly"),
             GffValue::UInt8(u8::from(self.player_only)),
         );
         upsert_field(
             &mut root,
-            "PlayerVsPlayer",
+            gff_label!("PlayerVsPlayer"),
             GffValue::UInt8(self.player_vs_player),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "TransPending",
+            gff_label!("TransPending"),
             GffValue::UInt8(self.trans_pending),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "TransPendNextID",
+            gff_label!("TransPendNextID"),
             GffValue::UInt8(self.trans_pend_next_id),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "TransPendCurrID",
+            gff_label!("TransPendCurrID"),
             GffValue::UInt8(self.trans_pend_curr_id),
         );
 
         let map_struct = self.map.to_struct();
-        upsert_field(&mut root, "Map", GffValue::Struct(Box::new(map_struct)));
+        upsert_field(
+            &mut root,
+            gff_label!("Map"),
+            GffValue::Struct(Box::new(map_struct)),
+        );
 
         let room_structs = self
             .rooms
             .iter()
             .map(AreRoom::to_struct)
             .collect::<Vec<GffStruct>>();
-        upsert_field(&mut root, "Rooms", GffValue::List(room_structs));
+        upsert_field(&mut root, gff_label!("Rooms"), GffValue::List(room_structs));
         let expansion_structs = self
             .expansion_list
             .iter()
@@ -817,14 +878,14 @@ impl Are {
             .collect::<Vec<GffStruct>>();
         upsert_field(
             &mut root,
-            "Expansion_List",
+            gff_label!("Expansion_List"),
             GffValue::List(expansion_structs),
         );
 
         if let Some(mg) = &self.mini_game {
             upsert_field(
                 &mut root,
-                "MiniGame",
+                gff_label!("MiniGame"),
                 GffValue::Struct(Box::new(mg.to_struct())),
             );
         }
@@ -898,49 +959,57 @@ impl AreMap {
         let mut structure = GffStruct::new(0);
         upsert_field(
             &mut structure,
-            "NorthAxis",
+            gff_label!("NorthAxis"),
             GffValue::Int32(self.north_axis),
         );
-        upsert_field(&mut structure, "MapZoom", GffValue::Int32(self.map_zoom));
-        upsert_field(&mut structure, "MapResX", GffValue::Int32(self.map_res_x));
         upsert_field(
             &mut structure,
-            "MapPt1X",
+            gff_label!("MapZoom"),
+            GffValue::Int32(self.map_zoom),
+        );
+        upsert_field(
+            &mut structure,
+            gff_label!("MapResX"),
+            GffValue::Int32(self.map_res_x),
+        );
+        upsert_field(
+            &mut structure,
+            gff_label!("MapPt1X"),
             GffValue::Single(self.map_point_1[0]),
         );
         upsert_field(
             &mut structure,
-            "MapPt1Y",
+            gff_label!("MapPt1Y"),
             GffValue::Single(self.map_point_1[1]),
         );
         upsert_field(
             &mut structure,
-            "MapPt2X",
+            gff_label!("MapPt2X"),
             GffValue::Single(self.map_point_2[0]),
         );
         upsert_field(
             &mut structure,
-            "MapPt2Y",
+            gff_label!("MapPt2Y"),
             GffValue::Single(self.map_point_2[1]),
         );
         upsert_field(
             &mut structure,
-            "WorldPt1X",
+            gff_label!("WorldPt1X"),
             GffValue::Single(self.world_point_1[0]),
         );
         upsert_field(
             &mut structure,
-            "WorldPt1Y",
+            gff_label!("WorldPt1Y"),
             GffValue::Single(self.world_point_1[1]),
         );
         upsert_field(
             &mut structure,
-            "WorldPt2X",
+            gff_label!("WorldPt2X"),
             GffValue::Single(self.world_point_2[0]),
         );
         upsert_field(
             &mut structure,
-            "WorldPt2Y",
+            gff_label!("WorldPt2Y"),
             GffValue::Single(self.world_point_2[1]),
         );
         structure
@@ -988,23 +1057,27 @@ impl AreRoom {
         let mut structure = GffStruct::new(0);
         upsert_field(
             &mut structure,
-            "RoomName",
+            gff_label!("RoomName"),
             GffValue::String(self.room_name.clone()),
         );
         upsert_field(
             &mut structure,
-            "AmbientScale",
+            gff_label!("AmbientScale"),
             GffValue::Single(self.ambient_scale),
         );
-        upsert_field(&mut structure, "EnvAudio", GffValue::Int32(self.env_audio));
         upsert_field(
             &mut structure,
-            "ForceRating",
+            gff_label!("EnvAudio"),
+            GffValue::Int32(self.env_audio),
+        );
+        upsert_field(
+            &mut structure,
+            gff_label!("ForceRating"),
             GffValue::Int32(self.force_rating),
         );
         upsert_field(
             &mut structure,
-            "DisableWeather",
+            gff_label!("DisableWeather"),
             GffValue::UInt8(u8::from(self.disable_weather)),
         );
         let part_sound_structs = self
@@ -1014,7 +1087,7 @@ impl AreRoom {
             .collect::<Vec<GffStruct>>();
         upsert_field(
             &mut structure,
-            "PartSounds",
+            gff_label!("PartSounds"),
             GffValue::List(part_sound_structs),
         );
         structure
@@ -1047,12 +1120,12 @@ impl AreExpansionEntry {
         let mut structure = GffStruct::new(0);
         upsert_field(
             &mut structure,
-            "Expansion_Name",
+            gff_label!("Expansion_Name"),
             GffValue::LocalizedString(self.expansion_name.clone()),
         );
         upsert_field(
             &mut structure,
-            "Expansion_ID",
+            gff_label!("Expansion_ID"),
             GffValue::Int32(self.expansion_id),
         );
         structure
@@ -1102,20 +1175,24 @@ impl ArePartSound {
         let mut structure = GffStruct::new(0);
         upsert_field(
             &mut structure,
-            "Looping",
+            gff_label!("Looping"),
             GffValue::UInt8(u8::from(self.looping)),
         );
         upsert_field(
             &mut structure,
-            "ModelPart",
+            gff_label!("ModelPart"),
             GffValue::String(self.model_part.clone()),
         );
         upsert_field(
             &mut structure,
-            "OmenEvent",
+            gff_label!("OmenEvent"),
             GffValue::String(self.omen_event.clone()),
         );
-        upsert_field(&mut structure, "Sound", GffValue::ResRef(self.sound));
+        upsert_field(
+            &mut structure,
+            gff_label!("Sound"),
+            GffValue::ResRef(self.sound),
+        );
         structure
     }
 }
@@ -2336,10 +2413,18 @@ mod tests {
         let build = |current: Option<u32>, max: Option<u32>| {
             let mut gff = Gff::new(*b"ARE ", GffStruct::new(0));
             if let Some(v) = current {
-                upsert_field(&mut gff.root, "StealthXPCurrent", GffValue::UInt32(v));
+                upsert_field(
+                    &mut gff.root,
+                    gff_label!("StealthXPCurrent"),
+                    GffValue::UInt32(v),
+                );
             }
             if let Some(v) = max {
-                upsert_field(&mut gff.root, "StealthXPMax", GffValue::UInt32(v));
+                upsert_field(
+                    &mut gff.root,
+                    gff_label!("StealthXPMax"),
+                    GffValue::UInt32(v),
+                );
             }
             Are::from_gff(&gff).expect("an ARE with no required fields parses")
         };
@@ -2539,7 +2624,7 @@ mod tests {
     #[test]
     fn a_mistyped_rooms_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
-        root.push_field("Rooms", GffValue::UInt32(7));
+        root.push_field(gff_label!("Rooms"), GffValue::UInt32(7));
         let gff = Gff::new(*b"ARE ", root);
 
         let are = Are::from_gff(&gff).expect("a mistyped list is not a read failure");
@@ -2551,11 +2636,11 @@ mod tests {
     fn map_points_accept_int_encoding_for_k1_parity() {
         let mut root = GffStruct::new(-1);
         let mut map = GffStruct::new(0);
-        map.push_field("MapPt1X", GffValue::Int32(10));
-        map.push_field("MapPt1Y", GffValue::Int32(20));
-        map.push_field("MapPt2X", GffValue::UInt16(30));
-        map.push_field("MapPt2Y", GffValue::UInt8(40));
-        root.push_field("Map", GffValue::Struct(Box::new(map)));
+        map.push_field(gff_label!("MapPt1X"), GffValue::Int32(10));
+        map.push_field(gff_label!("MapPt1Y"), GffValue::Int32(20));
+        map.push_field(gff_label!("MapPt2X"), GffValue::UInt16(30));
+        map.push_field(gff_label!("MapPt2Y"), GffValue::UInt8(40));
+        root.push_field(gff_label!("Map"), GffValue::Struct(Box::new(map)));
         let gff = Gff::new(*b"ARE ", root);
 
         let are = Are::from_gff(&gff).expect("must parse");
@@ -2566,7 +2651,7 @@ mod tests {
     #[test]
     fn a_mistyped_expansion_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
-        root.push_field("Expansion_List", GffValue::UInt32(7));
+        root.push_field(gff_label!("Expansion_List"), GffValue::UInt32(7));
         let gff = Gff::new(*b"ARE ", root);
 
         let are = Are::from_gff(&gff).expect("a mistyped list is not a read failure");
@@ -2578,8 +2663,8 @@ mod tests {
     fn a_mistyped_part_sounds_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
         let mut room = GffStruct::new(0);
-        room.push_field("PartSounds", GffValue::UInt32(7));
-        root.push_field("Rooms", GffValue::List(vec![room]));
+        room.push_field(gff_label!("PartSounds"), GffValue::UInt32(7));
+        root.push_field(gff_label!("Rooms"), GffValue::List(vec![room]));
         let gff = Gff::new(*b"ARE ", root);
 
         let are = Are::from_gff(&gff).expect("a mistyped list is not a read failure");
@@ -2592,9 +2677,9 @@ mod tests {
         let mut root = GffStruct::new(-1);
         let mut room = GffStruct::new(0);
         let mut part_sound = GffStruct::new(0);
-        part_sound.push_field("Looping", GffValue::String("yes".into()));
-        room.push_field("PartSounds", GffValue::List(vec![part_sound]));
-        root.push_field("Rooms", GffValue::List(vec![room]));
+        part_sound.push_field(gff_label!("Looping"), GffValue::String("yes".into()));
+        room.push_field(gff_label!("PartSounds"), GffValue::List(vec![part_sound]));
+        root.push_field(gff_label!("Rooms"), GffValue::List(vec![room]));
         let gff = Gff::new(*b"ARE ", root);
         let err = Are::from_gff(&gff).expect_err("must fail");
         assert!(matches!(

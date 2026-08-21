@@ -10,6 +10,7 @@ use rakata_formats::gff_schema::{FieldConstraint, FieldSchema, GffSchema, GffTyp
 use rakata_formats::{Gff, GffLocalizedString, GffLocalizedSubstring, GffStruct, GffValue};
 
 use rakata_core::{ResRef, StrRef};
+use rakata_formats::gff::GffLabel;
 
 /// Hands out a different value for every field, so a view that crosses two
 /// labels of the same type fails here rather than passing by coincidence.
@@ -67,7 +68,7 @@ impl Distinct {
 pub fn populate(schema: &[FieldSchema], values: &mut Distinct) -> GffStruct {
     let mut structure = GffStruct::new(0);
     for field in schema {
-        structure.push_field(field.label, value_for(field, values));
+        structure.push_field(GffLabel::from_static(field.label), value_for(field, values));
     }
     structure
 }
@@ -193,7 +194,7 @@ pub fn populated_variants<T: GffSchema>() -> Vec<(String, Gff)> {
         .map(|value| {
             let mut branch = root.clone();
             branch.fields.retain(|field| field.label != *flag);
-            branch.push_field(*flag, GffValue::UInt8(value));
+            branch.push_field(GffLabel::from_static(flag), GffValue::UInt8(value));
             (format!("{flag}={value}"), Gff::new(*b"GFF ", branch))
         })
         .collect()

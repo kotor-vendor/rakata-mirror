@@ -28,6 +28,7 @@
 use std::io::{Cursor, Read, Write};
 
 use rakata_formats::gff::upsert_field;
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue, GffView,
@@ -123,7 +124,7 @@ impl Fac {
 
         upsert_field(
             &mut root,
-            "FactionList",
+            gff_label!("FactionList"),
             GffValue::List(
                 self.factions
                     .iter()
@@ -134,7 +135,7 @@ impl Fac {
         );
         upsert_field(
             &mut root,
-            "RepList",
+            gff_label!("RepList"),
             GffValue::List(
                 self.reputations
                     .iter()
@@ -238,7 +239,7 @@ impl FacReputation {
         self.write_declared_fields(&mut structure);
         upsert_field(
             &mut structure,
-            "FactionRep",
+            gff_label!("FactionRep"),
             // Back to the bit pattern it was read from, so a stored negative
             // survives the trip unchanged.
             GffValue::UInt32(u32::from_ne_bytes(self.standing.to_ne_bytes())),
@@ -416,7 +417,7 @@ mod tests {
     #[test]
     fn a_missing_faction_global_defaults_to_true() {
         let mut structure = GffStruct::new(0);
-        structure.push_field("FactionName", GffValue::String("X".to_string()));
+        structure.push_field(gff_label!("FactionName"), GffValue::String("X".to_string()));
 
         assert!(FacFaction::from_struct(&structure).global);
     }
@@ -426,7 +427,7 @@ mod tests {
         // Written as a DWORD, -1 arrives as 0xFFFFFFFF. Read unsigned it would
         // become u32::MAX and clamp up to friendly.
         let mut structure = GffStruct::new(0);
-        structure.push_field("FactionRep", GffValue::UInt32(u32::MAX));
+        structure.push_field(gff_label!("FactionRep"), GffValue::UInt32(u32::MAX));
 
         assert_eq!(read_standing(&structure), -1);
     }
@@ -500,7 +501,7 @@ mod tests {
     #[test]
     fn a_non_list_faction_field_reads_as_empty() {
         let mut root = GffStruct::new(-1);
-        root.push_field("FactionList", GffValue::UInt32(7));
+        root.push_field(gff_label!("FactionList"), GffValue::UInt32(7));
         let gff = Gff::new(*b"FAC ", root);
 
         let fac = Fac::from_gff(&gff).expect("a mistyped list is not a read failure");

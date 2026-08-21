@@ -391,6 +391,7 @@ fn u32_field(root: &GffStruct, label: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rakata_formats::gff_label;
 
     use rakata_formats::{write_gff_to_vec, Gff};
     use tempfile::TempDir;
@@ -473,8 +474,11 @@ mod tests {
         let temp = TempDir::new().expect("tempdir");
         let folder = copy_fixture(temp.path(), "000007 - Game6");
         let mut root = GffStruct::new(-1);
-        root.push_field("SAVEGAMENAME", GffValue::String("Before Malak".into()));
-        root.push_field("LIVECONTENT", GffValue::UInt8(0));
+        root.push_field(
+            gff_label!("SAVEGAMENAME"),
+            GffValue::String("Before Malak".into()),
+        );
+        root.push_field(gff_label!("LIVECONTENT"), GffValue::UInt8(0));
         fs::write(
             folder.join("savenfo.res"),
             write_gff_to_vec(&Gff::new(NFO_FILE_TYPE, root)).expect("encode"),
@@ -583,9 +587,12 @@ mod tests {
     /// it carries no discriminator either way.
     fn write_shared_only_nfo(folder: &Path) {
         let mut root = GffStruct::new(-1);
-        root.push_field("AREANAME", GffValue::String("Nowhere".into()));
-        root.push_field("LASTMODULE", GffValue::String("end_m01aa".into()));
-        root.push_field("TIMEPLAYED", GffValue::UInt32(42));
+        root.push_field(gff_label!("AREANAME"), GffValue::String("Nowhere".into()));
+        root.push_field(
+            gff_label!("LASTMODULE"),
+            GffValue::String("end_m01aa".into()),
+        );
+        root.push_field(gff_label!("TIMEPLAYED"), GffValue::UInt32(42));
         let gff = Gff::new(NFO_FILE_TYPE, root);
         fs::write(
             folder.join("savenfo.res"),
@@ -622,8 +629,8 @@ mod tests {
         let folder = temp.path().join("000004 - Game3");
         fs::create_dir_all(&folder).expect("create");
         let mut root = GffStruct::new(-1);
-        root.push_field("SAVEGAMENAME", GffValue::String("mixed".into()));
-        root.push_field("PCAUTOSAVE", GffValue::UInt8(1));
+        root.push_field(gff_label!("SAVEGAMENAME"), GffValue::String("mixed".into()));
+        root.push_field(gff_label!("PCAUTOSAVE"), GffValue::UInt8(1));
         let gff = Gff::new(NFO_FILE_TYPE, root);
         fs::write(
             folder.join("savenfo.res"),
@@ -643,7 +650,7 @@ mod tests {
         let folder = temp.path().join("000004 - Game3");
         fs::create_dir_all(&folder).expect("create");
         let mut root = GffStruct::new(-1);
-        root.push_field("AREANAME", GffValue::String("Nowhere".into()));
+        root.push_field(gff_label!("AREANAME"), GffValue::String("Nowhere".into()));
         let gff = Gff::new(*b"UTC ", root);
         fs::write(
             folder.join("savenfo.res"),

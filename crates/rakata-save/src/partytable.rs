@@ -33,7 +33,9 @@
 //! Field-by-field absent-value findings are on
 //! `docs/src/formats/save/partytable.md` under "Absent-value behaviour".
 
+use rakata_formats::gff::GffLabel;
 use rakata_formats::gff::{get_u32, upsert_field};
+use rakata_formats::gff_label;
 use rakata_formats::gff_schema::{FieldSchema, GffSchema};
 use rakata_formats::{GffStruct, GffValue, GffView};
 
@@ -287,7 +289,7 @@ fn read_fixed_list<T>(
 /// Writes a fixed-count list, capping rather than wrapping past the count.
 fn write_fixed_list<T>(
     root: &mut GffStruct,
-    label: &str,
+    label: GffLabel,
     items: &[T],
     slots: usize,
     write: fn(&T, &mut GffStruct),
@@ -360,31 +362,31 @@ impl PartyTable {
 
         upsert_field(
             &mut root,
-            "PT_PLAYEDSECONDS",
+            gff_label!("PT_PLAYEDSECONDS"),
             GffValue::UInt32(self.played_seconds),
         );
         upsert_field(
             &mut root,
-            "PT_NUM_MEMBERS",
+            gff_label!("PT_NUM_MEMBERS"),
             GffValue::UInt8(u8::try_from(self.members.len()).unwrap_or(u8::MAX)),
         );
         write_fixed_list(
             &mut root,
-            "PT_AVAIL_NPCS",
+            gff_label!("PT_AVAIL_NPCS"),
             &self.available_npcs,
             AVAILABLE_NPC_SLOTS,
             PtAvailableNpc::write_declared_fields,
         );
         write_fixed_list(
             &mut root,
-            "PT_PAZAAKCARDS",
+            gff_label!("PT_PAZAAKCARDS"),
             &self.pazaak_cards,
             PAZAAK_CARD_SLOTS,
             PtPazaakCard::write_declared_fields,
         );
         write_fixed_list(
             &mut root,
-            "PT_PAZSIDELIST",
+            gff_label!("PT_PAZSIDELIST"),
             &self.pazaak_side_deck,
             PAZAAK_SIDE_DECK_SLOTS,
             PtPazaakSideCard::write_declared_fields,
@@ -465,9 +467,9 @@ mod tests {
     fn a_short_availability_list_fills_its_tail_from_the_baseline() {
         let mut root = GffStruct::new(-1);
         let mut present = GffStruct::new(0);
-        present.push_field("PT_NPC_AVAIL", GffValue::UInt8(1));
-        present.push_field("PT_NPC_SELECT", GffValue::UInt8(0));
-        root.push_field("PT_AVAIL_NPCS", GffValue::List(vec![present]));
+        present.push_field(gff_label!("PT_NPC_AVAIL"), GffValue::UInt8(1));
+        present.push_field(gff_label!("PT_NPC_SELECT"), GffValue::UInt8(0));
+        root.push_field(gff_label!("PT_AVAIL_NPCS"), GffValue::List(vec![present]));
 
         let table = PartyTable::from_gff(&root);
         assert_eq!(table.available_npcs.len(), AVAILABLE_NPC_SLOTS);
@@ -494,16 +496,16 @@ mod tests {
             .map(|slot| {
                 let mut element = GffStruct::new(0);
                 element.push_field(
-                    "PT_PAZAAKCOUNT",
+                    gff_label!("PT_PAZAAKCOUNT"),
                     GffValue::Int32(i32::try_from(slot).expect("a slot index fits an i32")),
                 );
                 element
             })
             .collect();
         let mut stowaway = GffStruct::new(0);
-        stowaway.push_field("PT_PAZAAKCOUNT", GffValue::UInt8(1));
+        stowaway.push_field(gff_label!("PT_PAZAAKCOUNT"), GffValue::UInt8(1));
         elements.push(stowaway);
-        root.push_field("PT_PAZAAKCARDS", GffValue::List(elements));
+        root.push_field(gff_label!("PT_PAZAAKCARDS"), GffValue::List(elements));
 
         let table = PartyTable::from_gff(&root);
         assert_eq!(table.pazaak_cards.len(), PAZAAK_CARD_SLOTS);
@@ -520,12 +522,12 @@ mod tests {
     #[test]
     fn played_seconds_falls_back_to_played_minutes() {
         let mut root = GffStruct::new(-1);
-        root.push_field("PT_PLAYEDMINUTES", GffValue::UInt32(7));
+        root.push_field(gff_label!("PT_PLAYEDMINUTES"), GffValue::UInt32(7));
         assert_eq!(PartyTable::from_gff(&root).played_seconds, 420);
 
         // And the seconds field wins when it is there, so this does not pass
         // against a reader that only ever consults the minutes.
-        root.push_field("PT_PLAYEDSECONDS", GffValue::UInt32(11));
+        root.push_field(gff_label!("PT_PLAYEDSECONDS"), GffValue::UInt32(11));
         assert_eq!(PartyTable::from_gff(&root).played_seconds, 11);
     }
 

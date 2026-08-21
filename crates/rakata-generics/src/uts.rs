@@ -27,6 +27,7 @@ use std::io::{Cursor, Read, Write};
 use rakata_core::ResRef;
 use rakata_formats::gff::get_u32_extended_signed;
 use rakata_formats::gff::upsert_field;
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -183,7 +184,11 @@ impl Uts {
             .enumerate()
             .map(|(index, sound)| sound.to_struct(index))
             .collect::<Vec<GffStruct>>();
-        upsert_field(&mut root, "Sounds", GffValue::List(sound_structs));
+        upsert_field(
+            &mut root,
+            gff_label!("Sounds"),
+            GffValue::List(sound_structs),
+        );
 
         Gff::new(*b"UTS ", root)
     }
@@ -367,7 +372,7 @@ mod tests {
     fn writes_times_as_canonical_u8() {
         let mut gff = read_gff_from_bytes(TEST_UTS).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "Times");
-        gff.root.push_field("Times", GffValue::UInt8(3));
+        gff.root.push_field(gff_label!("Times"), GffValue::UInt8(3));
 
         let mut uts = Uts::from_gff(&gff).expect("typed parse");
         uts.times = 42;
@@ -380,7 +385,8 @@ mod tests {
     fn rejects_non_canonical_times_width() {
         let mut gff = read_gff_from_bytes(TEST_UTS).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "Times");
-        gff.root.push_field("Times", GffValue::UInt32(3));
+        gff.root
+            .push_field(gff_label!("Times"), GffValue::UInt32(3));
 
         let err = Uts::from_gff(&gff).expect_err("non-canonical Times width must be rejected");
         assert!(matches!(
@@ -432,7 +438,8 @@ mod tests {
     fn a_mistyped_sounds_list_reads_as_empty() {
         let mut gff = read_gff_from_bytes(TEST_UTS).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "Sounds");
-        gff.root.push_field("Sounds", GffValue::UInt32(123));
+        gff.root
+            .push_field(gff_label!("Sounds"), GffValue::UInt32(123));
 
         let uts = Uts::from_gff(&gff).expect("a mistyped list is not a read failure");
 

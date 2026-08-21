@@ -14,6 +14,8 @@ use rakata_formats::{
     Tga,
 };
 
+use rakata_formats::gff::GffLabel;
+use rakata_formats::gff_label;
 use rakata_save::{
     open_save, save_in_place_with_backup, validate_k1_save, AvailableNpcModel, CharacterModel,
     JournalEntryModel, PartyMemberModel, SaveEditorError,
@@ -747,29 +749,35 @@ fn write_fixture_save(
     party_override: Option<(&'static str, GffValue)>,
 ) -> Result<PathBuf, SaveEditorError> {
     let mut nfo_root = GffStruct::new(-1);
-    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".into()));
+    nfo_root.push_field(
+        gff_label!("SAVEGAMENAME"),
+        GffValue::String("TestSave".into()),
+    );
     if include_pc_name {
-        nfo_root.push_field("PCNAME", GffValue::String("Player".into()));
+        nfo_root.push_field(gff_label!("PCNAME"), GffValue::String("Player".into()));
     }
-    nfo_root.push_field("AREANAME", GffValue::String("Taris".into()));
-    nfo_root.push_field("LASTMODULE", GffValue::String("tar_m03aa".into()));
-    nfo_root.push_field("CHEATUSED", GffValue::UInt8(0));
-    nfo_root.push_field("TIMEPLAYED", GffValue::UInt32(1000));
+    nfo_root.push_field(gff_label!("AREANAME"), GffValue::String("Taris".into()));
+    nfo_root.push_field(
+        gff_label!("LASTMODULE"),
+        GffValue::String("tar_m03aa".into()),
+    );
+    nfo_root.push_field(gff_label!("CHEATUSED"), GffValue::UInt8(0));
+    nfo_root.push_field(gff_label!("TIMEPLAYED"), GffValue::UInt32(1000));
     let nfo_gff = Gff::generic(nfo_root);
 
     let mut party_root = GffStruct::new(-1);
-    party_root.push_field("PT_GOLD", GffValue::UInt32(1500));
-    party_root.push_field("PT_XP_POOL", GffValue::Int32(22));
-    party_root.push_field("PT_CHEAT_USED", GffValue::UInt8(0));
+    party_root.push_field(gff_label!("PT_GOLD"), GffValue::UInt32(1500));
+    party_root.push_field(gff_label!("PT_XP_POOL"), GffValue::Int32(22));
+    party_root.push_field(gff_label!("PT_CHEAT_USED"), GffValue::UInt8(0));
     if let Some((field, value)) = party_override {
         if let Some(existing) = party_root.fields.iter_mut().find(|f| f.label == field) {
             existing.value = value;
         } else {
-            party_root.push_field(field, value);
+            party_root.push_field(GffLabel::from_static(field), value);
         }
     }
     party_root.push_field(
-        "PT_MEMBERS",
+        gff_label!("PT_MEMBERS"),
         GffValue::List(vec![
             GffStruct::with_fields(
                 -1,
@@ -787,9 +795,9 @@ fn write_fixture_save(
             ),
         ]),
     );
-    party_root.push_field("PT_NUM_MEMBERS", GffValue::UInt8(2));
+    party_root.push_field(gff_label!("PT_NUM_MEMBERS"), GffValue::UInt8(2));
     party_root.push_field(
-        "PT_AVAIL_NPCS",
+        gff_label!("PT_AVAIL_NPCS"),
         GffValue::List(vec![
             GffStruct::with_fields(
                 -1,
@@ -808,7 +816,7 @@ fn write_fixture_save(
         ]),
     );
     party_root.push_field(
-        "JNL_Entries",
+        gff_label!("JNL_Entries"),
         GffValue::List(vec![GffStruct::with_fields(
             -1,
             vec![
@@ -823,22 +831,25 @@ fn write_fixture_save(
 
     let mut globals_root = GffStruct::new(-1);
     globals_root.push_field(
-        "CatNumber",
+        gff_label!("CatNumber"),
         GffValue::List(vec![
             make_named_struct("K_CURRENT_PLANET"),
             make_named_struct("K_SUPERLEVEL"),
         ]),
     );
-    globals_root.push_field("ValNumber", GffValue::Binary(vec![2, 17]));
+    globals_root.push_field(gff_label!("ValNumber"), GffValue::Binary(vec![2, 17]));
     globals_root.push_field(
-        "CatBoolean",
+        gff_label!("CatBoolean"),
         GffValue::List(vec![
             make_named_struct("K_TARIS_SITH_BASE"),
             make_named_struct("K_BASTILA_JOINED"),
             make_named_struct("K_STAR_FORGE_UNLOCKED"),
         ]),
     );
-    globals_root.push_field("ValBoolean", GffValue::Binary(vec![0b1010_0000]));
+    globals_root.push_field(
+        gff_label!("ValBoolean"),
+        GffValue::Binary(vec![0b1010_0000]),
+    );
     let globals_gff = Gff::generic(globals_root);
 
     let mut archive = Erf::new(ErfFileType::Mod);
@@ -989,9 +1000,10 @@ fn write_fixture_save_with_real_pifo_fallback() -> Result<Option<PathBuf>, SaveE
     {
         field.value = GffValue::String("missing_module".into());
     } else {
-        savenfo
-            .root
-            .push_field("LASTMODULE", GffValue::String("missing_module".into()));
+        savenfo.root.push_field(
+            gff_label!("LASTMODULE"),
+            GffValue::String("missing_module".into()),
+        );
     }
     let patched_savenfo =
         write_gff_to_vec(&savenfo).map_err(|source| SaveEditorError::GffWrite {
@@ -1014,20 +1026,26 @@ fn write_fixture_split_save() -> Result<PathBuf, SaveEditorError> {
     })?;
 
     let mut nfo_root = GffStruct::new(-1);
-    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".into()));
-    nfo_root.push_field("PCNAME", GffValue::String("Player".into()));
-    nfo_root.push_field("AREANAME", GffValue::String("Taris".into()));
-    nfo_root.push_field("LASTMODULE", GffValue::String("tar_m03aa".into()));
-    nfo_root.push_field("CHEATUSED", GffValue::UInt8(0));
-    nfo_root.push_field("TIMEPLAYED", GffValue::UInt32(1000));
+    nfo_root.push_field(
+        gff_label!("SAVEGAMENAME"),
+        GffValue::String("TestSave".into()),
+    );
+    nfo_root.push_field(gff_label!("PCNAME"), GffValue::String("Player".into()));
+    nfo_root.push_field(gff_label!("AREANAME"), GffValue::String("Taris".into()));
+    nfo_root.push_field(
+        gff_label!("LASTMODULE"),
+        GffValue::String("tar_m03aa".into()),
+    );
+    nfo_root.push_field(gff_label!("CHEATUSED"), GffValue::UInt8(0));
+    nfo_root.push_field(gff_label!("TIMEPLAYED"), GffValue::UInt32(1000));
     let nfo_gff = Gff::generic(nfo_root);
 
     let mut party_root = GffStruct::new(-1);
-    party_root.push_field("PT_GOLD", GffValue::UInt32(1500));
-    party_root.push_field("PT_XP_POOL", GffValue::Int32(22));
-    party_root.push_field("PT_CHEAT_USED", GffValue::UInt8(0));
+    party_root.push_field(gff_label!("PT_GOLD"), GffValue::UInt32(1500));
+    party_root.push_field(gff_label!("PT_XP_POOL"), GffValue::Int32(22));
+    party_root.push_field(gff_label!("PT_CHEAT_USED"), GffValue::UInt8(0));
     party_root.push_field(
-        "PT_MEMBERS",
+        gff_label!("PT_MEMBERS"),
         GffValue::List(vec![GffStruct::with_fields(
             -1,
             vec![
@@ -1036,9 +1054,9 @@ fn write_fixture_split_save() -> Result<PathBuf, SaveEditorError> {
             ],
         )]),
     );
-    party_root.push_field("PT_NUM_MEMBERS", GffValue::UInt8(1));
+    party_root.push_field(gff_label!("PT_NUM_MEMBERS"), GffValue::UInt8(1));
     party_root.push_field(
-        "PT_AVAIL_NPCS",
+        gff_label!("PT_AVAIL_NPCS"),
         GffValue::List(vec![GffStruct::with_fields(
             -1,
             vec![
@@ -1047,20 +1065,23 @@ fn write_fixture_split_save() -> Result<PathBuf, SaveEditorError> {
             ],
         )]),
     );
-    party_root.push_field("JNL_Entries", GffValue::List(vec![]));
+    party_root.push_field(gff_label!("JNL_Entries"), GffValue::List(vec![]));
     let party_gff = Gff::generic(party_root);
 
     let mut globals_root = GffStruct::new(-1);
     globals_root.push_field(
-        "CatNumber",
+        gff_label!("CatNumber"),
         GffValue::List(vec![make_named_struct("K_CURRENT_PLANET")]),
     );
-    globals_root.push_field("ValNumber", GffValue::Binary(vec![1]));
+    globals_root.push_field(gff_label!("ValNumber"), GffValue::Binary(vec![1]));
     globals_root.push_field(
-        "CatBoolean",
+        gff_label!("CatBoolean"),
         GffValue::List(vec![make_named_struct("K_TUTORIAL_DONE")]),
     );
-    globals_root.push_field("ValBoolean", GffValue::Binary(vec![0b1000_0000]));
+    globals_root.push_field(
+        gff_label!("ValBoolean"),
+        GffValue::Binary(vec![0b1000_0000]),
+    );
     let globals_gff = Gff::generic(globals_root);
 
     let mut archive = Erf::new(ErfFileType::Mod);
@@ -1121,25 +1142,34 @@ fn write_fixture_split_save_missing_pcname() -> Result<PathBuf, SaveEditorError>
     })?;
 
     let mut nfo_root = GffStruct::new(-1);
-    nfo_root.push_field("SAVEGAMENAME", GffValue::String("TestSave".into()));
-    nfo_root.push_field("AREANAME", GffValue::String("Taris".into()));
-    nfo_root.push_field("LASTMODULE", GffValue::String("tar_m03aa".into()));
-    nfo_root.push_field("CHEATUSED", GffValue::UInt8(0));
-    nfo_root.push_field("TIMEPLAYED", GffValue::UInt32(1000));
+    nfo_root.push_field(
+        gff_label!("SAVEGAMENAME"),
+        GffValue::String("TestSave".into()),
+    );
+    nfo_root.push_field(gff_label!("AREANAME"), GffValue::String("Taris".into()));
+    nfo_root.push_field(
+        gff_label!("LASTMODULE"),
+        GffValue::String("tar_m03aa".into()),
+    );
+    nfo_root.push_field(gff_label!("CHEATUSED"), GffValue::UInt8(0));
+    nfo_root.push_field(gff_label!("TIMEPLAYED"), GffValue::UInt32(1000));
     let nfo_gff = Gff::generic(nfo_root);
 
     let mut party_root = GffStruct::new(-1);
-    party_root.push_field("PT_GOLD", GffValue::UInt32(1500));
-    party_root.push_field("PT_XP_POOL", GffValue::Int32(22));
-    party_root.push_field("PT_CHEAT_USED", GffValue::UInt8(0));
-    party_root.push_field("PT_MEMBERS", GffValue::List(vec![]));
-    party_root.push_field("PT_NUM_MEMBERS", GffValue::UInt8(0));
-    party_root.push_field("PT_AVAIL_NPCS", GffValue::List(vec![]));
-    party_root.push_field("JNL_Entries", GffValue::List(vec![]));
+    party_root.push_field(gff_label!("PT_GOLD"), GffValue::UInt32(1500));
+    party_root.push_field(gff_label!("PT_XP_POOL"), GffValue::Int32(22));
+    party_root.push_field(gff_label!("PT_CHEAT_USED"), GffValue::UInt8(0));
+    party_root.push_field(gff_label!("PT_MEMBERS"), GffValue::List(vec![]));
+    party_root.push_field(gff_label!("PT_NUM_MEMBERS"), GffValue::UInt8(0));
+    party_root.push_field(gff_label!("PT_AVAIL_NPCS"), GffValue::List(vec![]));
+    party_root.push_field(gff_label!("JNL_Entries"), GffValue::List(vec![]));
     let party_gff = Gff::generic(party_root);
 
     let mut pc_root = GffStruct::new(-1);
-    pc_root.push_field("FirstName", GffValue::String("FallbackHero".into()));
+    pc_root.push_field(
+        gff_label!("FirstName"),
+        GffValue::String("FallbackHero".into()),
+    );
     let pc_gff = Gff::generic(pc_root);
 
     let mut archive = Erf::new(ErfFileType::Mod);
@@ -1157,10 +1187,10 @@ fn write_fixture_split_save_missing_pcname() -> Result<PathBuf, SaveEditorError>
     );
 
     let mut globals_root = GffStruct::new(-1);
-    globals_root.push_field("CatNumber", GffValue::List(vec![]));
-    globals_root.push_field("ValNumber", GffValue::Binary(vec![]));
-    globals_root.push_field("CatBoolean", GffValue::List(vec![]));
-    globals_root.push_field("ValBoolean", GffValue::Binary(vec![]));
+    globals_root.push_field(gff_label!("CatNumber"), GffValue::List(vec![]));
+    globals_root.push_field(gff_label!("ValNumber"), GffValue::Binary(vec![]));
+    globals_root.push_field(gff_label!("CatBoolean"), GffValue::List(vec![]));
+    globals_root.push_field(gff_label!("ValBoolean"), GffValue::Binary(vec![]));
     let globals_gff = Gff::generic(globals_root);
 
     let savegame_bytes = write_save_archive_to_vec(&archive).expect("save archive serialization");

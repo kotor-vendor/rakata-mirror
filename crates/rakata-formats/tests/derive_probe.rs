@@ -14,6 +14,7 @@
 
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::gff::upsert_field;
+use rakata_formats::gff_label;
 use rakata_formats::gff_schema::{
     gff_value_type, AbsentDefault, DefaultValue, FieldConstraint, FieldLife, FieldSchema, GffType,
     ReaderSubstitute,
@@ -743,7 +744,7 @@ fn the_wide_flag_is_written_at_the_encoding_it_declares() {
 #[test]
 fn a_hand_written_field_is_neither_read_nor_written_by_the_derive() {
     let mut carrying = GffStruct::new(-1);
-    upsert_field(&mut carrying, "HandWritten", GffValue::UInt8(7));
+    upsert_field(&mut carrying, gff_label!("HandWritten"), GffValue::UInt8(7));
     assert_eq!(
         ProbeClauses::read_declared_fields(&carrying).hand_written,
         42,
@@ -768,7 +769,7 @@ fn a_skipped_member_is_seeded_and_never_touches_the_container() {
     assert!(!ProbeClauses::default().skipped_plain);
 
     let mut carrying = GffStruct::new(-1);
-    upsert_field(&mut carrying, "skipped", GffValue::UInt8(9));
+    upsert_field(&mut carrying, gff_label!("skipped"), GffValue::UInt8(9));
     assert_eq!(
         ProbeClauses::read_declared_fields(&carrying).skipped,
         5,

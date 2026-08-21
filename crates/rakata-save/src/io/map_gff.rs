@@ -21,6 +21,8 @@ use crate::model::{
 };
 
 use super::{SaveEditorError, SaveScreenshot};
+use rakata_formats::gff::GffLabel;
+use rakata_formats::gff_label;
 
 const K1_PARTY_AVAILABLE_NPC_COUNT: usize = 9;
 
@@ -426,26 +428,38 @@ pub(super) fn write_nfo(gff: &mut Gff, model: &SaveNfoModel) {
     let root = &mut gff.root;
     set_field(
         root,
-        "SAVEGAMENAME",
+        gff_label!("SAVEGAMENAME"),
         GffValue::String(model.save_name.clone()),
     );
     if let Some(pc_name) = &model.pc_name {
-        set_field(root, "PCNAME", GffValue::String(pc_name.clone()));
+        set_field(
+            root,
+            gff_label!("PCNAME"),
+            GffValue::String(pc_name.clone()),
+        );
     } else {
         remove_field(root, "PCNAME");
     }
-    set_field(root, "AREANAME", GffValue::String(model.area_name.clone()));
     set_field(
         root,
-        "LASTMODULE",
+        gff_label!("AREANAME"),
+        GffValue::String(model.area_name.clone()),
+    );
+    set_field(
+        root,
+        gff_label!("LASTMODULE"),
         GffValue::String(model.last_module.clone()),
     );
     set_field(
         root,
-        "CHEATUSED",
+        gff_label!("CHEATUSED"),
         GffValue::UInt8(u8::from(model.cheat_used)),
     );
-    set_field(root, "TIMEPLAYED", GffValue::UInt32(model.time_played));
+    set_field(
+        root,
+        gff_label!("TIMEPLAYED"),
+        GffValue::UInt32(model.time_played),
+    );
 }
 
 pub(super) fn write_globals(gff: &mut Gff, model: &GlobalsModel) {
@@ -460,8 +474,12 @@ pub(super) fn write_globals(gff: &mut Gff, model: &GlobalsModel) {
         .iter()
         .map(|entry| entry.value)
         .collect::<Vec<_>>();
-    set_field(root, "CatNumber", GffValue::List(number_names));
-    set_field(root, "ValNumber", GffValue::Binary(number_values));
+    set_field(root, gff_label!("CatNumber"), GffValue::List(number_names));
+    set_field(
+        root,
+        gff_label!("ValNumber"),
+        GffValue::Binary(number_values),
+    );
 
     let boolean_names = model
         .booleans
@@ -477,8 +495,16 @@ pub(super) fn write_globals(gff: &mut Gff, model: &GlobalsModel) {
         let bit_idx = 7 - (idx % 8);
         boolean_values[byte_idx] |= 1 << bit_idx;
     }
-    set_field(root, "CatBoolean", GffValue::List(boolean_names));
-    set_field(root, "ValBoolean", GffValue::Binary(boolean_values));
+    set_field(
+        root,
+        gff_label!("CatBoolean"),
+        GffValue::List(boolean_names),
+    );
+    set_field(
+        root,
+        gff_label!("ValBoolean"),
+        GffValue::Binary(boolean_values),
+    );
 }
 
 pub(super) fn write_partytable(
@@ -486,11 +512,15 @@ pub(super) fn write_partytable(
     model: &PartyTableModel,
 ) -> Result<(), SaveEditorError> {
     let root = &mut gff.root;
-    set_field(root, "PT_GOLD", GffValue::UInt32(model.credits));
-    set_field(root, "PT_XP_POOL", GffValue::Int32(model.party_xp));
+    set_field(root, gff_label!("PT_GOLD"), GffValue::UInt32(model.credits));
     set_field(
         root,
-        "PT_CHEAT_USED",
+        gff_label!("PT_XP_POOL"),
+        GffValue::Int32(model.party_xp),
+    );
+    set_field(
+        root,
+        gff_label!("PT_CHEAT_USED"),
         GffValue::UInt8(u8::from(model.cheat_used)),
     );
 
@@ -511,8 +541,12 @@ pub(super) fn write_partytable(
         u8::try_from(members.len()).map_err(|_| SaveEditorError::TooManyPartyMembers {
             count: members.len(),
         })?;
-    set_field(root, "PT_NUM_MEMBERS", GffValue::UInt8(member_count));
-    set_field(root, "PT_MEMBERS", GffValue::List(members));
+    set_field(
+        root,
+        gff_label!("PT_NUM_MEMBERS"),
+        GffValue::UInt8(member_count),
+    );
+    set_field(root, gff_label!("PT_MEMBERS"), GffValue::List(members));
 
     let mut available_npcs = model
         .available_npcs
@@ -536,7 +570,11 @@ pub(super) fn write_partytable(
             )
         })
         .collect::<Vec<_>>();
-    set_field(root, "PT_AVAIL_NPCS", GffValue::List(available_npcs));
+    set_field(
+        root,
+        gff_label!("PT_AVAIL_NPCS"),
+        GffValue::List(available_npcs),
+    );
 
     let journal_entries = model
         .journal_entries
@@ -553,7 +591,11 @@ pub(super) fn write_partytable(
             )
         })
         .collect::<Vec<_>>();
-    set_field(root, "JNL_Entries", GffValue::List(journal_entries));
+    set_field(
+        root,
+        gff_label!("JNL_Entries"),
+        GffValue::List(journal_entries),
+    );
 
     Ok(())
 }
@@ -767,8 +809,8 @@ fn read_text_field(root: &GffStruct, field: &'static str) -> Option<String> {
     }
 }
 
-pub(super) fn set_text_field(root: &mut GffStruct, label: &'static str, value: &str) {
-    match field_mut(root, label) {
+pub(super) fn set_text_field(root: &mut GffStruct, label: GffLabel, value: &str) {
+    match field_mut(root, label.as_str()) {
         Some(GffValue::String(text)) => *text = value.to_string(),
         Some(GffValue::LocalizedString(loc)) => {
             if let Some(first) = loc.substrings.first_mut() {
@@ -884,7 +926,7 @@ fn gff_field(label: &'static str, value: GffValue) -> rakata_formats::GffField {
     }
 }
 
-pub(super) fn set_field(root: &mut GffStruct, label: &'static str, value: GffValue) {
+pub(super) fn set_field(root: &mut GffStruct, label: GffLabel, value: GffValue) {
     if let Some(field) = root.fields.iter_mut().find(|field| field.label == label) {
         field.value = value;
     } else {

@@ -16,6 +16,7 @@ use rakata::core::{ResRef, ResourceType};
 use rakata::extract::SaveSource;
 use rakata::formats::{read_gff_from_bytes, GffStruct, GffValue};
 use rakata::generics::{Git, GitCreatures, SavedCreature};
+use rakata_formats::gff_label;
 
 const SAVES: &[&str] = &[
     concat!(
@@ -253,7 +254,7 @@ fn a_static_git_dispatches_to_placements() {
     // The mirror case: with the flag set, the same list is read as sparse
     // placements that carry a TemplateResRef.
     let mut root = rakata::formats::GffStruct::new(-1);
-    root.push_field("UseTemplates", GffValue::UInt8(1));
+    root.push_field(gff_label!("UseTemplates"), GffValue::UInt8(1));
     let git = Git::from_gff(&rakata::formats::Gff::new(*b"GIT ", root)).expect("parses");
 
     assert!(matches!(git.creatures, GitCreatures::Static(_)));

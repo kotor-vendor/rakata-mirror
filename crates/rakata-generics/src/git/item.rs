@@ -15,6 +15,7 @@ use rakata_formats::gff::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
+use rakata_formats::gff_label;
 
 /// An item instance placed in the area (struct type 0).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -55,16 +56,44 @@ impl GitItem {
         let mut s = GffStruct::new(0);
         upsert_field(
             &mut s,
-            "TemplateResRef",
+            gff_label!("TemplateResRef"),
             GffValue::ResRef(self.template_resref),
         );
-        upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
-        upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
-        upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
-        upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
-        upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
-        upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
+        upsert_field(
+            &mut s,
+            gff_label!("XPosition"),
+            GffValue::Single(self.x_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YPosition"),
+            GffValue::Single(self.y_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZPosition"),
+            GffValue::Single(self.z_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("XOrientation"),
+            GffValue::Single(self.x_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YOrientation"),
+            GffValue::Single(self.y_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZOrientation"),
+            GffValue::Single(self.z_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
         s
     }
 }
@@ -543,78 +572,154 @@ impl SavedItem {
     pub fn to_struct(&self, index: usize) -> GffStruct {
         let mut s = GffStruct::new(i32::try_from(index).expect("item index fits i32"));
 
-        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
-        upsert_field(&mut s, "BaseItem", GffValue::Int32(self.base_item));
         upsert_field(
             &mut s,
-            "LocalizedName",
+            gff_label!("Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("BaseItem"),
+            GffValue::Int32(self.base_item),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LocalizedName"),
             GffValue::LocalizedString(self.localized_name.clone()),
         );
         upsert_field(
             &mut s,
-            "Description",
+            gff_label!("Description"),
             GffValue::LocalizedString(self.description.clone()),
         );
         upsert_field(
             &mut s,
-            "DescIdentified",
+            gff_label!("DescIdentified"),
             GffValue::LocalizedString(self.description_identified.clone()),
         );
 
-        upsert_field(&mut s, "StackSize", GffValue::UInt16(self.stack_size));
-        upsert_field(&mut s, "Charges", GffValue::UInt8(self.charges));
-        upsert_field(&mut s, "MaxCharges", GffValue::UInt8(self.max_charges));
-        upsert_field(&mut s, "Cost", GffValue::UInt32(self.cost));
-        upsert_field(&mut s, "AddCost", GffValue::UInt32(self.add_cost));
-        upsert_field(&mut s, "Upgrades", GffValue::UInt32(self.upgrades));
         upsert_field(
             &mut s,
-            "ModelVariation",
+            gff_label!("StackSize"),
+            GffValue::UInt16(self.stack_size),
+        );
+        upsert_field(&mut s, gff_label!("Charges"), GffValue::UInt8(self.charges));
+        upsert_field(
+            &mut s,
+            gff_label!("MaxCharges"),
+            GffValue::UInt8(self.max_charges),
+        );
+        upsert_field(&mut s, gff_label!("Cost"), GffValue::UInt32(self.cost));
+        upsert_field(
+            &mut s,
+            gff_label!("AddCost"),
+            GffValue::UInt32(self.add_cost),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Upgrades"),
+            GffValue::UInt32(self.upgrades),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ModelVariation"),
             GffValue::UInt8(self.model_variation),
         );
 
         upsert_field(
             &mut s,
-            "Identified",
+            gff_label!("Identified"),
             GffValue::UInt8(self.identified.into()),
         );
-        upsert_field(&mut s, "Dropable", GffValue::UInt8(self.droppable.into()));
-        upsert_field(&mut s, "Plot", GffValue::UInt8(self.plot.into()));
-        upsert_field(&mut s, "Stolen", GffValue::UInt8(self.stolen.into()));
         upsert_field(
             &mut s,
-            "Pickpocketable",
+            gff_label!("Dropable"),
+            GffValue::UInt8(self.droppable.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Plot"),
+            GffValue::UInt8(self.plot.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Stolen"),
+            GffValue::UInt8(self.stolen.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Pickpocketable"),
             GffValue::UInt8(self.pickpocketable.into()),
         );
         upsert_field(
             &mut s,
-            "NonEquippable",
+            gff_label!("NonEquippable"),
             GffValue::UInt8(self.non_equippable.into()),
         );
-        upsert_field(&mut s, "NewItem", GffValue::UInt8(self.new_item.into()));
-        upsert_field(&mut s, "DELETING", GffValue::UInt8(self.deleting.into()));
+        upsert_field(
+            &mut s,
+            gff_label!("NewItem"),
+            GffValue::UInt8(self.new_item.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("DELETING"),
+            GffValue::UInt8(self.deleting.into()),
+        );
 
         if let Some(value) = self.body_variation {
-            upsert_field(&mut s, "BodyVariation", GffValue::UInt8(value));
+            upsert_field(&mut s, gff_label!("BodyVariation"), GffValue::UInt8(value));
         }
         if let Some(value) = self.texture_var {
-            upsert_field(&mut s, "TextureVar", GffValue::UInt8(value));
+            upsert_field(&mut s, gff_label!("TextureVar"), GffValue::UInt8(value));
         }
         if let Some(value) = self.infinite {
-            upsert_field(&mut s, "Infinite", GffValue::UInt8(value.into()));
+            upsert_field(
+                &mut s,
+                gff_label!("Infinite"),
+                GffValue::UInt8(value.into()),
+            );
         }
-
-        upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
-        upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
-        upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
-        upsert_field(&mut s, "XOrientation", GffValue::Single(self.x_orientation));
-        upsert_field(&mut s, "YOrientation", GffValue::Single(self.y_orientation));
-        upsert_field(&mut s, "ZOrientation", GffValue::Single(self.z_orientation));
 
         upsert_field(
             &mut s,
-            "PropertiesList",
+            gff_label!("XPosition"),
+            GffValue::Single(self.x_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YPosition"),
+            GffValue::Single(self.y_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZPosition"),
+            GffValue::Single(self.z_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("XOrientation"),
+            GffValue::Single(self.x_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YOrientation"),
+            GffValue::Single(self.y_orientation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZOrientation"),
+            GffValue::Single(self.z_orientation),
+        );
+
+        upsert_field(
+            &mut s,
+            gff_label!("PropertiesList"),
             GffValue::List(
                 self.properties
                     .iter()

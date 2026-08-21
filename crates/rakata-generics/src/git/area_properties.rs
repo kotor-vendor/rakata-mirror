@@ -8,6 +8,7 @@ use rakata_formats::{
 };
 
 use rakata_formats::gff::{get_bool, get_i32, get_u32, get_u8, upsert_field};
+use rakata_formats::gff_label;
 
 /// Area-level properties (music, ambient sound, stealth XP, fog).
 ///
@@ -108,67 +109,87 @@ impl GitAreaProperties {
         let mut s = GffStruct::new(0);
         upsert_field(
             &mut s,
-            "Unescapable",
+            gff_label!("Unescapable"),
             GffValue::UInt8(u8::from(self.unescapable)),
         );
         upsert_field(
             &mut s,
-            "StealthXPMax",
+            gff_label!("StealthXPMax"),
             GffValue::UInt32(self.stealth_xp_max),
         );
         upsert_field(
             &mut s,
-            "StealthXPCurrent",
+            gff_label!("StealthXPCurrent"),
             GffValue::UInt32(self.stealth_xp_current),
         );
         upsert_field(
             &mut s,
-            "StealthXPLoss",
+            gff_label!("StealthXPLoss"),
             GffValue::UInt32(self.stealth_xp_loss),
         );
         upsert_field(
             &mut s,
-            "StealthXPEnabled",
+            gff_label!("StealthXPEnabled"),
             GffValue::UInt8(u8::from(self.stealth_xp_enabled)),
         );
         upsert_field(
             &mut s,
-            "TransPending",
+            gff_label!("TransPending"),
             GffValue::UInt8(u8::from(self.trans_pending)),
         );
         upsert_field(
             &mut s,
-            "TransPendNextID",
+            gff_label!("TransPendNextID"),
             GffValue::UInt8(self.trans_pend_next_id),
         );
         upsert_field(
             &mut s,
-            "TransPendCurrID",
+            gff_label!("TransPendCurrID"),
             GffValue::UInt8(self.trans_pend_curr_id),
         );
-        upsert_field(&mut s, "SunFogColor", GffValue::UInt32(self.sun_fog_color));
-        upsert_field(&mut s, "MusicDelay", GffValue::Int32(self.music_delay));
-        upsert_field(&mut s, "MusicDay", GffValue::Int32(self.music_day));
-        upsert_field(&mut s, "MusicNight", GffValue::Int32(self.music_night));
-        upsert_field(&mut s, "MusicBattle", GffValue::Int32(self.music_battle));
         upsert_field(
             &mut s,
-            "AmbientSndDay",
+            gff_label!("SunFogColor"),
+            GffValue::UInt32(self.sun_fog_color),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("MusicDelay"),
+            GffValue::Int32(self.music_delay),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("MusicDay"),
+            GffValue::Int32(self.music_day),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("MusicNight"),
+            GffValue::Int32(self.music_night),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("MusicBattle"),
+            GffValue::Int32(self.music_battle),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("AmbientSndDay"),
             GffValue::Int32(self.ambient_snd_day),
         );
         upsert_field(
             &mut s,
-            "AmbientSndNight",
+            gff_label!("AmbientSndNight"),
             GffValue::Int32(self.ambient_snd_night),
         );
         upsert_field(
             &mut s,
-            "AmbientSndDayVol",
+            gff_label!("AmbientSndDayVol"),
             GffValue::Int32(self.ambient_snd_day_vol),
         );
         upsert_field(
             &mut s,
-            "AmbientSndNitVol",
+            gff_label!("AmbientSndNitVol"),
             GffValue::Int32(self.ambient_snd_nit_vol),
         );
         s

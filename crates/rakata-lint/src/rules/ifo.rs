@@ -114,6 +114,7 @@ fn limbo_creature_struct_ids(root: &GffStruct) -> Vec<LintDiagnostic> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rakata_formats::gff_label;
 
     use rakata_formats::Gff;
 
@@ -157,7 +158,7 @@ mod tests {
     fn root_with_limbo(struct_ids: &[i32]) -> GffStruct {
         let mut root = GffStruct::new(-1);
         root.push_field(
-            "Creature List",
+            gff_label!("Creature List"),
             GffValue::List(struct_ids.iter().map(|id| GffStruct::new(*id)).collect()),
         );
         root

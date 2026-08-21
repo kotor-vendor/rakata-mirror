@@ -30,6 +30,7 @@ use rakata_formats::gff::{
     get_bool, get_i16, get_i32, get_i8, get_locstring, get_resref, get_string, get_u16, get_u32,
     get_u8, upsert_field,
 };
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldConstraint, FieldLife, FieldSchema,
@@ -426,48 +427,60 @@ impl Utp {
 
         upsert_field(
             &mut root,
-            "TemplateResRef",
+            gff_label!("TemplateResRef"),
             GffValue::ResRef(self.template_resref),
         );
-        upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
         upsert_field(
             &mut root,
-            "LocName",
+            gff_label!("Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("LocName"),
             GffValue::LocalizedString(self.name.clone()),
         );
         upsert_field(
             &mut root,
-            "Description",
+            gff_label!("Description"),
             GffValue::LocalizedString(self.description.clone()),
         );
-        upsert_field(&mut root, "Comment", GffValue::String(self.comment.clone()));
         upsert_field(
             &mut root,
-            "Conversation",
+            gff_label!("Comment"),
+            GffValue::String(self.comment.clone()),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Conversation"),
             GffValue::ResRef(self.conversation),
         );
 
-        upsert_field(&mut root, "Faction", GffValue::UInt32(self.faction_id));
         upsert_field(
             &mut root,
-            "Appearance",
+            gff_label!("Faction"),
+            GffValue::UInt32(self.faction_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Appearance"),
             GffValue::UInt32(self.appearance_id),
         );
         upsert_field(
             &mut root,
-            "AnimationState",
+            gff_label!("AnimationState"),
             GffValue::UInt8(self.animation_state),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "Animation",
+            gff_label!("Animation"),
             GffValue::Int32(self.animation),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "Open",
+            gff_label!("Open"),
             GffValue::UInt8(u8::from(self.open)),
         );
 
@@ -475,63 +488,83 @@ impl Utp {
             .write(|label, value| upsert_field(&mut root, label, value));
         upsert_field(
             &mut root,
-            "OpenLockDiff",
+            gff_label!("OpenLockDiff"),
             GffValue::UInt8(self.open_lock_diff),
         );
         upsert_field(
             &mut root,
-            "OpenLockDiffMod",
+            gff_label!("OpenLockDiffMod"),
             GffValue::Int8(self.open_lock_diff_mod),
         );
 
-        upsert_field(&mut root, "CurrentHP", GffValue::Int16(self.current_hp));
-        upsert_field(&mut root, "HP", GffValue::Int16(self.maximum_hp));
-        upsert_field(&mut root, "Hardness", GffValue::UInt8(self.hardness));
+        upsert_field(
+            &mut root,
+            gff_label!("CurrentHP"),
+            GffValue::Int16(self.current_hp),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("HP"),
+            GffValue::Int16(self.maximum_hp),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Hardness"),
+            GffValue::UInt8(self.hardness),
+        );
         self.saves
             .write(|label, value| upsert_field(&mut root, label, value));
 
-        upsert_field(&mut root, "Plot", GffValue::UInt8(u8::from(self.plot)));
+        upsert_field(
+            &mut root,
+            gff_label!("Plot"),
+            GffValue::UInt8(u8::from(self.plot)),
+        );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "Invulnerable",
+            gff_label!("Invulnerable"),
             GffValue::UInt8(u8::from(self.invulnerable)),
         );
-        upsert_field(&mut root, "Min1HP", GffValue::UInt8(u8::from(self.min1_hp)));
         upsert_field(
             &mut root,
-            "NotBlastable",
+            gff_label!("Min1HP"),
+            GffValue::UInt8(u8::from(self.min1_hp)),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("NotBlastable"),
             GffValue::UInt8(u8::from(self.not_blastable)),
         );
         upsert_field(
             &mut root,
-            "Static",
+            gff_label!("Static"),
             GffValue::UInt8(u8::from(self.is_static)),
         );
         upsert_field(
             &mut root,
-            "Useable",
+            gff_label!("Useable"),
             GffValue::UInt8(u8::from(self.useable)),
         );
         upsert_field(
             &mut root,
-            "PartyInteract",
+            gff_label!("PartyInteract"),
             GffValue::UInt8(u8::from(self.party_interact)),
         );
         upsert_field(
             &mut root,
-            "HasInventory",
+            gff_label!("HasInventory"),
             GffValue::UInt8(u8::from(self.has_inventory)),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "DieWhenEmpty",
+            gff_label!("DieWhenEmpty"),
             GffValue::UInt8(u8::from(self.die_when_empty)),
         );
         upsert_field(
             &mut root,
-            "GroundPile",
+            gff_label!("GroundPile"),
             GffValue::UInt8(u8::from(self.ground_pile)),
         );
         upsert_field(
@@ -542,30 +575,46 @@ impl Utp {
             // to omit it would mean handing the writer a resource context to
             // evaluate against. That is not a trade worth making for one
             // field, and the answer will not change on its own.
-            "LightState",
+            gff_label!("LightState"),
             GffValue::UInt8(u8::from(self.light_state)),
         );
         upsert_field(
             &mut root,
-            "Interruptable",
+            gff_label!("Interruptable"),
             GffValue::UInt8(u8::from(self.interruptable)),
         );
 
-        upsert_field(&mut root, "PortraitId", GffValue::UInt16(self.portrait_id));
-        upsert_field(&mut root, "Portrait", GffValue::ResRef(self.portrait));
-        upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
-        upsert_field(&mut root, "BodyBag", GffValue::UInt8(self.bodybag_id));
-        upsert_field(&mut root, "Type", GffValue::UInt8(self.type_id));
+        upsert_field(
+            &mut root,
+            gff_label!("PortraitId"),
+            GffValue::UInt16(self.portrait_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("Portrait"),
+            GffValue::ResRef(self.portrait),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("PaletteID"),
+            GffValue::UInt8(self.palette_id),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("BodyBag"),
+            GffValue::UInt8(self.bodybag_id),
+        );
+        upsert_field(&mut root, gff_label!("Type"), GffValue::UInt8(self.type_id));
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "IsBodyBag",
+            gff_label!("IsBodyBag"),
             GffValue::UInt8(u8::from(self.is_body_bag)),
         );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "IsCorpse",
+            gff_label!("IsCorpse"),
             GffValue::UInt8(u8::from(self.is_corpse)),
         );
 
@@ -575,19 +624,23 @@ impl Utp {
             .write(|label, value| upsert_field(&mut root, label, value));
         upsert_field(
             &mut root,
-            "OnInvDisturbed",
+            gff_label!("OnInvDisturbed"),
             GffValue::ResRef(self.on_inventory),
         );
-        upsert_field(&mut root, "OnUsed", GffValue::ResRef(self.on_used));
+        upsert_field(
+            &mut root,
+            gff_label!("OnUsed"),
+            GffValue::ResRef(self.on_used),
+        );
         upsert_unless_default(
             &mut root,
             Self::schema(),
-            "OnDialog",
+            gff_label!("OnDialog"),
             GffValue::ResRef(self.on_dialog),
         );
         upsert_field(
             &mut root,
-            "OnEndDialogue",
+            gff_label!("OnEndDialogue"),
             GffValue::ResRef(self.on_end_dialogue),
         );
         let item_structs = self
@@ -595,7 +648,11 @@ impl Utp {
             .iter()
             .map(UtpInventoryItem::to_struct)
             .collect::<Vec<GffStruct>>();
-        upsert_field(&mut root, "ItemList", GffValue::List(item_structs));
+        upsert_field(
+            &mut root,
+            gff_label!("ItemList"),
+            GffValue::List(item_structs),
+        );
 
         Gff::new(*b"UTP ", root)
     }
@@ -633,22 +690,22 @@ impl UtpInventoryItem {
 
         upsert_field(
             &mut structure,
-            "InventoryRes",
+            gff_label!("InventoryRes"),
             GffValue::ResRef(self.inventory_res),
         );
         upsert_field(
             &mut structure,
-            "Dropable",
+            gff_label!("Dropable"),
             GffValue::UInt8(u8::from(self.droppable)),
         );
         upsert_field(
             &mut structure,
-            "Repos_PosX",
+            gff_label!("Repos_PosX"),
             GffValue::UInt16(self.repos_pos_x),
         );
         upsert_field(
             &mut structure,
-            "Repos_Posy",
+            gff_label!("Repos_Posy"),
             GffValue::UInt16(self.repos_pos_y),
         );
 
@@ -1694,14 +1751,14 @@ mod tests {
     #[test]
     fn static_defaults_to_inverse_of_useable_when_static_missing() {
         let mut root = GffStruct::new(-1);
-        root.push_field("Useable", GffValue::UInt8(1));
-        root.push_field("ItemList", GffValue::List(Vec::new()));
+        root.push_field(gff_label!("Useable"), GffValue::UInt8(1));
+        root.push_field(gff_label!("ItemList"), GffValue::List(Vec::new()));
         let utp = Utp::from_gff(&Gff::new(*b"UTP ", root)).expect("must parse");
         assert!(!utp.is_static);
 
         let mut root2 = GffStruct::new(-1);
-        root2.push_field("Useable", GffValue::UInt8(0));
-        root2.push_field("ItemList", GffValue::List(Vec::new()));
+        root2.push_field(gff_label!("Useable"), GffValue::UInt8(0));
+        root2.push_field(gff_label!("ItemList"), GffValue::List(Vec::new()));
         let utp2 = Utp::from_gff(&Gff::new(*b"UTP ", root2)).expect("must parse");
         assert!(utp2.is_static);
     }
@@ -1725,7 +1782,7 @@ mod tests {
     #[test]
     fn a_mistyped_item_list_reads_as_empty() {
         let mut root = GffStruct::new(-1);
-        root.push_field("ItemList", GffValue::UInt32(7));
+        root.push_field(gff_label!("ItemList"), GffValue::UInt32(7));
         let gff = Gff::new(*b"UTP ", root);
 
         let utp = Utp::from_gff(&gff).expect("a mistyped list is not a read failure");

@@ -6,6 +6,7 @@ use rakata_formats::{
 };
 
 use rakata_formats::gff::{get_f32, get_i32, upsert_field};
+use rakata_formats::gff_label;
 
 /// A static camera entry in the area.
 ///
@@ -56,13 +57,33 @@ impl GitCamera {
 
     pub(crate) fn to_gff_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "CameraID", GffValue::Int32(self.camera_id));
-        upsert_field(&mut s, "Position", GffValue::Vector3(self.position));
-        upsert_field(&mut s, "Orientation", GffValue::Vector4(self.orientation));
-        upsert_field(&mut s, "Pitch", GffValue::Single(self.pitch));
-        upsert_field(&mut s, "Height", GffValue::Single(self.height));
-        upsert_field(&mut s, "FieldOfView", GffValue::Single(self.field_of_view));
-        upsert_field(&mut s, "MicRange", GffValue::Single(self.mic_range));
+        upsert_field(
+            &mut s,
+            gff_label!("CameraID"),
+            GffValue::Int32(self.camera_id),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Position"),
+            GffValue::Vector3(self.position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Orientation"),
+            GffValue::Vector4(self.orientation),
+        );
+        upsert_field(&mut s, gff_label!("Pitch"), GffValue::Single(self.pitch));
+        upsert_field(&mut s, gff_label!("Height"), GffValue::Single(self.height));
+        upsert_field(
+            &mut s,
+            gff_label!("FieldOfView"),
+            GffValue::Single(self.field_of_view),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("MicRange"),
+            GffValue::Single(self.mic_range),
+        );
         s
     }
 }

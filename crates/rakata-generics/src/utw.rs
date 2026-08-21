@@ -19,6 +19,7 @@ use std::io::{Cursor, Read, Write};
 
 use rakata_core::ResRef;
 use rakata_formats::gff::{get_f32, upsert_field};
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{FieldSchema, GffSchema},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
@@ -149,17 +150,17 @@ impl Utw {
         if !facing_unset {
             upsert_field(
                 &mut root,
-                "XOrientation",
+                gff_label!("XOrientation"),
                 GffValue::Single(self.x_orientation),
             );
             upsert_field(
                 &mut root,
-                "YOrientation",
+                gff_label!("YOrientation"),
                 GffValue::Single(self.y_orientation),
             );
             upsert_field(
                 &mut root,
-                "ZOrientation",
+                gff_label!("ZOrientation"),
                 GffValue::Single(self.z_orientation),
             );
         }
@@ -369,7 +370,8 @@ mod tests {
     fn a_mistyped_map_note_reads_as_absent() {
         let mut gff = read_gff_from_bytes(TEST_UTW).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "MapNote");
-        gff.root.push_field("MapNote", GffValue::UInt32(123));
+        gff.root
+            .push_field(gff_label!("MapNote"), GffValue::UInt32(123));
 
         let utw = Utw::from_gff(&gff).expect("a mistyped field is not a read failure");
 

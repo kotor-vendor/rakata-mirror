@@ -11,7 +11,7 @@
 //! [`GffView`](derive@crate::GffView) generates has to name them from
 //! whichever crate it is expanded in.
 
-use super::{upsert_field, GffStruct, GffValue};
+use super::{upsert_field, GffLabel, GffStruct, GffValue};
 use crate::gff_schema::{FieldSchema, OmitWhen};
 
 /// The entry for a root-level label, if the schema declares one.
@@ -37,11 +37,11 @@ fn omit_when(schema: &'static [FieldSchema], label: &str) -> Option<OmitWhen> {
 pub fn upsert_unless_default(
     structure: &mut GffStruct,
     schema: &'static [FieldSchema],
-    label: &'static str,
+    label: GffLabel,
     value: GffValue,
 ) {
-    let omit = omit_when(schema, label) == Some(OmitWhen::AuditedConstant)
-        && entry(schema, label)
+    let omit = omit_when(schema, label.as_str()) == Some(OmitWhen::AuditedConstant)
+        && entry(schema, label.as_str())
             .and_then(|field| field.absent.value())
             .is_some_and(|default| default.matches(&value));
     if !omit {
@@ -58,10 +58,10 @@ pub fn upsert_unless_default(
 pub fn upsert_unless_empty(
     structure: &mut GffStruct,
     schema: &'static [FieldSchema],
-    label: &'static str,
+    label: GffLabel,
     items: Vec<GffStruct>,
 ) {
-    if items.is_empty() && omit_when(schema, label) == Some(OmitWhen::Empty) {
+    if items.is_empty() && omit_when(schema, label.as_str()) == Some(OmitWhen::Empty) {
         return;
     }
     upsert_field(structure, label, GffValue::List(items));
@@ -77,11 +77,14 @@ pub fn upsert_unless_empty(
 pub fn upsert_unless_matching(
     structure: &mut GffStruct,
     schema: &'static [FieldSchema],
-    label: &'static str,
+    label: GffLabel,
     value: GffValue,
     sibling: &GffValue,
 ) {
-    let omit = matches!(omit_when(schema, label), Some(OmitWhen::Matches(_))) && value == *sibling;
+    let omit = matches!(
+        omit_when(schema, label.as_str()),
+        Some(OmitWhen::Matches(_))
+    ) && value == *sibling;
     if !omit {
         upsert_field(structure, label, value);
     }
@@ -90,6 +93,7 @@ pub fn upsert_unless_matching(
 #[cfg(test)]
 mod tests {
     use super::upsert_unless_default;
+    use crate::gff::GffLabel;
     use crate::gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType, OmitAtDefault,
         OmitWhen, ReaderSubstitute,
@@ -99,6 +103,7 @@ mod tests {
     /// A real row in the omit table, so the omit branch is actually reachable
     /// and the test is about the absent-value rather than about membership.
     const LABEL: &str = "ChanceFog";
+    const LABEL_KEY: GffLabel = GffLabel::from_static(LABEL);
 
     fn schema_with(
         absent: AbsentDefault,
@@ -129,7 +134,7 @@ mod tests {
         upsert_unless_default(
             &mut structure,
             schema_with(absent, opted_in()),
-            LABEL,
+            LABEL_KEY,
             GffValue::Int32(4),
         );
         structure.field(LABEL).is_some()
@@ -150,7 +155,7 @@ mod tests {
                 ),
                 None,
             ),
-            LABEL,
+            LABEL_KEY,
             GffValue::Int32(4),
         );
         assert!(

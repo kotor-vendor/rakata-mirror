@@ -14,6 +14,7 @@ use crate::uts::UtsSound;
 use rakata_formats::gff::{
     get_bool, get_f32, get_resref, get_string, get_u32, get_u8, upsert_field,
 };
+use rakata_formats::gff_label;
 
 /// A sound instance placed in the area (struct type 6).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -48,18 +49,34 @@ impl GitSound {
         let mut s = GffStruct::new(6);
         upsert_field(
             &mut s,
-            "TemplateResRef",
+            gff_label!("TemplateResRef"),
             GffValue::ResRef(self.template_resref),
         );
         upsert_field(
             &mut s,
-            "GeneratedType",
+            gff_label!("GeneratedType"),
             GffValue::UInt32(self.generated_type),
         );
-        upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
-        upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
-        upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
+        upsert_field(
+            &mut s,
+            gff_label!("XPosition"),
+            GffValue::Single(self.x_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YPosition"),
+            GffValue::Single(self.y_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZPosition"),
+            GffValue::Single(self.z_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
         s
     }
 }
@@ -474,36 +491,56 @@ impl SavedSound {
     pub fn to_struct(&self, index: usize) -> GffStruct {
         let mut s = GffStruct::new(i32::try_from(index).expect("sound index fits i32"));
 
-        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
         upsert_field(
             &mut s,
-            "Commandable",
+            gff_label!("Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Commandable"),
             GffValue::UInt8(self.commandable.into()),
         );
 
-        upsert_field(&mut s, "Active", GffValue::UInt8(self.active.into()));
-        upsert_field(&mut s, "Looping", GffValue::UInt8(self.looping.into()));
         upsert_field(
             &mut s,
-            "Continuous",
+            gff_label!("Active"),
+            GffValue::UInt8(self.active.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Looping"),
+            GffValue::UInt8(self.looping.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Continuous"),
             GffValue::UInt8(self.continuous.into()),
         );
-        upsert_field(&mut s, "Random", GffValue::UInt8(self.random.into()));
         upsert_field(
             &mut s,
-            "RandomPosition",
+            gff_label!("Random"),
+            GffValue::UInt8(self.random.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("RandomPosition"),
             GffValue::UInt8(self.random_position.into()),
         );
         upsert_field(
             &mut s,
-            "Positional",
+            gff_label!("Positional"),
             GffValue::UInt8(self.positional.into()),
         );
 
         upsert_field(
             &mut s,
-            "Sounds",
+            gff_label!("Sounds"),
             GffValue::List(
                 self.sounds
                     .iter()
@@ -512,48 +549,76 @@ impl SavedSound {
                     .collect(),
             ),
         );
-        upsert_field(&mut s, "Times", GffValue::UInt8(self.times));
-        upsert_field(&mut s, "Hours", GffValue::UInt32(self.hours));
-        upsert_field(&mut s, "Interval", GffValue::UInt32(self.interval));
+        upsert_field(&mut s, gff_label!("Times"), GffValue::UInt8(self.times));
+        upsert_field(&mut s, gff_label!("Hours"), GffValue::UInt32(self.hours));
         upsert_field(
             &mut s,
-            "IntervalVrtn",
+            gff_label!("Interval"),
+            GffValue::UInt32(self.interval),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("IntervalVrtn"),
             GffValue::UInt32(self.interval_variation),
         );
         upsert_field(
             &mut s,
-            "GeneratedType",
+            gff_label!("GeneratedType"),
             GffValue::UInt32(self.generated_type),
         );
 
-        upsert_field(&mut s, "Volume", GffValue::UInt8(self.volume));
-        upsert_field(&mut s, "VolumeVrtn", GffValue::UInt8(self.volume_variation));
+        upsert_field(&mut s, gff_label!("Volume"), GffValue::UInt8(self.volume));
         upsert_field(
             &mut s,
-            "PitchVariation",
+            gff_label!("VolumeVrtn"),
+            GffValue::UInt8(self.volume_variation),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("PitchVariation"),
             GffValue::Single(self.pitch_variation),
         );
         upsert_field(
             &mut s,
-            "FixedVariance",
+            gff_label!("FixedVariance"),
             GffValue::Single(self.fixed_variance),
         );
-        upsert_field(&mut s, "MinDistance", GffValue::Single(self.min_distance));
-        upsert_field(&mut s, "MaxDistance", GffValue::Single(self.max_distance));
         upsert_field(
             &mut s,
-            "RandomRangeX",
+            gff_label!("MinDistance"),
+            GffValue::Single(self.min_distance),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("MaxDistance"),
+            GffValue::Single(self.max_distance),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("RandomRangeX"),
             GffValue::Single(self.random_range_x),
         );
         upsert_field(
             &mut s,
-            "RandomRangeY",
+            gff_label!("RandomRangeY"),
             GffValue::Single(self.random_range_y),
         );
 
-        upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
-        upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
-        upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
+        upsert_field(
+            &mut s,
+            gff_label!("XPosition"),
+            GffValue::Single(self.x_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YPosition"),
+            GffValue::Single(self.y_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZPosition"),
+            GffValue::Single(self.z_position),
+        );
 
         s
     }

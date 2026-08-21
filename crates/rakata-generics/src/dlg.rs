@@ -35,10 +35,12 @@
 use std::io::{Cursor, Read, Write};
 
 use rakata_core::{ResRef, StrRef};
+use rakata_formats::gff::GffLabel;
 use rakata_formats::gff::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
+use rakata_formats::gff_label;
 use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
@@ -78,8 +80,8 @@ impl DlgLink {
 
     fn to_gff_struct(&self, include_display_inactive: bool) -> GffStruct {
         let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "Active", GffValue::ResRef(self.active));
-        upsert_field(&mut s, "Index", GffValue::UInt32(self.index));
+        upsert_field(&mut s, gff_label!("Active"), GffValue::ResRef(self.active));
+        upsert_field(&mut s, gff_label!("Index"), GffValue::UInt32(self.index));
         // Omitted because no vanilla dialogue and no save carries this
         // label, not because its value equals a constant. Those coincide here
         // and are different rules: the second would also drop the label out of
@@ -90,7 +92,7 @@ impl DlgLink {
         if include_display_inactive && self.display_inactive {
             upsert_field(
                 &mut s,
-                "DisplayInactive",
+                gff_label!("DisplayInactive"),
                 GffValue::UInt8(u8::from(self.display_inactive)),
             );
         }
@@ -119,10 +121,14 @@ impl DlgAnimation {
         let mut s = GffStruct::new(0);
         upsert_field(
             &mut s,
-            "Participant",
+            gff_label!("Participant"),
             GffValue::String(self.participant.clone()),
         );
-        upsert_field(&mut s, "Animation", GffValue::UInt16(self.animation));
+        upsert_field(
+            &mut s,
+            gff_label!("Animation"),
+            GffValue::UInt16(self.animation),
+        );
         s
     }
 }
@@ -148,10 +154,14 @@ impl DlgStunt {
         let mut s = GffStruct::new(0);
         upsert_field(
             &mut s,
-            "Participant",
+            gff_label!("Participant"),
             GffValue::String(self.participant.clone()),
         );
-        upsert_field(&mut s, "StuntModel", GffValue::ResRef(self.stunt_model));
+        upsert_field(
+            &mut s,
+            gff_label!("StuntModel"),
+            GffValue::ResRef(self.stunt_model),
+        );
         s
     }
 }
@@ -327,59 +337,123 @@ impl DlgNode {
 
     fn to_gff_struct(
         &self,
-        link_field: &str,
+        link_field: GffLabel,
         include_display_inactive: bool,
         struct_id: i32,
     ) -> GffStruct {
         let mut s = GffStruct::new(struct_id);
 
-        upsert_field(&mut s, "Text", GffValue::LocalizedString(self.text.clone()));
-        upsert_field(&mut s, "Script", GffValue::ResRef(self.script));
-        upsert_field(&mut s, "Speaker", GffValue::String(self.speaker.clone()));
-        upsert_field(&mut s, "WaitFlags", GffValue::UInt32(self.wait_flags));
-        upsert_field(&mut s, "Quest", GffValue::String(self.quest.clone()));
-        upsert_field(&mut s, "QuestEntry", GffValue::UInt32(self.quest_entry));
-        upsert_field(&mut s, "PlotIndex", GffValue::Int32(self.plot_index));
         upsert_field(
             &mut s,
-            "PlotXPPercentage",
+            gff_label!("Text"),
+            GffValue::LocalizedString(self.text.clone()),
+        );
+        upsert_field(&mut s, gff_label!("Script"), GffValue::ResRef(self.script));
+        upsert_field(
+            &mut s,
+            gff_label!("Speaker"),
+            GffValue::String(self.speaker.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("WaitFlags"),
+            GffValue::UInt32(self.wait_flags),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Quest"),
+            GffValue::String(self.quest.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("QuestEntry"),
+            GffValue::UInt32(self.quest_entry),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("PlotIndex"),
+            GffValue::Int32(self.plot_index),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("PlotXPPercentage"),
             GffValue::Single(self.plot_xp_percentage),
         );
-        upsert_field(&mut s, "Delay", GffValue::UInt32(self.delay));
-        upsert_field(&mut s, "FadeType", GffValue::UInt8(self.fade_type));
-        upsert_field(&mut s, "FadeColor", GffValue::Vector3(self.fade_color));
-        upsert_field(&mut s, "FadeDelay", GffValue::Single(self.fade_delay));
-        upsert_field(&mut s, "FadeLength", GffValue::Single(self.fade_length));
-        upsert_field(&mut s, "Sound", GffValue::ResRef(self.sound));
-        upsert_field(&mut s, "VO_ResRef", GffValue::ResRef(self.vo_resref));
-        upsert_field(&mut s, "SoundExists", GffValue::UInt8(self.sound_exists));
+        upsert_field(&mut s, gff_label!("Delay"), GffValue::UInt32(self.delay));
+        upsert_field(
+            &mut s,
+            gff_label!("FadeType"),
+            GffValue::UInt8(self.fade_type),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("FadeColor"),
+            GffValue::Vector3(self.fade_color),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("FadeDelay"),
+            GffValue::Single(self.fade_delay),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("FadeLength"),
+            GffValue::Single(self.fade_length),
+        );
+        upsert_field(&mut s, gff_label!("Sound"), GffValue::ResRef(self.sound));
+        upsert_field(
+            &mut s,
+            gff_label!("VO_ResRef"),
+            GffValue::ResRef(self.vo_resref),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("SoundExists"),
+            GffValue::UInt8(self.sound_exists),
+        );
 
         let anim_structs: Vec<GffStruct> =
             self.animations.iter().map(|a| a.to_gff_struct()).collect();
-        upsert_field(&mut s, "AnimList", GffValue::List(anim_structs));
+        upsert_field(&mut s, gff_label!("AnimList"), GffValue::List(anim_structs));
 
-        upsert_field(&mut s, "Listener", GffValue::String(self.listener.clone()));
-        upsert_field(&mut s, "CameraAngle", GffValue::UInt32(self.camera_angle));
-        upsert_field(&mut s, "CameraID", GffValue::Int32(self.camera_id));
         upsert_field(
             &mut s,
-            "CamHeightOffset",
+            gff_label!("Listener"),
+            GffValue::String(self.listener.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("CameraAngle"),
+            GffValue::UInt32(self.camera_angle),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("CameraID"),
+            GffValue::Int32(self.camera_id),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("CamHeightOffset"),
             GffValue::Single(self.cam_height_offset),
         );
         upsert_field(
             &mut s,
-            "TarHeightOffset",
+            gff_label!("TarHeightOffset"),
             GffValue::Single(self.tar_height_offset),
         );
         upsert_field(
             &mut s,
-            "CameraAnimation",
+            gff_label!("CameraAnimation"),
             GffValue::UInt16(self.camera_animation),
         );
-        upsert_field(&mut s, "CamVidEffect", GffValue::Int32(self.cam_vid_effect));
         upsert_field(
             &mut s,
-            "CamFieldOfView",
+            gff_label!("CamVidEffect"),
+            GffValue::Int32(self.cam_vid_effect),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("CamFieldOfView"),
             GffValue::Single(self.cam_field_of_view),
         );
 
@@ -541,59 +615,67 @@ impl Dlg {
 
         upsert_field(
             &mut root,
-            "CameraModel",
+            gff_label!("CameraModel"),
             GffValue::ResRef(self.camera_model),
         );
-        upsert_field(&mut root, "DelayEntry", GffValue::UInt32(self.delay_entry));
-        upsert_field(&mut root, "DelayReply", GffValue::UInt32(self.delay_reply));
         upsert_field(
             &mut root,
-            "EndConversation",
+            gff_label!("DelayEntry"),
+            GffValue::UInt32(self.delay_entry),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("DelayReply"),
+            GffValue::UInt32(self.delay_reply),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("EndConversation"),
             GffValue::ResRef(self.end_conversation),
         );
         upsert_field(
             &mut root,
-            "EndConverAbort",
+            gff_label!("EndConverAbort"),
             GffValue::ResRef(self.end_conver_abort),
         );
         upsert_field(
             &mut root,
-            "Skippable",
+            gff_label!("Skippable"),
             GffValue::UInt8(u8::from(self.skippable)),
         );
         upsert_field(
             &mut root,
-            "ConversationType",
+            gff_label!("ConversationType"),
             GffValue::Int32(self.conversation_type),
         );
         upsert_field(
             &mut root,
-            "ComputerType",
+            gff_label!("ComputerType"),
             GffValue::UInt8(self.computer_type),
         );
         upsert_field(
             &mut root,
-            "AmbientTrack",
+            gff_label!("AmbientTrack"),
             GffValue::ResRef(self.ambient_track),
         );
         upsert_field(
             &mut root,
-            "UnequipItems",
+            gff_label!("UnequipItems"),
             GffValue::UInt8(u8::from(self.unequip_items)),
         );
         upsert_field(
             &mut root,
-            "UnequipHItem",
+            gff_label!("UnequipHItem"),
             GffValue::UInt8(u8::from(self.unequip_h_item)),
         );
         upsert_field(
             &mut root,
-            "AnimatedCut",
+            gff_label!("AnimatedCut"),
             GffValue::UInt8(u8::from(self.animated_cut)),
         );
         upsert_field(
             &mut root,
-            "OldHitCheck",
+            gff_label!("OldHitCheck"),
             GffValue::UInt8(u8::from(self.old_hit_check)),
         );
 
@@ -603,23 +685,35 @@ impl Dlg {
             .iter()
             .map(|l| l.to_gff_struct(false))
             .collect();
-        upsert_field(&mut root, "StartingList", GffValue::List(start_structs));
+        upsert_field(
+            &mut root,
+            gff_label!("StartingList"),
+            GffValue::List(start_structs),
+        );
 
         // Entry nodes (struct_id=0, links go to RepliesList with DisplayInactive).
         let entry_structs: Vec<GffStruct> = self
             .entries
             .iter()
-            .map(|n| n.to_gff_struct("RepliesList", true, 0))
+            .map(|n| n.to_gff_struct(gff_label!("RepliesList"), true, 0))
             .collect();
-        upsert_field(&mut root, "EntryList", GffValue::List(entry_structs));
+        upsert_field(
+            &mut root,
+            gff_label!("EntryList"),
+            GffValue::List(entry_structs),
+        );
 
         // Reply nodes (struct_id=1, links go to EntriesList without DisplayInactive).
         let reply_structs: Vec<GffStruct> = self
             .replies
             .iter()
-            .map(|n| n.to_gff_struct("EntriesList", false, 1))
+            .map(|n| n.to_gff_struct(gff_label!("EntriesList"), false, 1))
             .collect();
-        upsert_field(&mut root, "ReplyList", GffValue::List(reply_structs));
+        upsert_field(
+            &mut root,
+            gff_label!("ReplyList"),
+            GffValue::List(reply_structs),
+        );
 
         // Stunt list.
         let stunt_structs: Vec<GffStruct> = self
@@ -627,7 +721,11 @@ impl Dlg {
             .iter()
             .map(|st| st.to_gff_struct())
             .collect();
-        upsert_field(&mut root, "StuntList", GffValue::List(stunt_structs));
+        upsert_field(
+            &mut root,
+            gff_label!("StuntList"),
+            GffValue::List(stunt_structs),
+        );
 
         Gff::new(*b"DLG ", root)
     }
@@ -1649,113 +1747,131 @@ mod tests {
     /// Build a minimal DLG GFF for testing.
     fn make_test_dlg_gff() -> Gff {
         let mut root = GffStruct::new(-1);
-        root.push_field("CameraModel", GffValue::resref_lit(""));
-        root.push_field("DelayEntry", GffValue::UInt32(0));
-        root.push_field("DelayReply", GffValue::UInt32(0));
-        root.push_field("EndConversation", GffValue::resref_lit("k_end_conv"));
-        root.push_field("EndConverAbort", GffValue::resref_lit("k_end_abort"));
-        root.push_field("Skippable", GffValue::UInt8(1));
-        root.push_field("ConversationType", GffValue::Int32(0));
-        root.push_field("ComputerType", GffValue::UInt8(0));
-        root.push_field("AmbientTrack", GffValue::resref_lit(""));
-        root.push_field("UnequipItems", GffValue::UInt8(0));
-        root.push_field("UnequipHItem", GffValue::UInt8(0));
-        root.push_field("AnimatedCut", GffValue::UInt8(1));
-        root.push_field("OldHitCheck", GffValue::UInt8(0));
+        root.push_field(gff_label!("CameraModel"), GffValue::resref_lit(""));
+        root.push_field(gff_label!("DelayEntry"), GffValue::UInt32(0));
+        root.push_field(gff_label!("DelayReply"), GffValue::UInt32(0));
+        root.push_field(
+            gff_label!("EndConversation"),
+            GffValue::resref_lit("k_end_conv"),
+        );
+        root.push_field(
+            gff_label!("EndConverAbort"),
+            GffValue::resref_lit("k_end_abort"),
+        );
+        root.push_field(gff_label!("Skippable"), GffValue::UInt8(1));
+        root.push_field(gff_label!("ConversationType"), GffValue::Int32(0));
+        root.push_field(gff_label!("ComputerType"), GffValue::UInt8(0));
+        root.push_field(gff_label!("AmbientTrack"), GffValue::resref_lit(""));
+        root.push_field(gff_label!("UnequipItems"), GffValue::UInt8(0));
+        root.push_field(gff_label!("UnequipHItem"), GffValue::UInt8(0));
+        root.push_field(gff_label!("AnimatedCut"), GffValue::UInt8(1));
+        root.push_field(gff_label!("OldHitCheck"), GffValue::UInt8(0));
 
         // Starting list: one link pointing to entry 0.
         let mut start_link = GffStruct::new(0);
-        start_link.push_field("Active", GffValue::resref_lit("k_cond_start"));
-        start_link.push_field("Index", GffValue::UInt32(0));
-        root.push_field("StartingList", GffValue::List(vec![start_link]));
+        start_link.push_field(gff_label!("Active"), GffValue::resref_lit("k_cond_start"));
+        start_link.push_field(gff_label!("Index"), GffValue::UInt32(0));
+        root.push_field(gff_label!("StartingList"), GffValue::List(vec![start_link]));
 
         // Entry 0: NPC says "Hello", links to reply 0.
         let mut entry0 = GffStruct::new(0);
         entry0.push_field(
-            "Text",
+            gff_label!("Text"),
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(50000))),
         );
-        entry0.push_field("Script", GffValue::resref_lit("k_entry_fire"));
-        entry0.push_field("Speaker", GffValue::String("Bastila".into()));
-        entry0.push_field("WaitFlags", GffValue::UInt32(0));
-        entry0.push_field("Quest", GffValue::String("".into()));
-        entry0.push_field("QuestEntry", GffValue::UInt32(0));
-        entry0.push_field("PlotIndex", GffValue::Int32(-1));
-        entry0.push_field("PlotXPPercentage", GffValue::Single(1.0));
-        entry0.push_field("Delay", GffValue::UInt32(u32::MAX));
-        entry0.push_field("FadeType", GffValue::UInt8(0));
-        entry0.push_field("FadeColor", GffValue::Vector3([0.0, 0.0, 0.0]));
-        entry0.push_field("FadeDelay", GffValue::Single(0.0));
-        entry0.push_field("FadeLength", GffValue::Single(0.0));
-        entry0.push_field("Sound", GffValue::resref_lit(""));
-        entry0.push_field("VO_ResRef", GffValue::resref_lit("n_bastila_hi"));
-        entry0.push_field("SoundExists", GffValue::UInt8(1));
-        entry0.push_field("Listener", GffValue::String("".into()));
-        entry0.push_field("CameraAngle", GffValue::UInt32(4));
-        entry0.push_field("CameraID", GffValue::Int32(-1));
-        entry0.push_field("CamHeightOffset", GffValue::Single(0.0));
-        entry0.push_field("TarHeightOffset", GffValue::Single(0.0));
-        entry0.push_field("CameraAnimation", GffValue::UInt16(0));
-        entry0.push_field("CamVidEffect", GffValue::Int32(-1));
-        entry0.push_field("CamFieldOfView", GffValue::Single(-1.0));
+        entry0.push_field(gff_label!("Script"), GffValue::resref_lit("k_entry_fire"));
+        entry0.push_field(gff_label!("Speaker"), GffValue::String("Bastila".into()));
+        entry0.push_field(gff_label!("WaitFlags"), GffValue::UInt32(0));
+        entry0.push_field(gff_label!("Quest"), GffValue::String("".into()));
+        entry0.push_field(gff_label!("QuestEntry"), GffValue::UInt32(0));
+        entry0.push_field(gff_label!("PlotIndex"), GffValue::Int32(-1));
+        entry0.push_field(gff_label!("PlotXPPercentage"), GffValue::Single(1.0));
+        entry0.push_field(gff_label!("Delay"), GffValue::UInt32(u32::MAX));
+        entry0.push_field(gff_label!("FadeType"), GffValue::UInt8(0));
+        entry0.push_field(gff_label!("FadeColor"), GffValue::Vector3([0.0, 0.0, 0.0]));
+        entry0.push_field(gff_label!("FadeDelay"), GffValue::Single(0.0));
+        entry0.push_field(gff_label!("FadeLength"), GffValue::Single(0.0));
+        entry0.push_field(gff_label!("Sound"), GffValue::resref_lit(""));
+        entry0.push_field(
+            gff_label!("VO_ResRef"),
+            GffValue::resref_lit("n_bastila_hi"),
+        );
+        entry0.push_field(gff_label!("SoundExists"), GffValue::UInt8(1));
+        entry0.push_field(gff_label!("Listener"), GffValue::String("".into()));
+        entry0.push_field(gff_label!("CameraAngle"), GffValue::UInt32(4));
+        entry0.push_field(gff_label!("CameraID"), GffValue::Int32(-1));
+        entry0.push_field(gff_label!("CamHeightOffset"), GffValue::Single(0.0));
+        entry0.push_field(gff_label!("TarHeightOffset"), GffValue::Single(0.0));
+        entry0.push_field(gff_label!("CameraAnimation"), GffValue::UInt16(0));
+        entry0.push_field(gff_label!("CamVidEffect"), GffValue::Int32(-1));
+        entry0.push_field(gff_label!("CamFieldOfView"), GffValue::Single(-1.0));
 
         // Anim list on entry 0.
         let mut anim = GffStruct::new(0);
-        anim.push_field("Participant", GffValue::String("Bastila".into()));
-        anim.push_field("Animation", GffValue::UInt16(28));
-        entry0.push_field("AnimList", GffValue::List(vec![anim]));
+        anim.push_field(
+            gff_label!("Participant"),
+            GffValue::String("Bastila".into()),
+        );
+        anim.push_field(gff_label!("Animation"), GffValue::UInt16(28));
+        entry0.push_field(gff_label!("AnimList"), GffValue::List(vec![anim]));
 
         // Entry 0 links to reply 0 with DisplayInactive.
         let mut reply_link = GffStruct::new(0);
-        reply_link.push_field("Active", GffValue::resref_lit(""));
-        reply_link.push_field("Index", GffValue::UInt32(0));
-        reply_link.push_field("DisplayInactive", GffValue::UInt8(1));
-        entry0.push_field("RepliesList", GffValue::List(vec![reply_link]));
+        reply_link.push_field(gff_label!("Active"), GffValue::resref_lit(""));
+        reply_link.push_field(gff_label!("Index"), GffValue::UInt32(0));
+        reply_link.push_field(gff_label!("DisplayInactive"), GffValue::UInt8(1));
+        entry0.push_field(gff_label!("RepliesList"), GffValue::List(vec![reply_link]));
 
         // Reply 0: PC says "Goodbye", links back to entry 0.
         let mut reply0 = GffStruct::new(1);
         reply0.push_field(
-            "Text",
+            gff_label!("Text"),
             GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(50001))),
         );
-        reply0.push_field("Script", GffValue::resref_lit("k_reply_fire"));
-        reply0.push_field("Speaker", GffValue::String("".into()));
-        reply0.push_field("WaitFlags", GffValue::UInt32(0));
-        reply0.push_field("Quest", GffValue::String("".into()));
-        reply0.push_field("QuestEntry", GffValue::UInt32(0));
-        reply0.push_field("PlotIndex", GffValue::Int32(-1));
-        reply0.push_field("PlotXPPercentage", GffValue::Single(1.0));
-        reply0.push_field("Delay", GffValue::UInt32(u32::MAX));
-        reply0.push_field("FadeType", GffValue::UInt8(0));
-        reply0.push_field("FadeColor", GffValue::Vector3([0.0, 0.0, 0.0]));
-        reply0.push_field("FadeDelay", GffValue::Single(0.0));
-        reply0.push_field("FadeLength", GffValue::Single(0.0));
-        reply0.push_field("Sound", GffValue::resref_lit(""));
-        reply0.push_field("VO_ResRef", GffValue::resref_lit(""));
-        reply0.push_field("SoundExists", GffValue::UInt8(0));
-        reply0.push_field("AnimList", GffValue::List(vec![]));
-        reply0.push_field("Listener", GffValue::String("".into()));
-        reply0.push_field("CameraAngle", GffValue::UInt32(0));
-        reply0.push_field("CameraID", GffValue::Int32(-1));
-        reply0.push_field("CamHeightOffset", GffValue::Single(0.0));
-        reply0.push_field("TarHeightOffset", GffValue::Single(0.0));
-        reply0.push_field("CameraAnimation", GffValue::UInt16(0));
-        reply0.push_field("CamVidEffect", GffValue::Int32(-1));
-        reply0.push_field("CamFieldOfView", GffValue::Single(-1.0));
+        reply0.push_field(gff_label!("Script"), GffValue::resref_lit("k_reply_fire"));
+        reply0.push_field(gff_label!("Speaker"), GffValue::String("".into()));
+        reply0.push_field(gff_label!("WaitFlags"), GffValue::UInt32(0));
+        reply0.push_field(gff_label!("Quest"), GffValue::String("".into()));
+        reply0.push_field(gff_label!("QuestEntry"), GffValue::UInt32(0));
+        reply0.push_field(gff_label!("PlotIndex"), GffValue::Int32(-1));
+        reply0.push_field(gff_label!("PlotXPPercentage"), GffValue::Single(1.0));
+        reply0.push_field(gff_label!("Delay"), GffValue::UInt32(u32::MAX));
+        reply0.push_field(gff_label!("FadeType"), GffValue::UInt8(0));
+        reply0.push_field(gff_label!("FadeColor"), GffValue::Vector3([0.0, 0.0, 0.0]));
+        reply0.push_field(gff_label!("FadeDelay"), GffValue::Single(0.0));
+        reply0.push_field(gff_label!("FadeLength"), GffValue::Single(0.0));
+        reply0.push_field(gff_label!("Sound"), GffValue::resref_lit(""));
+        reply0.push_field(gff_label!("VO_ResRef"), GffValue::resref_lit(""));
+        reply0.push_field(gff_label!("SoundExists"), GffValue::UInt8(0));
+        reply0.push_field(gff_label!("AnimList"), GffValue::List(vec![]));
+        reply0.push_field(gff_label!("Listener"), GffValue::String("".into()));
+        reply0.push_field(gff_label!("CameraAngle"), GffValue::UInt32(0));
+        reply0.push_field(gff_label!("CameraID"), GffValue::Int32(-1));
+        reply0.push_field(gff_label!("CamHeightOffset"), GffValue::Single(0.0));
+        reply0.push_field(gff_label!("TarHeightOffset"), GffValue::Single(0.0));
+        reply0.push_field(gff_label!("CameraAnimation"), GffValue::UInt16(0));
+        reply0.push_field(gff_label!("CamVidEffect"), GffValue::Int32(-1));
+        reply0.push_field(gff_label!("CamFieldOfView"), GffValue::Single(-1.0));
 
         let mut entry_link = GffStruct::new(0);
-        entry_link.push_field("Active", GffValue::resref_lit(""));
-        entry_link.push_field("Index", GffValue::UInt32(0));
-        reply0.push_field("EntriesList", GffValue::List(vec![entry_link]));
+        entry_link.push_field(gff_label!("Active"), GffValue::resref_lit(""));
+        entry_link.push_field(gff_label!("Index"), GffValue::UInt32(0));
+        reply0.push_field(gff_label!("EntriesList"), GffValue::List(vec![entry_link]));
 
-        root.push_field("EntryList", GffValue::List(vec![entry0]));
-        root.push_field("ReplyList", GffValue::List(vec![reply0]));
+        root.push_field(gff_label!("EntryList"), GffValue::List(vec![entry0]));
+        root.push_field(gff_label!("ReplyList"), GffValue::List(vec![reply0]));
 
         // Stunt list with one actor.
         let mut stunt = GffStruct::new(0);
-        stunt.push_field("Participant", GffValue::String("Bastila".into()));
-        stunt.push_field("StuntModel", GffValue::resref_lit("p_bastilabb"));
-        root.push_field("StuntList", GffValue::List(vec![stunt]));
+        stunt.push_field(
+            gff_label!("Participant"),
+            GffValue::String("Bastila".into()),
+        );
+        stunt.push_field(
+            gff_label!("StuntModel"),
+            GffValue::resref_lit("p_bastilabb"),
+        );
+        root.push_field(gff_label!("StuntList"), GffValue::List(vec![stunt]));
 
         Gff::new(*b"DLG ", root)
     }

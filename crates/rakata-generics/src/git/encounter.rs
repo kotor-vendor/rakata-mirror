@@ -11,6 +11,7 @@ use rakata_formats::{
 use super::object_id_or_invalid;
 use crate::shared::ObjectId;
 use rakata_formats::gff::{get_f32, get_resref, upsert_field};
+use rakata_formats::gff_label;
 
 /// A vertex in an encounter geometry polygon (`X`/`Y`/`Z`).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -34,9 +35,9 @@ impl GitEncounterPoint {
 
     pub(crate) fn to_gff_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "X", GffValue::Single(self.x));
-        upsert_field(&mut s, "Y", GffValue::Single(self.y));
-        upsert_field(&mut s, "Z", GffValue::Single(self.z));
+        upsert_field(&mut s, gff_label!("X"), GffValue::Single(self.x));
+        upsert_field(&mut s, gff_label!("Y"), GffValue::Single(self.y));
+        upsert_field(&mut s, gff_label!("Z"), GffValue::Single(self.z));
         s
     }
 }
@@ -66,10 +67,14 @@ impl GitSpawnPoint {
 
     pub(crate) fn to_gff_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(0);
-        upsert_field(&mut s, "X", GffValue::Single(self.x));
-        upsert_field(&mut s, "Y", GffValue::Single(self.y));
-        upsert_field(&mut s, "Z", GffValue::Single(self.z));
-        upsert_field(&mut s, "Orientation", GffValue::Single(self.orientation));
+        upsert_field(&mut s, gff_label!("X"), GffValue::Single(self.x));
+        upsert_field(&mut s, gff_label!("Y"), GffValue::Single(self.y));
+        upsert_field(&mut s, gff_label!("Z"), GffValue::Single(self.z));
+        upsert_field(
+            &mut s,
+            gff_label!("Orientation"),
+            GffValue::Single(self.orientation),
+        );
         s
     }
 }
@@ -126,22 +131,42 @@ impl GitEncounter {
         let mut s = GffStruct::new(7);
         upsert_field(
             &mut s,
-            "TemplateResRef",
+            gff_label!("TemplateResRef"),
             GffValue::ResRef(self.template_resref),
         );
-        upsert_field(&mut s, "XPosition", GffValue::Single(self.x_position));
-        upsert_field(&mut s, "YPosition", GffValue::Single(self.y_position));
-        upsert_field(&mut s, "ZPosition", GffValue::Single(self.z_position));
+        upsert_field(
+            &mut s,
+            gff_label!("XPosition"),
+            GffValue::Single(self.x_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("YPosition"),
+            GffValue::Single(self.y_position),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ZPosition"),
+            GffValue::Single(self.z_position),
+        );
         let geom_structs: Vec<GffStruct> =
             self.geometry.iter().map(|p| p.to_gff_struct()).collect();
-        upsert_field(&mut s, "Geometry", GffValue::List(geom_structs));
+        upsert_field(&mut s, gff_label!("Geometry"), GffValue::List(geom_structs));
         let spawn_structs: Vec<GffStruct> = self
             .spawn_points
             .iter()
             .map(|sp| sp.to_gff_struct())
             .collect();
-        upsert_field(&mut s, "SpawnPointList", GffValue::List(spawn_structs));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
+        upsert_field(
+            &mut s,
+            gff_label!("SpawnPointList"),
+            GffValue::List(spawn_structs),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
         s
     }
 }

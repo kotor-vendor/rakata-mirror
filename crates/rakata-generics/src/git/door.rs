@@ -17,6 +17,7 @@ use rakata_formats::gff::{
     get_bool, get_f32, get_i16, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
+use rakata_formats::gff_label;
 
 /// A door instance placed in the area (struct type 8).
 ///
@@ -88,29 +89,41 @@ impl GitDoor {
         let mut s = GffStruct::new(8);
         upsert_field(
             &mut s,
-            "TemplateResRef",
+            gff_label!("TemplateResRef"),
             GffValue::ResRef(self.template_resref),
         );
         self.placement
             .write(|label, value| upsert_field(&mut s, label, value));
         upsert_field(
             &mut s,
-            "LinkedToModule",
+            gff_label!("LinkedToModule"),
             GffValue::ResRef(self.linked_to_module),
         );
-        upsert_field(&mut s, "LinkedTo", GffValue::String(self.linked_to.clone()));
         upsert_field(
             &mut s,
-            "LinkedToFlags",
+            gff_label!("LinkedTo"),
+            GffValue::String(self.linked_to.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LinkedToFlags"),
             GffValue::UInt8(self.linked_to_flags),
         );
         upsert_field(
             &mut s,
-            "TransitionDestin",
+            gff_label!("TransitionDestin"),
             GffValue::LocalizedString(self.transition_destination.clone()),
         );
-        upsert_field(&mut s, "Appearance", GffValue::UInt32(self.appearance));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
+        upsert_field(
+            &mut s,
+            gff_label!("Appearance"),
+            GffValue::UInt32(self.appearance),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
         s
     }
 }
@@ -921,19 +934,35 @@ impl SavedDoor {
     pub fn to_struct(&self, index: usize) -> GffStruct {
         let mut s = GffStruct::new(i32::try_from(index).expect("door index fits i32"));
 
-        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
-
-        upsert_field(&mut s, "Appearance", GffValue::UInt32(self.appearance));
-        upsert_field(&mut s, "GenericType", GffValue::UInt8(self.generic_type));
         upsert_field(
             &mut s,
-            "LocName",
+            gff_label!("Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
+
+        upsert_field(
+            &mut s,
+            gff_label!("Appearance"),
+            GffValue::UInt32(self.appearance),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("GenericType"),
+            GffValue::UInt8(self.generic_type),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LocName"),
             GffValue::LocalizedString(self.loc_name.clone()),
         );
         upsert_field(
             &mut s,
-            "Description",
+            gff_label!("Description"),
             GffValue::LocalizedString(self.description.clone()),
         );
         self.portrait
@@ -942,60 +971,108 @@ impl SavedDoor {
         self.placement
             .write(|label, value| upsert_field(&mut s, label, value));
 
-        upsert_field(&mut s, "CurrentHP", GffValue::Int16(self.current_hp));
-        upsert_field(&mut s, "HP", GffValue::Int16(self.hp));
-        upsert_field(&mut s, "Hardness", GffValue::UInt8(self.hardness));
-        self.saves
-            .write(|label, value| upsert_field(&mut s, label, value));
-        upsert_field(&mut s, "Min1HP", GffValue::UInt8(self.min1_hp.into()));
-        upsert_field(&mut s, "Plot", GffValue::UInt8(self.plot.into()));
-        upsert_field(&mut s, "Static", GffValue::UInt8(self.is_static.into()));
         upsert_field(
             &mut s,
-            "Commandable",
+            gff_label!("CurrentHP"),
+            GffValue::Int16(self.current_hp),
+        );
+        upsert_field(&mut s, gff_label!("HP"), GffValue::Int16(self.hp));
+        upsert_field(
+            &mut s,
+            gff_label!("Hardness"),
+            GffValue::UInt8(self.hardness),
+        );
+        self.saves
+            .write(|label, value| upsert_field(&mut s, label, value));
+        upsert_field(
+            &mut s,
+            gff_label!("Min1HP"),
+            GffValue::UInt8(self.min1_hp.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Plot"),
+            GffValue::UInt8(self.plot.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Static"),
+            GffValue::UInt8(self.is_static.into()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("Commandable"),
             GffValue::UInt8(self.commandable.into()),
         );
-        upsert_field(&mut s, "Faction", GffValue::UInt32(self.faction));
+        upsert_field(
+            &mut s,
+            gff_label!("Faction"),
+            GffValue::UInt32(self.faction),
+        );
 
-        upsert_field(&mut s, "OpenState", GffValue::UInt8(self.open_state));
+        upsert_field(
+            &mut s,
+            gff_label!("OpenState"),
+            GffValue::UInt8(self.open_state),
+        );
         self.lock
             .write(|label, value| upsert_field(&mut s, label, value));
-        upsert_field(&mut s, "SecretDoorDC", GffValue::UInt8(self.secret_door_dc));
+        upsert_field(
+            &mut s,
+            gff_label!("SecretDoorDC"),
+            GffValue::UInt8(self.secret_door_dc),
+        );
 
         self.trap
             .write(|label, value| upsert_field(&mut s, label, value));
 
-        upsert_field(&mut s, "LinkedTo", GffValue::String(self.linked_to.clone()));
         upsert_field(
             &mut s,
-            "LinkedToFlags",
+            gff_label!("LinkedTo"),
+            GffValue::String(self.linked_to.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LinkedToFlags"),
             GffValue::UInt8(self.linked_to_flags),
         );
         upsert_field(
             &mut s,
-            "LinkedToModule",
+            gff_label!("LinkedToModule"),
             GffValue::ResRef(self.linked_to_module),
         );
         upsert_field(
             &mut s,
-            "TransitionDestin",
+            gff_label!("TransitionDestin"),
             GffValue::LocalizedString(self.transition_destin.clone()),
         );
         upsert_field(
             &mut s,
-            "LoadScreenID",
+            gff_label!("LoadScreenID"),
             GffValue::UInt16(self.load_screen_id),
         );
 
-        upsert_field(&mut s, "Conversation", GffValue::ResRef(self.conversation));
+        upsert_field(
+            &mut s,
+            gff_label!("Conversation"),
+            GffValue::ResRef(self.conversation),
+        );
 
         self.scripts
             .write(|label, value| upsert_field(&mut s, label, value));
-        upsert_field(&mut s, "OnClick", GffValue::ResRef(self.on_click));
-        upsert_field(&mut s, "OnDialog", GffValue::ResRef(self.on_dialog));
         upsert_field(
             &mut s,
-            "OnFailToOpen",
+            gff_label!("OnClick"),
+            GffValue::ResRef(self.on_click),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("OnDialog"),
+            GffValue::ResRef(self.on_dialog),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("OnFailToOpen"),
             GffValue::ResRef(self.on_fail_to_open),
         );
 

@@ -13,6 +13,7 @@ use crate::shared::ObjectId;
 use rakata_formats::gff::{
     get_f32, get_i32, get_resref, get_string, get_u32, get_u8, upsert_field,
 };
+use rakata_formats::gff_label;
 
 /// The dimensions an area-of-effect object covers.
 ///
@@ -173,15 +174,39 @@ impl GitAreaEffect {
     pub(crate) fn to_gff_struct(&self) -> GffStruct {
         let mut s = GffStruct::new(13);
 
-        upsert_field(&mut s, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(&mut s, "ObjectId", GffValue::UInt32(self.object_id.get()));
-        upsert_field(&mut s, "AreaEffectId", GffValue::Int32(self.area_effect_id));
-        upsert_field(&mut s, "SpellId", GffValue::UInt32(self.spell_id));
-        upsert_field(&mut s, "SpellSaveDC", GffValue::Int32(self.spell_save_dc));
-        upsert_field(&mut s, "SpellLevel", GffValue::Int32(self.spell_level));
         upsert_field(
             &mut s,
-            "MetaMagicType",
+            gff_label!("Tag"),
+            GffValue::String(self.tag.clone()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("ObjectId"),
+            GffValue::UInt32(self.object_id.get()),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("AreaEffectId"),
+            GffValue::Int32(self.area_effect_id),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("SpellId"),
+            GffValue::UInt32(self.spell_id),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("SpellSaveDC"),
+            GffValue::Int32(self.spell_save_dc),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("SpellLevel"),
+            GffValue::Int32(self.spell_level),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("MetaMagicType"),
             GffValue::UInt8(self.meta_magic_type),
         );
 
@@ -189,59 +214,115 @@ impl GitAreaEffect {
         // circle with a Width would be a field the engine never wrote.
         match &self.shape {
             GitAreaEffectShape::Circle { radius } => {
-                upsert_field(&mut s, "Shape", GffValue::UInt8(0));
-                upsert_field(&mut s, "Radius", GffValue::Single(*radius));
+                upsert_field(&mut s, gff_label!("Shape"), GffValue::UInt8(0));
+                upsert_field(&mut s, gff_label!("Radius"), GffValue::Single(*radius));
             }
             GitAreaEffectShape::Rectangle { length, width } => {
-                upsert_field(&mut s, "Shape", GffValue::UInt8(1));
-                upsert_field(&mut s, "Length", GffValue::Single(*length));
-                upsert_field(&mut s, "Width", GffValue::Single(*width));
+                upsert_field(&mut s, gff_label!("Shape"), GffValue::UInt8(1));
+                upsert_field(&mut s, gff_label!("Length"), GffValue::Single(*length));
+                upsert_field(&mut s, gff_label!("Width"), GffValue::Single(*width));
             }
             GitAreaEffectShape::None(raw) => {
-                upsert_field(&mut s, "Shape", GffValue::UInt8(*raw));
+                upsert_field(&mut s, gff_label!("Shape"), GffValue::UInt8(*raw));
             }
         }
 
-        upsert_field(&mut s, "CreatorId", GffValue::UInt32(self.creator_id));
         upsert_field(
             &mut s,
-            "LinkedToObject",
+            gff_label!("CreatorId"),
+            GffValue::UInt32(self.creator_id),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LinkedToObject"),
             GffValue::UInt32(self.linked_to_object),
         );
-        upsert_field(&mut s, "LastEntered", GffValue::UInt32(self.last_entered));
-        upsert_field(&mut s, "LastLeft", GffValue::UInt32(self.last_left));
-
-        upsert_field(&mut s, "Duration", GffValue::UInt32(self.duration));
-        upsert_field(&mut s, "DurationType", GffValue::UInt8(self.duration_type));
         upsert_field(
             &mut s,
-            "LastHrtbtDay",
+            gff_label!("LastEntered"),
+            GffValue::UInt32(self.last_entered),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LastLeft"),
+            GffValue::UInt32(self.last_left),
+        );
+
+        upsert_field(
+            &mut s,
+            gff_label!("Duration"),
+            GffValue::UInt32(self.duration),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("DurationType"),
+            GffValue::UInt8(self.duration_type),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("LastHrtbtDay"),
             GffValue::UInt32(self.last_heartbeat_day),
         );
         upsert_field(
             &mut s,
-            "LastHrtbtTime",
+            gff_label!("LastHrtbtTime"),
             GffValue::UInt32(self.last_heartbeat_time),
         );
 
-        upsert_field(&mut s, "PositionX", GffValue::Single(self.position_x));
-        upsert_field(&mut s, "PositionY", GffValue::Single(self.position_y));
-        upsert_field(&mut s, "PositionZ", GffValue::Single(self.position_z));
-        upsert_field(&mut s, "OrientationX", GffValue::Single(self.orientation_x));
-        upsert_field(&mut s, "OrientationY", GffValue::Single(self.orientation_y));
-        upsert_field(&mut s, "OrientationZ", GffValue::Single(self.orientation_z));
+        upsert_field(
+            &mut s,
+            gff_label!("PositionX"),
+            GffValue::Single(self.position_x),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("PositionY"),
+            GffValue::Single(self.position_y),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("PositionZ"),
+            GffValue::Single(self.position_z),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("OrientationX"),
+            GffValue::Single(self.orientation_x),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("OrientationY"),
+            GffValue::Single(self.orientation_y),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("OrientationZ"),
+            GffValue::Single(self.orientation_z),
+        );
 
         // The engine writes these four and no loader reads them back, so a
         // restored effect never fires them again. They are written anyway to
         // match what the engine's own writer produces.
-        upsert_field(&mut s, "OnHeartbeat", GffValue::ResRef(self.on_heartbeat));
         upsert_field(
             &mut s,
-            "OnUserDefined",
+            gff_label!("OnHeartbeat"),
+            GffValue::ResRef(self.on_heartbeat),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("OnUserDefined"),
             GffValue::ResRef(self.on_user_defined),
         );
-        upsert_field(&mut s, "OnObjEnter", GffValue::ResRef(self.on_obj_enter));
-        upsert_field(&mut s, "OnObjExit", GffValue::ResRef(self.on_obj_exit));
+        upsert_field(
+            &mut s,
+            gff_label!("OnObjEnter"),
+            GffValue::ResRef(self.on_obj_enter),
+        );
+        upsert_field(
+            &mut s,
+            gff_label!("OnObjExit"),
+            GffValue::ResRef(self.on_obj_exit),
+        );
 
         s
     }

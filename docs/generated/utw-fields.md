@@ -13,16 +13,16 @@ Whether the engine reads these has not been established, which is not the same a
 
 | Field | Type | When absent |
 |---|---|---|
-| `TemplateResRef` | CResRef | **NOT EXAMINED** |
+| `TemplateResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `Tag` | CExoString | stamps `""` \[3\] |
 | `LocalizedName` | CExoLocString | stamps `empty` \[3\] |
 | `HasMapNote` | BYTE | keeps `0` \[4\] |
 | `MapNoteEnabled` | BYTE | stamps `0` \[5\] |
 | `MapNote` | CExoLocString | keeps `empty` \[4\] |
-| `PaletteID` | BYTE | **NOT EXAMINED** |
-| `Comment` | CExoString | **NOT EXAMINED** |
-| `LinkedTo` | CExoString | **NOT EXAMINED** |
-| `Description` | CExoLocString | **NOT EXAMINED** |
+| `PaletteID` | BYTE | **NOT EXAMINED**; we substitute `0` |
+| `Comment` | CExoString | **NOT EXAMINED**; we substitute `""` |
+| `LinkedTo` | CExoString | **NOT EXAMINED**; we substitute `""` |
+| `Description` | CExoLocString | **NOT EXAMINED**; we substitute `empty` |
 | `XPosition` | FLOAT | stamps `0.0` \[6\] |
 | `YPosition` | FLOAT | stamps `0.0` \[6\] |
 | `ZPosition` | FLOAT | stamps `0.0` \[6\] |

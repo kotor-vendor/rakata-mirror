@@ -431,7 +431,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `SoundList.RandomRangeX` | FLOAT | **NOT EXAMINED** |
 | `SoundList.RandomRangeY` | FLOAT | **NOT EXAMINED** |
 | `SoundList.Sounds` | List | **NOT EXAMINED** |
-| `SoundList.Sounds.Sound` | CResRef | **NOT EXAMINED** |
+| `SoundList.Sounds.Sound` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `SoundList.Tag` | CExoString | **NOT EXAMINED** |
 | `SoundList.Times` | BYTE | **NOT EXAMINED** |
 | `SoundList.Volume` | BYTE | **NOT EXAMINED** |

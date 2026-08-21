@@ -290,7 +290,11 @@ fn absent(default: &AbsentDefault, n: &mut impl FnMut(&'static str) -> usize) ->
         AbsentDefault::Unanswered(_, sub) => {
             cited(&with_substitute("the page does not say", sub), c, n)
         }
-        AbsentDefault::Unexamined(_) => "**NOT EXAMINED**".to_owned(),
+        // Goes through `with_substitute` like every other finding. It used to
+        // return the bare marker, which hid an invented substitute behind the
+        // one state that means nobody looked: the cell said the engine had not
+        // been examined and said nothing about the value our reader hands back.
+        AbsentDefault::Unexamined(sub) => with_substitute("**NOT EXAMINED**", sub),
     }
 }
 

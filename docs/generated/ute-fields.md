@@ -7,11 +7,11 @@ Whether the engine reads these has not been established, which is not the same a
 
 | Field | Type | When absent |
 |---|---|---|
-| `TemplateResRef` | CResRef | **NOT EXAMINED** |
+| `TemplateResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `Tag` | CExoString | the page does not say; we substitute `""` \[1\] |
 | `LocalizedName` | CExoLocString | keeps `empty` \[2\] |
-| `Comment` | CExoString | **NOT EXAMINED** |
-| `PaletteID` | BYTE | **NOT EXAMINED** |
+| `Comment` | CExoString | **NOT EXAMINED**; we substitute `""` |
+| `PaletteID` | BYTE | **NOT EXAMINED**; we substitute `0` |
 | `Active` | BYTE | keeps `1` \[3\] |
 | `Reset` | BYTE | keeps `0` \[2\] |
 | `ResetTime` | INT | keeps `60` \[2\] |
@@ -46,23 +46,23 @@ Whether the engine reads these has not been established, which is not the same a
 | `SpawnPoolActive` | FLOAT | keeps `0.0` \[11\] |
 | `AreaPoints` | FLOAT | whatever the memory held; we substitute `0.0` \[10\] |
 | `CreatureList` | List | not one constant \[12\] |
-| `CreatureList.ResRef` | CResRef | **NOT EXAMINED** |
-| `CreatureList.CR` | FLOAT | **NOT EXAMINED** |
-| `CreatureList.SingleSpawn` | BYTE | **NOT EXAMINED** |
+| `CreatureList.ResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
+| `CreatureList.CR` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
+| `CreatureList.SingleSpawn` | BYTE | **NOT EXAMINED**; we substitute `0` |
 | `Geometry` | List | not one constant \[13\] |
-| `Geometry.X` | FLOAT | **NOT EXAMINED** |
-| `Geometry.Y` | FLOAT | **NOT EXAMINED** |
-| `Geometry.Z` | FLOAT | **NOT EXAMINED** |
+| `Geometry.X` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
+| `Geometry.Y` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
+| `Geometry.Z` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `SpawnPointList` | List | not one constant \[12\] |
-| `SpawnPointList.X` | FLOAT | **NOT EXAMINED** |
-| `SpawnPointList.Y` | FLOAT | **NOT EXAMINED** |
-| `SpawnPointList.Z` | FLOAT | **NOT EXAMINED** |
-| `SpawnPointList.Orientation` | FLOAT | **NOT EXAMINED** |
+| `SpawnPointList.X` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
+| `SpawnPointList.Y` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
+| `SpawnPointList.Z` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
+| `SpawnPointList.Orientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `AreaList` | List | not one constant \[12\] |
-| `AreaList.AreaObject` | DWORD | **NOT EXAMINED** |
+| `AreaList.AreaObject` | DWORD | **NOT EXAMINED**; we substitute `0` |
 | `SpawnList` | List | not one constant \[12\] |
-| `SpawnList.SpawnResRef` | CResRef | **NOT EXAMINED** |
-| `SpawnList.SpawnCR` | FLOAT | **NOT EXAMINED** |
+| `SpawnList.SpawnResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
+| `SpawnList.SpawnCR` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 
 **Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
 

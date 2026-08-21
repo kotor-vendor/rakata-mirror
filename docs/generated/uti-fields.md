@@ -16,14 +16,14 @@ Whether the engine reads these has not been established, which is not the same a
 
 | Field | Type | When absent |
 |---|---|---|
-| `TemplateResRef` | CResRef | **NOT EXAMINED** |
+| `TemplateResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `BaseItem` | INT | keeps `30` \[4\] |
 | `LocalizedName` | CExoLocString | keeps `empty` \[4\] |
 | `Description` | CExoLocString | keeps `empty` \[4\] |
 | `DescIdentified` | CExoLocString | keeps `empty` \[4\] |
 | `Tag` | CExoString | keeps `""` \[4\] |
 | `Charges` | BYTE | stamps `50` \[5\] |
-| `Cost` | DWORD | **NOT EXAMINED** |
+| `Cost` | DWORD | **NOT EXAMINED**; we substitute `0` |
 | `StackSize` | WORD | keeps `1` \[4\] |
 | `Plot` | BYTE | keeps `0` \[4\] |
 | `AddCost` | DWORD | keeps `0` \[4\] |

@@ -113,19 +113,19 @@ Whether the engine reads these has not been established, which is not the same a
 | `MiniGame` | Struct | not one constant \[17\] |
 | `MiniGame.Type` | DWORD | **NOT EXAMINED** |
 | `MiniGame.MovementPerSec` | FLOAT | **NOT EXAMINED** |
-| `MiniGame.LateralAccel` | FLOAT | **NOT EXAMINED** |
+| `MiniGame.LateralAccel` | FLOAT | **NOT EXAMINED**; we substitute `60.0` |
 | `MiniGame.Bump_Plane` | DWORD | **NOT EXAMINED** |
 | `MiniGame.DoBumping` | BYTE | **NOT EXAMINED** |
 | `MiniGame.UseInertia` | BYTE | **NOT EXAMINED** |
 | `MiniGame.DOF` | DWORD | **NOT EXAMINED** |
 | `MiniGame.Music` | CResRef | **NOT EXAMINED** |
-| `MiniGame.Far_Clip` | FLOAT | **NOT EXAMINED** |
-| `MiniGame.Near_Clip` | FLOAT | **NOT EXAMINED** |
-| `MiniGame.CameraViewAngle` | FLOAT | **NOT EXAMINED** |
+| `MiniGame.Far_Clip` | FLOAT | **NOT EXAMINED**; we substitute `100.0` |
+| `MiniGame.Near_Clip` | FLOAT | **NOT EXAMINED**; we substitute `0.1` |
+| `MiniGame.CameraViewAngle` | FLOAT | **NOT EXAMINED**; we substitute `65.0` |
 | `MiniGame.Player` | Struct | **NOT EXAMINED** |
 | `MiniGame.Player.Models` | List | **NOT EXAMINED** |
 | `MiniGame.Player.Models.Model` | CResRef | **NOT EXAMINED** |
-| `MiniGame.Player.Models.RotatingModel` | BYTE | **NOT EXAMINED** |
+| `MiniGame.Player.Models.RotatingModel` | BYTE | **NOT EXAMINED**; we substitute `1` |
 | `MiniGame.Player.Track` | CResRef | **NOT EXAMINED** |
 | `MiniGame.Player.Hit_Points` | DWORD | the page does not say \[18\] |
 | `MiniGame.Player.Max_HPs` | DWORD | the page does not say \[18\] |
@@ -189,7 +189,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `MiniGame.Enemies` | List | **NOT EXAMINED** |
 | `MiniGame.Enemies.Models` | List | **NOT EXAMINED** |
 | `MiniGame.Enemies.Models.Model` | CResRef | **NOT EXAMINED** |
-| `MiniGame.Enemies.Models.RotatingModel` | BYTE | **NOT EXAMINED** |
+| `MiniGame.Enemies.Models.RotatingModel` | BYTE | **NOT EXAMINED**; we substitute `1` |
 | `MiniGame.Enemies.Track` | CResRef | **NOT EXAMINED** |
 | `MiniGame.Enemies.Hit_Points` | DWORD | the page does not say \[18\] |
 | `MiniGame.Enemies.Max_HPs` | DWORD | the page does not say \[18\] |

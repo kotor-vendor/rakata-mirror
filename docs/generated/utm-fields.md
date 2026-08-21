@@ -15,17 +15,17 @@ Whether the engine reads these has not been established, which is not the same a
 
 | Field | Type | When absent |
 |---|---|---|
-| `ResRef` | CResRef | **NOT EXAMINED** |
+| `ResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `Tag` | CExoString | stamps `""` \[3\] |
 | `LocName` | CExoLocString | stamps `empty` \[3\] |
 | `MarkUp` | INT | stamps `0` \[3\] |
 | `MarkDown` | INT | stamps `0` \[3\] |
 | `OnOpenStore` | CResRef | stamps `""` \[3\] |
-| `Comment` | CExoString | **NOT EXAMINED** |
-| `ID` | BYTE | **NOT EXAMINED** |
+| `Comment` | CExoString | **NOT EXAMINED**; we substitute `""` |
+| `ID` | BYTE | **NOT EXAMINED**; we substitute `0` |
 | `BuySellFlag` | BYTE | keeps `3` \[4\] |
 | `ItemList` | List | not one constant \[5\] |
-| `ItemList.InventoryRes` | CResRef | **NOT EXAMINED** |
+| `ItemList.InventoryRes` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `ItemList.Dropable` | BYTE | not one constant; we substitute `0` \[6\] |
 | `ItemList.Infinite` | BYTE | stamps `0` \[7\] |
 | `ItemList.ObjectId` | DWORD | stamps `2130706432` \[8\] |

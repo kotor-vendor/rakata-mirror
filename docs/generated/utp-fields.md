@@ -6,7 +6,7 @@
 | Field | Type | Engine | When absent |
 |---|---|---|---|
 | `OnFailToOpen` | CResRef | never reads it \[1\] | **NOT EXAMINED** |
-| `GroundPile` | BYTE | never reads it \[2\] | **NOT EXAMINED** |
+| `GroundPile` | BYTE | never reads it \[2\] | **NOT EXAMINED**; we substitute `1` |
 | `LoadScreenID` | WORD | never reads it \[3\] | not one constant \[4\] |
 | `ItemList.Infinite` | BYTE | never reads it \[5\] | not one constant \[6\] |
 | `ItemList.Repos_PosY` | WORD | never reads it \[7\] | not one constant \[8\] |

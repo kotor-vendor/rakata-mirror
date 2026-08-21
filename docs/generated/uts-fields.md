@@ -7,17 +7,17 @@ Whether the engine reads these has not been established, which is not the same a
 
 | Field | Type | When absent |
 |---|---|---|
-| `TemplateResRef` | CResRef | **NOT EXAMINED** |
-| `Tag` | CExoString | **NOT EXAMINED** |
-| `LocName` | CExoLocString | **NOT EXAMINED** |
-| `Comment` | CExoString | **NOT EXAMINED** |
+| `TemplateResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
+| `Tag` | CExoString | **NOT EXAMINED**; we substitute `""` |
+| `LocName` | CExoLocString | **NOT EXAMINED**; we substitute `empty` |
+| `Comment` | CExoString | **NOT EXAMINED**; we substitute `""` |
 | `Active` | BYTE | keeps `1` \[1\] |
 | `Continuous` | BYTE | keeps `0` \[1\] |
 | `Looping` | BYTE | keeps `0` \[1\] |
 | `Positional` | BYTE | keeps `1` \[1\] |
 | `RandomPosition` | BYTE | keeps `0` \[1\] |
 | `Random` | BYTE | keeps `0` \[1\] |
-| `Elevation` | FLOAT | **NOT EXAMINED** |
+| `Elevation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `MaxDistance` | FLOAT | keeps `20.0` \[1\] |
 | `MinDistance` | FLOAT | keeps `10.0` \[1\] |
 | `RandomRangeX` | FLOAT | keeps `0.0` \[1\] |
@@ -25,16 +25,16 @@ Whether the engine reads these has not been established, which is not the same a
 | `Interval` | DWORD | keeps `0` \[1\] |
 | `IntervalVrtn` | DWORD | keeps `0` \[1\] |
 | `PitchVariation` | FLOAT | keeps `0.0` \[1\] |
-| `Priority` | BYTE | **NOT EXAMINED** |
+| `Priority` | BYTE | **NOT EXAMINED**; we substitute `0` |
 | `Volume` | BYTE | keeps `127` \[1\] |
 | `VolumeVrtn` | BYTE | keeps `0` \[1\] |
 | `Hours` | DWORD | keeps `0` \[1\] |
 | `Times` | BYTE | keeps `3` \[1\] |
-| `PaletteID` | BYTE | **NOT EXAMINED** |
+| `PaletteID` | BYTE | **NOT EXAMINED**; we substitute `0` |
 | `FixedVariance` | FLOAT | keeps `1.0` \[1\] |
 | `GeneratedType` | DWORD | keeps `0` \[1\] |
 | `Sounds` | List | **NOT EXAMINED** |
-| `Sounds.Sound` | CResRef | **NOT EXAMINED** |
+| `Sounds.Sound` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `XPosition` | FLOAT | stamps `0.0` \[2\] |
 | `YPosition` | FLOAT | stamps `0.0` \[2\] |
 | `ZPosition` | FLOAT | stamps `0.0` \[2\] |

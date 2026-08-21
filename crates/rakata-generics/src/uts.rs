@@ -24,113 +24,103 @@
 
 use std::io::{Cursor, Read, Write};
 
-use rakata_core::{ResRef, StrRef};
-use rakata_formats::gff::get_u32_extended_signed as get_u32;
-use rakata_formats::gff::upsert_unless_default;
-use rakata_formats::gff::{
-    get_bool, get_f32, get_locstring, get_resref, get_string, get_u8, upsert_field,
-};
+use rakata_core::ResRef;
+use rakata_formats::gff::get_u32_extended_signed;
+use rakata_formats::gff::upsert_field;
 use rakata_formats::{
-    gff_schema::{
-        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
-        OmitAtDefault, OmitWhen, ReaderSubstitute,
-    },
+    gff_schema::{FieldSchema, GffSchema},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
-    GffValue,
+    GffValue, GffView,
 };
 use thiserror::Error;
 
 /// Typed UTS model built from/to [`Gff`] data.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffView)]
+#[gff(schema_only("XPosition", shape = Single, life = unexamined, absent = stamped(0.0, why = "uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value")))]
+#[gff(schema_only("YPosition", shape = Single, life = unexamined, absent = stamped(0.0, why = "uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value")))]
+#[gff(schema_only("ZPosition", shape = Single, life = unexamined, absent = stamped(0.0, why = "uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value")))]
 pub struct Uts {
     /// Sound template resref (`TemplateResRef`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
+    #[gff("TemplateResRef", life = unexamined, absent = unexamined(""))]
     pub template_resref: ResRef,
     /// Sound tag (`Tag`).
+    #[gff("Tag", life = unexamined, absent = unexamined(""))]
     pub tag: String,
     /// Localized sound name (`LocName`).
+    #[gff("LocName", life = unexamined, absent = unexamined())]
     pub name: GffLocalizedString,
     /// Toolset comment (`Comment`).
+    #[gff("Comment", life = unexamined, absent = unexamined(""))]
     pub comment: String,
     /// Active flag (`Active`).
+    #[gff("Active", life = unexamined, absent = constructed(true, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub active: bool,
     /// Continuous flag (`Continuous`).
+    #[gff("Continuous", life = unexamined, absent = constructed(false, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub continuous: bool,
     /// Looping flag (`Looping`).
+    #[gff("Looping", life = unexamined, absent = constructed(false, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub looping: bool,
     /// Positional flag (`Positional`).
+    #[gff("Positional", life = unexamined, absent = constructed(true, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub positional: bool,
     /// Random-position flag (`RandomPosition`).
+    #[gff("RandomPosition", life = unexamined, absent = constructed(false, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub random_position: bool,
     /// Random-pick flag (`Random`).
+    #[gff("Random", life = unexamined, absent = constructed(false, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub random_pick: bool,
     /// Elevation (`Elevation`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
+    #[gff("Elevation", life = unexamined, absent = unexamined(0.0))]
     pub elevation: f32,
     /// Maximum distance (`MaxDistance`).
+    #[gff("MaxDistance", life = unexamined, absent = constructed(20.0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub max_distance: f32,
     /// Minimum distance (`MinDistance`).
+    #[gff("MinDistance", life = unexamined, absent = constructed(10.0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub min_distance: f32,
     /// Random range on X axis (`RandomRangeX`).
+    #[gff("RandomRangeX", life = unexamined, absent = constructed(0.0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub random_range_x: f32,
     /// Random range on Y axis (`RandomRangeY`).
+    #[gff("RandomRangeY", life = unexamined, absent = constructed(0.0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub random_range_y: f32,
     /// Interval (`Interval`).
+    #[gff("Interval", life = unexamined, absent = constructed(0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub interval: u32,
     /// Interval variation (`IntervalVrtn`).
+    #[gff("IntervalVrtn", life = unexamined, absent = constructed(0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub interval_variation: u32,
     /// Pitch variation (`PitchVariation`).
+    #[gff("PitchVariation", life = unexamined, absent = constructed(0.0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub pitch_variation: f32,
     /// Priority (`Priority`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
+    #[gff("Priority", life = unexamined, absent = unexamined(0))]
     pub priority: u8,
     /// Volume (`Volume`). Values above 127 exceed the engine boundary and may cause severe distortion or clipping.
+    #[gff("Volume", life = unexamined, absent = constructed(127, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub volume: u8,
     /// Volume variation (`VolumeVrtn`).
+    #[gff("VolumeVrtn", life = unexamined, absent = constructed(0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub volume_variation: u8,
     /// Hour restriction (`Hours`).
+    #[gff("Hours", life = unexamined, absent = constructed(0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub hours: u32,
     /// Time restriction (`Times`, canonical `UInt8`).
+    #[gff("Times", life = unexamined, absent = constructed(3, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
     pub times: u8,
     /// Palette ID (`PaletteID`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
+    #[gff("PaletteID", life = unexamined, absent = unexamined(0))]
     pub palette_id: u8,
     /// Fixed variance (`FixedVariance`).
+    #[gff("FixedVariance", life = unexamined, absent = constructed(1.0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"), omit = audited_constant(635))]
     pub fixed_variance: f32,
     /// Generated type (`GeneratedType`). Engine stores this as a single byte; values above 255 are aggressively truncated and corrupt behavior.
+    #[gff("GeneratedType", life = unexamined, absent = constructed(0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"), omit = audited_constant(635))]
     pub generated_type: u32,
     /// Sound entries (`Sounds`). If empty, the object is loaded as a completely dead node. Blank resrefs within the list are ignored and not mapped to playable memory.
+    #[gff("Sounds", life = unexamined, absent = unexamined(), manual(List), element = UtsSound, default = Vec::new())]
     pub sounds: Vec<UtsSound>,
-}
-
-impl Default for Uts {
-    fn default() -> Self {
-        Self {
-            template_resref: ResRef::blank(),
-            tag: String::new(),
-            name: GffLocalizedString::new(StrRef::invalid()),
-            comment: String::new(),
-            active: true,
-            continuous: false,
-            looping: false,
-            positional: true,
-            random_position: false,
-            random_pick: false,
-            elevation: 0.0,
-            max_distance: 20.0,
-            min_distance: 10.0,
-            random_range_x: 0.0,
-            random_range_y: 0.0,
-            interval: 0,
-            interval_variation: 0,
-            pitch_variation: 0.0,
-            priority: 0,
-            volume: 127,
-            volume_variation: 0,
-            hours: 0,
-            times: 3,
-            palette_id: 0,
-            fixed_variance: 1.0,
-            generated_type: 0,
-            sounds: Vec::new(),
-        }
-    }
 }
 
 impl Uts {
@@ -146,8 +136,9 @@ impl Uts {
         }
 
         let root = &gff.root;
+        let mut sound = Self::read_declared_fields(root);
 
-        let sounds = match root.field("Sounds") {
+        sound.sounds = match root.field("Sounds") {
             Some(GffValue::List(sound_structs)) => sound_structs
                 .iter()
                 .map(UtsSound::from_struct)
@@ -155,152 +146,36 @@ impl Uts {
             _ => Vec::new(),
         };
 
-        // TODO(rakata-generics/uts): add explicit runtime-evidence coverage for
-        // additional CSWSSoundObject loader defaults if parity targets require
-        // more than current field-level template mapping.
-        Ok(Self {
-            template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
-            tag: get_string(root, "Tag").unwrap_or_default(),
-            name: get_locstring(root, "LocName")
-                .cloned()
-                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
-            comment: get_string(root, "Comment").unwrap_or_default(),
-            active: get_bool(root, "Active").unwrap_or(true),
-            continuous: get_bool(root, "Continuous").unwrap_or(false),
-            looping: get_bool(root, "Looping").unwrap_or(false),
-            positional: get_bool(root, "Positional").unwrap_or(true),
-            random_position: get_bool(root, "RandomPosition").unwrap_or(false),
-            random_pick: get_bool(root, "Random").unwrap_or(false),
-            elevation: get_f32(root, "Elevation").unwrap_or(0.0),
-            max_distance: get_f32(root, "MaxDistance").unwrap_or(20.0),
-            min_distance: get_f32(root, "MinDistance").unwrap_or(10.0),
-            random_range_x: get_f32(root, "RandomRangeX").unwrap_or(0.0),
-            random_range_y: get_f32(root, "RandomRangeY").unwrap_or(0.0),
-            interval: get_u32(root, "Interval").unwrap_or(0),
-            interval_variation: get_u32(root, "IntervalVrtn").unwrap_or(0),
-            pitch_variation: get_f32(root, "PitchVariation").unwrap_or(0.0),
-            priority: get_u8(root, "Priority").unwrap_or(0),
-            volume: get_u8(root, "Volume").unwrap_or(127),
-            volume_variation: get_u8(root, "VolumeVrtn").unwrap_or(0),
-            hours: get_u32(root, "Hours").unwrap_or(0),
-            times: match root.field("Times") {
-                Some(GffValue::UInt8(value)) => *value,
-                Some(_) => {
-                    return Err(UtsError::TypeMismatch {
-                        field: "Times",
-                        expected: "UInt8",
-                    });
-                }
-                None => 3,
-            },
-            palette_id: get_u8(root, "PaletteID").unwrap_or(0),
-            fixed_variance: get_f32(root, "FixedVariance").unwrap_or(1.0),
-            generated_type: get_u32(root, "GeneratedType").unwrap_or(0),
-            sounds,
-        })
+        // The four DWORD fields read through a wider ladder than the
+        // generated reader's, accepting `Int16` and `Int8` as well. No
+        // vanilla file carries either, so nothing measured over the install
+        // would notice the difference; the tolerance is the point.
+        sound.hours = get_u32_extended_signed(root, "Hours").unwrap_or(0);
+        sound.interval = get_u32_extended_signed(root, "Interval").unwrap_or(0);
+        sound.interval_variation = get_u32_extended_signed(root, "IntervalVrtn").unwrap_or(0);
+        sound.generated_type = get_u32_extended_signed(root, "GeneratedType").unwrap_or(0);
+
+        // Read strictly rather than through the coercion ladder, so a
+        // caller handing us a `Times` of another width learns about it.
+        // The generated reader would have taken the fallback instead.
+        sound.times = match root.field("Times") {
+            Some(GffValue::UInt8(value)) => *value,
+            Some(_) => {
+                return Err(UtsError::TypeMismatch {
+                    field: "Times",
+                    expected: "UInt8",
+                });
+            }
+            None => 3,
+        };
+
+        Ok(sound)
     }
 
     /// Converts this typed UTS value into a GFF container.
     pub fn to_gff(&self) -> Gff {
         let mut root = GffStruct::new(-1);
-
-        upsert_field(
-            &mut root,
-            "TemplateResRef",
-            GffValue::ResRef(self.template_resref),
-        );
-        upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(
-            &mut root,
-            "LocName",
-            GffValue::LocalizedString(self.name.clone()),
-        );
-        upsert_field(&mut root, "Comment", GffValue::String(self.comment.clone()));
-
-        upsert_field(&mut root, "Active", GffValue::UInt8(u8::from(self.active)));
-        upsert_field(
-            &mut root,
-            "Continuous",
-            GffValue::UInt8(u8::from(self.continuous)),
-        );
-        upsert_field(
-            &mut root,
-            "Looping",
-            GffValue::UInt8(u8::from(self.looping)),
-        );
-        upsert_field(
-            &mut root,
-            "Positional",
-            GffValue::UInt8(u8::from(self.positional)),
-        );
-        upsert_field(
-            &mut root,
-            "RandomPosition",
-            GffValue::UInt8(u8::from(self.random_position)),
-        );
-        upsert_field(
-            &mut root,
-            "Random",
-            GffValue::UInt8(u8::from(self.random_pick)),
-        );
-
-        upsert_field(&mut root, "Elevation", GffValue::Single(self.elevation));
-        upsert_field(
-            &mut root,
-            "MaxDistance",
-            GffValue::Single(self.max_distance),
-        );
-        upsert_field(
-            &mut root,
-            "MinDistance",
-            GffValue::Single(self.min_distance),
-        );
-        upsert_field(
-            &mut root,
-            "RandomRangeX",
-            GffValue::Single(self.random_range_x),
-        );
-        upsert_field(
-            &mut root,
-            "RandomRangeY",
-            GffValue::Single(self.random_range_y),
-        );
-
-        upsert_field(&mut root, "Interval", GffValue::UInt32(self.interval));
-        upsert_field(
-            &mut root,
-            "IntervalVrtn",
-            GffValue::UInt32(self.interval_variation),
-        );
-        upsert_field(
-            &mut root,
-            "PitchVariation",
-            GffValue::Single(self.pitch_variation),
-        );
-        upsert_unless_default(
-            &mut root,
-            Self::schema(),
-            "FixedVariance",
-            GffValue::Single(self.fixed_variance),
-        );
-        upsert_unless_default(
-            &mut root,
-            Self::schema(),
-            "GeneratedType",
-            GffValue::UInt32(self.generated_type),
-        );
-
-        upsert_field(&mut root, "Priority", GffValue::UInt8(self.priority));
-        upsert_field(&mut root, "Volume", GffValue::UInt8(self.volume));
-        upsert_field(
-            &mut root,
-            "VolumeVrtn",
-            GffValue::UInt8(self.volume_variation),
-        );
-
-        upsert_field(&mut root, "Hours", GffValue::UInt32(self.hours));
-        upsert_field(&mut root, "Times", GffValue::UInt8(self.times));
-        upsert_field(&mut root, "PaletteID", GffValue::UInt8(self.palette_id));
+        self.write_declared_fields(&mut root);
 
         let sound_structs = self
             .sounds
@@ -315,23 +190,22 @@ impl Uts {
 }
 
 /// One UTS sound entry from the `Sounds` list.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffView)]
 pub struct UtsSound {
     /// Sound resref (`Sound`).
+    #[gff("Sound", life = unexamined, absent = unexamined(""))]
     pub sound: ResRef,
 }
 
 impl UtsSound {
     pub(crate) fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            sound: get_resref(structure, "Sound").unwrap_or_default(),
-        }
+        Self::read_declared_fields(structure)
     }
 
     pub(crate) fn to_struct(&self, index: usize) -> GffStruct {
         let mut structure =
             GffStruct::new(i32::try_from(index).expect("sound entry index fits i32"));
-        upsert_field(&mut structure, "Sound", GffValue::ResRef(self.sound));
+        self.write_declared_fields(&mut structure);
         structure
     }
 }
@@ -395,331 +269,9 @@ pub fn write_uts_to_vec(uts: &Uts) -> Result<Vec<u8>, UtsError> {
 }
 
 /// UTS `Sounds` list entry child schema.
-pub(crate) static SOUNDS_CHILDREN: &[FieldSchema] = &[FieldSchema {
-    label: "Sound",
-    expected_type: GffType::ResRef,
-    life: FieldLife::Unexamined,
-    required: false,
-    absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-    children: None,
-    constraint: None,
-    omit_at_default: None,
-}];
-
 impl GffSchema for Uts {
     fn schema() -> &'static [FieldSchema] {
-        static SCHEMA: &[FieldSchema] = &[
-            // --- Engine-read scalars (23) ---
-            FieldSchema {
-                label: "Tag",
-                expected_type: GffType::String,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Active",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Positional",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Looping",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Volume",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(127), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "VolumeVrtn",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Times",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(3), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "PitchVariation",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Hours",
-                expected_type: GffType::UInt32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "GeneratedType",
-                expected_type: GffType::UInt32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: Some(OmitAtDefault {
-                when: OmitWhen::AuditedConstant,
-                files: 635,
-            }),
-            },
-            FieldSchema {
-                label: "Interval",
-                expected_type: GffType::UInt32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "IntervalVrtn",
-                expected_type: GffType::UInt32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "MinDistance",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Single(10.0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "MaxDistance",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Single(20.0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Continuous",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Random",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "FixedVariance",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Single(1.0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: Some(OmitAtDefault {
-                when: OmitWhen::AuditedConstant,
-                files: 635,
-            }),
-            },
-            FieldSchema {
-                label: "RandomPosition",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "RandomRangeX",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "RandomRangeY",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "XPosition",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "YPosition",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ZPosition",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Engine-read list ---
-            FieldSchema {
-                label: "Sounds",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: Some(SOUNDS_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Toolset-only fields (6) ---
-            FieldSchema {
-                label: "TemplateResRef",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "LocName",
-                expected_type: GffType::LocalizedString,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Comment",
-                expected_type: GffType::String,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Elevation",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Priority",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "PaletteID",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-        ];
-        SCHEMA
+        Self::DECLARED_SCHEMA
     }
 }
 

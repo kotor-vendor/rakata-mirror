@@ -295,7 +295,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(crate::uts::SOUNDS_CHILDREN),
+        children: Some(crate::uts::UtsSound::DECLARED_SCHEMA),
         constraint: None,
         omit_at_default: None,
     },

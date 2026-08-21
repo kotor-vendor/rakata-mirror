@@ -15,6 +15,10 @@ use super::{GffLocalizedString, GffStruct, GffValue};
 use rakata_core::ResRef;
 
 /// Updates an existing field value or inserts a new field when missing.
+///
+/// Updates the first field carrying `label`. On a struct that holds the label
+/// more than once, such as a `.dlg` node's six `SoundExists` copies, the others
+/// keep the value they had.
 pub fn upsert_field(structure: &mut GffStruct, label: &str, value: GffValue) {
     if let Some(field) = structure
         .fields

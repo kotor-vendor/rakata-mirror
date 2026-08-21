@@ -144,7 +144,15 @@ impl GffStruct {
         });
     }
 
-    /// Returns the first field value that matches `label`.
+    /// Returns the first field value that matches `label`, or `None` when the
+    /// struct carries no field under that label.
+    ///
+    /// A struct can hold one label more than once, and vanilla content does:
+    /// every `EntryList` and `ReplyList` node in a `.dlg` carries `SoundExists`
+    /// six times over. Across every GFF file in the install the copies agree in
+    /// value, so taking the first is not a choice between different answers.
+    /// It is still a choice, and a caller that wants to see the rest has to
+    /// walk [`Self::fields`] itself.
     pub fn field(&self, label: &str) -> Option<&GffValue> {
         self.fields
             .iter()

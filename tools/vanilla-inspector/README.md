@@ -55,6 +55,18 @@ vanilla-inspector survey utc classes --detail
 
 `--detail` is the survey you want once an aggregate number looks wrong and you need to know which resources produced it.
 
+`survey labels` is the odd one out: it decodes no typed view and tallies raw GFF labels instead, keyed by path rather than by leaf name. It emits JSON Lines for piping into whatever asks the question.
+
+```bash
+# Every GFF label the corpus carries, install only
+vanilla-inspector survey labels > census.jsonl
+
+# Folding in a directory of saves, which is what you usually want
+vanilla-inspector survey labels --saves ~/path/to/saves > census.jsonl
+```
+
+Pass `--saves` unless you have a reason not to. An installed `.git` carries placement stubs where a saved one carries full object state, so without saves most of a `GIT`'s paths read as absent from the corpus when the truth is that the corpus was the wrong place to look. On this install the committed save fixtures add 86 files and roughly double the paths the census sees.
+
 ### MDL/MDX
 
 ```bash

@@ -30,6 +30,20 @@ pub enum SurveyCommand {
         #[arg(long)]
         detail: bool,
     },
+    /// Tally every GFF label the corpus carries, keyed by path.
+    ///
+    /// Emits JSON Lines, one row per resource type and path, with the file
+    /// count, the population it was counted against, and the wire types seen.
+    /// Names no typed view, so it still answers once the views are rebuilt.
+    Labels {
+        /// Directory of save folders to fold in alongside the install.
+        ///
+        /// Most of a `GIT`'s saved object forms exist in no installed file,
+        /// so without this the census reports them absent rather than
+        /// unsampled.
+        #[arg(long)]
+        saves: Option<std::path::PathBuf>,
+    },
     /// Report which unaudited absent-field defaults actually fire, split
     /// into live, latent and never-reached by either corpus.
     Absent {

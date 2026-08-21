@@ -4,5 +4,6 @@
 //! the question spans all fourteen views at once.
 
 pub mod absent;
+pub mod census;
 pub mod corpus;
 pub mod emitted;

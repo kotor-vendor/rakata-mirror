@@ -101,6 +101,9 @@ fn main() {
                     }
                 }
             }
+            survey::SurveyCommand::Labels { saves } => {
+                gff::census::run(game_dir, saves.as_deref());
+            }
             survey::SurveyCommand::Absent { saves } => {
                 gff::absent::run(game_dir, saves.as_deref(), threads);
             }

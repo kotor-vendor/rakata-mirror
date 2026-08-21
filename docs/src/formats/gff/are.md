@@ -47,7 +47,7 @@ The initial `LoadArea` dispatch branches out to parse the `.are` GFF, `.lyt` lay
 | Field Category | Engine Property & Behavioral Quirk |
 |---|---|
 | **Identity** | `Name` (LocString), `Comments` (String), `ID` (Int) -> Standard definition strings. All three default unconditionally when absent: `Name` to an empty localized string, `Comments` to an empty string, `ID` to `0`. `Creator_ID` (Int) and `Version` (DWord) share the same unconditional-`0` default. |
-| **Identity** | `Tag` (String) -> **Lowercased on load** (via `CExoString::LowerCase`). The only tag to behave this way! |
+| **Identity** | `Tag` (String) -> **Lowercased on load** (via `CExoString::LowerCase`). The only tag to behave this way! Absent, it stamps an empty string and that empty string goes through `SetTag` all the same -- the case pass runs whether or not the file supplied anything. |
 | **Scripts** | `OnHeartbeat`, `OnUserDefined`, `...` -> `CResRef` script payloads. |
 | **State Flags** | `Flags` (DWord) -> `Bit 0` explicitly marks an `Interior` environment. |
 | **State Flags** | `RestrictMode` (Byte) -> **Hardcoded Event:** Changing this to a non-zero value during gameplay forces `CSWPartyTable::UnstealthParty`. `RestrictMode` follows the [carry-over mechanism](index.md), and the constructor zero-initializes it before `LoadAreaHeader`'s single pass runs -- so an absent field is functionally `0`. That resolved `0` also explains why a missing field can never trigger the hardcoded event on its own: `UnstealthParty` only fires on a byte that's both non-zero and different from the previous stored value, and a defaulted `0` satisfies neither. |

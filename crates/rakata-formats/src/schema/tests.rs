@@ -1,0 +1,153 @@
+use super::*;
+use crate::gff_label;
+use rakata_core::ResRef;
+
+/// A newtype the schema types have never heard of, added here rather than
+/// beside them, which is the property the delegation exists for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ObjectId(u32);
+
+impl GffScalar for ObjectId {
+    const GFF_TYPE: GffType = GffType::UInt32;
+
+    fn from_gff_value(value: &GffValue) -> Option<Self> {
+        u32::from_gff_value(value).map(ObjectId)
+    }
+
+    fn to_gff_value(self) -> GffValue {
+        GffValue::UInt32(self.0)
+    }
+}
+
+const CHILD: [Field; 1] = [Field {
+    label: gff_label!("Stolen"),
+    shape: Shape::Scalar(<u8 as GffScalar>::GFF_TYPE),
+    life: Life::Unexamined,
+    absent: Absent::Silent(Silence::Unexamined, Substitute::TypeDefault),
+    required: false,
+    constraint: None,
+    omission: None,
+}];
+
+/// Exercises every shape and both `Absent` arms, in a `const`, which is what
+/// route C had to keep: a child schema stays namable from its parent without
+/// indirection.
+const SCHEMA: [Field; 4] = [
+    Field {
+        label: gff_label!("Charges"),
+        shape: Shape::Scalar(<u8 as GffScalar>::GFF_TYPE),
+        life: Life::Live,
+        absent: Absent::Resolves(Resolution::Stamped, || <u8 as GffScalar>::to_gff_value(50)),
+        required: false,
+        constraint: Some(Constraint::RangeInt(0, 255)),
+        omission: Some(Omission {
+            when: OmitWhen::AuditedConstant,
+            files: 1057,
+        }),
+    },
+    // Heap-owning, so no const value could hold it. This is the case the
+    // function pointer exists for.
+    Field {
+        label: gff_label!("Comment"),
+        shape: Shape::Scalar(<String as GffScalar>::GFF_TYPE),
+        life: Life::ReadOnlyDead("the toolset writes it and no loader reads it back"),
+        absent: Absent::Silent(
+            Silence::NotAConstant,
+            Substitute::Ours(|| <String as GffScalar>::to_gff_value(String::new())),
+        ),
+        required: false,
+        constraint: None,
+        omission: None,
+    },
+    // A newtype, named only as an annotation.
+    Field {
+        label: gff_label!("CreatorId"),
+        shape: Shape::Scalar(<ObjectId as GffScalar>::GFF_TYPE),
+        life: Life::Live,
+        absent: Absent::Resolves(Resolution::Constructed, || {
+            <ObjectId as GffScalar>::to_gff_value(ObjectId(0x7F00_0000))
+        }),
+        required: false,
+        constraint: None,
+        omission: None,
+    },
+    Field {
+        label: gff_label!("Creature List"),
+        shape: Shape::Split {
+            selector: gff_label!("UseTemplates"),
+            common: &CHILD,
+            when_set: &CHILD,
+            when_clear: &CHILD,
+            id: 4,
+        },
+        life: Life::Live,
+        absent: Absent::Silent(Silence::NotAConstant, Substitute::TypeDefault),
+        required: false,
+        constraint: None,
+        omission: None,
+    },
+];
+
+#[test]
+fn a_schema_holding_heap_values_is_still_a_const() {
+    assert_eq!(SCHEMA.len(), 4);
+    let Absent::Silent(_, Substitute::Ours(make)) = SCHEMA[1].absent else {
+        panic!("Comment declares a substitute");
+    };
+    assert_eq!(make(), GffValue::String(String::new()));
+}
+
+#[test]
+fn a_resolved_value_leaves_no_room_for_a_substitute() {
+    // Not an assertion about behaviour: `Absent::Resolves` has no substitute
+    // field, so an entry claiming both cannot be written at all.
+    let Absent::Resolves(kind, value) = SCHEMA[0].absent else {
+        panic!("Charges resolves");
+    };
+    assert_eq!(kind, Resolution::Stamped);
+    assert_eq!(value(), GffValue::UInt8(50));
+}
+
+#[test]
+fn the_gff_type_comes_from_the_field_type() {
+    assert_eq!(SCHEMA[0].shape, Shape::Scalar(GffType::UInt8));
+    assert_eq!(SCHEMA[2].shape, Shape::Scalar(GffType::UInt32));
+}
+
+#[test]
+fn a_split_names_a_selector_and_keeps_the_shared_fields_once() {
+    let Shape::Split {
+        selector, common, ..
+    } = SCHEMA[3].shape
+    else {
+        panic!("Creature List is a split");
+    };
+    assert_eq!(selector.as_str(), "UseTemplates");
+    assert_eq!(common.len(), 1);
+}
+
+#[test]
+fn a_scalar_accepts_the_widths_its_readers_tolerate() {
+    // The engine writes one encoding and tolerates several. Reading the wider
+    // ones is what lets us inspect files it merely accepts.
+    assert_eq!(u8::from_gff_value(&GffValue::Int32(50)), Some(50));
+    assert_eq!(u8::from_gff_value(&GffValue::UInt16(50)), Some(50));
+    assert_eq!(u8::from_gff_value(&GffValue::Int32(-1)), None);
+    assert_eq!(50_u8.to_gff_value(), GffValue::UInt8(50));
+}
+
+#[test]
+fn a_bool_reads_both_widths_the_corpus_carries() {
+    assert_eq!(bool::from_gff_value(&GffValue::UInt8(1)), Some(true));
+    assert_eq!(bool::from_gff_value(&GffValue::UInt16(1)), Some(true));
+    assert_eq!(true.to_gff_value(), GffValue::UInt8(1));
+}
+
+#[test]
+fn a_resref_round_trips_through_the_trait() {
+    let resref = ResRef::new("g_a_class4001").expect("literal fits a resref");
+    assert_eq!(
+        ResRef::from_gff_value(&GffValue::ResRef(resref)),
+        Some(resref)
+    );
+}

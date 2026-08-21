@@ -58,6 +58,8 @@ pub mod gff_compare;
 /// GFF schema types for field validation.
 pub mod gff_schema;
 
+pub mod schema;
+
 /// Generates a typed view's reader, writer, schema and `Default` from one
 /// declaration per field.
 ///

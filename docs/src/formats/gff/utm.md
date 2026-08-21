@@ -48,7 +48,7 @@ Every label the schema declares is tabulated at [the end of this page](#every-la
 
 `Tag` and `LocName` are unconditional literal stamps, an empty string and an empty localized string, with no presence check afterward. `MarkUp` and `MarkDown` are unconditional literal `0`, so a missing markup is price-neutral rather than an error. `OnOpenStore` defaults to an empty resref, the ordinary "no script" sentinel.
 
-**`Comment` and `ID` are dead outright.** Neither field-name string exists anywhere in `swkotor.exe`, so `LoadStore` cannot read either under any circumstance. Unlike `Repos_PosX`/`Repos_PosY` below, they are not even read and discarded.
+**`Comment` and `ID` are dead outright.** Neither field-name string exists anywhere in `swkotor.exe`, so `LoadStore` cannot read either under any circumstance. That is a stronger claim than the one made for `Repos_PosX`/`Repos_Posy` below. Those strings do exist, and `CSWSItem::ReadContainerItemsFromGff` reads them for items nested inside a container item. `LoadStore` never does, so a store's grid coordinates go unread on this path while the same labels are live on another one.
 
 #### `Infinite` belongs to the store entry; `Dropable` does not
 

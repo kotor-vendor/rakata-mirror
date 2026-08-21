@@ -63,6 +63,13 @@ These fields apply to both entries (NPC spoken) and replies (Player spoken), and
 > [!NOTE]
 > **`SoundExists`'s own absent default is a genuine oddity: `0x80` (128), not `0` or `1`.** That's what the field resolves to when absent and neither the runtime-downgrade condition (`Sound` and `VO_ResRef` both invalid, which forces it to `0`) nor an explicit file value overrides it. `FadeColor`, `FadeDelay`, and `FadeLength` each default to zero (black, `0.0`, `0.0` respectively) at their own read site -- distinct from the later `FadeType == 0` pass that zeroes them again regardless of what was just read.
 
+> [!WARNING]
+> **A node that carries `SoundExists` carries it six times.** Where it appears in an `EntryList` or `ReplyList` element it is always present exactly six times, never fewer, and the six always agree on their value. It is the only duplicated label anywhere in the corpus: every other repeated label in every other resource type is a list element rather than a repeat within one struct.
+>
+> It is six *field records* sharing a single label-table entry, not six labels. The label table itself carries no duplicate, so a tool walking labels sees one and a tool walking a struct's fields sees six.
+>
+> **Reading is unaffected and writing is not.** Since the six agree, taking the first is correct for a reader. A writer that updates one copy leaves five holding the old value, and a file in that state has never been observed -- so a tool producing one is producing something the game has never written.
+
 ### Viewport Framing (`LoadDialogCamera`)
 
 | Field | Type | Engine Evaluation |

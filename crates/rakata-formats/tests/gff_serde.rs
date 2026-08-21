@@ -59,6 +59,39 @@ mod tests {
         Gff::new(*b"TEST", root)
     }
 
+    /// A vanilla `.dlg` node carries `SoundExists` six times, and keying the
+    /// DTO's fields by label dropped five of them without failing. The
+    /// substrings go in alongside because they used to be keyed too.
+    #[test]
+    fn a_repeated_label_survives_the_json_round_trip() {
+        let mut root = GffStruct::new(-1);
+        for value in 0..6u8 {
+            root.push_field(gff_label!("SoundExists"), GffValue::UInt8(value));
+        }
+        root.push_field(
+            gff_label!("Text"),
+            GffValue::LocalizedString(GffLocalizedString {
+                string_ref: StrRef::from(7),
+                substrings: vec![
+                    GffLocalizedSubstring {
+                        string_id: 1,
+                        text: "feminine".into(),
+                    },
+                    GffLocalizedSubstring {
+                        string_id: 0,
+                        text: "masculine".into(),
+                    },
+                ],
+            }),
+        );
+        let original = Gff::new(*b"DLG ", root);
+
+        let json = write_gff_to_json(&original).expect("write json");
+        let back = read_gff_from_json(&json).expect("read json");
+
+        assert_eq!(back, original, "the JSON round trip lost or reordered data");
+    }
+
     #[test]
     fn roundtrip_json() {
         let original = make_complex_gff();

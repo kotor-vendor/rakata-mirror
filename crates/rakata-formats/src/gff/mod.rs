@@ -393,7 +393,6 @@ pub mod serde_json_fmt {
     use super::*;
     use serde::{Deserialize, Serialize};
     use serde_json::{from_slice, from_str, to_string_pretty, to_vec};
-    use std::collections::BTreeMap;
 
     /// Serializes a GFF to JSON.
     pub fn write_gff_to_json(gff: &Gff) -> Result<String, GffBinaryError> {
@@ -434,9 +433,25 @@ pub mod serde_json_fmt {
     pub struct GffStructDto {
         /// Struct ID (usually -1 for root, or specific ID for list items).
         pub struct_id: i32,
-        /// Field map (sorted by label).
-        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-        pub fields: BTreeMap<String, GffValueDto>,
+        /// Fields in the order the file carries them.
+        ///
+        /// A sequence rather than a map keyed by label, because a struct can
+        /// carry one label more than once. Keying by label dropped five of
+        /// every `.dlg` node's six `SoundExists` copies, which is 565 of one
+        /// vanilla file's 4,473 fields, and the JSON looked complete.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub fields: Vec<GffFieldDto>,
+    }
+
+    /// Serializable DTO for one labelled field.
+    #[derive(Serialize, Deserialize)]
+    pub struct GffFieldDto {
+        /// Field label.
+        pub label: String,
+        /// Field payload, inlined beside the label rather than nested under
+        /// a second `value` key.
+        #[serde(flatten)]
+        pub value: GffValueDto,
     }
 
     macro_rules! emit_value_dto {
@@ -466,9 +481,24 @@ pub mod serde_json_fmt {
     pub struct GffLocalizedStringDto {
         /// Reference into `dialog.tlk`.
         pub str_ref: i32,
-        /// Map of language ID to localized text.
-        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-        pub substrings: BTreeMap<u32, String>,
+        /// Substrings in the order the file carries them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub substrings: Vec<GffSubstringDto>,
+    }
+
+    /// Serializable DTO for one localized substring.
+    ///
+    /// A sequence entry rather than a map keyed by the id. No install file was
+    /// seen carrying an id twice, so unlike [`GffStructDto::fields`] this is
+    /// not fixing observed loss; the map had to go because a numeric key does
+    /// not survive `serde`'s flattening, which left the field DTO readable in
+    /// one direction only.
+    #[derive(Serialize, Deserialize)]
+    pub struct GffSubstringDto {
+        /// Packed language-and-gender id.
+        pub string_id: u32,
+        /// Decoded text payload.
+        pub text: String,
     }
 
     impl From<&Gff> for GffDto {
@@ -504,13 +534,16 @@ pub mod serde_json_fmt {
 
     impl From<&GffStruct> for GffStructDto {
         fn from(s: &GffStruct) -> Self {
-            let mut fields = BTreeMap::new();
-            for field in &s.fields {
-                fields.insert(field.label.to_string(), GffValueDto::from(&field.value));
-            }
             Self {
                 struct_id: s.struct_id,
-                fields,
+                fields: s
+                    .fields
+                    .iter()
+                    .map(|field| GffFieldDto {
+                        label: field.label.to_string(),
+                        value: GffValueDto::from(&field.value),
+                    })
+                    .collect(),
             }
         }
     }
@@ -520,12 +553,12 @@ pub mod serde_json_fmt {
 
         fn try_from(dto: GffStructDto) -> Result<Self, Self::Error> {
             let mut fields = Vec::with_capacity(dto.fields.len());
-            for (label, value_dto) in dto.fields {
+            for field in dto.fields {
                 fields.push(GffField {
-                    label: label.try_into().map_err(|_| {
+                    label: field.label.try_into().map_err(|_| {
                         GffBinaryError::InvalidData("Invalid GFF label in JSON".into())
                     })?,
-                    value: GffValue::try_from(value_dto)?,
+                    value: GffValue::try_from(field.value)?,
                 });
             }
             Ok(Self {
@@ -602,23 +635,30 @@ pub mod serde_json_fmt {
 
     impl From<&GffLocalizedString> for GffLocalizedStringDto {
         fn from(s: &GffLocalizedString) -> Self {
-            let mut substrings = BTreeMap::new();
-            for sub in &s.substrings {
-                substrings.insert(sub.string_id, sub.text.clone());
-            }
             Self {
                 str_ref: s.string_ref.raw(),
-                substrings,
+                substrings: s
+                    .substrings
+                    .iter()
+                    .map(|sub| GffSubstringDto {
+                        string_id: sub.string_id,
+                        text: sub.text.clone(),
+                    })
+                    .collect(),
             }
         }
     }
 
     impl From<GffLocalizedStringDto> for GffLocalizedString {
         fn from(dto: GffLocalizedStringDto) -> Self {
-            let mut substrings = Vec::with_capacity(dto.substrings.len());
-            for (string_id, text) in dto.substrings {
-                substrings.push(GffLocalizedSubstring { string_id, text });
-            }
+            let substrings = dto
+                .substrings
+                .into_iter()
+                .map(|sub| GffLocalizedSubstring {
+                    string_id: sub.string_id,
+                    text: sub.text,
+                })
+                .collect();
             Self {
                 string_ref: StrRef::from_raw(dto.str_ref),
                 substrings,

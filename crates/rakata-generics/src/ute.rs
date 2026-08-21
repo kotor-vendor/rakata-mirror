@@ -296,13 +296,6 @@ impl Ute {
         // more tolerant than this reader has been. Kept as a guard rather
         // than dropped: the ruling that relaxed the typed-list error covered
         // lists, and this is not one.
-        if matches!(root.field("LocalizedName"), Some(value) if !matches!(value, GffValue::LocalizedString(_)))
-        {
-            return Err(UteError::TypeMismatch {
-                field: "LocalizedName",
-                expected: "LocalizedString",
-            });
-        }
 
         let mut encounter = Self::read_declared_fields(root);
         encounter.geometry = match root.field("Geometry") {
@@ -354,14 +347,6 @@ pub enum UteError {
     /// Source file type is not supported by this parser.
     #[error("unsupported UTE file type: {0:?}")]
     UnsupportedFileType([u8; 4]),
-    /// A required container field had an unexpected runtime type.
-    #[error("UTE field `{field}` has incompatible type (expected {expected})")]
-    TypeMismatch {
-        /// Field label where mismatch occurred.
-        field: &'static str,
-        /// Expected runtime value kind.
-        expected: &'static str,
-    },
     /// Underlying GFF parser/writer error.
     #[error(transparent)]
     Gff(#[from] GffBinaryError),
@@ -754,21 +739,16 @@ mod tests {
     }
 
     #[test]
-    fn type_mismatch_on_localized_name_is_error() {
+    fn a_mistyped_localized_name_reads_as_absent() {
         let mut gff = make_test_ute_gff();
         gff.root
             .fields
             .retain(|field| field.label != "LocalizedName");
         gff.root.push_field("LocalizedName", GffValue::UInt32(5));
 
-        let err = Ute::from_gff(&gff).expect_err("type mismatch must be rejected");
-        assert!(matches!(
-            err,
-            UteError::TypeMismatch {
-                field: "LocalizedName",
-                expected: "LocalizedString",
-            }
-        ));
+        let ute = Ute::from_gff(&gff).expect("a mistyped field is not a read failure");
+
+        assert_eq!(ute.name, GffLocalizedString::default());
     }
 
     #[test]

@@ -118,13 +118,7 @@ impl AreMiniGame {
     pub(crate) fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
         let player = match structure.field("Player") {
             Some(GffValue::Struct(s)) => Some(AreMiniGamePlayer::from_struct(s)?),
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "MiniGame.Player",
-                    expected: "Struct",
-                });
-            }
-            None => None,
+            _ => None,
         };
 
         // Siblings of `Player`, not children. `CSWMiniGame::Load` reads the
@@ -134,13 +128,7 @@ impl AreMiniGame {
         // data-attested rather than engine-attested.
         let mouse = match structure.field("Mouse") {
             Some(GffValue::Struct(s)) => Some(AreMiniGameMouse::from_struct(s)),
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "MiniGame.Mouse",
-                    expected: "Struct",
-                });
-            }
-            None => None,
+            _ => None,
         };
 
         let enemies = match structure.field("Enemies") {
@@ -543,16 +531,10 @@ impl Default for AreMiniGameGunBank {
 }
 
 impl AreMiniGameGunBank {
-    fn from_struct(structure: &GffStruct, bullet_field: &'static str) -> Result<Self, AreError> {
+    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
         let bullet = match structure.field("Bullet") {
             Some(GffValue::Struct(s)) => Some(AreMiniGameBullet::from_struct(s)),
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: bullet_field,
-                    expected: "Struct",
-                });
-            }
-            None => None,
+            _ => None,
         };
 
         Ok(Self {
@@ -582,29 +564,6 @@ impl AreMiniGameGunBank {
         s
     }
 }
-
-/// Where one vehicle's nested reads sit in the tree, for error reporting.
-///
-/// A vehicle is read at two different paths, and [`AreError::TypeMismatch`]
-/// carries a `&'static str`, so the paths cannot be built at read time. Two
-/// constants below cover both cases.
-struct VehiclePaths {
-    scripts: &'static str,
-    sounds: &'static str,
-    bullet: &'static str,
-}
-
-const PLAYER_PATHS: VehiclePaths = VehiclePaths {
-    scripts: "MiniGame.Player.Scripts",
-    sounds: "MiniGame.Player.Sounds",
-    bullet: "MiniGame.Player.Gun_Banks[].Bullet",
-};
-
-const ENEMY_PATHS: VehiclePaths = VehiclePaths {
-    scripts: "MiniGame.Enemies[].Scripts",
-    sounds: "MiniGame.Enemies[].Sounds",
-    bullet: "MiniGame.Enemies[].Gun_Banks[].Bullet",
-};
 
 /// The fields the player vehicle and every enemy vehicle both carry.
 ///
@@ -691,7 +650,7 @@ impl Default for AreMiniGameVehicle {
 
 impl AreMiniGameVehicle {
     /// Reads the shared fields off a `Player` struct or an `Enemies` entry.
-    fn from_struct(structure: &GffStruct, paths: &VehiclePaths) -> Result<Self, AreError> {
+    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
         let models = match structure.field("Models") {
             Some(GffValue::List(items)) => items
                 .iter()
@@ -702,30 +661,18 @@ impl AreMiniGameVehicle {
 
         let scripts = match structure.field("Scripts") {
             Some(GffValue::Struct(s)) => AreMiniGameVehicleScripts::from_struct(s),
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: paths.scripts,
-                    expected: "Struct",
-                });
-            }
-            None => AreMiniGameVehicleScripts::default(),
+            _ => AreMiniGameVehicleScripts::default(),
         };
 
         let sounds = match structure.field("Sounds") {
             Some(GffValue::Struct(s)) => AreMiniGameSounds::from_struct(s),
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: paths.sounds,
-                    expected: "Struct",
-                });
-            }
-            None => AreMiniGameSounds::default(),
+            _ => AreMiniGameSounds::default(),
         };
 
         let gun_banks = match structure.field("Gun_Banks") {
             Some(GffValue::List(items)) => items
                 .iter()
-                .map(|item| AreMiniGameGunBank::from_struct(item, paths.bullet))
+                .map(AreMiniGameGunBank::from_struct)
                 .collect::<Result<Vec<_>, _>>()?,
             _ => Vec::new(),
         };
@@ -874,7 +821,7 @@ impl Default for AreMiniGamePlayer {
 impl AreMiniGamePlayer {
     fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
         Ok(Self {
-            vehicle: AreMiniGameVehicle::from_struct(structure, &PLAYER_PATHS)?,
+            vehicle: AreMiniGameVehicle::from_struct(structure)?,
             camera: get_resref(structure, "Camera").unwrap_or_default(),
             camera_rotate: get_bool(structure, "CameraRotate").unwrap_or(false),
             minimum_speed: get_f32(structure, "Minimum_Speed").unwrap_or(-1.0),
@@ -1082,7 +1029,7 @@ pub struct AreMiniGameEnemy {
 impl AreMiniGameEnemy {
     fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
         Ok(Self {
-            vehicle: AreMiniGameVehicle::from_struct(structure, &ENEMY_PATHS)?,
+            vehicle: AreMiniGameVehicle::from_struct(structure)?,
             trigger: get_u8(structure, "Trigger").unwrap_or(0),
         })
     }
@@ -1113,13 +1060,7 @@ impl AreMiniGameObstacle {
     fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
         let scripts = match structure.field("Scripts") {
             Some(GffValue::Struct(s)) => AreMiniGameObjectScripts::from_struct(s),
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "MiniGame.Obstacles[].Scripts",
-                    expected: "Struct",
-                });
-            }
-            None => AreMiniGameObjectScripts::default(),
+            _ => AreMiniGameObjectScripts::default(),
         };
 
         Ok(Self {
@@ -2249,18 +2190,14 @@ mod tests {
     }
 
     #[test]
-    fn type_mismatch_on_mini_game_field_is_error() {
+    fn a_mistyped_mini_game_field_reads_as_absent() {
         let mut root = GffStruct::new(-1);
         root.push_field("MiniGame", GffValue::UInt32(7));
         let gff = Gff::new(*b"ARE ", root);
-        let err = Are::from_gff(&gff).expect_err("must fail");
-        assert!(matches!(
-            err,
-            AreError::TypeMismatch {
-                field: "MiniGame",
-                expected: "Struct"
-            }
-        ));
+
+        let are = Are::from_gff(&gff).expect("a mistyped field is not a read failure");
+
+        assert!(are.mini_game.is_none());
     }
 
     #[test]
@@ -2426,7 +2363,7 @@ mod tests {
         // one on read and writing it back would turn a bank the engine drops
         // into a bank it creates, firing zero-speed bullets. The round-trip
         // would look stable the whole time.
-        let bank = AreMiniGameGunBank::from_struct(&GffStruct::new(0), "test.Bullet")
+        let bank = AreMiniGameGunBank::from_struct(&GffStruct::new(0))
             .expect("a bank with no fields still parses");
         assert!(bank.bullet.is_none());
         assert_eq!(bank.bank_id, BANK_ID_NONE);
@@ -2448,19 +2385,18 @@ mod tests {
         partial.push_field("Sensing_Radius", GffValue::Single(200.0));
         partial.push_field("Horiz_Spread", GffValue::Single(70.0));
         partial.push_field("Vert_Spread", GffValue::Single(70.0));
-        let bank = AreMiniGameGunBank::from_struct(&partial, "test.Bullet").expect("parses");
+        let bank = AreMiniGameGunBank::from_struct(&partial).expect("parses");
         assert!(bank.targeting.is_none(), "three of four is not a set");
 
         let mut full = partial.clone();
         full.push_field("Inaccuracy", GffValue::Single(0.01));
-        let bank = AreMiniGameGunBank::from_struct(&full, "test.Bullet").expect("parses");
+        let bank = AreMiniGameGunBank::from_struct(&full).expect("parses");
         let targeting = bank.targeting.expect("all four present");
         assert!((targeting.sensing_radius - 200.0).abs() < f32::EPSILON);
         assert!((targeting.inaccuracy - 0.01).abs() < f32::EPSILON);
 
         // A player bank carries none of them and must not gain four zeroes.
-        let player_bank =
-            AreMiniGameGunBank::from_struct(&GffStruct::new(0), "test.Bullet").expect("parses");
+        let player_bank = AreMiniGameGunBank::from_struct(&GffStruct::new(0)).expect("parses");
         let written = player_bank.to_struct();
         for label in AreMiniGameTargeting::LABELS {
             assert!(

@@ -299,21 +299,6 @@ impl Utd {
 
         let root = &gff.root;
 
-        if matches!(root.field("TransitionDestin"), Some(value) if !matches!(value, GffValue::LocalizedString(_)))
-        {
-            return Err(UtdError::TypeMismatch {
-                field: "TransitionDestin",
-                expected: "LocalizedString",
-            });
-        }
-        if matches!(root.field("TransDest"), Some(value) if !matches!(value, GffValue::LocalizedString(_)))
-        {
-            return Err(UtdError::TypeMismatch {
-                field: "TransDest",
-                expected: "LocalizedString",
-            });
-        }
-
         let plot = get_bool(root, "Plot").unwrap_or(false);
         // `LoadDoor` reads `Invulnerable` before it reads `Plot`, and its
         // fallback is the object's own plot member, which at that point still
@@ -566,14 +551,6 @@ pub enum UtdError {
     /// Source file type is not supported by this parser.
     #[error("unsupported UTD file type: {0:?}")]
     UnsupportedFileType([u8; 4]),
-    /// A required container field had an unexpected runtime type.
-    #[error("UTD field `{field}` has incompatible type (expected {expected})")]
-    TypeMismatch {
-        /// Field label where mismatch occurred.
-        field: &'static str,
-        /// Expected runtime value kind.
-        expected: &'static str,
-    },
     /// Underlying GFF parser/writer error.
     #[error(transparent)]
     Gff(#[from] GffBinaryError),
@@ -1474,18 +1451,14 @@ mod tests {
     }
 
     #[test]
-    fn type_mismatch_on_transition_destination_is_error() {
+    fn a_mistyped_transition_destination_reads_as_absent() {
         let mut gff = read_gff_from_bytes(TEST_UTD).expect("fixture must parse");
+        gff.root.fields.retain(|field| field.label != "TransDest");
         gff.root.push_field("TransDest", GffValue::UInt32(99));
 
-        let err = Utd::from_gff(&gff).expect_err("type mismatch must be rejected");
-        assert!(matches!(
-            err,
-            UtdError::TypeMismatch {
-                field: "TransDest",
-                expected: "LocalizedString",
-            }
-        ));
+        let utd = Utd::from_gff(&gff).expect("a mistyped field is not a read failure");
+
+        assert_eq!(utd.transition_destination, GffLocalizedString::default());
     }
 
     #[test]

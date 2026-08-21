@@ -345,13 +345,7 @@ impl Are {
 
         let map = match root.field("Map") {
             Some(GffValue::Struct(map_struct)) => AreMap::from_struct(map_struct),
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "Map",
-                    expected: "Struct",
-                });
-            }
-            None => AreMap::default(),
+            _ => AreMap::default(),
         };
 
         let rooms = match root.field("Rooms") {
@@ -372,13 +366,7 @@ impl Are {
 
         let mini_game = match root.field("MiniGame") {
             Some(GffValue::Struct(s)) => Some(AreMiniGame::from_struct(s)?),
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "MiniGame",
-                    expected: "Struct",
-                });
-            }
-            None => None,
+            _ => None,
         };
 
         // Resolved ahead of the struct literal because `StealthXPCurrent`
@@ -1046,13 +1034,7 @@ impl AreExpansionEntry {
     fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
         let expansion_name = match structure.field("Expansion_Name") {
             Some(GffValue::LocalizedString(value)) => value.clone(),
-            Some(_) => {
-                return Err(AreError::TypeMismatch {
-                    field: "Expansion_List[].Expansion_Name",
-                    expected: "LocalizedString",
-                });
-            }
-            None => GffLocalizedString::new(StrRef::invalid()),
+            _ => GffLocalizedString::new(StrRef::invalid()),
         };
 
         Ok(Self {

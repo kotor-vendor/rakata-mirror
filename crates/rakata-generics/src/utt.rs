@@ -209,14 +209,6 @@ impl Utt {
             _ => Vec::new(),
         };
 
-        if matches!(root.field("LocalizedName"), Some(value) if !matches!(value, GffValue::LocalizedString(_)))
-        {
-            return Err(UttError::TypeMismatch {
-                field: "LocalizedName",
-                expected: "LocalizedString",
-            });
-        }
-
         Ok(Self {
             template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
             tag: get_string(root, "Tag").unwrap_or_default(),
@@ -371,14 +363,6 @@ pub enum UttError {
     /// Source file type is not supported by this parser.
     #[error("unsupported UTT file type: {0:?}")]
     UnsupportedFileType([u8; 4]),
-    /// A required container field had an unexpected runtime type.
-    #[error("UTT field `{field}` has incompatible type (expected {expected})")]
-    TypeMismatch {
-        /// Field label where mismatch occurred.
-        field: &'static str,
-        /// Expected runtime value kind.
-        expected: &'static str,
-    },
     /// Underlying GFF parser/writer error.
     #[error(transparent)]
     Gff(#[from] GffBinaryError),
@@ -1047,21 +1031,16 @@ mod tests {
     }
 
     #[test]
-    fn type_mismatch_on_localized_name_is_error() {
+    fn a_mistyped_localized_name_reads_as_absent() {
         let mut gff = read_gff_from_bytes(TEST_UTT).expect("fixture must parse");
         gff.root
             .fields
             .retain(|field| field.label != "LocalizedName");
         gff.root.push_field("LocalizedName", GffValue::UInt32(5));
 
-        let err = Utt::from_gff(&gff).expect_err("type mismatch must be rejected");
-        assert!(matches!(
-            err,
-            UttError::TypeMismatch {
-                field: "LocalizedName",
-                expected: "LocalizedString",
-            }
-        ));
+        let utt = Utt::from_gff(&gff).expect("a mistyped field is not a read failure");
+
+        assert_eq!(utt.name, GffLocalizedString::default());
     }
 
     #[test]

@@ -108,25 +108,13 @@ impl Utw {
     /// # Errors
     ///
     /// Returns [`UtwError::UnsupportedFileType`] for a container that is
-    /// neither `UTW ` nor the generic `GFF ` form, and
-    /// [`UtwError::TypeMismatch`] for a localized-string label carrying some
-    /// other type.
+    /// neither `UTW ` nor the generic `GFF ` form.
     pub fn from_gff(gff: &Gff) -> Result<Self, UtwError> {
         if gff.file_type != *b"UTW " && gff.file_type != *b"GFF " {
             return Err(UtwError::UnsupportedFileType(gff.file_type));
         }
 
         let root = &gff.root;
-
-        for label in ["LocalizedName", "Description", "MapNote"] {
-            if matches!(root.field(label), Some(value) if !matches!(value, GffValue::LocalizedString(_)))
-            {
-                return Err(UtwError::TypeMismatch {
-                    field: label,
-                    expected: "LocalizedString",
-                });
-            }
-        }
 
         let mut utw = Self::read_declared_fields(root);
         utw.x_orientation = get_f32(root, "XOrientation").unwrap_or(0.0);
@@ -192,14 +180,6 @@ pub enum UtwError {
     /// Source file type is not supported by this parser.
     #[error("unsupported UTW file type: {0:?}")]
     UnsupportedFileType([u8; 4]),
-    /// A required container field had an unexpected runtime type.
-    #[error("UTW field `{field}` has incompatible type (expected {expected})")]
-    TypeMismatch {
-        /// Field label where mismatch occurred.
-        field: &'static str,
-        /// Expected runtime value kind.
-        expected: &'static str,
-    },
     /// Underlying GFF parser/writer error.
     #[error(transparent)]
     Gff(#[from] GffBinaryError),
@@ -386,19 +366,14 @@ mod tests {
     }
 
     #[test]
-    fn type_mismatch_on_map_note_is_error() {
+    fn a_mistyped_map_note_reads_as_absent() {
         let mut gff = read_gff_from_bytes(TEST_UTW).expect("fixture must parse");
         gff.root.fields.retain(|field| field.label != "MapNote");
         gff.root.push_field("MapNote", GffValue::UInt32(123));
 
-        let err = Utw::from_gff(&gff).expect_err("type mismatch must be rejected");
-        assert!(matches!(
-            err,
-            UtwError::TypeMismatch {
-                field: "MapNote",
-                expected: "LocalizedString",
-            }
-        ));
+        let utw = Utw::from_gff(&gff).expect("a mistyped field is not a read failure");
+
+        assert_eq!(utw.map_note, GffLocalizedString::default());
     }
 
     #[test]

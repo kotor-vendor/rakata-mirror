@@ -224,7 +224,6 @@ impl GffWriterState {
             GffValue::UInt32(v) => (FieldType::UInt32, *v),
             GffValue::Int32(v) => (FieldType::Int32, u32::from_le_bytes(v.to_le_bytes())),
             GffValue::Single(v) => (FieldType::Single, v.to_bits()),
-            GffValue::StrRef(v) => (FieldType::StrRef, u32::from_le_bytes(v.raw().to_le_bytes())),
             GffValue::UInt64(v) => {
                 let offset = to_u32(self.field_data.len(), "field_data_offset")?;
                 self.field_data.extend_from_slice(&v.to_le_bytes());

@@ -930,7 +930,6 @@ fn type_name(value: &GffValue) -> &'static str {
         GffValue::List(_) => "List",
         GffValue::Vector4(_) => "Vector4",
         GffValue::Vector3(_) => "Vector3",
-        GffValue::StrRef(_) => "StrRef",
     }
 }
 

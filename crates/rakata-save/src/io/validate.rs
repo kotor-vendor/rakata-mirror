@@ -435,7 +435,6 @@ fn gff_value_type_name(value: &GffValue) -> &'static str {
         GffValue::String(_) => "String",
         GffValue::ResRef(_) => "ResRef",
         GffValue::LocalizedString(_) => "LocalizedString",
-        GffValue::StrRef(_) => "StrRef",
         GffValue::Binary(_) => "Binary",
         GffValue::Struct(_) => "Struct",
         GffValue::List(_) => "List",

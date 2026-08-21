@@ -254,7 +254,6 @@ fn is_informative(value: &GffValue) -> bool {
         GffValue::List(v) => !v.is_empty(),
         GffValue::Vector3(v) => v.iter().any(|f| *f != 0.0),
         GffValue::Vector4(v) => v.iter().any(|f| *f != 0.0),
-        GffValue::StrRef(v) => *v != StrRef::invalid(),
     }
 }
 

@@ -7,74 +7,43 @@
 //! so both `rakata-generics` (schema provider) and `rakata-lint` (schema consumer)
 //! can depend on them without circular imports.
 
-use crate::gff::GffValue;
+use crate::gff::{gff_field_types, GffValue};
 
-/// Expected GFF field type, mirroring the variants of [`GffValue`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum GffType {
-    /// `BYTE` - unsigned 8-bit integer.
-    UInt8,
-    /// `CHAR` - signed 8-bit integer.
-    Int8,
-    /// `WORD` - unsigned 16-bit integer.
-    UInt16,
-    /// `SHORT` - signed 16-bit integer.
-    Int16,
-    /// `DWORD` - unsigned 32-bit integer.
-    UInt32,
-    /// `INT` - signed 32-bit integer.
-    Int32,
-    /// `DWORD64` - unsigned 64-bit integer.
-    UInt64,
-    /// `INT64` - signed 64-bit integer.
-    Int64,
-    /// `FLOAT` - 32-bit float.
-    Single,
-    /// `DOUBLE` - 64-bit float.
-    Double,
-    /// `CExoString` - variable-length string.
-    String,
-    /// `CResRef` - resource reference (max 16 chars).
-    ResRef,
-    /// `CExoLocString` - localized string with optional StrRef.
-    LocalizedString,
-    /// `VOID` - raw binary data.
-    Binary,
-    /// Nested struct.
-    Struct,
-    /// List of structs.
-    List,
-    /// Vector3 - 3 packed f32 values (position).
-    Vector3,
-    /// Vector4 - 4 packed f32 values (orientation/quaternion).
-    Vector4,
-}
-
-impl GffType {
-    /// Human-readable name matching the KotOR GFF wire-format type names.
-    pub fn name(self) -> &'static str {
-        match self {
-            GffType::UInt8 => "BYTE",
-            GffType::Int8 => "CHAR",
-            GffType::UInt16 => "WORD",
-            GffType::Int16 => "SHORT",
-            GffType::UInt32 => "DWORD",
-            GffType::Int32 => "INT",
-            GffType::UInt64 => "DWORD64",
-            GffType::Int64 => "INT64",
-            GffType::Single => "FLOAT",
-            GffType::Double => "DOUBLE",
-            GffType::String => "CExoString",
-            GffType::ResRef => "CResRef",
-            GffType::LocalizedString => "CExoLocString",
-            GffType::Binary => "VOID",
-            GffType::Struct => "Struct",
-            GffType::List => "List",
-            GffType::Vector3 => "Vector",
-            GffType::Vector4 => "Quaternion",
+macro_rules! emit_gff_type {
+    ($($variant:ident = $id:literal, $wire:literal, $description:literal, $value:ty,
+        $(#[$dto_attr:meta])* $dto:ty;)*) => {
+        /// Expected GFF field type, one variant per [`GffValue`] variant.
+        ///
+        /// Both come from the same declaration, so every value has a type and
+        /// no value has to be filed under a near-miss.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+        pub enum GffType {
+            $(
+                #[doc = concat!("`", $wire, "`: ", $description, ".")]
+                $variant,
+            )*
         }
-    }
+
+        impl GffType {
+            /// The name the GFF wire format gives this type, such as `BYTE` or
+            /// `CExoLocString`.
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(GffType::$variant => $wire,)*
+                }
+            }
+        }
+
+        /// Returns the [`GffType`] that a [`GffValue`] carries.
+        pub fn gff_value_type(value: &GffValue) -> GffType {
+            match value {
+                $(GffValue::$variant(_) => GffType::$variant,)*
+            }
+        }
+    };
 }
+
+gff_field_types!(emit_gff_type);
 
 /// What the engine does with a label, in each direction.
 ///
@@ -265,7 +234,6 @@ impl DefaultValue {
             (DefaultValue::UInt32(a), GffValue::UInt32(b)) => a == b,
             (DefaultValue::UInt64(a), GffValue::UInt64(b)) => a == b,
             (DefaultValue::Int32(a), GffValue::Int32(b)) => a == b,
-            (DefaultValue::Int32(a), GffValue::StrRef(b)) => *a == b.raw(),
             (DefaultValue::Single(a), GffValue::Single(b)) => a.to_bits() == b.to_bits(),
             (DefaultValue::Text(a), GffValue::String(b)) => a == b,
             (DefaultValue::Text(a), GffValue::ResRef(b)) => b == a,
@@ -804,37 +772,6 @@ pub trait GffSchema {
     fn schema() -> &'static [FieldSchema];
 }
 
-/// Map a [`GffValue`] variant to its corresponding [`GffType`].
-///
-/// Extension variants not part of the standard GFF V3.2 type set are mapped
-/// to their logical equivalents:
-/// - [`GffValue::Vector3`] -> [`GffType::Vector3`]
-/// - [`GffValue::Vector4`] -> [`GffType::Vector4`]
-/// - [`GffValue::StrRef`] -> [`GffType::UInt32`]
-pub fn gff_value_type(value: &GffValue) -> GffType {
-    match value {
-        GffValue::UInt8(_) => GffType::UInt8,
-        GffValue::Int8(_) => GffType::Int8,
-        GffValue::UInt16(_) => GffType::UInt16,
-        GffValue::Int16(_) => GffType::Int16,
-        GffValue::UInt32(_) => GffType::UInt32,
-        GffValue::Int32(_) => GffType::Int32,
-        GffValue::UInt64(_) => GffType::UInt64,
-        GffValue::Int64(_) => GffType::Int64,
-        GffValue::Single(_) => GffType::Single,
-        GffValue::Double(_) => GffType::Double,
-        GffValue::String(_) => GffType::String,
-        GffValue::ResRef(_) => GffType::ResRef,
-        GffValue::LocalizedString(_) => GffType::LocalizedString,
-        GffValue::Binary(_) => GffType::Binary,
-        GffValue::Struct(_) => GffType::Struct,
-        GffValue::List(_) => GffType::List,
-        GffValue::Vector4(_) => GffType::Vector4,
-        GffValue::Vector3(_) => GffType::Vector3,
-        GffValue::StrRef(_) => GffType::UInt32,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -878,10 +815,6 @@ mod tests {
         assert_eq!(
             gff_value_type(&GffValue::Vector4([0.0; 4])),
             GffType::Vector4
-        );
-        assert_eq!(
-            gff_value_type(&GffValue::StrRef(StrRef::invalid())),
-            GffType::UInt32
         );
     }
 

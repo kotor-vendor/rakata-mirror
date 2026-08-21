@@ -162,48 +162,70 @@ pub struct GffField {
     pub value: GffValue,
 }
 
-/// Runtime value for one GFF field.
-#[derive(Debug, Clone, PartialEq)]
-pub enum GffValue {
-    /// Unsigned 8-bit integer.
-    UInt8(u8),
-    /// Signed 8-bit integer.
-    Int8(i8),
-    /// Unsigned 16-bit integer.
-    UInt16(u16),
-    /// Signed 16-bit integer.
-    Int16(i16),
-    /// Unsigned 32-bit integer.
-    UInt32(u32),
-    /// Signed 32-bit integer.
-    Int32(i32),
-    /// Unsigned 64-bit integer.
-    UInt64(u64),
-    /// Signed 64-bit integer.
-    Int64(i64),
-    /// 32-bit floating point.
-    Single(f32),
-    /// 64-bit floating point.
-    Double(f64),
-    /// CExoString.
-    String(String),
-    /// CResRef canonicalized to the typed resource reference.
-    ResRef(ResRef),
-    /// CExoLocString payload.
-    LocalizedString(GffLocalizedString),
-    /// Arbitrary binary blob.
-    Binary(Vec<u8>),
-    /// Nested struct.
-    Struct(Box<GffStruct>),
-    /// Struct list.
-    List(Vec<GffStruct>),
-    /// Vector4 / orientation.
-    Vector4([f32; 4]),
-    /// Vector3 / position.
-    Vector3([f32; 3]),
-    /// StrRef extension field (type id 18).
-    StrRef(StrRef),
+/// The GFF V3.2 field type set, declared once for every enum that mirrors it.
+///
+/// Four types describe this one closed set: the wire codes the reader decodes,
+/// the runtime value, the serde DTO, and the schema's expected type. They were
+/// maintained by hand and had already drifted, and the drift was silent because
+/// nothing matches a schema type against a wire code. Passing the set through
+/// this macro is what makes a variant present in one and absent from another
+/// unrepresentable.
+///
+/// Each row is a variant name, its wire code, the name the format gives it, a
+/// description, the runtime payload, and the DTO payload. The set is fixed by
+/// the format, so this list does not grow.
+///
+/// Code `18` is deliberately absent. `docs/src/formats/gff/index.md` records it
+/// as defined by the format with no established storage rule, and a reader that
+/// meets one is supposed to surface it rather than guess which branch to take.
+/// Leaving it out of the wire enum is what makes the reader do that: it reports
+/// the code it could not decode instead of reading four bytes out of a region
+/// nothing attests.
+macro_rules! gff_field_types {
+    ($emit:ident) => {
+        $emit! {
+            UInt8 = 0, "BYTE", "unsigned 8-bit integer", u8, u8;
+            Int8 = 1, "CHAR", "signed 8-bit integer", i8, i8;
+            UInt16 = 2, "WORD", "unsigned 16-bit integer", u16, u16;
+            Int16 = 3, "SHORT", "signed 16-bit integer", i16, i16;
+            UInt32 = 4, "DWORD", "unsigned 32-bit integer", u32, u32;
+            Int32 = 5, "INT", "signed 32-bit integer", i32, i32;
+            UInt64 = 6, "DWORD64", "unsigned 64-bit integer", u64, u64;
+            Int64 = 7, "INT64", "signed 64-bit integer", i64, i64;
+            Single = 8, "FLOAT", "32-bit floating point", f32, f32;
+            Double = 9, "DOUBLE", "64-bit floating point", f64, f64;
+            String = 10, "CExoString", "variable-length string", String, String;
+            ResRef = 11, "CResRef", "resource reference, at most 16 bytes", ResRef, String;
+            LocalizedString = 12, "CExoLocString",
+                "localized string with an optional TLK reference",
+                GffLocalizedString, GffLocalizedStringDto;
+            Binary = 13, "VOID", "raw binary blob", Vec<u8>,
+                #[serde(with = "hex_bytes")] Vec<u8>;
+            Struct = 14, "Struct", "nested struct", Box<GffStruct>, Box<GffStructDto>;
+            List = 15, "List", "struct list", Vec<GffStruct>, Vec<GffStructDto>;
+            Vector4 = 16, "Quaternion", "four packed `f32`, scalar first", [f32; 4], [f32; 4];
+            Vector3 = 17, "Vector", "three packed `f32`", [f32; 3], [f32; 3];
+        }
+    };
 }
+
+pub(crate) use gff_field_types;
+
+macro_rules! emit_gff_value {
+    ($($variant:ident = $id:literal, $wire:literal, $description:literal, $value:ty,
+        $(#[$dto_attr:meta])* $dto:ty;)*) => {
+        /// Runtime value for one GFF field.
+        #[derive(Debug, Clone, PartialEq)]
+        pub enum GffValue {
+            $(
+                #[doc = concat!("`", $wire, "`: ", $description, ".")]
+                $variant($value),
+            )*
+        }
+    };
+}
+
+gff_field_types!(emit_gff_value);
 
 impl GffValue {
     /// Test/fixture helper: constructs a [`GffValue::ResRef`] from a string
@@ -329,29 +351,18 @@ impl From<binary::BinaryLayoutError> for GffBinaryError {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, IntoPrimitive, TryFromPrimitive)]
-#[repr(u32)]
-pub(super) enum FieldType {
-    UInt8 = 0,
-    Int8 = 1,
-    UInt16 = 2,
-    Int16 = 3,
-    UInt32 = 4,
-    Int32 = 5,
-    UInt64 = 6,
-    Int64 = 7,
-    Single = 8,
-    Double = 9,
-    String = 10,
-    ResRef = 11,
-    LocalizedString = 12,
-    Binary = 13,
-    Struct = 14,
-    List = 15,
-    Vector4 = 16,
-    Vector3 = 17,
-    StrRef = 18,
+macro_rules! emit_field_type {
+    ($($variant:ident = $id:literal, $wire:literal, $description:literal, $value:ty,
+        $(#[$dto_attr:meta])* $dto:ty;)*) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, IntoPrimitive, TryFromPrimitive)]
+        #[repr(u32)]
+        pub(super) enum FieldType {
+            $($variant = $id,)*
+        }
+    };
 }
+
+gff_field_types!(emit_field_type);
 
 pub(super) fn to_u32(value: usize, name: &'static str) -> Result<u32, GffBinaryError> {
     u32::try_from(value).map_err(|_| GffBinaryError::ValueOverflow(name))
@@ -419,50 +430,27 @@ pub mod serde_json_fmt {
         pub fields: BTreeMap<String, GffValueDto>,
     }
 
-    /// Serializable DTO for a GFF field value.
-    #[derive(Serialize, Deserialize)]
-    #[serde(tag = "type", content = "value")]
-    pub enum GffValueDto {
-        /// Unsigned 8-bit integer.
-        UInt8(u8),
-        /// Signed 8-bit integer.
-        Int8(i8),
-        /// Unsigned 16-bit integer.
-        UInt16(u16),
-        /// Signed 16-bit integer.
-        Int16(i16),
-        /// Unsigned 32-bit integer.
-        UInt32(u32),
-        /// Signed 32-bit integer.
-        Int32(i32),
-        /// Unsigned 64-bit integer.
-        UInt64(u64),
-        /// Signed 64-bit integer.
-        Int64(i64),
-        /// 32-bit float.
-        Single(f32),
-        /// 64-bit float.
-        Double(f64),
-        /// String value.
-        String(String),
-        /// Resource reference string.
-        ResRef(String),
-        /// Localized string object.
-        LocalizedString(GffLocalizedStringDto),
-        /// Binary blob (serialized as hex string).
-        #[serde(with = "hex_bytes")]
-        Binary(Vec<u8>),
-        /// Nested struct.
-        Struct(Box<GffStructDto>),
-        /// List of structs.
-        List(Vec<GffStructDto>),
-        /// 4-component vector.
-        Vector4([f32; 4]),
-        /// 3-component vector.
-        Vector3([f32; 3]),
-        /// String reference ID.
-        StrRef(i32),
+    macro_rules! emit_value_dto {
+        ($($variant:ident = $id:literal, $wire:literal, $description:literal, $value:ty,
+            $(#[$dto_attr:meta])* $dto:ty;)*) => {
+            /// Serializable DTO for a GFF field value.
+            ///
+            /// A `Binary` payload is a hex string in JSON rather than an array
+            /// of numbers, which is the one place the DTO does not mirror the
+            /// runtime value's shape.
+            #[derive(Serialize, Deserialize)]
+            #[serde(tag = "type", content = "value")]
+            pub enum GffValueDto {
+                $(
+                    #[doc = concat!("`", $wire, "`: ", $description, ".")]
+                    $(#[$dto_attr])*
+                    $variant($dto),
+                )*
+            }
+        };
     }
+
+    gff_field_types!(emit_value_dto);
 
     /// Serializable DTO for a localized string.
     #[derive(Serialize, Deserialize)]
@@ -561,7 +549,6 @@ pub mod serde_json_fmt {
                 GffValue::List(x) => Self::List(x.iter().map(GffStructDto::from).collect()),
                 GffValue::Vector4(x) => Self::Vector4(*x),
                 GffValue::Vector3(x) => Self::Vector3(*x),
-                GffValue::StrRef(x) => Self::StrRef(x.raw()),
             }
         }
     }
@@ -600,7 +587,6 @@ pub mod serde_json_fmt {
                 }
                 GffValueDto::Vector4(x) => Self::Vector4(x),
                 GffValueDto::Vector3(x) => Self::Vector3(x),
-                GffValueDto::StrRef(x) => Self::StrRef(StrRef::from_raw(x)),
             })
         }
     }

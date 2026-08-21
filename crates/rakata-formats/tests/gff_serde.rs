@@ -33,7 +33,6 @@ mod tests {
         root.push_field("binary", GffValue::Binary(vec![0xDE, 0xAD, 0xBE, 0xEF]));
         root.push_field("vector3", GffValue::Vector3([1.0, 2.0, 3.0]));
         root.push_field("vector4", GffValue::Vector4([1.0, 2.0, 3.0, 4.0]));
-        root.push_field("strref", GffValue::StrRef(StrRef::from(999)));
 
         // Nested struct
         let mut nested = GffStruct::new(100);

@@ -241,9 +241,6 @@ impl<'a> GffParser<'a> {
             FieldType::List => GffValue::List(read_struct_list(self, data_or_offset, depth + 1)?),
             FieldType::Vector4 => GffValue::Vector4(read_vector4(self, data_or_offset)?),
             FieldType::Vector3 => GffValue::Vector3(read_vector3(self, data_or_offset)?),
-            FieldType::StrRef => GffValue::StrRef(StrRef::from_raw(i32::from_le_bytes(
-                data_or_offset.to_le_bytes(),
-            ))),
         };
 
         Ok(GffField { label, value })
@@ -863,6 +860,23 @@ mod tests {
 
         let err = read_gff_from_bytes(&bytes).expect_err("must fail");
         assert!(matches!(err, GffBinaryError::InvalidFieldType(99)));
+    }
+
+    #[test]
+    fn surfaces_field_type_eighteen_rather_than_guessing() {
+        // Code 18 is defined by the format but no file attests whether it
+        // holds its value immediately or points into the field data, so
+        // either branch would read a plausible number out of a region
+        // nothing licenses. The reader used to take the immediate branch.
+        let mut bytes = TEST_GFF.to_vec();
+        let field_offset = usize::try_from(u32::from_le_bytes(
+            bytes[16..20].try_into().expect("field offset bytes"),
+        ))
+        .expect("offset fits in usize");
+        bytes[field_offset..field_offset + 4].copy_from_slice(&18_u32.to_le_bytes());
+
+        let err = read_gff_from_bytes(&bytes).expect_err("must fail");
+        assert!(matches!(err, GffBinaryError::InvalidFieldType(18)));
     }
 
     #[test]

@@ -1,0 +1,230 @@
+//! `#[derive(GffModel)]`: one declaration per field, four outputs.
+//!
+//! Generates `Default`, the reader, the writer and the schema from the same
+//! tokens, so requirement 6 of the design holds by construction rather than by
+//! a guard comparing copies. The three guards that used to compare them were
+//! deleted for exactly this reason.
+//!
+//! # What this must never do
+//!
+//! **Name a Rust type.** A field's type decides how to read it, how to write
+//! it and which GFF type it maps to, and recording that mapping here makes a
+//! closed table somebody maintains. This layer grew one twice: nineteen width
+//! tokens in a `macro_rules!`, then sixteen rows in a proc macro, both with
+//! rows nothing could reach. Everything goes through
+//! `<#ty as GffScalar>`, so the type is copied from the declaration and never
+//! matched on. Checkable by grep, and the probe does.
+//!
+//! **Own a fact.** Every value in the output traces to a token in the
+//! declaration or to a trait impl beside a type.
+
+use proc_macro2::TokenStream;
+use quote::quote;
+use syn::{Data, DeriveInput, Fields};
+
+use crate::model_field::{Absent, Declared, Life};
+
+pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
+    let Data::Struct(data) = &input.data else {
+        return Err(syn::Error::new_spanned(
+            &input.ident,
+            "GffModel describes a GFF struct, so it derives on a struct",
+        ));
+    };
+    let Fields::Named(named) = &data.fields else {
+        return Err(syn::Error::new_spanned(
+            &input.ident,
+            "a GFF struct's fields carry labels, so the Rust fields need names",
+        ));
+    };
+
+    let declared: Vec<Declared> = named
+        .named
+        .iter()
+        .map(Declared::parse)
+        .collect::<syn::Result<Vec<_>>>()?
+        .into_iter()
+        .flatten()
+        .collect();
+
+    // A member with no `#[gff]` carries no label and reaches no schema entry,
+    // but it is still part of the struct, so both constructors have to fill it.
+    let undeclared: Vec<&syn::Ident> = named
+        .named
+        .iter()
+        .filter(|field| !field.attrs.iter().any(|a| a.path().is_ident("gff")))
+        .filter_map(|field| field.ident.as_ref())
+        .collect();
+    let untouched = undeclared
+        .iter()
+        .map(|ident| quote!(#ident: ::std::default::Default::default()));
+    let untouched_read = undeclared
+        .iter()
+        .map(|ident| quote!(#ident: ::std::default::Default::default()));
+
+    let name = &input.ident;
+    let entries = declared.iter().map(entry);
+    let defaults = declared.iter().map(default_field);
+    let reads = declared.iter().map(read_field);
+    let writes = declared.iter().map(write_field);
+    let count = declared.len();
+
+    Ok(quote! {
+        impl #name {
+            /// This view's schema, one entry per declared field.
+            pub const SCHEMA: [::rakata_formats::schema::Field; #count] = [ #(#entries),* ];
+
+            /// Reads every declared field off `root`.
+            ///
+            /// Absent fields take the entry's own answer, so a fallback is
+            /// derived from the declaration rather than restated beside it.
+            pub fn read_declared(root: &::rakata_formats::GffStruct) -> Self {
+                Self { #(#reads,)* #(#untouched_read),* }
+            }
+
+            /// Writes every declared field onto `root`.
+            pub fn write_declared(&self, root: &mut ::rakata_formats::GffStruct) {
+                #(#writes)*
+            }
+        }
+
+        impl ::std::default::Default for #name {
+            /// What a file omitting every label loads to, which is what makes
+            /// an authored file land in a known state rather than at zero.
+            fn default() -> Self {
+                Self { #(#defaults,)* #(#untouched),* }
+            }
+        }
+
+        impl ::rakata_formats::schema::HasSchema for #name {
+            fn schema() -> &'static [::rakata_formats::schema::Field] {
+                &Self::SCHEMA
+            }
+        }
+    })
+}
+
+/// The schema entry for one field.
+fn entry(field: &Declared) -> TokenStream {
+    let label = &field.label;
+    let ty = &field.ty;
+    let life = life_tokens(&field.life);
+    let absent = absent_tokens(field);
+    let required = field.required;
+    quote! {
+        ::rakata_formats::schema::Field {
+            label: ::rakata_formats::gff_label!(#label),
+            shape: ::rakata_formats::schema::Shape::Scalar(
+                <#ty as ::rakata_formats::schema::GffScalar>::GFF_TYPE,
+            ),
+            life: #life,
+            absent: #absent,
+            required: #required,
+            constraint: ::std::option::Option::None,
+            omission: ::std::option::Option::None,
+        }
+    }
+}
+
+fn life_tokens(life: &Life) -> TokenStream {
+    match life {
+        Life::Live => quote!(::rakata_formats::schema::Life::Live),
+        Life::Unexamined => quote!(::rakata_formats::schema::Life::Unexamined),
+        Life::ReadOnlyDead(why) => {
+            quote!(::rakata_formats::schema::Life::ReadOnlyDead(#why))
+        }
+        Life::WriteOnlyDead(why) => {
+            quote!(::rakata_formats::schema::Life::WriteOnlyDead(#why))
+        }
+    }
+}
+
+/// The absent-value entry, and the one place the field's own type is used to
+/// turn a literal into a value without this crate naming the type.
+fn absent_tokens(field: &Declared) -> TokenStream {
+    let ty = &field.ty;
+    match &field.absent {
+        Absent::Resolves { how, value } => {
+            let how = match how.as_str() {
+                "constructed" => quote!(::rakata_formats::schema::Resolution::Constructed),
+                _ => quote!(::rakata_formats::schema::Resolution::Stamped),
+            };
+            quote! {
+                ::rakata_formats::schema::Absent::Resolves(
+                    #how,
+                    ::rakata_formats::schema::Produced::new(|| {
+                        <#ty as ::rakata_formats::schema::GffScalar>::to_gff_value(#value)
+                    }),
+                )
+            }
+        }
+        Absent::Silent { why, substitute } => {
+            let why = match why.as_str() {
+                "not_a_constant" => quote!(::rakata_formats::schema::Silence::NotAConstant),
+                "undefined" => quote!(::rakata_formats::schema::Silence::Undefined),
+                "unanswered" => quote!(::rakata_formats::schema::Silence::Unanswered),
+                _ => quote!(::rakata_formats::schema::Silence::Unexamined),
+            };
+            let substitute = match substitute {
+                None => quote!(::rakata_formats::schema::Substitute::TypeDefault),
+                Some(value) => quote! {
+                    ::rakata_formats::schema::Substitute::Ours(
+                        ::rakata_formats::schema::Produced::new(|| {
+                            <#ty as ::rakata_formats::schema::GffScalar>::to_gff_value(#value)
+                        }),
+                    )
+                },
+            };
+            quote! { ::rakata_formats::schema::Absent::Silent(#why, #substitute) }
+        }
+    }
+}
+
+/// `Default` takes the same answer the reader gives an absent field, so the
+/// two cannot drift: a `Default` value and an omitted-label read are the same
+/// question asked twice.
+fn default_field(field: &Declared) -> TokenStream {
+    let ident = &field.ident;
+    let value = fallback(field);
+    quote!(#ident: #value)
+}
+
+/// What an absent label resolves to, in the field's own type.
+fn fallback(field: &Declared) -> TokenStream {
+    let ty = &field.ty;
+    match &field.absent {
+        Absent::Resolves { value, .. } => quote!(#value),
+        Absent::Silent { substitute, .. } => match substitute {
+            Some(value) => quote!(#value),
+            None => quote!(<#ty as ::std::default::Default>::default()),
+        },
+    }
+}
+
+fn read_field(field: &Declared) -> TokenStream {
+    let ident = &field.ident;
+    let label = &field.label;
+    let ty = &field.ty;
+    let fallback = fallback(field);
+    quote! {
+        #ident: root
+            .field(#label)
+            .and_then(<#ty as ::rakata_formats::schema::GffScalar>::from_gff_value)
+            .unwrap_or_else(|| #fallback)
+    }
+}
+
+fn write_field(field: &Declared) -> TokenStream {
+    let ident = &field.ident;
+    let label = &field.label;
+    let ty = &field.ty;
+    quote! {
+        ::rakata_formats::gff::upsert_field(
+            root,
+            ::rakata_formats::gff_label!(#label),
+            <#ty as ::rakata_formats::schema::GffScalar>::to_gff_value(
+                ::std::clone::Clone::clone(&self.#ident),
+            ),
+        );
+    }
+}

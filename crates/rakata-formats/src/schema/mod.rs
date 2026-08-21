@@ -272,6 +272,16 @@ pub enum OmitWhen {
     Matches(GffLabel),
 }
 
+/// Associates a schema with the type it describes.
+///
+/// Lets lint and the docs build take a view generically without either naming
+/// the fourteen types, which is what stops a consumer growing its own list of
+/// them.
+pub trait HasSchema {
+    /// The root field schema for this resource type.
+    fn schema() -> &'static [Field];
+}
+
 /// The GFF wire types a scalar can be.
 ///
 /// Emitted from the one declaration in [`gff`](crate::gff) that also produces

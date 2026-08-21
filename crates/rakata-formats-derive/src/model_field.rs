@@ -1,0 +1,158 @@
+//! Parsing one declared field into the facts it carries.
+//!
+//! One attribute key per fact, positionless and optional. A field with nothing
+//! established says so by leaving keys off rather than by writing a placeholder
+//! into each.
+
+use syn::spanned::Spanned;
+use syn::{Expr, Field, Ident, LitStr, Type};
+
+/// What the engine does with a label.
+pub enum Life {
+    Live,
+    ReadOnlyDead(String),
+    WriteOnlyDead(String),
+    Unexamined,
+}
+
+/// What happens when the label is missing.
+pub enum Absent {
+    /// The engine resolves it to a value and our reader takes the same one.
+    Resolves { how: String, value: Expr },
+    /// The engine names no value; the substitute is ours or the type's.
+    Silent {
+        why: String,
+        substitute: Option<Expr>,
+    },
+}
+
+/// One field, parsed.
+pub struct Declared {
+    pub ident: Ident,
+    pub ty: Type,
+    pub label: LitStr,
+    pub life: Life,
+    pub absent: Absent,
+    pub required: bool,
+}
+
+impl Declared {
+    /// Returns `None` for a field carrying no `#[gff(...)]`, which is how a
+    /// view keeps a member the format has no label for.
+    pub fn parse(field: &Field) -> syn::Result<Option<Self>> {
+        let Some(attr) = field.attrs.iter().find(|a| a.path().is_ident("gff")) else {
+            return Ok(None);
+        };
+        let ident = field
+            .ident
+            .clone()
+            .ok_or_else(|| syn::Error::new(field.span(), "a declared field needs a name"))?;
+
+        let parsed = attr.parse_args_with(Parsed::parse)?;
+
+        Ok(Some(Self {
+            ident,
+            ty: field.ty.clone(),
+            label: parsed.label,
+            life: parsed.life,
+            absent: parsed.absent.unwrap_or(Absent::Silent {
+                why: "unexamined".to_owned(),
+                substitute: None,
+            }),
+            required: parsed.required,
+        }))
+    }
+}
+
+/// The attribute body.
+///
+/// Hand-parsed rather than through `parse_nested_meta`, which takes only
+/// identifier paths. Three of the corpus's labels are not Rust identifiers --
+/// `Creature List` has a space in it -- so the label has to be able to arrive
+/// as a string, and it leads because it is the one key every field carries.
+struct Parsed {
+    label: LitStr,
+    life: Life,
+    absent: Option<Absent>,
+    required: bool,
+}
+
+impl Parsed {
+    fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Self> {
+        let label = if input.peek(LitStr) {
+            input.parse::<LitStr>()?
+        } else {
+            let ident: Ident = input.parse().map_err(|_| {
+                input.error("a declared field names its GFF label first, bare or quoted")
+            })?;
+            LitStr::new(&ident.to_string(), ident.span())
+        };
+
+        let mut parsed = Self {
+            label,
+            life: Life::Unexamined,
+            absent: None,
+            required: false,
+        };
+
+        while !input.is_empty() {
+            input.parse::<syn::Token![,]>()?;
+            if input.is_empty() {
+                break;
+            }
+            let key: Ident = input.parse()?;
+            let name = key.to_string();
+            // A key takes a value only where it has one to take, so a fact
+            // nobody has established is stated by naming it and stopping.
+            let value = if input.peek(syn::Token![=]) {
+                input.parse::<syn::Token![=]>()?;
+                Some(input.parse::<Expr>()?)
+            } else {
+                None
+            };
+            parsed.absorb(&key, &name, value)?;
+        }
+        Ok(parsed)
+    }
+
+    fn absorb(&mut self, key: &Ident, name: &str, value: Option<Expr>) -> syn::Result<()> {
+        let text = |value: Option<Expr>| -> syn::Result<String> {
+            match value {
+                Some(Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(found),
+                    ..
+                })) => Ok(found.value()),
+                _ => Err(syn::Error::new_spanned(key, "this key takes a string")),
+            }
+        };
+        let required_value = |value: Option<Expr>| -> syn::Result<Expr> {
+            value.ok_or_else(|| syn::Error::new_spanned(key, "this key takes a value"))
+        };
+
+        match name {
+            "required" => self.required = true,
+            "live" => self.life = Life::Live,
+            "read_only_dead" => self.life = Life::ReadOnlyDead(text(value)?),
+            "write_only_dead" => self.life = Life::WriteOnlyDead(text(value)?),
+            "stamped" | "constructed" => {
+                self.absent = Some(Absent::Resolves {
+                    how: name.to_owned(),
+                    value: required_value(value)?,
+                });
+            }
+            "not_a_constant" | "undefined" | "unanswered" | "unexamined" => {
+                self.absent = Some(Absent::Silent {
+                    why: name.to_owned(),
+                    substitute: value,
+                });
+            }
+            _ => {
+                return Err(syn::Error::new_spanned(
+                    key,
+                    "unrecognised key; one key per fact, and the facts are fixed",
+                ))
+            }
+        }
+        Ok(())
+    }
+}

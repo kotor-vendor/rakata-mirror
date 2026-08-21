@@ -67,6 +67,8 @@ pub mod schema;
 /// crate. Generated code refers to `::rakata_formats::` paths, so anything
 /// deriving this needs `rakata-formats` in scope under its own name.
 pub use rakata_formats_derive::GffView;
+
+pub use rakata_formats_derive::GffModel;
 /// KEY index support.
 pub mod key;
 /// LIP binary lip-sync support.

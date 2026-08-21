@@ -39,6 +39,8 @@
 
 mod emit;
 mod field;
+mod model;
+mod model_field;
 
 use proc_macro::TokenStream;
 use syn::{parse_macro_input, DeriveInput};
@@ -54,4 +56,17 @@ pub fn derive_gff_view(input: TokenStream) -> TokenStream {
         Ok(tokens) => tokens.into(),
         Err(error) => error.to_compile_error().into(),
     }
+}
+
+/// Derives `Default`, the reader, the writer and the schema for a GFF struct.
+///
+/// The replacement for [`GffView`](macro@GffView), against
+/// `rakata_formats::schema`. Views move onto it one at a time; both exist until
+/// the last one has.
+#[proc_macro_derive(GffModel, attributes(gff))]
+pub fn derive_gff_model(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    let input = syn::parse_macro_input!(input as syn::DeriveInput);
+    model::expand(&input)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
 }

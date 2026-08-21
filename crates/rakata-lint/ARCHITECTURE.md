@@ -29,6 +29,14 @@ All validation rules originate from Ghidra audits of `swkotor.exe` (K1 GOG build
 
    This is what makes the crate usable for pre-flight linting of mod packages without per-mod changes.
 
+7. **A diagnostic has to distinguish** — a rule that fires on essentially every valid file carries no information, whatever its severity. `Info` limits the damage, not the emptiness.
+
+   The finding being true is not the test. `Repos_PosX`/`Repos_Posy` genuinely are ignored by a shop UI the engine builds when it opens, and the vanilla toolset also wrote them on 1,290 of 1,327 inventory entries across 37 of 38 shipped stores. A per-file diagnostic there says "this store is normal" and nothing else.
+
+   Contrast the `GroundPile` example under severity above, which fires on a placeable that says `false` against an engine that forces `true`. Same category of finding, opposite fire rate, and the fire rate is what decides whether the rule is worth reading.
+
+   **So measure the fire rate against the corpus before a rule ships**, and treat a rule that fires on nearly everything as a fact about the format rather than a fact about the file. Facts about the format belong on the format's page, which is where a reader goes once, instead of in a diagnostic that repeats per file.
+
 ## Data Flow
 
 ```

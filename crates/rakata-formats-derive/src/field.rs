@@ -195,6 +195,59 @@ pub(crate) struct Absent {
     pub(crate) why: Option<LitStr>,
 }
 
+/// A struct member the derive has to place, whether or not it is a field.
+pub(crate) enum Member {
+    /// Carries the seven facts, so it reads, writes and has a schema entry.
+    Declared(Box<Declared>),
+    /// Not a GFF field at all.
+    ///
+    /// One label decomposed across several model members is why this exists:
+    /// `utm`'s `BuySellFlag` is read once and split three ways, and only one
+    /// of the three can carry the label. The rest have nothing to declare, so
+    /// they say so rather than inventing a label to satisfy the grammar.
+    Skipped { ident: Ident, default: Option<Expr> },
+}
+
+impl Member {
+    /// Reads one struct member, declared or skipped.
+    pub(crate) fn parse(field: &Field) -> Result<Self> {
+        let ident = field
+            .ident
+            .clone()
+            .ok_or_else(|| Error::new(field.span(), "a view needs named fields"))?;
+        if skipped(&field.attrs)? {
+            let raw = parse_attributes(&field.attrs, field.span())?;
+            if raw.label.is_some() {
+                return Err(Error::new(
+                    field.span(),
+                    "a skipped member is not a GFF field, so it carries no label",
+                ));
+            }
+            return Ok(Member::Skipped {
+                ident,
+                default: raw.default,
+            });
+        }
+        Ok(Member::Declared(Box::new(Declared::parse(field)?)))
+    }
+}
+
+/// Whether a member opts out of being a field at all.
+fn skipped(attrs: &[Attribute]) -> Result<bool> {
+    let mut found = false;
+    for attr in attrs.iter().filter(|a| a.path().is_ident("gff")) {
+        let list = attr.meta.require_list()?;
+        for tree in list.tokens.clone() {
+            if let proc_macro2::TokenTree::Ident(ident) = tree {
+                if ident == "skip" {
+                    found = true;
+                }
+            }
+        }
+    }
+    Ok(found)
+}
+
 /// One field, as the seven facts.
 pub(crate) struct Declared {
     pub(crate) ident: Ident,
@@ -460,6 +513,8 @@ fn parse_attributes(attrs: &[Attribute], span: proc_macro2::Span) -> Result<Raw>
                 raw.encoding = Some(meta.value()?.parse()?);
             } else if meta.path.is_ident("default") {
                 raw.default = Some(meta.value()?.parse()?);
+            } else if meta.path.is_ident("skip") {
+                // Handled before the facts are read; see `Member::parse`.
             } else if meta.path.is_ident("manual") {
                 raw.manual = true;
                 let inner;

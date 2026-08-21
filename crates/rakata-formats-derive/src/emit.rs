@@ -5,7 +5,7 @@ use quote::{format_ident, quote};
 use syn::spanned::Spanned;
 use syn::{Data, DeriveInput, Error, Fields, Result};
 
-use crate::field::{Absent, Declared, Scalar, SchemaOnly, Shape};
+use crate::field::{Absent, Declared, Member, Scalar, SchemaOnly, Shape};
 
 /// The literal an absent-value declaration carries, as a `DefaultValue`.
 ///
@@ -472,27 +472,40 @@ pub(crate) fn expand(input: &DeriveInput) -> Result<TokenStream> {
         ));
     };
 
-    let fields = named
+    let members = named
         .named
         .iter()
-        .map(Declared::parse)
+        .map(Member::parse)
         .collect::<Result<Vec<_>>>()?;
     let schema_only = SchemaOnly::parse_all(&input.attrs)?;
 
-    let idents: Vec<_> = fields.iter().map(|f| &f.ident).collect();
-    let defaults = fields
-        .iter()
-        .map(default_expression)
-        .collect::<Result<Vec<_>>>()?;
-    let reads = fields
-        .iter()
-        .map(read_expression)
-        .collect::<Result<Vec<_>>>()?;
-    let writes: Vec<_> = fields.iter().map(write_statement).collect();
-    let entries = fields
-        .iter()
-        .map(schema_entry)
-        .collect::<Result<Vec<_>>>()?;
+    // A skipped member is placed in the struct literal and in `Default`, and
+    // nowhere else: no read, no write, no schema entry.
+    let mut idents = Vec::new();
+    let mut defaults = Vec::new();
+    let mut reads = Vec::new();
+    let mut writes = Vec::new();
+    let mut entries = Vec::new();
+    for member in &members {
+        match member {
+            Member::Skipped { ident, default } => {
+                let seed = match default {
+                    Some(value) => quote!(#value),
+                    None => quote!(::std::default::Default::default()),
+                };
+                idents.push(ident);
+                defaults.push(seed.clone());
+                reads.push(seed);
+            }
+            Member::Declared(field) => {
+                idents.push(&field.ident);
+                defaults.push(default_expression(field)?);
+                reads.push(read_expression(field)?);
+                writes.push(write_statement(field));
+                entries.push(schema_entry(field)?);
+            }
+        }
+    }
     let only = schema_only
         .iter()
         .map(schema_only_entry)

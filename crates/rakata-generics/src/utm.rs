@@ -17,67 +17,60 @@
 use std::io::{Cursor, Read, Write};
 
 use crate::shared::InventoryGridPosition;
-use rakata_core::{ResRef, StrRef};
-use rakata_formats::gff::{
-    get_bool, get_i32, get_locstring, get_resref, get_string, get_u16, get_u8, upsert_field,
-};
+use rakata_core::ResRef;
+use rakata_formats::gff::{get_u16, get_u8, upsert_field};
 use rakata_formats::{
-    gff_schema::{
-        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
-        ReaderSubstitute,
-    },
+    gff_schema::{FieldSchema, GffSchema},
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
-    GffValue,
+    GffValue, GffView,
 };
 use thiserror::Error;
 
 /// Typed UTM model built from/to [`Gff`] data.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffView)]
 pub struct Utm {
     /// Merchant template resref (`ResRef`).
+    #[gff("ResRef", life = unexamined, absent = unexamined(""))]
     pub resref: ResRef,
     /// Merchant tag (`Tag`).
+    #[gff("Tag", life = unexamined, absent = stamped("", why = "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"))]
     pub tag: String,
     /// Localized merchant name (`LocName`).
+    #[gff("LocName", life = unexamined, absent = stamped(why = "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"))]
     pub name: GffLocalizedString,
     /// Markup percentage (`MarkUp`).
+    #[gff("MarkUp", life = unexamined, absent = stamped(0, why = "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"))]
     pub mark_up: i32,
     /// Markdown percentage (`MarkDown`).
+    #[gff("MarkDown", life = unexamined, absent = stamped(0, why = "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"))]
     pub mark_down: i32,
     /// On-open-store script (`OnOpenStore`).
+    #[gff("OnOpenStore", life = unexamined, absent = stamped("", why = "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"))]
     pub on_open_store: ResRef,
     /// Toolset comment (`Comment`).
+    #[gff("Comment", life = unexamined, absent = unexamined(""))]
     pub comment: String,
     /// Deprecated ID field (`ID`).
+    #[gff("ID", life = unexamined, absent = unexamined(0))]
     pub id: u8,
     /// Whether store can buy from the player (bit 0 of `BuySellFlag`).
+    ///
+    /// This member carries the label for the whole byte. The codec is
+    /// hand-written because one label feeds three members here, and only one
+    /// of them can hold it.
+    #[gff("BuySellFlag", life = unexamined, absent = constructed(3, why = "utm.md: BuySellFlag falls back to whatever the store already holds rather than resetting to a literal, and a freshly constructed store starts at 3, buy and sell both allowed"), manual(UInt8), default = true)]
     pub can_buy: bool,
     /// Whether store can sell to the player (bit 1 of `BuySellFlag`).
+    #[gff(skip, default = true)]
     pub can_sell: bool,
     /// Preserved unknown bits from `BuySellFlag`. Only bit 0 (buy) and bit 1 (sell) are standard.
+    #[gff(skip)]
     pub buy_sell_unknown_bits: u8,
     /// Inventory entries (`ItemList`).
+    ///
+    /// Hand-written: an element's struct id is its position in the list.
+    #[gff("ItemList", life = unexamined, absent = not_a_constant(why = "utm.md: LoadStore gates its whole ItemList block on the list being found and is purely additive either way, so an absent list leaves the store's existing stock untouched rather than cleared"), manual(List), element = UtmInventoryItem, default = Vec::new())]
     pub inventory: Vec<UtmInventoryItem>,
-}
-
-impl Default for Utm {
-    fn default() -> Self {
-        Self {
-            resref: ResRef::blank(),
-            tag: String::new(),
-            name: GffLocalizedString::new(StrRef::invalid()),
-            mark_up: 0,
-            mark_down: 0,
-            on_open_store: ResRef::blank(),
-            comment: String::new(),
-            id: 0,
-            // A fresh store constructs to BuySellFlag 3: both bits set.
-            can_buy: true,
-            can_sell: true,
-            buy_sell_unknown_bits: 0,
-            inventory: Vec::new(),
-        }
-    }
 }
 
 impl Utm {
@@ -94,7 +87,9 @@ impl Utm {
 
         let root = &gff.root;
 
-        let inventory = match root.field("ItemList") {
+        let mut store = Self::read_declared_fields(root);
+
+        store.inventory = match root.field("ItemList") {
             Some(GffValue::List(item_structs)) => item_structs
                 .iter()
                 .map(UtmInventoryItem::from_struct)
@@ -107,45 +102,17 @@ impl Utm {
         // A fresh store constructs to 3, buy and sell both allowed, and the
         // read carries that over rather than resetting to a literal.
         let buy_sell_flag = get_u8(root, "BuySellFlag").unwrap_or(3);
+        store.can_buy = (buy_sell_flag & 0b0000_0001) != 0;
+        store.can_sell = (buy_sell_flag & 0b0000_0010) != 0;
+        store.buy_sell_unknown_bits = buy_sell_flag & !0b0000_0011;
 
-        Ok(Self {
-            resref: get_resref(root, "ResRef").unwrap_or_default(),
-            tag: get_string(root, "Tag").unwrap_or_default(),
-            name: get_locstring(root, "LocName")
-                .cloned()
-                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
-            mark_up: get_i32(root, "MarkUp").unwrap_or(0),
-            mark_down: get_i32(root, "MarkDown").unwrap_or(0),
-            on_open_store: get_resref(root, "OnOpenStore").unwrap_or_default(),
-            comment: get_string(root, "Comment").unwrap_or_default(),
-            id: get_u8(root, "ID").unwrap_or(0),
-            can_buy: (buy_sell_flag & 0b0000_0001) != 0,
-            can_sell: (buy_sell_flag & 0b0000_0010) != 0,
-            buy_sell_unknown_bits: buy_sell_flag & !0b0000_0011,
-            inventory,
-        })
+        Ok(store)
     }
 
     /// Converts this typed UTM value into a GFF container.
     pub fn to_gff(&self) -> Gff {
         let mut root = GffStruct::new(-1);
-
-        upsert_field(&mut root, "ResRef", GffValue::ResRef(self.resref));
-        upsert_field(&mut root, "Tag", GffValue::String(self.tag.clone()));
-        upsert_field(
-            &mut root,
-            "LocName",
-            GffValue::LocalizedString(self.name.clone()),
-        );
-        upsert_field(&mut root, "MarkUp", GffValue::Int32(self.mark_up));
-        upsert_field(&mut root, "MarkDown", GffValue::Int32(self.mark_down));
-        upsert_field(
-            &mut root,
-            "OnOpenStore",
-            GffValue::ResRef(self.on_open_store),
-        );
-        upsert_field(&mut root, "Comment", GffValue::String(self.comment.clone()));
-        upsert_field(&mut root, "ID", GffValue::UInt8(self.id));
+        self.write_declared_fields(&mut root);
 
         let buy_sell_flag =
             self.buy_sell_unknown_bits | u8::from(self.can_buy) | (u8::from(self.can_sell) << 1);
@@ -164,67 +131,46 @@ impl Utm {
 }
 
 /// One UTM inventory entry from the `ItemList` field.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffView)]
+#[gff(schema_only("ObjectId", shape = UInt32, life = unexamined, absent = stamped(0x7F00_0000, why = "utm.md: the read's fallback is the 0x7F000000 sentinel; CSWSObject's base constructor then discards a matching value for a freshly allocated unique id, which is resolution rather than the read's own answer")))]
+#[gff(schema_only("Repos_PosY", shape = UInt16, life = read_only_dead("utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these"), absent = not_a_constant(why = "utm.md: nothing reads this, so there is no absent-value for a reader to hold")))]
 pub struct UtmInventoryItem {
     /// Inventory item resref (`InventoryRes`).
+    #[gff("InventoryRes", life = unexamined, absent = unexamined(""))]
     pub inventory_res: ResRef,
-    /// Infinite-stock flag (`Infinite`).
-    pub infinite: bool,
-    /// Droppable flag (`Dropable`).
-    pub droppable: bool,
     /// Repository position X (`Repos_PosX`). Legacy field completely ignored by the engine, which builds the UI dynamically.
+    #[gff("Repos_PosX", life = read_only_dead("utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these"), absent = not_a_constant(0, why = "utm.md: nothing reads this, so there is no absent-value for a reader to hold"))]
     pub repos_pos_x: u16,
-    /// Repository position Y (`Repos_PosY`). Legacy field completely ignored by the engine, which builds the UI dynamically.
+    /// Repository position Y (`Repos_Posy`). Legacy field completely ignored by the engine, which builds the UI dynamically.
+    ///
+    /// The read is overridden in `from_struct`, which falls back to the
+    /// `Repos_PosY` spelling before it falls back to a value. The write is an
+    /// unconditional upsert either way, so the field stays declared.
+    #[gff("Repos_Posy", life = read_only_dead("utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these"), absent = not_a_constant(0, why = "utm.md: nothing reads this, so there is no absent-value for a reader to hold"))]
     pub repos_pos_y: u16,
+    /// Droppable flag (`Dropable`).
+    #[gff("Dropable", life = unexamined, absent = not_a_constant(false, why = "utm.md: LoadStore's ItemList loop never reads Dropable; it is inherited from the item load chain, and on the pure template-store path the entry is never asked for it at all"))]
+    pub droppable: bool,
+    /// Infinite-stock flag (`Infinite`).
+    #[gff("Infinite", life = unexamined, absent = stamped(false, why = "utm.md: Infinite is read directly off each ItemList entry with an unconditional literal 0 default, setting a bit the store loader owns exclusively"))]
+    pub infinite: bool,
 }
 
 impl UtmInventoryItem {
     fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            inventory_res: get_resref(structure, "InventoryRes").unwrap_or_default(),
-            infinite: get_bool(structure, "Infinite").unwrap_or(false),
-            droppable: get_bool(structure, "Dropable").unwrap_or(false),
-            repos_pos_x: get_u16(structure, "Repos_PosX").unwrap_or(0),
-            repos_pos_y: get_u16(structure, "Repos_Posy")
-                .or_else(|| get_u16(structure, "Repos_PosY"))
-                .unwrap_or(0),
-        }
+        let mut item = Self::read_declared_fields(structure);
+        // Falls back to the other spelling before it falls back to a value,
+        // which is why this one read is not generated.
+        item.repos_pos_y = get_u16(structure, "Repos_Posy")
+            .or_else(|| get_u16(structure, "Repos_PosY"))
+            .unwrap_or(0);
+        item
     }
 
     fn to_struct(&self, index: usize) -> GffStruct {
         let mut structure =
             GffStruct::new(i32::try_from(index).expect("store item index fits i32"));
-
-        upsert_field(
-            &mut structure,
-            "InventoryRes",
-            GffValue::ResRef(self.inventory_res),
-        );
-        upsert_field(
-            &mut structure,
-            "Repos_PosX",
-            GffValue::UInt16(self.repos_pos_x),
-        );
-        upsert_field(
-            &mut structure,
-            "Repos_Posy",
-            GffValue::UInt16(self.repos_pos_y),
-        );
-        upsert_field(
-            &mut structure,
-            // Written unconditionally. `LoadStore`'s own `ItemList` loop
-            // never reads this label at all; it is inherited from the item
-            // load chain, which makes it a question about liveness at this
-            // path rather than about defaults, and it is tracked as one.
-            "Dropable",
-            GffValue::UInt8(u8::from(self.droppable)),
-        );
-        upsert_field(
-            &mut structure,
-            "Infinite",
-            GffValue::UInt8(u8::from(self.infinite)),
-        );
-
+        self.write_declared_fields(&mut structure);
         structure
     }
 
@@ -294,196 +240,9 @@ pub fn write_utm_to_vec(utm: &Utm) -> Result<Vec<u8>, UtmError> {
 }
 
 /// UTM `ItemList` entry child schema.
-static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "InventoryRes",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Infinite",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utm.md: Infinite is read directly off each ItemList entry with an unconditional literal 0 default, setting a bit the store loader owns exclusively")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "ObjectId",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), DocCitation::new("utm.md: the read's fallback is the 0x7F000000 sentinel; CSWSObject's base constructor then discards a matching value for a freshly allocated unique id, which is resolution rather than the read's own answer")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Dropable",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("utm.md: LoadStore's ItemList loop never reads Dropable; it is inherited from the item load chain, and on the pure template-store path the entry is never asked for it at all"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Repos_PosX",
-        expected_type: GffType::UInt16,
-        life: FieldLife::ReadOnlyDead(
-            "utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these",
-        ),
-        required: false,
-        absent: AbsentDefault::NotAConstant(
-            DocCitation::new("utm.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Repos_PosY",
-        expected_type: GffType::UInt16,
-        life: FieldLife::ReadOnlyDead(
-            "utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these",
-        ),
-        required: false,
-        absent: AbsentDefault::NotAConstant(
-            DocCitation::new("utm.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Repos_Posy",
-        expected_type: GffType::UInt16,
-        life: FieldLife::ReadOnlyDead(
-            "utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these",
-        ),
-        required: false,
-        absent: AbsentDefault::NotAConstant(
-            DocCitation::new("utm.md: nothing reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
 impl GffSchema for Utm {
     fn schema() -> &'static [FieldSchema] {
-        static SCHEMA: &[FieldSchema] = &[
-            // --- Engine-read scalars (6) ---
-            FieldSchema {
-                label: "Tag",
-                expected_type: GffType::String,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "LocName",
-                expected_type: GffType::LocalizedString,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "MarkDown",
-                expected_type: GffType::Int32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "MarkUp",
-                expected_type: GffType::Int32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "OnOpenStore",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "BuySellFlag",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(3), DocCitation::new("utm.md: BuySellFlag falls back to whatever the store already holds rather than resetting to a literal, and a freshly constructed store starts at 3, buy and sell both allowed")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Engine-read list ---
-            FieldSchema {
-                label: "ItemList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("utm.md: LoadStore gates its whole ItemList block on the list being found and is purely additive either way, so an absent list leaves the store's existing stock untouched rather than cleared"), ReaderSubstitute::NotDerived),
-                children: Some(ITEM_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Toolset-only fields (3) ---
-            FieldSchema {
-                label: "ResRef",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Comment",
-                expected_type: GffType::String,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ID",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-        ];
-        SCHEMA
+        Self::DECLARED_SCHEMA
     }
 }
 

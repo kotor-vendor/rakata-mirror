@@ -411,6 +411,13 @@ pub struct ProbeClauses {
     /// A hand-written codec, whose schema entry is still declared here.
     #[gff("HandWritten", life = unexamined, absent = not_a_constant(why = "probe.md: resolved from a sibling"), manual(UInt8), default = 42)]
     pub hand_written: u8,
+    /// Not a GFF field at all: a second slice of a label another member
+    /// carries, so it has nothing of its own to declare.
+    #[gff(skip, default = 5)]
+    pub skipped: u8,
+    /// The same, taking the type's own default.
+    #[gff(skip)]
+    pub skipped_plain: bool,
 }
 
 /// Walks a schema, calling `visit` on every entry and counting arrivals.
@@ -750,6 +757,40 @@ fn a_hand_written_field_is_neither_read_nor_written_by_the_derive() {
     }
     .write_declared_fields(&mut written);
     assert!(written.field("HandWritten").is_none());
+}
+
+#[test]
+fn a_skipped_member_is_seeded_and_never_touches_the_container() {
+    // It is in the struct and in `Default`, and nowhere else. Without the
+    // seed assertion this would pass against a derive that dropped the
+    // member's declared default on the floor.
+    assert_eq!(ProbeClauses::default().skipped, 5);
+    assert!(!ProbeClauses::default().skipped_plain);
+
+    let mut carrying = GffStruct::new(-1);
+    upsert_field(&mut carrying, "skipped", GffValue::UInt8(9));
+    assert_eq!(
+        ProbeClauses::read_declared_fields(&carrying).skipped,
+        5,
+        "a skipped member is not read, even from a label sharing its name"
+    );
+
+    let mut written = GffStruct::new(-1);
+    ProbeClauses {
+        skipped: 9,
+        ..ProbeClauses::default()
+    }
+    .write_declared_fields(&mut written);
+    assert!(written.field("skipped").is_none());
+
+    let labels: Vec<&str> = ProbeClauses::DECLARED_SCHEMA
+        .iter()
+        .map(|e| e.label)
+        .collect();
+    assert!(
+        !labels.iter().any(|l| l.contains("skipped")),
+        "a skipped member has no schema entry"
+    );
 }
 
 #[test]

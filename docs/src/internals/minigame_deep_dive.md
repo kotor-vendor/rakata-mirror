@@ -13,6 +13,10 @@ The `MiniGame` struct nested inside an [ARE](../formats/gff/are.md)'s top-level 
 
 So this isn't one flat struct with 53 siblings -- it's three distinct object shapes sharing a common base, plus movement fields that only make sense on the vehicle the player actually drives.
 
+**There is a fourth child, and the trace above does not cover it.** `Mouse` sits on the same `MiniGame` struct alongside those three, carrying four axis settings: `AxisX`, `AxisY`, `FlipAxisX` and `FlipAxisY`. It turns up in a single vanilla minigame area. What reads it, if anything, has not been established -- the three reads above are what `CSWMiniGame::Load` was traced doing, not an inventory of everything the struct holds.
+
+Treat an absent `Mouse` as an open question rather than an empty one. A missing nested struct is a different fact from a missing scalar: a scalar's absence resolves to whatever the engine substitutes, while a struct's absence says the thing is not there at all. Filling one in with zeroes would invent structure the file never carried.
+
 ## The Shared Vehicle Base (`CSWTrackFollower`)
 
 `CSWTrackFollower::Load` reads the following directly onto the Player or Enemy entry, before any weapon or script data:

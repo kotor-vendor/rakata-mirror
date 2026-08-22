@@ -104,6 +104,11 @@ struct Probe {
     #[gff(FactionGlobal, live, stamped = true, wire = u16)]
     faction_global: bool,
 
+    /// The value is the field type's own default, which three quarters of
+    /// them are, so it is not written out.
+    #[gff(Bearing, live, constructed)]
+    bearing: f32,
+
     /// The engine clamps a read value into these bounds.
     #[gff(Reflex, live, stamped = 0, range_int = (0, 100))]
     reflex: u8,
@@ -149,8 +154,8 @@ struct Probe {
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 17, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 17);
+    assert_eq!(Probe::SCHEMA.len(), 18, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 18);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -162,6 +167,7 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "Repos_Posy",
             "TemplateResRef",
             "FactionGlobal",
+            "Bearing",
             "Reflex",
             "XPosition",
             "YPosition",
@@ -525,4 +531,15 @@ fn a_list_element_with_a_hatch_still_reads_through_the_generated_list() {
         panic!("RepList was written");
     };
     assert_eq!(items[0].field("Infinite"), Some(&GffValue::UInt8(0)));
+}
+
+/// A value spelled out means somebody established a specific number, so the
+/// ordinary case has to be the one that says nothing.
+#[test]
+fn an_unwritten_resolved_value_is_the_field_types_own_default() {
+    let Absent::Resolves(Resolution::Constructed, value) = entry("Bearing").absent else {
+        panic!("Bearing resolves");
+    };
+    assert_eq!(value.get(), GffValue::Single(0.0));
+    assert_eq!(Probe::default().bearing, 0.0);
 }

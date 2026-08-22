@@ -181,14 +181,14 @@ fn absent(absent: Absent) -> String {
 /// A produced value in a form both vocabularies can be read into.
 fn normalised(value: Produced) -> String {
     match value.get() {
-        GffValue::UInt8(v) => int(i128::from(v)),
-        GffValue::Int8(v) => int(i128::from(v)),
-        GffValue::UInt16(v) => int(i128::from(v)),
-        GffValue::Int16(v) => int(i128::from(v)),
-        GffValue::UInt32(v) => int(i128::from(v)),
-        GffValue::Int32(v) => int(i128::from(v)),
-        GffValue::UInt64(v) => int(i128::from(v)),
-        GffValue::Int64(v) => int(i128::from(v)),
+        GffValue::UInt8(v) => int("UInt8", i128::from(v)),
+        GffValue::Int8(v) => int("Int8", i128::from(v)),
+        GffValue::UInt16(v) => int("UInt16", i128::from(v)),
+        GffValue::Int16(v) => int("Int16", i128::from(v)),
+        GffValue::UInt32(v) => int("UInt32", i128::from(v)),
+        GffValue::Int32(v) => int("Int32", i128::from(v)),
+        GffValue::UInt64(v) => int("UInt64", i128::from(v)),
+        GffValue::Int64(v) => int("Int64", i128::from(v)),
         GffValue::Single(v) => format!("{{\"kind\":\"float\",\"value\":{v:?}}}"),
         GffValue::Double(v) => format!("{{\"kind\":\"float\",\"value\":{v:?}}}"),
         GffValue::String(v) => format!("{{\"kind\":\"text\",\"value\":{}}}", quote(&v)),
@@ -214,8 +214,10 @@ fn normalised(value: Produced) -> String {
     }
 }
 
-fn int(value: i128) -> String {
-    format!("{{\"kind\":\"int\",\"value\":{value}}}")
+/// The width rides along, because a field the file holds wide has to record a
+/// wide absent-value: dropping it would let a narrow one compare equal.
+fn int(width: &str, value: i128) -> String {
+    format!("{{\"kind\":\"int\",\"width\":\"{width}\",\"value\":{value}}}")
 }
 
 /// Minimal JSON string escaping. A liveness reason is prose and carries

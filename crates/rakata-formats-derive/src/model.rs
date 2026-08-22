@@ -279,7 +279,11 @@ fn life_tokens(life: &Life) -> TokenStream {
 /// The absent-value entry, and the one place the field's own type is used to
 /// turn a literal into a value without this crate naming the type.
 fn absent_tokens(field: &Declared) -> TokenStream {
-    let ty = &field.ty;
+    // The recorded value takes the wire type where one is declared, so a
+    // field the file holds wide does not record its absent-value narrow.
+    let ty = field.wire.as_ref().unwrap_or(&field.ty);
+    let own = &field.ty;
+    let hatched = field.manual_read && field.manual_write;
     // A container carries no absent value and no chosen substitute: none of
     // the audit's list or struct entries declares either. What it does hand
     // back is an empty one, and saying so is what keeps a consumer from
@@ -306,37 +310,57 @@ fn absent_tokens(field: &Declared) -> TokenStream {
                 "constructed" => quote!(::rakata_formats::schema::Resolution::Constructed),
                 _ => quote!(::rakata_formats::schema::Resolution::Stamped),
             };
+            let produced = produced_value(ty, own, value.as_ref(), hatched);
             quote! {
-                ::rakata_formats::schema::Absent::Resolves(
-                    #how,
-                    ::rakata_formats::schema::Produced::new(|| {
-                        <#ty as ::rakata_formats::schema::GffScalar>::to_gff_value(#value)
-                    }),
-                )
+                ::rakata_formats::schema::Absent::Resolves(#how, #produced)
             }
         }
         Absent::Silent { why, substitute } => {
             let why = silence_tokens(why);
+            let produced = produced_value(ty, own, substitute.as_ref(), hatched);
             let substitute = match substitute {
-                None => quote! {
-                    ::rakata_formats::schema::Substitute::TypeDefault(
-                        ::rakata_formats::schema::Produced::new(|| {
-                            <#ty as ::rakata_formats::schema::GffScalar>::to_gff_value(
-                                <#ty as ::std::default::Default>::default(),
-                            )
-                        }),
-                    )
-                },
-                Some(value) => quote! {
-                    ::rakata_formats::schema::Substitute::Ours(
-                        ::rakata_formats::schema::Produced::new(|| {
-                            <#ty as ::rakata_formats::schema::GffScalar>::to_gff_value(#value)
-                        }),
-                    )
-                },
+                None => quote!(::rakata_formats::schema::Substitute::TypeDefault(#produced)),
+                Some(_) => quote!(::rakata_formats::schema::Substitute::Ours(#produced)),
             };
             quote! { ::rakata_formats::schema::Absent::Silent(#why, #substitute) }
         }
+    }
+}
+
+/// A produced value, at the wire type, from a declared expression or from the
+/// field type's own default.
+///
+/// A value spelled out means somebody established a specific number. Three
+/// quarters of them are the type's default, and writing that out put the
+/// ordinary case in the same shape as the real one.
+fn produced_value(
+    wire: &syn::Type,
+    own: &syn::Type,
+    value: Option<&syn::Expr>,
+    hatched: bool,
+) -> TokenStream {
+    // A declared value is written at the field's own type, the same as the
+    // member it stands for, so both forms cross to the wire type the same way.
+    // `From<T> for T` makes that a no-op where no wire type is declared.
+    // A hatched field's declared value is at the wire type, so its unwritten
+    // form is that type's default rather than the member's.
+    let from = if hatched { wire } else { own };
+    let inner = match value {
+        Some(value) => quote!(#value),
+        None => quote!(<#from as ::std::default::Default>::default()),
+    };
+    // A field with both halves hand-written has nothing generated reading its
+    // declared value, so that value describes the file and is already at the
+    // wire type. Everywhere else it stands for the member and crosses.
+    let inner = if hatched {
+        inner
+    } else {
+        quote!(<#wire as ::std::convert::From<#own>>::from(#inner))
+    };
+    quote! {
+        ::rakata_formats::schema::Produced::new(|| {
+            <#wire as ::rakata_formats::schema::GffScalar>::to_gff_value(#inner)
+        })
     }
 }
 
@@ -365,11 +389,14 @@ fn fallback(field: &Declared) -> TokenStream {
         return quote!(<#ty as ::std::default::Default>::default());
     }
     match &field.absent {
-        Absent::Resolves { value, .. } => quote!(#value),
-        Absent::Silent { substitute, .. } => match substitute {
-            Some(value) => quote!(#value),
-            None => quote!(<#ty as ::std::default::Default>::default()),
-        },
+        Absent::Resolves {
+            value: Some(value), ..
+        }
+        | Absent::Silent {
+            substitute: Some(value),
+            ..
+        } => quote!(#value),
+        _ => quote!(<#ty as ::std::default::Default>::default()),
     }
 }
 

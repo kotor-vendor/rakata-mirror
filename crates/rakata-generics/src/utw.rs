@@ -33,10 +33,10 @@ pub struct Utw {
     #[gff(TemplateResRef)]
     pub template_resref: ResRef,
     /// Waypoint tag (`Tag`).
-    #[gff(Tag, stamped = String::new())]
+    #[gff(Tag, stamped)]
     pub tag: String,
     /// Localized waypoint name (`LocalizedName`).
-    #[gff(LocalizedName, stamped = GffLocalizedString::default())]
+    #[gff(LocalizedName, stamped)]
     pub name: GffLocalizedString,
     /// Waypoint appearance id (`Appearance`). Never read by the K1 engine.
     #[gff(
@@ -46,13 +46,13 @@ pub struct Utw {
     )]
     pub appearance_id: u8,
     /// Has-map-note flag (`HasMapNote`).
-    #[gff(HasMapNote, constructed = false)]
+    #[gff(HasMapNote, constructed)]
     pub has_map_note: bool,
     /// Map-note-enabled flag (`MapNoteEnabled`). Engine ignores this if `has_map_note` is false.
-    #[gff(MapNoteEnabled, stamped = false)]
+    #[gff(MapNoteEnabled, stamped)]
     pub map_note_enabled: bool,
     /// Localized map note (`MapNote`). Engine ignores this if `has_map_note` is false.
-    #[gff(MapNote, constructed = GffLocalizedString::default())]
+    #[gff(MapNote, constructed)]
     pub map_note: GffLocalizedString,
     /// Palette id (`PaletteID`).
     #[gff(PaletteID)]
@@ -67,13 +67,13 @@ pub struct Utw {
     #[gff(Description)]
     pub description: GffLocalizedString,
     /// World X position (`XPosition`).
-    #[gff(XPosition, stamped = 0.0, omit = audited_constant(2058))]
+    #[gff(XPosition, stamped, omit = audited_constant(2058))]
     pub x_position: f32,
     /// World Y position (`YPosition`).
-    #[gff(YPosition, stamped = 0.0, omit = audited_constant(2058))]
+    #[gff(YPosition, stamped, omit = audited_constant(2058))]
     pub y_position: f32,
     /// World Z position (`ZPosition`).
-    #[gff(ZPosition, stamped = 0.0, omit = audited_constant(2058))]
+    #[gff(ZPosition, stamped, omit = audited_constant(2058))]
     pub z_position: f32,
     /// Facing X component (`XOrientation`).
     ///

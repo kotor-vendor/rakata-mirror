@@ -49,61 +49,61 @@ pub struct Utd {
     #[gff(TemplateResRef, unexamined)]
     pub template_resref: ResRef,
     /// Door tag (`Tag`).
-    #[gff(Tag, constructed = String::new())]
+    #[gff(Tag, constructed)]
     pub tag: String,
     /// Localized door name (`LocName`).
-    #[gff(LocName, stamped = GffLocalizedString::default())]
+    #[gff(LocName, stamped)]
     pub name: GffLocalizedString,
     /// Localized door description (`Description`).
-    #[gff(Description, stamped = GffLocalizedString::default())]
+    #[gff(Description, stamped)]
     pub description: GffLocalizedString,
     /// Toolset comment (`Comment`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     #[gff(Comment, unexamined)]
     pub comment: String,
     /// Conversation resref (`Conversation`).
-    #[gff(Conversation, stamped = ResRef::blank())]
+    #[gff(Conversation, stamped)]
     pub conversation: ResRef,
     /// Faction identifier (`Faction`).
-    #[gff(Faction, constructed = 0)]
+    #[gff(Faction, constructed)]
     pub faction_id: u32,
     /// Generic door type id (`GenericType`).
-    #[gff(GenericType, constructed = 0)]
+    #[gff(GenericType, constructed)]
     pub appearance_id: u8,
     /// Optional appearance table index (`Appearance`). Engine truncates to a single byte; values above 255 wrap to 0 and break door model rendering.
     #[gff(Appearance, unexamined, range_int = (0, 255))]
     pub unused_appearance_id: u32,
     /// Open state (`OpenState`).
-    #[gff(OpenState, constructed = 0, omit = audited_constant(575))]
+    #[gff(OpenState, constructed, omit = audited_constant(575))]
     pub open_state: u8,
     /// Animation state (`AnimationState`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     #[gff(AnimationState, unexamined)]
     pub animation_state: u8,
     /// Door bearing in radians (`Bearing`).
-    #[gff(Bearing, constructed = 0.0, omit = audited_constant(575))]
+    #[gff(Bearing, constructed, omit = audited_constant(575))]
     pub bearing: f32,
     /// Whether the object can be locked at all (`Lockable`).
     #[gff(Lockable, unexamined)]
     pub lockable: bool,
     /// Whether the object is currently locked (`Locked`).
-    #[gff(Locked, constructed = false)]
+    #[gff(Locked, constructed)]
     pub locked: bool,
     /// Whether opening requires the named key (`KeyRequired`).
-    #[gff(KeyRequired, constructed = false)]
+    #[gff(KeyRequired, constructed)]
     pub key_required: bool,
     /// Tag of the key that opens it (`KeyName`).
     #[gff(KeyName, unexamined)]
     pub key_name: String,
     /// Whether the key is consumed on use (`AutoRemoveKey`).
-    #[gff(AutoRemoveKey, constructed = false)]
+    #[gff(AutoRemoveKey, constructed)]
     pub auto_remove_key: bool,
     /// Security DC to pick the lock (`OpenLockDC`).
-    #[gff(OpenLockDC, constructed = 0)]
+    #[gff(OpenLockDC, constructed)]
     pub open_lock_dc: u8,
     /// Security DC to relock it (`CloseLockDC`).
-    #[gff(CloseLockDC, constructed = 0)]
+    #[gff(CloseLockDC, constructed)]
     pub close_lock_dc: u8,
     /// Secret door detect DC (`SecretDoorDC`).
-    #[gff(SecretDoorDC, constructed = 0, omit = audited_constant(575))]
+    #[gff(SecretDoorDC, constructed, omit = audited_constant(575))]
     pub secret_door_dc: u8,
     /// Open lock difficulty (`OpenLockDiff`, K2-oriented field).
     #[gff(
@@ -126,28 +126,28 @@ pub struct Utd {
     #[gff(HP, constructed = 1)]
     pub maximum_hp: i16,
     /// Hardness (`Hardness`).
-    #[gff(Hardness, stamped = 0)]
+    #[gff(Hardness, stamped)]
     pub hardness: u8,
     /// Fortitude save (`Fort`).
-    #[gff(Fort, constructed = 0)]
+    #[gff(Fort, constructed)]
     pub fortitude: u8,
     /// Reflex save (`Ref`).
-    #[gff(Ref, constructed = 0)]
+    #[gff(Ref, constructed)]
     pub reflex: u8,
     /// Will save (`Will`).
-    #[gff(Will, constructed = 0)]
+    #[gff(Will, constructed)]
     pub will: u8,
     /// Plot flag (`Plot`). If `is_static` is true, the engine will force this to true at runtime.
-    #[gff(Plot, constructed = false)]
+    #[gff(Plot, constructed)]
     pub plot: bool,
     /// Invulnerable flag (`Invulnerable`).
-    #[gff(Invulnerable, constructed = false, omit = audited_constant(575))]
+    #[gff(Invulnerable, constructed, omit = audited_constant(575))]
     pub invulnerable: bool,
     /// Min-1HP flag (`Min1HP`).
-    #[gff(Min1HP, constructed = false)]
+    #[gff(Min1HP, constructed)]
     pub min1_hp: bool,
     /// Static flag (`Static`).
-    #[gff(Static, stamped = false)]
+    #[gff(Static, stamped)]
     pub is_static: bool,
     /// Not-blastable flag (`NotBlastable`, K2-oriented field).
     #[gff(
@@ -163,7 +163,7 @@ pub struct Utd {
     #[gff(PortraitId, stamped = PORTRAIT_ID_USE_RESREF)]
     pub portrait_id: u16,
     /// Portrait resref (`Portrait`). Ignored by the engine if `portrait_id` is `< 0xFFFE`.
-    #[gff(Portrait, stamped = ResRef::blank())]
+    #[gff(Portrait, stamped)]
     pub portrait: ResRef,
     /// Palette ID (`PaletteID`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     #[gff(PaletteID, unexamined)]
@@ -172,16 +172,16 @@ pub struct Utd {
     #[gff(TrapDetectable, constructed = true)]
     pub trap_detectable: bool,
     /// Trap detect DC (`TrapDetectDC`).
-    #[gff(TrapDetectDC, constructed = 0)]
+    #[gff(TrapDetectDC, constructed)]
     pub trap_detect_dc: u8,
     /// Trap-disarmable flag (`TrapDisarmable`).
     #[gff(TrapDisarmable, constructed = true)]
     pub trap_disarmable: bool,
     /// Trap disarm DC (`DisarmDC`).
-    #[gff(DisarmDC, constructed = 0)]
+    #[gff(DisarmDC, constructed)]
     pub trap_disarm_dc: u8,
     /// Trap flag (`TrapFlag`).
-    #[gff(TrapFlag, constructed = 0)]
+    #[gff(TrapFlag, constructed)]
     pub trap_flag: u8,
     /// Trap one-shot flag (`TrapOneShot`).
     #[gff(TrapOneShot, constructed = true)]
@@ -268,7 +268,7 @@ pub struct Utd {
     )]
     pub transition_destination: GffLocalizedString,
     /// Load screen id (`LoadScreenID`).
-    #[gff(LoadScreenID, stamped = 0)]
+    #[gff(LoadScreenID, stamped)]
     pub loadscreen_id: u16,
 }
 

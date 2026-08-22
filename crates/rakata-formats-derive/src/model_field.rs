@@ -24,7 +24,9 @@ pub enum Life {
 /// What happens when the label is missing.
 pub enum Absent {
     /// The engine resolves it to a value and our reader takes the same one.
-    Resolves { how: String, value: Expr },
+    /// `None` where the value is the field type's own default, which is
+    /// three quarters of them.
+    Resolves { how: String, value: Option<Expr> },
     /// The engine names no value; the substitute is ours or the type's.
     Silent {
         why: String,
@@ -203,9 +205,6 @@ impl Parsed {
                 _ => Err(syn::Error::new_spanned(key, "this key takes a string")),
             }
         };
-        let required_value = |value: Option<Expr>| -> syn::Result<Expr> {
-            value.ok_or_else(|| syn::Error::new_spanned(key, "this key takes a value"))
-        };
         // The denominator, not the value omitted at: a row means the label was
         // looked for across this many files and appeared in none of them.
         let number = |value: Option<Expr>| -> syn::Result<LitInt> {
@@ -287,7 +286,7 @@ impl Parsed {
             "stamped" | "constructed" => {
                 self.absent = Some(Absent::Resolves {
                     how: name.to_owned(),
-                    value: required_value(value)?,
+                    value,
                 });
             }
             "not_a_constant" | "undefined" | "unanswered" | "unexamined" => {

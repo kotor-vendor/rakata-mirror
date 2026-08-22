@@ -149,7 +149,7 @@ impl Fac {
 #[derive(Debug, Clone, PartialEq, Eq, GffModel)]
 pub struct FacFaction {
     /// Display/lookup name (`FactionName`).
-    #[gff(FactionName, stamped = String::new())]
+    #[gff(FactionName, stamped)]
     pub name: String,
     /// Parent faction id (`FactionParentID`).
     ///
@@ -159,7 +159,7 @@ pub struct FacFaction {
     /// engine audit does not record a meaning for it. Modelling this as an
     /// absent parent would encode the guess; widening to an `Option` later
     /// costs nothing if an audit confirms it.
-    #[gff(FactionParentID, stamped = 0)]
+    #[gff(FactionParentID, stamped)]
     pub parent_id: u32,
     /// Whether this is one of the standard shared factions (`FactionGlobal`).
     ///
@@ -173,10 +173,10 @@ pub struct FacFaction {
 #[derive(Debug, Clone, PartialEq, Eq, GffModel)]
 pub struct FacReputation {
     /// Source faction id (`FactionID1`).
-    #[gff(FactionID1, stamped = 0)]
+    #[gff(FactionID1, stamped)]
     pub source: u32,
     /// Target faction id (`FactionID2`).
-    #[gff(FactionID2, stamped = 0)]
+    #[gff(FactionID2, stamped)]
     pub target: u32,
     /// How `source` regards `target` (`FactionRep`), as stored.
     ///
@@ -186,7 +186,7 @@ pub struct FacReputation {
     ///
     /// Both halves are hand-written: the file holds a `DWORD` and the engine
     /// reads it signed, so neither direction is one call.
-    #[gff(FactionRep, required, stamped = 0, wire = u32, manual_read, manual_write)]
+    #[gff(FactionRep, required, stamped, wire = u32, manual_read, manual_write)]
     pub standing: i32,
 }
 

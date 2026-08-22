@@ -105,20 +105,23 @@ impl Declared {
     /// resolves that no consumer has asked for. Leaving them out of the schema
     /// would make an unrecognised-field check fire on files that are correct.
     ///
-    /// `wire` is required rather than optional here, because there is no
-    /// field type to take the mapping from.
+    /// An entry naming a scalar needs `wire`, because there is no field type
+    /// to take the mapping from. One naming a shape does not: a container or
+    /// a list holds no value for a wire type to describe.
     pub fn parse_entry(attr: &syn::Attribute) -> syn::Result<Self> {
         let parsed = attr.parse_args_with(Parsed::parse)?;
         // A container needs no wire type: it holds a shape rather than a
-        // value, and the view models neither.
-        let ty = match (&parsed.wire, &parsed.container) {
-            (Some(ty), _) => ty.clone(),
-            (None, Some(_)) => syn::parse_quote!(u8),
-            (None, None) => {
+        // value. That covers a list whose element type the view does declare
+        // as much as one it models nothing behind, since neither has a value
+        // for the entry to name.
+        let ty = match (&parsed.wire, &parsed.container, &parsed.list) {
+            (Some(ty), _, _) => ty.clone(),
+            (None, Some(_), _) | (None, None, Some(_)) => syn::parse_quote!(u8),
+            (None, None, None) => {
                 return Err(syn::Error::new_spanned(
                     attr,
                     "an entry with no member names the type the file holds it as, \
-                     with wire, or names the container it is with container",
+                     with wire, or names the shape it is with container or list",
                 ))
             }
         };

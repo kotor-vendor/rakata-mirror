@@ -59,7 +59,6 @@ use schema::validate_schema;
 /// The field schema for a GFF file type, or `None` where this crate has none.
 fn schema_for(file_type: &[u8; 4]) -> Option<&'static [FieldSchema]> {
     match file_type {
-        b"DLG " => Some(Dlg::schema()),
         b"GIT " => Some(Git::schema()),
         // A view that has moved to `rakata_formats::schema::Field` is not
         // here, because this validator cannot walk that slice. Its per-format
@@ -269,7 +268,7 @@ mod tests {
         // retargeted twice as views moved, which is the point: the assertion
         // is about the branch, not about the type that happens to reach it.
         let mut gff = read_gff_from_bytes(TEST_UTI).expect("fixture parses");
-        gff.file_type = *b"DLG ";
+        gff.file_type = *b"GIT ";
         assert!(
             schema_for(&gff.file_type).is_some(),
             "the fixture has to name a type the validator still covers"

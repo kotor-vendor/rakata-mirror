@@ -34,31 +34,60 @@
 
 use std::io::{Cursor, Read, Write};
 
-use rakata_core::{ResRef, StrRef};
-use rakata_formats::gff::GffLabel;
-use rakata_formats::gff::{
-    get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
-    upsert_field,
-};
+use rakata_core::ResRef;
+use rakata_formats::gff::{upsert_field, GffLabel};
 use rakata_formats::gff_label;
+use rakata_formats::schema::GffScalar;
 use rakata_formats::{
-    gff_schema::{
-        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
-        ReaderSubstitute,
-    },
-    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
-    GffValue,
+    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
+    GffStruct, GffValue,
 };
 use thiserror::Error;
 
+/// What a `RepliesList` element carries beyond a link's own four labels.
+///
+/// Declared apart from [`DlgLink`] because the same element type serves three
+/// lists and only this one holds the flag. A link type declaring it outright
+/// would put the label in `EntriesList` and `StartingList` too, where no file
+/// carries it.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(DisplayInactive, wire = u8, stamped)]
+pub struct DlgLinkDisplayInactive {}
+
+/// What an `EntryList` element carries beyond a node's own twenty-six.
+///
+/// An entry node's links live under `RepliesList` and a reply node's under
+/// `EntriesList`. One label apiece, and the twenty-six they share stay
+/// twenty-six declarations reached twice rather than fifty-two.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(
+    RepliesList,
+    list = DlgLink,
+    element_extra = DlgLinkDisplayInactive,
+    element_id = positional,
+    unexamined
+)]
+pub struct DlgNodeRepliesTail {}
+
+/// What a `ReplyList` element carries beyond a node's own twenty-six.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(EntriesList, list = DlgLink, element_id = positional, unexamined)]
+pub struct DlgNodeEntriesTail {}
+
 /// A link between dialogue nodes (condition + target index).
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(IsChild, wire = u8, read_only_dead = "the label string does not exist anywhere in the engine binary, so no read path can name it", unexamined)]
+#[gff_entry(LinkComment, wire = String, read_only_dead = "the label string does not exist anywhere in the engine binary, so no read path can name it", unexamined)]
 pub struct DlgLink {
     /// Condition script (`Active`). Empty resref means always active.
+    #[gff(Active, stamped)]
     pub active: ResRef,
     /// Target node index (`Index`) in the corresponding node array. Exceeding bounds causes fatal engine load failure.
+    #[gff(Index, stamped)]
     pub index: u32,
-    /// Display-inactive flag (`DisplayInactive`). Only meaningful on
+    /// Display-inactive flag (`DisplayInactive`), declared on
+    /// [`DlgLinkDisplayInactive`] because only a `RepliesList` element carries
+    /// it. Only meaningful on
     /// entry->reply links; defaults to false for reply->entry links.
     ///
     /// Set, a reply whose `Active` condition fails is still shown to the
@@ -70,100 +99,62 @@ pub struct DlgLink {
 }
 
 impl DlgLink {
-    fn from_gff_struct(s: &GffStruct) -> Self {
+    /// Reads one link element.
+    ///
+    /// Named apart from the generated pair because it is not the same
+    /// signature: which list a link sits in decides one of its labels, so the
+    /// caller has to say.
+    ///
+    /// The flag is declared on [`DlgLinkDisplayInactive`] rather than here,
+    /// so the derive supplies neither half and both live on this type.
+    fn read_link(structure: &GffStruct) -> Self {
         Self {
-            active: get_resref(s, "Active").unwrap_or_default(),
-            index: get_u32(s, "Index").unwrap_or(0),
-            display_inactive: get_bool(s, "DisplayInactive").unwrap_or(false),
+            display_inactive: structure
+                .field("DisplayInactive")
+                .and_then(<bool as GffScalar>::from_gff_value)
+                .unwrap_or(false),
+            ..Self::read_declared(structure)
         }
     }
 
-    fn to_gff_struct(&self, include_display_inactive: bool) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        upsert_field(&mut s, gff_label!("Active"), GffValue::ResRef(self.active));
-        upsert_field(&mut s, gff_label!("Index"), GffValue::UInt32(self.index));
-        // Omitted because no vanilla dialogue and no save carries this
-        // label, not because its value equals a constant. Those coincide here
-        // and are different rules: the second would also drop the label out of
-        // a file that set it explicitly at its default. The forty-six labels
-        // omitted for the same reason are listed in `coverage`, keyed by
-        // root-level label; this one is nested, so it stays a hand-written
-        // conditional until that list can express a path.
-        if include_display_inactive && self.display_inactive {
+    /// Writes one link element, with the flag only where its list carries it.
+    ///
+    /// Omitted because no vanilla dialogue and no save carries the label, not
+    /// because its value equals a constant. Those coincide here and are
+    /// different rules: the second would also drop the label out of a file
+    /// that set it explicitly at its default.
+    fn write_link(&self, structure: &mut GffStruct, carries_display_inactive: bool) {
+        self.write_declared(structure);
+        if carries_display_inactive && self.display_inactive {
             upsert_field(
-                &mut s,
+                structure,
                 gff_label!("DisplayInactive"),
                 GffValue::UInt8(u8::from(self.display_inactive)),
             );
         }
-        s
     }
 }
 
 /// A per-node animation entry.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct DlgAnimation {
     /// Participant tag (`Participant`).
+    #[gff(Participant, unexamined)]
     pub participant: String,
     /// Animation ID (`Animation`).
+    #[gff(Animation, unexamined)]
     pub animation: u16,
 }
 
-impl DlgAnimation {
-    fn from_gff_struct(s: &GffStruct) -> Self {
-        Self {
-            participant: get_string(s, "Participant").unwrap_or_default(),
-            animation: get_u16(s, "Animation").unwrap_or(0),
-        }
-    }
-
-    fn to_gff_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        upsert_field(
-            &mut s,
-            gff_label!("Participant"),
-            GffValue::String(self.participant.clone()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Animation"),
-            GffValue::UInt16(self.animation),
-        );
-        s
-    }
-}
-
 /// A cutscene stunt actor entry.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct DlgStunt {
     /// Participant tag (`Participant`).
+    #[gff(Participant, unexamined)]
     pub participant: String,
     /// Stunt model resref (`StuntModel`).
+    #[gff(StuntModel, unexamined)]
     pub stunt_model: ResRef,
-}
-
-impl DlgStunt {
-    fn from_gff_struct(s: &GffStruct) -> Self {
-        Self {
-            participant: get_string(s, "Participant").unwrap_or_default(),
-            stunt_model: get_resref(s, "StuntModel").unwrap_or_default(),
-        }
-    }
-
-    fn to_gff_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        upsert_field(
-            &mut s,
-            gff_label!("Participant"),
-            GffValue::String(self.participant.clone()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("StuntModel"),
-            GffValue::ResRef(self.stunt_model),
-        );
-        s
-    }
 }
 
 /// A dialogue node (entry = NPC line, reply = PC choice).
@@ -172,38 +163,56 @@ impl DlgStunt {
 /// link list they carry: entry nodes have `RepliesList`, reply nodes have
 /// `EntriesList`. The [`Dlg`] struct handles serializing the correct field
 /// name based on position.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(Comment, wire = String, read_only_dead = "the label string does not exist anywhere in the engine binary, so no read path can name it", unexamined)]
 pub struct DlgNode {
-    // --- DialogBase fields ---
+    /// Lip-sync animations (`AnimList`).
+    #[gff(AnimList, unexamined, list = DlgAnimation, element_id = 0)]
+    pub animations: Vec<DlgAnimation>,
     /// Localized display text (`Text`).
+    #[gff(Text, unexamined)]
     pub text: GffLocalizedString,
     /// Script to run when this node fires (`Script`).
+    #[gff(Script, unexamined)]
     pub script: ResRef,
     /// Speaker tag override (`Speaker`).
+    #[gff(Speaker, stamped)]
     pub speaker: String,
     /// Wait flags (`WaitFlags`).
+    #[gff(WaitFlags, stamped)]
     pub wait_flags: u32,
     /// Journal quest tag (`Quest`).
+    #[gff(Quest, stamped)]
     pub quest: String,
     /// Journal quest entry ID (`QuestEntry`).
+    #[gff(QuestEntry, stamped)]
     pub quest_entry: u32,
     /// Plot index (`PlotIndex`).
+    #[gff(PlotIndex, stamped)]
     pub plot_index: i32,
     /// Plot XP percentage (`PlotXPPercentage`).
+    #[gff(PlotXPPercentage, stamped)]
     pub plot_xp_percentage: f32,
     /// Delay in milliseconds (`Delay`). The sentinel value `0xFFFFFFFF` instructs the engine to read from the root `delay_entry` / `delay_reply` instead and modulate `wait_flags`. With no sound and parent delay 0, the node terminates instantly.
+    #[gff(Delay, stamped)]
     pub delay: u32,
     /// Fade type (`FadeType`).
+    #[gff(FadeType, stamped)]
     pub fade_type: u8,
     /// Fade color as RGB floats (`FadeColor`). GFF Vector3 type. Discarded if `FadeType` is 0.
+    #[gff(FadeColor, stamped = [0.0, 0.0, 0.0])]
     pub fade_color: [f32; 3],
     /// Fade delay in seconds (`FadeDelay`). Discarded if `FadeType` is 0.
+    #[gff(FadeDelay, stamped)]
     pub fade_delay: f32,
     /// Fade length in seconds (`FadeLength`). Discarded if `FadeType` is 0.
+    #[gff(FadeLength, stamped)]
     pub fade_length: f32,
     /// Sound resref (`Sound`). If playback fails, the engine falls back to `vo_resref`.
+    #[gff(Sound, unexamined)]
     pub sound: ResRef,
     /// Voice-over resref (`VO_ResRef`). Played as a fallback when `sound` fails to execute.
+    #[gff(VO_ResRef, stamped)]
     pub vo_resref: ResRef,
     /// Sound-presence bitmask (`SoundExists`).
     ///
@@ -211,260 +220,80 @@ pub struct DlgNode {
     /// resolves to [`SOUND_EXISTS_ABSENT`], a value a boolean could not carry,
     /// and the engine forces it to `0` at runtime when both `Sound` and
     /// `VO_ResRef` fail to resolve.
+    #[gff(SoundExists, stamped = 128)]
     pub sound_exists: u8,
-    /// Per-node animations (`AnimList`).
-    pub animations: Vec<DlgAnimation>,
-
-    // --- Camera fields ---
     /// Listener tag override (`Listener`).
+    #[gff(Listener, stamped)]
     pub listener: String,
     /// Camera angle preset (`CameraAngle`).
+    #[gff(CameraAngle, stamped)]
     pub camera_angle: u32,
     /// Static camera ID (`CameraID`). Ignored by engine unless `CameraAngle` is 6.
+    #[gff(CameraID, stamped)]
     pub camera_id: i32,
     /// Camera height offset (`CamHeightOffset`).
+    #[gff(CamHeightOffset, stamped)]
     pub cam_height_offset: f32,
     /// Target height offset (`TarHeightOffset`).
+    #[gff(TarHeightOffset, stamped)]
     pub tar_height_offset: f32,
     /// Camera animation ID (`CameraAnimation`).
+    #[gff(CameraAnimation, stamped)]
     pub camera_animation: u16,
     /// Camera video effect (`CamVidEffect`).
+    #[gff(CamVidEffect, stamped = -1)]
     pub cam_vid_effect: i32,
     /// Camera field of view (`CamFieldOfView`). Aggressively validated; the engine forces this to `-1.0` if the field is missing or explicitly negative.
+    #[gff(CamFieldOfView, stamped = -1.0)]
     pub cam_field_of_view: f32,
 
     // --- Links to other nodes ---
     /// Links to the next nodes. For entry nodes these point into `ReplyList`;
     /// for reply nodes they point into `EntryList`.
+    ///
+    /// No `#[gff]`, because the label is the list's rather than this type's:
+    /// it is declared on [`DlgNodeRepliesTail`] and [`DlgNodeEntriesTail`],
+    /// and both codec halves are this type's for the same reason.
     pub links: Vec<DlgLink>,
 }
 
-impl Default for DlgNode {
-    fn default() -> Self {
-        Self {
-            text: GffLocalizedString::new(StrRef::invalid()),
-            script: ResRef::blank(),
-            speaker: String::new(),
-            wait_flags: 0,
-            quest: String::new(),
-            quest_entry: 0,
-            plot_index: -1,
-            plot_xp_percentage: 1.0,
-            delay: u32::MAX,
-            fade_type: 0,
-            fade_color: [0.0, 0.0, 0.0],
-            fade_delay: 0.0,
-            fade_length: 0.0,
-            sound: ResRef::blank(),
-            vo_resref: ResRef::blank(),
-            sound_exists: SOUND_EXISTS_ABSENT,
-            animations: Vec::new(),
-            listener: String::new(),
-            camera_angle: 0,
-            camera_id: -1,
-            cam_height_offset: 0.0,
-            tar_height_offset: 0.0,
-            camera_animation: 0,
-            cam_vid_effect: -1,
-            cam_field_of_view: -1.0,
-            links: Vec::new(),
-        }
-    }
-}
-
 impl DlgNode {
-    fn from_gff_struct(s: &GffStruct, link_field: &str) -> Self {
-        let animations = match s.field("AnimList") {
-            Some(GffValue::List(elements)) => {
-                elements.iter().map(DlgAnimation::from_gff_struct).collect()
-            }
+    /// Reads one node element, from whichever list holds it.
+    ///
+    /// The role decides one label and nothing else: an entry node's links sit
+    /// under `RepliesList` and a reply node's under `EntriesList`. Everything
+    /// above that is the same twenty-six declarations, which is why the
+    /// schema reaches one array from both lists rather than holding two.
+    fn read_node(structure: &GffStruct, link_label: &str) -> Self {
+        let links = match structure.field(link_label) {
+            Some(GffValue::List(elements)) => elements.iter().map(DlgLink::read_link).collect(),
             _ => Vec::new(),
         };
-
-        let links = match s.field(link_field) {
-            Some(GffValue::List(elements)) => {
-                elements.iter().map(DlgLink::from_gff_struct).collect()
-            }
-            _ => Vec::new(),
-        };
-
-        let fade_color = match s.field("FadeColor") {
-            Some(GffValue::Vector3(v)) => *v,
-            _ => [0.0, 0.0, 0.0],
-        };
-
         Self {
-            text: get_locstring(s, "Text")
-                .cloned()
-                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
-            script: get_resref(s, "Script").unwrap_or_default(),
-            speaker: get_string(s, "Speaker").unwrap_or_default(),
-            wait_flags: get_u32(s, "WaitFlags").unwrap_or(0),
-            quest: get_string(s, "Quest").unwrap_or_default(),
-            quest_entry: get_u32(s, "QuestEntry").unwrap_or(0),
-            // Both read a literal 0 when absent. The -1 and 1.0 these used to
-            // substitute were plausible-looking sentinels nobody had checked,
-            // and neither field is referenced again after its read, so nothing
-            // downstream was masking the difference.
-            plot_index: get_i32(s, "PlotIndex").unwrap_or(0),
-            plot_xp_percentage: get_f32(s, "PlotXPPercentage").unwrap_or(0.0),
-            // Reads a literal 0. The 0xFFFFFFFF this used to substitute is the
-            // sentinel that redirects a PRESENT Delay to the root
-            // DelayEntry/DelayReply, not what an absent one resolves to.
-            delay: get_u32(s, "Delay").unwrap_or(0),
-            fade_type: get_u8(s, "FadeType").unwrap_or(0),
-            fade_color,
-            fade_delay: get_f32(s, "FadeDelay").unwrap_or(0.0),
-            fade_length: get_f32(s, "FadeLength").unwrap_or(0.0),
-            sound: get_resref(s, "Sound").unwrap_or_default(),
-            vo_resref: get_resref(s, "VO_ResRef").unwrap_or_default(),
-            sound_exists: get_u8(s, "SoundExists").unwrap_or(SOUND_EXISTS_ABSENT),
-            animations,
-            listener: get_string(s, "Listener").unwrap_or_default(),
-            camera_angle: get_u32(s, "CameraAngle").unwrap_or(0),
-            // Reads a literal 0. The -1 this used to substitute is what the
-            // engine forces downstream when CameraAngle != 6, a post-read
-            // correction rather than the read's own default.
-            camera_id: get_i32(s, "CameraID").unwrap_or(0),
-            cam_height_offset: get_f32(s, "CamHeightOffset").unwrap_or(0.0),
-            tar_height_offset: get_f32(s, "TarHeightOffset").unwrap_or(0.0),
-            camera_animation: get_u16(s, "CameraAnimation").unwrap_or(0),
-            cam_vid_effect: get_i32(s, "CamVidEffect").unwrap_or(-1),
-            cam_field_of_view: get_f32(s, "CamFieldOfView").unwrap_or(-1.0),
             links,
+            ..Self::read_declared(structure)
         }
     }
 
-    fn to_gff_struct(
+    /// Writes one node element under the label its list gives it.
+    fn write_node(
         &self,
-        link_field: GffLabel,
-        include_display_inactive: bool,
-        struct_id: i32,
-    ) -> GffStruct {
-        let mut s = GffStruct::new(struct_id);
-
-        upsert_field(
-            &mut s,
-            gff_label!("Text"),
-            GffValue::LocalizedString(self.text.clone()),
-        );
-        upsert_field(&mut s, gff_label!("Script"), GffValue::ResRef(self.script));
-        upsert_field(
-            &mut s,
-            gff_label!("Speaker"),
-            GffValue::String(self.speaker.clone()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("WaitFlags"),
-            GffValue::UInt32(self.wait_flags),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Quest"),
-            GffValue::String(self.quest.clone()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("QuestEntry"),
-            GffValue::UInt32(self.quest_entry),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("PlotIndex"),
-            GffValue::Int32(self.plot_index),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("PlotXPPercentage"),
-            GffValue::Single(self.plot_xp_percentage),
-        );
-        upsert_field(&mut s, gff_label!("Delay"), GffValue::UInt32(self.delay));
-        upsert_field(
-            &mut s,
-            gff_label!("FadeType"),
-            GffValue::UInt8(self.fade_type),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("FadeColor"),
-            GffValue::Vector3(self.fade_color),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("FadeDelay"),
-            GffValue::Single(self.fade_delay),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("FadeLength"),
-            GffValue::Single(self.fade_length),
-        );
-        upsert_field(&mut s, gff_label!("Sound"), GffValue::ResRef(self.sound));
-        upsert_field(
-            &mut s,
-            gff_label!("VO_ResRef"),
-            GffValue::ResRef(self.vo_resref),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("SoundExists"),
-            GffValue::UInt8(self.sound_exists),
-        );
-
-        let anim_structs: Vec<GffStruct> =
-            self.animations.iter().map(|a| a.to_gff_struct()).collect();
-        upsert_field(&mut s, gff_label!("AnimList"), GffValue::List(anim_structs));
-
-        upsert_field(
-            &mut s,
-            gff_label!("Listener"),
-            GffValue::String(self.listener.clone()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("CameraAngle"),
-            GffValue::UInt32(self.camera_angle),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("CameraID"),
-            GffValue::Int32(self.camera_id),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("CamHeightOffset"),
-            GffValue::Single(self.cam_height_offset),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("TarHeightOffset"),
-            GffValue::Single(self.tar_height_offset),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("CameraAnimation"),
-            GffValue::UInt16(self.camera_animation),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("CamVidEffect"),
-            GffValue::Int32(self.cam_vid_effect),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("CamFieldOfView"),
-            GffValue::Single(self.cam_field_of_view),
-        );
-
-        let link_structs: Vec<GffStruct> = self
+        structure: &mut GffStruct,
+        link_label: GffLabel,
+        links_carry_display_inactive: bool,
+    ) {
+        self.write_declared(structure);
+        let elements: Vec<GffStruct> = self
             .links
             .iter()
-            .map(|l| l.to_gff_struct(include_display_inactive))
+            .enumerate()
+            .map(|(index, link)| {
+                let mut element = GffStruct::new(i32::try_from(index).unwrap_or(0));
+                link.write_link(&mut element, links_carry_display_inactive);
+                element
+            })
             .collect();
-        upsert_field(&mut s, link_field, GffValue::List(link_structs));
-
-        s
+        upsert_field(structure, link_label, GffValue::List(elements));
     }
 }
 
@@ -477,69 +306,84 @@ impl DlgNode {
 pub const SOUND_EXISTS_ABSENT: u8 = 0x80;
 
 /// Typed DLG model built from/to [`Gff`] data.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(NumWords, wire = u32, read_only_dead = "the label string does not exist anywhere in the engine binary, so no read path can name it", unexamined)]
+#[gff_entry(VO_ID, wire = String, read_only_dead = "the label string does not exist anywhere in the engine binary, so no read path can name it", unexamined)]
 pub struct Dlg {
-    // --- Conversation config ---
     /// Camera model resref (`CameraModel`).
+    #[gff(CameraModel, stamped)]
     pub camera_model: ResRef,
     /// Delay before entry lines in ms (`DelayEntry`). If missing, safely defaults to 0.
+    #[gff(DelayEntry, stamped)]
     pub delay_entry: u32,
     /// Delay before reply lines in ms (`DelayReply`). If missing, safely defaults to 0.
+    #[gff(DelayReply, stamped)]
     pub delay_reply: u32,
     /// End-conversation script (`EndConversation`). Fallback to empty string `""` if missing.
+    #[gff(EndConversation, stamped)]
     pub end_conversation: ResRef,
     /// End-conversation-abort script (`EndConverAbort`). Fallback to empty string `""` if missing.
+    #[gff(EndConverAbort, stamped)]
     pub end_conver_abort: ResRef,
     /// Skippable flag (`Skippable`). Explicitly defaults to `1` (True) if missing.
+    #[gff(Skippable, stamped = true)]
     pub skippable: bool,
     /// Conversation type (`ConversationType`). `0` = Cinematic, `1` = Computer, `2` = Special. The Cinematic variant explicitly unstealths the entire party at runtime.
+    #[gff(ConversationType, stamped)]
     pub conversation_type: i32,
     /// Computer type (`ComputerType`). Ignored by engine unless `ConversationType` is 1.
+    #[gff(ComputerType, stamped)]
     pub computer_type: u8,
     /// Ambient music track (`AmbientTrack`). Fallback to empty string `""` if missing.
+    #[gff(AmbientTrack, stamped)]
     pub ambient_track: ResRef,
     /// Unequip-items flag (`UnequipItems`).
+    #[gff(UnequipItems, stamped)]
     pub unequip_items: bool,
     /// Unequip-head-item flag (`UnequipHItem`).
+    #[gff(UnequipHItem, stamped)]
     pub unequip_h_item: bool,
     /// Animated-cutscene flag (`AnimatedCut`). When non-zero, the engine forces a global unpauseable state for the duration of the conversation.
+    #[gff(AnimatedCut, stamped)]
     pub animated_cut: bool,
     /// Old-hit-check flag (`OldHitCheck`).
+    #[gff(OldHitCheck, stamped)]
     pub old_hit_check: bool,
-
-    // --- Node arrays ---
-    /// Starting links (point into `entries` by index).
-    pub starting_list: Vec<DlgLink>,
     /// Entry nodes (NPC dialogue lines).
+    #[gff(
+        EntryList,
+        unexamined,
+        list = DlgNode,
+        element_extra = DlgNodeRepliesTail,
+        element_id = positional,
+        manual_read,
+        manual_write
+    )]
     pub entries: Vec<DlgNode>,
     /// Reply nodes (PC dialogue choices).
+    #[gff(
+        ReplyList,
+        unexamined,
+        list = DlgNode,
+        element_extra = DlgNodeEntriesTail,
+        element_id = positional,
+        manual_read,
+        manual_write
+    )]
     pub replies: Vec<DlgNode>,
+    /// Starting links (point into `entries` by index).
+    #[gff(
+        StartingList,
+        unexamined,
+        list = DlgLink,
+        element_id = positional,
+        manual_read,
+        manual_write
+    )]
+    pub starting_list: Vec<DlgLink>,
     /// Cutscene stunt actors.
+    #[gff(StuntList, unexamined, list = DlgStunt, element_id = 0)]
     pub stunt_list: Vec<DlgStunt>,
-}
-
-impl Default for Dlg {
-    fn default() -> Self {
-        Self {
-            camera_model: ResRef::blank(),
-            delay_entry: 0,
-            delay_reply: 0,
-            end_conversation: ResRef::blank(),
-            end_conver_abort: ResRef::blank(),
-            skippable: true,
-            conversation_type: 0,
-            computer_type: 0,
-            ambient_track: ResRef::blank(),
-            unequip_items: false,
-            unequip_h_item: false,
-            animated_cut: false,
-            old_hit_check: false,
-            starting_list: Vec::new(),
-            entries: Vec::new(),
-            replies: Vec::new(),
-            stunt_list: Vec::new(),
-        }
-    }
 }
 
 impl Dlg {
@@ -549,183 +393,79 @@ impl Dlg {
     }
 
     /// Builds typed DLG data from a parsed GFF container.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DlgError::UnsupportedFileType`] when the container is not a
+    /// `DLG ` or a bare `GFF `.
     pub fn from_gff(gff: &Gff) -> Result<Self, DlgError> {
         if gff.file_type != *b"DLG " && gff.file_type != *b"GFF " {
             return Err(DlgError::UnsupportedFileType(gff.file_type));
         }
-
         let root = &gff.root;
-
-        let starting_list = match root.field("StartingList") {
-            Some(GffValue::List(elements)) => {
-                elements.iter().map(DlgLink::from_gff_struct).collect()
-            }
-            _ => Vec::new(),
-        };
-
-        let entries = match root.field("EntryList") {
+        let nodes = |label: &str, link_label: &'static str| match root.field(label) {
             Some(GffValue::List(elements)) => elements
                 .iter()
-                .map(|s| DlgNode::from_gff_struct(s, "RepliesList"))
+                .map(|element| DlgNode::read_node(element, link_label))
                 .collect(),
             _ => Vec::new(),
         };
-
-        let replies = match root.field("ReplyList") {
-            Some(GffValue::List(elements)) => elements
-                .iter()
-                .map(|s| DlgNode::from_gff_struct(s, "EntriesList"))
-                .collect(),
-            _ => Vec::new(),
-        };
-
-        let stunt_list = match root.field("StuntList") {
-            Some(GffValue::List(elements)) => {
-                elements.iter().map(DlgStunt::from_gff_struct).collect()
-            }
-            _ => Vec::new(),
-        };
-
         Ok(Self {
-            camera_model: get_resref(root, "CameraModel").unwrap_or_default(),
-            delay_entry: get_u32(root, "DelayEntry").unwrap_or(0),
-            delay_reply: get_u32(root, "DelayReply").unwrap_or(0),
-            end_conversation: get_resref(root, "EndConversation").unwrap_or_default(),
-            end_conver_abort: get_resref(root, "EndConverAbort").unwrap_or_default(),
-            skippable: get_bool(root, "Skippable").unwrap_or(true),
-            conversation_type: get_i32(root, "ConversationType").unwrap_or(0),
-            computer_type: get_u8(root, "ComputerType").unwrap_or(0),
-            ambient_track: get_resref(root, "AmbientTrack").unwrap_or_default(),
-            unequip_items: get_bool(root, "UnequipItems").unwrap_or(false),
-            unequip_h_item: get_bool(root, "UnequipHItem").unwrap_or(false),
-            animated_cut: get_bool(root, "AnimatedCut").unwrap_or(false),
-            old_hit_check: get_bool(root, "OldHitCheck").unwrap_or(false),
-            starting_list,
-            entries,
-            replies,
-            stunt_list,
+            starting_list: match root.field("StartingList") {
+                Some(GffValue::List(elements)) => elements.iter().map(DlgLink::read_link).collect(),
+                _ => Vec::new(),
+            },
+            entries: nodes("EntryList", "RepliesList"),
+            replies: nodes("ReplyList", "EntriesList"),
+            ..Self::read_declared(root)
         })
     }
 
     /// Converts this typed DLG value into a GFF container.
-    ///
-    /// All modeled fields are written explicitly from the typed representation.
     pub fn to_gff(&self) -> Gff {
         let mut root = GffStruct::new(-1);
+        self.write_declared(&mut root);
 
-        upsert_field(
-            &mut root,
-            gff_label!("CameraModel"),
-            GffValue::ResRef(self.camera_model),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("DelayEntry"),
-            GffValue::UInt32(self.delay_entry),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("DelayReply"),
-            GffValue::UInt32(self.delay_reply),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("EndConversation"),
-            GffValue::ResRef(self.end_conversation),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("EndConverAbort"),
-            GffValue::ResRef(self.end_conver_abort),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Skippable"),
-            GffValue::UInt8(u8::from(self.skippable)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ConversationType"),
-            GffValue::Int32(self.conversation_type),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ComputerType"),
-            GffValue::UInt8(self.computer_type),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("AmbientTrack"),
-            GffValue::ResRef(self.ambient_track),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("UnequipItems"),
-            GffValue::UInt8(u8::from(self.unequip_items)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("UnequipHItem"),
-            GffValue::UInt8(u8::from(self.unequip_h_item)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("AnimatedCut"),
-            GffValue::UInt8(u8::from(self.animated_cut)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("OldHitCheck"),
-            GffValue::UInt8(u8::from(self.old_hit_check)),
-        );
-
-        // Starting list (reply->entry link schema, no DisplayInactive).
-        let start_structs: Vec<GffStruct> = self
+        // A link's own list decides one of its labels and a node's decides
+        // one of its, which no declaration form states, so the three lists
+        // that carry either are written here.
+        let links: Vec<GffStruct> = self
             .starting_list
             .iter()
-            .map(|l| l.to_gff_struct(false))
+            .enumerate()
+            .map(|(index, link)| {
+                let mut element = GffStruct::new(i32::try_from(index).unwrap_or(0));
+                link.write_link(&mut element, false);
+                element
+            })
             .collect();
-        upsert_field(
-            &mut root,
-            gff_label!("StartingList"),
-            GffValue::List(start_structs),
-        );
+        upsert_field(&mut root, gff_label!("StartingList"), GffValue::List(links));
 
-        // Entry nodes (struct_id=0, links go to RepliesList with DisplayInactive).
-        let entry_structs: Vec<GffStruct> = self
-            .entries
-            .iter()
-            .map(|n| n.to_gff_struct(gff_label!("RepliesList"), true, 0))
-            .collect();
-        upsert_field(
-            &mut root,
-            gff_label!("EntryList"),
-            GffValue::List(entry_structs),
-        );
-
-        // Reply nodes (struct_id=1, links go to EntriesList without DisplayInactive).
-        let reply_structs: Vec<GffStruct> = self
-            .replies
-            .iter()
-            .map(|n| n.to_gff_struct(gff_label!("EntriesList"), false, 1))
-            .collect();
-        upsert_field(
-            &mut root,
-            gff_label!("ReplyList"),
-            GffValue::List(reply_structs),
-        );
-
-        // Stunt list.
-        let stunt_structs: Vec<GffStruct> = self
-            .stunt_list
-            .iter()
-            .map(|st| st.to_gff_struct())
-            .collect();
-        upsert_field(
-            &mut root,
-            gff_label!("StuntList"),
-            GffValue::List(stunt_structs),
-        );
+        for (label, link_label, nodes, display_inactive) in [
+            (
+                gff_label!("EntryList"),
+                gff_label!("RepliesList"),
+                &self.entries,
+                true,
+            ),
+            (
+                gff_label!("ReplyList"),
+                gff_label!("EntriesList"),
+                &self.replies,
+                false,
+            ),
+        ] {
+            let elements: Vec<GffStruct> = nodes
+                .iter()
+                .enumerate()
+                .map(|(index, node)| {
+                    let mut element = GffStruct::new(i32::try_from(index).unwrap_or(0));
+                    node.write_node(&mut element, link_label, display_inactive);
+                    element
+                })
+                .collect();
+            upsert_field(&mut root, label, GffValue::List(elements));
+        }
 
         Gff::new(*b"DLG ", root)
     }
@@ -785,940 +525,24 @@ pub fn write_dlg_to_vec(dlg: &Dlg) -> Result<Vec<u8>, DlgError> {
 // Leaf sub-schemas (no nested children)
 // =========================================================================
 
-/// Entry->Reply link children (`RepliesList` entries within each EntryList node).
-static ENTRY_REPLY_LINK_CHILDREN: &[FieldSchema] = &[
-    // Dead: the label strings do not exist in the compiled engine, so no
-    // read path can name them. See dlg.md's "Fields the Loader Never Reads".
-    FieldSchema {
-        label: "IsChild",
-        expected_type: GffType::UInt8,
-        life: FieldLife::ReadOnlyDead(
-            "the label string does not exist anywhere in the engine binary, so no read path can name it",
-        ),
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "LinkComment",
-        expected_type: GffType::String,
-        life: FieldLife::ReadOnlyDead(
-            "the label string does not exist anywhere in the engine binary, so no read path can name it",
-        ),
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Active",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an absent Active is an empty resref and genuinely means always active, since the condition check returns true for an empty resref without running a script")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Index",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an absent Index resolves to 0 and is bounds-checked like an explicit 0, so it silently links to the first element of the target list")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "DisplayInactive",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: DisplayInactive defaults to 0, which drops a failing reply from the outgoing list rather than showing it disabled")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// Reply->Entry link children (`EntriesList` entries within each ReplyList node).
-///
-/// Also used by `StartingList` entries (same schema: Active + Index).
-static REPLY_ENTRY_LINK_CHILDREN: &[FieldSchema] = &[
-    // Dead: the label strings do not exist in the compiled engine, so no
-    // read path can name them. See dlg.md's "Fields the Loader Never Reads".
-    FieldSchema {
-        label: "IsChild",
-        expected_type: GffType::UInt8,
-        life: FieldLife::ReadOnlyDead(
-            "the label string does not exist anywhere in the engine binary, so no read path can name it",
-        ),
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "LinkComment",
-        expected_type: GffType::String,
-        life: FieldLife::ReadOnlyDead(
-            "the label string does not exist anywhere in the engine binary, so no read path can name it",
-        ),
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Active",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an absent Active is an empty resref and genuinely means always active, since the condition check returns true for an empty resref without running a script")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Index",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an absent Index resolves to 0 and is bounds-checked like an explicit 0, so it silently links to the first element of the target list")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// AnimList entry children (per-node animation list).
-static ANIM_LIST_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "Participant",
-        expected_type: GffType::String,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Animation",
-        expected_type: GffType::UInt16,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// StuntList entry children (cutscene actor models).
-static STUNT_LIST_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "Participant",
-        expected_type: GffType::String,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "StuntModel",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
 // =========================================================================
 // Node sub-schemas (reference leaf schemas)
 // =========================================================================
 
-/// Entry node children: LoadDialogBase + LoadDialogCamera + RepliesList link.
-static ENTRY_NODE_CHILDREN: &[FieldSchema] = &[
-    // Dead: the label strings do not exist in the compiled engine, so no
-    // read path can name them. See dlg.md's "Fields the Loader Never Reads".
-    FieldSchema {
-        label: "Comment",
-        expected_type: GffType::String,
-        life: FieldLife::ReadOnlyDead(
-            "the label string does not exist anywhere in the engine binary, so no read path can name it",
-        ),
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    // --- LoadDialogBase fields ---
-    FieldSchema {
-        label: "Text",
-        expected_type: GffType::LocalizedString,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Script",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Speaker",
-        expected_type: GffType::String,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "WaitFlags",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Quest",
-        expected_type: GffType::String,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "QuestEntry",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "PlotIndex",
-        expected_type: GffType::Int32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "PlotXPPercentage",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Delay",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "FadeType",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "FadeColor",
-        expected_type: GffType::Vector3,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Vector3([0.0, 0.0, 0.0]), DocCitation::new("dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "FadeDelay",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "FadeLength",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Sound",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "VO_ResRef",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: each read constructs its own fresh empty resref immediately before the call, not a value carried over from Sound or from any prior state")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "SoundExists",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt8(128), DocCitation::new("dlg.md: SoundExists resolves to 0x80 when absent, not 0 or 1, and neither the runtime downgrade nor an explicit file value overrides that")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "AnimList",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(ANIM_LIST_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    // --- LoadDialogCamera fields ---
-    FieldSchema {
-        label: "Listener",
-        expected_type: GffType::String,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CameraAngle",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: CameraAngle defaults to 0, a plain ungated default; it is the value later checked against 6 to gate CameraID, but the default carries no special meaning")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CameraID",
-        expected_type: GffType::Int32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CamHeightOffset",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TarHeightOffset",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CameraAnimation",
-        expected_type: GffType::UInt16,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CamVidEffect",
-        expected_type: GffType::Int32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Int32(-1), DocCitation::new("dlg.md: CamVidEffect defaults to -1 if missing, confirmed against the binary")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CamFieldOfView",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(-1.0), DocCitation::new("dlg.md: an entirely missing CamFieldOfView forces the perspective to -1.0, the same value an explicitly negative one produces")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    // --- Entry-specific link list ---
-    FieldSchema {
-        label: "RepliesList",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(ENTRY_REPLY_LINK_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// Reply node children: LoadDialogBase + LoadDialogCamera + EntriesList link.
-static REPLY_NODE_CHILDREN: &[FieldSchema] = &[
-    // Dead: the label strings do not exist in the compiled engine, so no
-    // read path can name them. See dlg.md's "Fields the Loader Never Reads".
-    FieldSchema {
-        label: "Comment",
-        expected_type: GffType::String,
-        life: FieldLife::ReadOnlyDead(
-            "the label string does not exist anywhere in the engine binary, so no read path can name it",
-        ),
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    // --- LoadDialogBase fields (identical to entry) ---
-    FieldSchema {
-        label: "Text",
-        expected_type: GffType::LocalizedString,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Script",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Speaker",
-        expected_type: GffType::String,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "WaitFlags",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Quest",
-        expected_type: GffType::String,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "QuestEntry",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "PlotIndex",
-        expected_type: GffType::Int32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "PlotXPPercentage",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Delay",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "FadeType",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "FadeColor",
-        expected_type: GffType::Vector3,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Vector3([0.0, 0.0, 0.0]), DocCitation::new("dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "FadeDelay",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "FadeLength",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: FadeColor, FadeDelay and FadeLength each default at their own read site, distinct from the later FadeType == 0 pass that zeroes them again")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Sound",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "VO_ResRef",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: each read constructs its own fresh empty resref immediately before the call, not a value carried over from Sound or from any prior state")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "SoundExists",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt8(128), DocCitation::new("dlg.md: SoundExists resolves to 0x80 when absent, not 0 or 1, and neither the runtime downgrade nor an explicit file value overrides that")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "AnimList",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(ANIM_LIST_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    // --- LoadDialogCamera fields (identical to entry) ---
-    FieldSchema {
-        label: "Listener",
-        expected_type: GffType::String,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CameraAngle",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: CameraAngle defaults to 0, a plain ungated default; it is the value later checked against 6 to gate CameraID, but the default carries no special meaning")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CameraID",
-        expected_type: GffType::Int32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CamHeightOffset",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TarHeightOffset",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CameraAnimation",
-        expected_type: GffType::UInt16,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CamVidEffect",
-        expected_type: GffType::Int32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Int32(-1), DocCitation::new("dlg.md: CamVidEffect defaults to -1 if missing, confirmed against the binary")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CamFieldOfView",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(-1.0), DocCitation::new("dlg.md: an entirely missing CamFieldOfView forces the perspective to -1.0, the same value an explicitly negative one produces")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    // --- Reply-specific link list ---
-    FieldSchema {
-        label: "EntriesList",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(REPLY_ENTRY_LINK_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-impl GffSchema for Dlg {
-    fn schema() -> &'static [FieldSchema] {
-        static SCHEMA: &[FieldSchema] = &[
-            // Dead: the label strings do not exist in the compiled engine, so no
-            // read path can name them. See dlg.md's "Fields the Loader Never Reads".
-            FieldSchema {
-                label: "NumWords",
-                expected_type: GffType::UInt32,
-                life: FieldLife::ReadOnlyDead(
-                    "the label string does not exist anywhere in the engine binary, so no read path can name it",
-                ),
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "VO_ID",
-                expected_type: GffType::String,
-                life: FieldLife::ReadOnlyDead(
-                    "the label string does not exist anywhere in the engine binary, so no read path can name it",
-                ),
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Conversation config (13 scalars) ---
-            FieldSchema {
-                label: "CameraModel",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "DelayEntry",
-                expected_type: GffType::UInt32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "DelayReply",
-                expected_type: GffType::UInt32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "EndConversation",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "EndConverAbort",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Skippable",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), DocCitation::new("dlg.md: Skippable explicitly defaults to 1 (true) when missing")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ConversationType",
-                expected_type: GffType::Int32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("dlg.md: ConversationType defaults to 0 and that default is itself the sentinel deciding the branch, so an absent field takes the Cinematic path")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ComputerType",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "AmbientTrack",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "UnequipItems",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "UnequipHItem",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "AnimatedCut",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "OldHitCheck",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("dlg.md: an unconditional literal default at the read site")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Lists (4) ---
-            FieldSchema {
-                label: "EntryList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: Some(ENTRY_NODE_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ReplyList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: Some(REPLY_NODE_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "StartingList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: Some(REPLY_ENTRY_LINK_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "StuntList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: Some(STUNT_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-        ];
-        SCHEMA
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use rakata_formats::schema::{HasSchema, Shape};
+
+    /// One link written into a struct of its own, with the role its list
+    /// gives it.
+    macro_rules! written_link {
+        ($value:expr, $carries:expr) => {{
+            let mut structure = GffStruct::new(0);
+            $value.write_link(&mut structure, $carries);
+            structure
+        }};
+    }
+
     use super::*;
 
     #[test]
@@ -1730,8 +554,7 @@ mod tests {
         // flag silently.
         let cleared = DlgLink::default();
         assert!(!cleared.display_inactive);
-        assert!(cleared
-            .to_gff_struct(true)
+        assert!(written_link!(cleared, true)
             .field("DisplayInactive")
             .is_none());
 
@@ -1739,9 +562,9 @@ mod tests {
             display_inactive: true,
             ..DlgLink::default()
         };
-        let written = set.to_gff_struct(true);
+        let written = written_link!(set, true);
         assert_eq!(written.field("DisplayInactive"), Some(&GffValue::UInt8(1)));
-        assert!(DlgLink::from_gff_struct(&written).display_inactive);
+        assert!(DlgLink::read_link(&written).display_inactive);
     }
 
     /// Build a minimal DLG GFF for testing.
@@ -1777,7 +600,9 @@ mod tests {
         let mut entry0 = GffStruct::new(0);
         entry0.push_field(
             gff_label!("Text"),
-            GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(50000))),
+            GffValue::LocalizedString(GffLocalizedString::new(rakata_core::StrRef::from_raw(
+                50000,
+            ))),
         );
         entry0.push_field(gff_label!("Script"), GffValue::resref_lit("k_entry_fire"));
         entry0.push_field(gff_label!("Speaker"), GffValue::String("Bastila".into()));
@@ -1826,7 +651,9 @@ mod tests {
         let mut reply0 = GffStruct::new(1);
         reply0.push_field(
             gff_label!("Text"),
-            GffValue::LocalizedString(GffLocalizedString::new(StrRef::from_raw(50001))),
+            GffValue::LocalizedString(GffLocalizedString::new(rakata_core::StrRef::from_raw(
+                50001,
+            ))),
         );
         reply0.push_field(gff_label!("Script"), GffValue::resref_lit("k_reply_fire"));
         reply0.push_field(gff_label!("Speaker"), GffValue::String("".into()));
@@ -2061,31 +888,75 @@ mod tests {
 
     #[test]
     fn schema_no_duplicate_labels() {
-        let schema = Dlg::schema();
-        let mut labels: Vec<&str> = schema.iter().map(|f| f.label).collect();
-        labels.sort();
+        let mut labels: Vec<&str> = Dlg::schema().iter().map(|f| f.label.as_str()).collect();
+        labels.sort_unstable();
         let before = labels.len();
         labels.dedup();
         assert_eq!(before, labels.len(), "duplicate labels in DLG schema");
     }
 
+    /// One node type serving two lists, which is the whole point of the
+    /// element extra: both reach the same twenty-six and differ by the label
+    /// their links sit under.
     #[test]
-    fn schema_entry_node_count() {
-        let entry_list = Dlg::schema()
-            .iter()
-            .find(|f| f.label == "EntryList")
-            .expect("EntryList must exist");
-        let children = entry_list.children.expect("EntryList must have children");
-        assert_eq!(children.len(), 27);
+    fn the_two_node_lists_share_one_element_array() {
+        let element_of = |label: &str| {
+            let Shape::List { element, .. } = Dlg::schema()
+                .iter()
+                .find(|f| f.label.as_str() == label)
+                .expect("declared")
+                .shape
+            else {
+                panic!("{label} is a list");
+            };
+            element
+        };
+        let entries = element_of("EntryList");
+        let replies = element_of("ReplyList");
+        assert_eq!(entries.len(), 2, "the node's own part, then its list label");
+        assert!(
+            std::ptr::eq(entries[0], replies[0]),
+            "the twenty-six are one array reached twice, not two copies"
+        );
+        assert_eq!(entries[0].len(), 26);
+        assert_eq!(
+            entries[1]
+                .iter()
+                .map(|f| f.label.as_str())
+                .collect::<Vec<_>>(),
+            ["RepliesList"]
+        );
+        assert_eq!(
+            replies[1]
+                .iter()
+                .map(|f| f.label.as_str())
+                .collect::<Vec<_>>(),
+            ["EntriesList"]
+        );
     }
 
+    /// Only a reply link carries the flag, and the link type is shared by
+    /// three lists, so declaring it on the element type would put it in files
+    /// that never hold it.
     #[test]
-    fn schema_reply_node_count() {
-        let reply_list = Dlg::schema()
-            .iter()
-            .find(|f| f.label == "ReplyList")
-            .expect("ReplyList must exist");
-        let children = reply_list.children.expect("ReplyList must have children");
-        assert_eq!(children.len(), 27);
+    fn only_the_replies_list_declares_display_inactive() {
+        let labels = |parts: &[&'static [rakata_formats::schema::Field]]| {
+            parts
+                .iter()
+                .flat_map(|part| part.iter())
+                .map(|f| f.label.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert!(!labels(DlgLink::PARTS).contains(&"DisplayInactive"));
+
+        let Shape::List { element, .. } = DlgNodeRepliesTail::SCHEMA[0].shape else {
+            panic!("RepliesList is a list");
+        };
+        assert!(labels(element).contains(&"DisplayInactive"));
+
+        let Shape::List { element, .. } = DlgNodeEntriesTail::SCHEMA[0].shape else {
+            panic!("EntriesList is a list");
+        };
+        assert!(!labels(element).contains(&"DisplayInactive"));
     }
 }

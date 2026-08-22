@@ -68,7 +68,18 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
         .map(entry)
         .collect::<syn::Result<Vec<_>>>()?;
     let defaults = declared.iter().map(default_field);
-    let reads = declared.iter().map(read_field);
+    // A hand-written read still gets its member filled, from the same answer
+    // an absent label would take, so the view overwrites rather than having to
+    // construct the whole value.
+    let reads = declared.iter().map(|field| {
+        if field.manual_read {
+            let ident = &field.ident;
+            let value = fallback(field);
+            quote!(#ident: #value)
+        } else {
+            read_field(field)
+        }
+    });
     // Indexed against the schema, so a hand-written write does not shift the
     // entry its neighbours are asking about.
     let writes = declared
@@ -87,6 +98,9 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
             ///
             /// Absent fields take the entry's own answer, so a fallback is
             /// derived from the declaration rather than restated beside it.
+            ///
+            /// A field declaring a hand-written read is left at that answer
+            /// for the view to overwrite.
             pub fn read_declared(root: &::rakata_formats::GffStruct) -> Self {
                 Self { #(#reads,)* #(#untouched_read),* }
             }

@@ -38,6 +38,8 @@ pub struct Declared {
     pub omit_at_default: Option<LitInt>,
     /// Inclusive integer bounds the engine clamps a read value into.
     pub range_int: Option<(Expr, Expr)>,
+    /// The read is hand-written on the view, so generate everything but it.
+    pub manual_read: bool,
     /// The write is hand-written on the view, so generate everything but it.
     pub manual_write: bool,
 }
@@ -68,6 +70,7 @@ impl Declared {
             required: parsed.required,
             omit_at_default: parsed.omit_at_default,
             range_int: parsed.range_int,
+            manual_read: parsed.manual_read,
             manual_write: parsed.manual_write,
         }))
     }
@@ -86,6 +89,7 @@ struct Parsed {
     required: bool,
     omit_at_default: Option<LitInt>,
     range_int: Option<(Expr, Expr)>,
+    manual_read: bool,
     manual_write: bool,
 }
 
@@ -107,6 +111,7 @@ impl Parsed {
             required: false,
             omit_at_default: None,
             range_int: None,
+            manual_read: false,
             manual_write: false,
         };
 
@@ -174,6 +179,10 @@ impl Parsed {
 
         match name {
             "required" => self.required = true,
+            // Separately overridable, because a field whose read is unusual
+            // and whose write is an ordinary upsert should say that rather
+            // than taking both by hand.
+            "manual_read" => self.manual_read = true,
             "manual_write" => self.manual_write = true,
             "omit_at_default" => self.omit_at_default = Some(population(value)?),
             // No float bounds key: nothing in the audit declares one, and a

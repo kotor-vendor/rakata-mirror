@@ -75,14 +75,20 @@ struct Probe {
     #[gff(ZOrientation, live, not_a_constant, manual_write)]
     z_orientation: f32,
 
+    /// The read is hand-written on the view. The entry, the write and
+    /// `Default` are still generated, and the member arrives at the entry's
+    /// own answer for the view to overwrite.
+    #[gff(TransitionDestin, unexamined = 7, manual_read)]
+    transition: u16,
+
     /// No `#[gff]`, so the derive leaves it alone entirely.
     not_a_gff_field: bool,
 }
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 10, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 10);
+    assert_eq!(Probe::SCHEMA.len(), 11, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 11);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -96,7 +102,8 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "Reflex",
             "XPosition",
             "YPosition",
-            "ZOrientation"
+            "ZOrientation",
+            "TransitionDestin"
         ]
     );
 }
@@ -272,4 +279,20 @@ fn a_declared_range_reaches_the_entry() {
         entry("Charges").constraint.is_none(),
         "Charges declares no range"
     );
+}
+
+#[test]
+fn a_hand_written_read_still_gets_an_entry_a_write_and_a_default() {
+    let mut source = GffStruct::new(-1);
+    source.push_field(gff_label!("TransitionDestin"), GffValue::UInt16(3));
+    assert_eq!(
+        Probe::read_declared(&source).transition,
+        7,
+        "the derive leaves this one to the view"
+    );
+    assert_eq!(Probe::default().transition, 7);
+
+    let mut root = GffStruct::new(-1);
+    Probe::default().write_declared(&mut root);
+    assert_eq!(root.field("TransitionDestin"), Some(&GffValue::UInt16(7)));
 }

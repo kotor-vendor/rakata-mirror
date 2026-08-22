@@ -80,27 +80,29 @@ fn schema_for(file_type: &[u8; 4]) -> Option<&'static [FieldSchema]> {
 ///
 /// Dispatches to the appropriate per-type schema based on `gff.file_type`.
 ///
-/// A file type this crate has no schema for yields a single `LINT-001`
-/// diagnostic saying so, rather than an empty list. An empty list means the
-/// file was checked and nothing was wrong; those are different results and
-/// used to be the same one.
+/// A file type this crate has no schema for yields a `LINT-001` diagnostic
+/// saying so, rather than an empty list. An empty list means the file was
+/// checked and nothing was wrong; those are different results and used to be
+/// the same one. The per-format rules still run, since they read the typed
+/// view rather than the schema.
 pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
-    let Some(schema) = schema_for(&gff.file_type) else {
+    let mut diagnostics = match schema_for(&gff.file_type) {
+        Some(schema) => validate_schema(&gff.root, schema, ""),
         // Not silence. An empty result is what a clean file returns, so
         // returning it here would report a file nothing examined as a file
-        // with nothing wrong. Say which of the two it is.
-        return vec![LintDiagnostic {
+        // with nothing wrong. Say which of the two it is, and carry on to the
+        // per-format rules: they read the typed view rather than the schema,
+        // so a type with rules and no schema still gets checked by them.
+        None => vec![LintDiagnostic {
             rule_id: "LINT-001",
             fields: Vec::new(),
             severity: Severity::Info,
             message: format!(
-                "no lint rules yet for file type '{}'; this file was not checked",
+                "no field schema for file type '{}'; its fields were not checked",
                 String::from_utf8_lossy(&gff.file_type).trim_end()
             ),
-        }];
+        }],
     };
-
-    let mut diagnostics = validate_schema(&gff.root, schema, "");
 
     // Phase 1 dispatch: per-format intra-resource rule sets.
     if &gff.file_type == b"ARE " {

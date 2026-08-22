@@ -465,7 +465,7 @@ pub fn run(game_dir: &Path, saves: Option<&Path>, threads: Option<usize>) {
         model!("Utm", ResourceType::Utm, Utm),
         model!("Utp", ResourceType::Utp, Utp),
         model!("Uts", ResourceType::Uts, Uts),
-        view!("Utt", ResourceType::Utt, Utt),
+        model!("Utt", ResourceType::Utt, Utt),
         model!("Utw", ResourceType::Utw, Utw),
     ];
 

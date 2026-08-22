@@ -56,7 +56,6 @@ macro_rules! symmetry {
 symmetry!(are_writes_back_what_it_reads, Are);
 symmetry!(dlg_writes_back_what_it_reads, Dlg);
 symmetry!(git_writes_back_what_it_reads, Git);
-symmetry!(utt_writes_back_what_it_reads, Utt);
 
 /// Same guard for a view whose schema is a `rakata_formats::schema::Field`
 /// slice. The two macros differ only in which vocabulary they describe.
@@ -91,4 +90,5 @@ model_symmetry!(uti_writes_back_what_it_reads, Uti);
 model_symmetry!(utm_writes_back_what_it_reads, Utm);
 model_symmetry!(utp_writes_back_what_it_reads, Utp);
 model_symmetry!(uts_writes_back_what_it_reads, Uts);
+model_symmetry!(utt_writes_back_what_it_reads, Utt);
 model_symmetry!(utw_writes_back_what_it_reads, Utw);

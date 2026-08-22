@@ -62,7 +62,6 @@ fn schema_for(file_type: &[u8; 4]) -> Option<&'static [FieldSchema]> {
         b"ARE " => Some(Are::schema()),
         b"DLG " => Some(Dlg::schema()),
         b"GIT " => Some(Git::schema()),
-        b"UTT " => Some(Utt::schema()),
         // A view that has moved to `rakata_formats::schema::Field` is not
         // here, because this validator cannot walk that slice. Its per-format
         // rules still run; the field checks come back when the validator moves
@@ -271,7 +270,7 @@ mod tests {
         // retargeted twice as views moved, which is the point: the assertion
         // is about the branch, not about the type that happens to reach it.
         let mut gff = read_gff_from_bytes(TEST_UTI).expect("fixture parses");
-        gff.file_type = *b"UTT ";
+        gff.file_type = *b"ARE ";
         assert!(
             schema_for(&gff.file_type).is_some(),
             "the fixture has to name a type the validator still covers"

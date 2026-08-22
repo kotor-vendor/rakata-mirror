@@ -55,6 +55,13 @@ struct Observation {
     /// value. Orders the backlog on its own: a path present everywhere and
     /// always empty is a different job from one that varies.
     files_with_value: usize,
+    /// Occurrences holding other than the type's empty value.
+    ///
+    /// The file-level count above cannot answer whether a path under a list is
+    /// ever written at its empty value, because one non-empty occurrence marks
+    /// the whole file. That question decides whether a model has to hold the
+    /// absence or can let an omission stand for it.
+    occurrences_with_value: usize,
 }
 
 /// Whether a value is anything other than its type's empty form.
@@ -85,7 +92,7 @@ fn carries_something(value: &GffValue) -> bool {
 
 /// One file's contribution, gathered before folding so `files` counts files
 /// rather than occurrences.
-type FilePaths = BTreeMap<String, (usize, BTreeSet<&'static str>, bool)>;
+type FilePaths = BTreeMap<String, (usize, BTreeSet<&'static str>, bool, usize)>;
 
 fn walk(node: &GffStruct, prefix: &str, seen: &mut FilePaths) {
     for field in &node.fields {
@@ -96,10 +103,12 @@ fn walk(node: &GffStruct, prefix: &str, seen: &mut FilePaths) {
         };
         let entry = seen
             .entry(path.clone())
-            .or_insert_with(|| (0, BTreeSet::new(), false));
+            .or_insert_with(|| (0, BTreeSet::new(), false, 0));
         entry.0 += 1;
         entry.1.insert(gff_value_type(&field.value).name());
-        entry.2 |= carries_something(&field.value);
+        let held = carries_something(&field.value);
+        entry.2 |= held;
+        entry.3 += usize::from(held);
         match &field.value {
             GffValue::Struct(child) => walk(child, &path, seen),
             GffValue::List(items) => {
@@ -146,12 +155,13 @@ fn observe(
     *files_by_type.entry(kind.to_owned()).or_default() += 1;
     let mut seen = FilePaths::new();
     walk(&gff.root, "", &mut seen);
-    for (path, (occurrences, types, had_value)) in seen {
+    for (path, (occurrences, types, had_value, with_value)) in seen {
         let row = census.entry((kind.to_owned(), path)).or_default();
         row.files += 1;
         row.occurrences += occurrences;
         row.types.extend(types);
         row.files_with_value += usize::from(had_value);
+        row.occurrences_with_value += with_value;
     }
 }
 
@@ -186,13 +196,15 @@ pub fn run(game_dir: &Path, saves: Option<&Path>) {
         let types: Vec<String> = row.types.iter().map(|name| quote(name)).collect();
         println!(
             "{{\"type\":{kind},\"path\":{path},\"files\":{files},\"of_files\":{of},\
-             \"occurrences\":{occurrences},\"files_with_value\":{with_value},\
+             \"occurrences\":{occurrences},\"occurrences_with_value\":{occ_with_value},\
+             \"files_with_value\":{with_value},\
              \"gff_types\":[{types}]}}",
             kind = quote(kind),
             path = quote(path),
             files = row.files,
             of = files_by_type.get(kind).copied().unwrap_or(0),
             occurrences = row.occurrences,
+            occ_with_value = row.occurrences_with_value,
             with_value = row.files_with_value,
             types = types.join(","),
         );

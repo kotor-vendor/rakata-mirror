@@ -271,10 +271,24 @@ pub struct UtiProperty {
     /// Usable flag (`Useable`), when the entry carries one.
     #[gff(Useable, not_a_constant, optional = bool)]
     pub useable: Option<bool>,
-    /// Uses per day (`UsesPerDay`), when the entry carries one.
-    #[gff(UsesPerDay, stamped, optional = u8)]
-    pub uses_per_day: Option<u8>,
+    /// Uses per day (`UsesPerDay`).
+    ///
+    /// No vanilla `.uti` carries this label on any property entry, across all
+    /// 993 of them, so the omission stands in for the absence and the model
+    /// does not have to.
+    #[gff(UsesPerDay, stamped, omit = audited_constant(993))]
+    pub uses_per_day: u8,
     /// Upgrade type (`UpgradeType`), when the entry carries one.
+    ///
+    /// Held optionally because absence and an explicit `0` are both real: of
+    /// 2040 property entries in the install, 1118 omit the label, 890 carry a
+    /// value and 32 carry a zero. An omission keyed on the engine's own
+    /// absent-value would drop those 32.
+    ///
+    /// The entry says the engine stamps `0` and our reader hands back `None`,
+    /// which the vocabulary cannot express in one place: `Absent::Resolves`
+    /// has no substitute slot, because it was shaped for the case where our
+    /// value is the engine's. Recorded here until that is settled.
     #[gff(UpgradeType, stamped, optional = u8)]
     pub upgrade_type: Option<u8>,
 }
@@ -410,7 +424,7 @@ mod tests {
         assert_eq!(uti.properties[0].param1_value, 1);
         assert_eq!(uti.properties[0].chance_appear, 100);
         assert_eq!(uti.properties[0].useable, None);
-        assert_eq!(uti.properties[0].uses_per_day, None);
+        assert_eq!(uti.properties[0].uses_per_day, 0);
         assert_eq!(uti.properties[0].upgrade_type, None);
         assert_eq!(uti.properties[1].upgrade_type, Some(24));
     }
@@ -438,7 +452,7 @@ mod tests {
         uti.upgrades = 0xABCD;
         uti.properties[0].chance_appear = 25;
         uti.properties[0].useable = Some(true);
-        uti.properties[0].uses_per_day = Some(5);
+        uti.properties[0].uses_per_day = 5;
         uti.properties[0].upgrade_type = Some(5);
 
         let encoded = write_uti_to_vec(&uti).expect("encode");
@@ -456,7 +470,7 @@ mod tests {
         assert_eq!(reparsed.upgrades, 0xABCD);
         assert_eq!(reparsed.properties[0].chance_appear, 25);
         assert_eq!(reparsed.properties[0].useable, Some(true));
-        assert_eq!(reparsed.properties[0].uses_per_day, Some(5));
+        assert_eq!(reparsed.properties[0].uses_per_day, 5);
         assert_eq!(reparsed.properties[0].upgrade_type, Some(5));
     }
 

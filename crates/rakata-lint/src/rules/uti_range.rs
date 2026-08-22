@@ -349,7 +349,7 @@ mod tests {
             param1_value: 0,
             chance_appear: 100,
             useable: None,
-            uses_per_day: None,
+            uses_per_day: 0,
             upgrade_type: None,
         }
     }
@@ -558,13 +558,14 @@ mod tests {
         // identically as "not set".
         let mut props = vec![property(0, 2)];
         props[0].upgrade_type = Some(0xFF);
-        props[0].uses_per_day = Some(0xFF);
+        props[0].uses_per_day = 0xFF;
 
+        // No vanilla entry carries `UsesPerDay`, so the model holds it as the
+        // zero the engine stamps rather than as an absence; only
+        // `upgrade_type` has an absent form to exercise.
         let mut props_absent = vec![property(0, 2)];
-        // upgrade_type and uses_per_day are already None from the
-        // helper; make the intent explicit.
         props_absent[0].upgrade_type = None;
-        props_absent[0].uses_per_day = None;
+        props_absent[0].uses_per_day = 0;
 
         for properties in [props, props_absent] {
             let uti = uti_with_properties(properties);

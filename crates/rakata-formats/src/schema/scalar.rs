@@ -63,13 +63,24 @@ macro_rules! integer_scalar {
     };
 }
 
-integer_scalar!(u8, UInt8, UInt8, UInt8, UInt16, UInt32, Int32);
-integer_scalar!(i8, Int8, Int8, Int8, Int16, Int32);
-integer_scalar!(u16, UInt16, UInt16, UInt8, UInt16, UInt32, Int32);
-integer_scalar!(i16, Int16, Int16, Int8, Int16, Int32);
-integer_scalar!(u32, UInt32, UInt32, UInt8, UInt16, UInt32, Int32);
-integer_scalar!(i32, Int32, Int32, Int8, Int16, Int32);
-integer_scalar!(u64, UInt64, UInt64, UInt32, UInt64);
+// Transcribed from the coercion ladders in `gff::coerce`, which is what these
+// replace. A width one of those readers accepted and one of these did not
+// would change what a migrated view reads, silently and only on the files
+// carrying that width.
+//
+// `get_u32_extended_signed` is the one ladder with no home here: it is a
+// second, wider reading of the same Rust type, so the tolerance belongs to the
+// field rather than to `u32`. Resolve it when a view declaring one of those
+// fields migrates.
+integer_scalar!(u8, UInt8, UInt8, UInt8, Int8, UInt16, Int16, UInt32, Int32);
+integer_scalar!(i8, Int8, Int8, Int8, UInt8, Int16, UInt16, Int32, UInt32);
+integer_scalar!(u16, UInt16, UInt16, UInt16, Int16, UInt8, Int8, UInt32, Int32);
+integer_scalar!(i16, Int16, Int16, Int16, UInt16, Int8, UInt8, Int32, UInt32);
+integer_scalar!(u32, UInt32, UInt32, UInt32, Int32, UInt16, UInt8);
+integer_scalar!(i32, Int32, Int32, Int32, UInt32, Int16, UInt16, Int8, UInt8);
+integer_scalar!(u64, UInt64, UInt64, UInt64, UInt32, Int64, Int32, UInt16, UInt8);
+// No predecessor ladder read an `i64`, so there is nothing to transcribe and
+// this is the pair the format itself offers.
 integer_scalar!(i64, Int64, Int64, Int32, Int64);
 
 impl GffScalar for f32 {
@@ -78,6 +89,11 @@ impl GffScalar for f32 {
     fn from_gff_value(value: &GffValue) -> Option<Self> {
         match value {
             GffValue::Single(v) => Some(*v),
+            // Narrowing on purpose. A `Double` where the view models an f32 is
+            // a wider encoding of the same field, and refusing it would read
+            // as the field being absent.
+            #[allow(clippy::cast_possible_truncation, clippy::as_conversions)]
+            GffValue::Double(v) => Some(*v as f32),
             _ => None,
         }
     }
@@ -111,7 +127,10 @@ impl GffScalar for bool {
     fn from_gff_value(value: &GffValue) -> Option<Self> {
         match value {
             GffValue::UInt8(v) => Some(*v != 0),
+            GffValue::Int8(v) => Some(*v != 0),
             GffValue::UInt16(v) => Some(*v != 0),
+            GffValue::Int16(v) => Some(*v != 0),
+            GffValue::UInt32(v) => Some(*v != 0),
             GffValue::Int32(v) => Some(*v != 0),
             _ => None,
         }

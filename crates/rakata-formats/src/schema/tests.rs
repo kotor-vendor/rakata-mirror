@@ -140,14 +140,22 @@ fn a_scalar_accepts_the_widths_its_readers_tolerate() {
     // ones is what lets us inspect files it merely accepts.
     assert_eq!(u8::from_gff_value(&GffValue::Int32(50)), Some(50));
     assert_eq!(u8::from_gff_value(&GffValue::UInt16(50)), Some(50));
+    assert_eq!(u8::from_gff_value(&GffValue::Int8(50)), Some(50));
     assert_eq!(u8::from_gff_value(&GffValue::Int32(-1)), None);
     assert_eq!(50_u8.to_gff_value(), GffValue::UInt8(50));
+
+    // A wider float is the same field written wide, so refusing it would read
+    // as the field being absent.
+    assert_eq!(f32::from_gff_value(&GffValue::Double(0.5)), Some(0.5));
+    assert_eq!(0.5_f32.to_gff_value(), GffValue::Single(0.5));
 }
 
 #[test]
 fn a_bool_reads_both_widths_the_corpus_carries() {
     assert_eq!(bool::from_gff_value(&GffValue::UInt8(1)), Some(true));
     assert_eq!(bool::from_gff_value(&GffValue::UInt16(1)), Some(true));
+    assert_eq!(bool::from_gff_value(&GffValue::Int8(1)), Some(true));
+    assert_eq!(bool::from_gff_value(&GffValue::UInt32(0)), Some(false));
     assert_eq!(true.to_gff_value(), GffValue::UInt8(1));
 }
 

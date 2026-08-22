@@ -66,7 +66,7 @@ pub struct Utm {
     #[gff(BuySellFlag, constructed = 3)]
     pub buy_sell_flag: u8,
     /// Inventory entries (`ItemList`).
-    #[gff(ItemList, not_a_constant, list = UtmInventoryItem, positional)]
+    #[gff(ItemList, not_a_constant, list = UtmInventoryItem, element_id = positional)]
     pub inventory: Vec<UtmInventoryItem>,
 }
 

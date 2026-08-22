@@ -221,13 +221,21 @@ impl Parsed {
         };
         // The denominator, not the value omitted at: a row means the label was
         // looked for across this many files and appeared in none of them.
-        let number = |value: Option<Expr>| -> syn::Result<LitInt> {
+        // One key per axis, with a form per variant. Two keys for one enum is
+        // the split `omit` already had and had merged back.
+        let element_id = |value: Option<Expr>| -> syn::Result<ElementId> {
             match value {
                 Some(Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Int(found),
                     ..
-                })) => Ok(found),
-                _ => Err(syn::Error::new_spanned(key, "this key takes an integer")),
+                })) => Ok(ElementId::Fixed(found)),
+                Some(Expr::Path(path)) if path.path.is_ident("positional") => {
+                    Ok(ElementId::Positional)
+                }
+                _ => Err(syn::Error::new_spanned(
+                    key,
+                    "this key takes the id every element carries, or `positional`",
+                )),
             }
         };
         let named_type = |value: Option<Expr>| -> syn::Result<Type> {
@@ -315,8 +323,7 @@ impl Parsed {
             "wire" => self.wire = Some(named_type(value)?),
             "list" => self.list = Some(named_type(value)?),
             "optional" => self.optional = Some(named_type(value)?),
-            "element_id" => self.element_id = Some(ElementId::Fixed(number(value)?)),
-            "positional" => self.element_id = Some(ElementId::Positional),
+            "element_id" => self.element_id = Some(element_id(value)?),
             "live" => self.life = Life::Live,
             "read_only_dead" => self.life = Life::ReadOnlyDead(text(value)?),
             "write_only_dead" => self.life = Life::WriteOnlyDead(text(value)?),

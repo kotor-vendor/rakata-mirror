@@ -151,11 +151,11 @@ struct Probe {
 
     /// An element's id is its index, which no constant can express, and the
     /// engine's own writer leaves the label out when there are none.
-    #[gff(FactionList, live, unexamined, list = Entry, positional, omit = empty(133))]
+    #[gff(FactionList, live, unexamined, list = Entry, element_id = positional, omit = empty(133))]
     factions: Vec<Entry>,
 
     /// A generated list whose element carries a hatch.
-    #[gff(RepList, live, not_a_constant, list = HatchEntry, positional)]
+    #[gff(RepList, live, not_a_constant, list = HatchEntry, element_id = positional)]
     reputations: Vec<HatchEntry>,
 
     /// No `#[gff]`, so the derive leaves it alone entirely.

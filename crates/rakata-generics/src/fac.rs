@@ -50,7 +50,7 @@ const MAX_REPUTATION: i64 = 100;
 #[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct Fac {
     /// Faction roster (`FactionList`). A faction's id is its index here.
-    #[gff(FactionList, unexamined, list = FacFaction, positional)]
+    #[gff(FactionList, unexamined, list = FacFaction, element_id = positional)]
     pub factions: Vec<FacFaction>,
     /// Stored pairwise standings (`RepList`). Sparse: see [`Fac::reputation`].
     ///
@@ -58,7 +58,7 @@ pub struct Fac {
     /// a filter over elements rather than a test on the label, which is what
     /// an omission entry can express. The read generates, and reaches the
     /// element's own hand-written codec through it.
-    #[gff(RepList, not_a_constant, list = FacReputation, positional, manual_write)]
+    #[gff(RepList, not_a_constant, list = FacReputation, element_id = positional, manual_write)]
     pub reputations: Vec<FacReputation>,
 }
 

@@ -121,7 +121,7 @@ pub struct Uts {
     #[gff(GeneratedType, manual_read, constructed, omit = audited_constant(635))]
     pub generated_type: u32,
     /// Sound entries (`Sounds`). If empty, the object is loaded as a completely dead node. Blank resrefs within the list are ignored and not mapped to playable memory.
-    #[gff(Sounds, unexamined, list = UtsSound, positional)]
+    #[gff(Sounds, unexamined, list = UtsSound, element_id = positional)]
     pub sounds: Vec<UtsSound>,
 }
 

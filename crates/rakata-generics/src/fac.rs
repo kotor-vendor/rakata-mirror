@@ -54,10 +54,11 @@ pub struct Fac {
     pub factions: Vec<FacFaction>,
     /// Stored pairwise standings (`RepList`). Sparse: see [`Fac::reputation`].
     ///
-    /// Both halves are hand-written. The write drops any pair already at the
-    /// baseline, which is a filter over elements rather than a test on the
-    /// label, and the read has to reach an element codec of its own.
-    #[gff(RepList, not_a_constant, list = FacReputation, positional, manual_read, manual_write)]
+    /// The write is hand-written: dropping any pair already at the baseline is
+    /// a filter over elements rather than a test on the label, which is what
+    /// an omission entry can express. The read generates, and reaches the
+    /// element's own hand-written codec through it.
+    #[gff(RepList, not_a_constant, list = FacReputation, positional, manual_write)]
     pub reputations: Vec<FacReputation>,
 }
 
@@ -101,11 +102,7 @@ impl Fac {
             return Err(FacError::UnsupportedFileType(gff.file_type));
         }
 
-        let mut fac = Self::read_declared(&gff.root);
-        if let Some(GffValue::List(entries)) = gff.root.field("RepList") {
-            fac.reputations = entries.iter().map(FacReputation::from_struct).collect();
-        }
-        Ok(fac)
+        Ok(Self::read_declared(&gff.root))
     }
 
     /// Converts this typed FAC value into a GFF container.
@@ -130,7 +127,13 @@ impl Fac {
                     .iter()
                     .filter(|entry| entry.effective_standing() != DEFAULT_REPUTATION)
                     .enumerate()
-                    .map(|(index, entry)| entry.to_struct(index))
+                    .map(|(index, entry)| {
+                        let mut structure = GffStruct::new(
+                            i32::try_from(index).expect("reputation index fits i32"),
+                        );
+                        entry.write_element(&mut structure);
+                        structure
+                    })
                     .collect(),
             ),
         );
@@ -196,7 +199,11 @@ impl FacReputation {
             .unwrap_or(DEFAULT_REPUTATION)
     }
 
-    fn from_struct(structure: &GffStruct) -> Self {
+    /// Reads one `RepList` element.
+    ///
+    /// The derive supplies no `read_element` for a type with a hand-written
+    /// read half, so this is where a list of these picks the hatch up.
+    fn read_element(structure: &GffStruct) -> Self {
         let mut entry = Self::read_declared(structure);
         if let Some(standing) = read_standing(structure) {
             entry.standing = standing;
@@ -204,18 +211,16 @@ impl FacReputation {
         entry
     }
 
-    fn to_struct(&self, index: usize) -> GffStruct {
-        let mut structure =
-            GffStruct::new(i32::try_from(index).expect("reputation index fits i32"));
-        self.write_declared(&mut structure);
+    /// Writes one `RepList` element.
+    fn write_element(&self, structure: &mut GffStruct) {
+        self.write_declared(structure);
         upsert_field(
-            &mut structure,
+            structure,
             gff_label!("FactionRep"),
             // Back to the bit pattern it was read from, so a stored negative
             // survives the trip unchanged.
             GffValue::UInt32(u32::from_ne_bytes(self.standing.to_ne_bytes())),
         );
-        structure
     }
 }
 

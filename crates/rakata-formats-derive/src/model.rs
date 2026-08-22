@@ -99,6 +99,32 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
         .map(|(index, field)| write_field(index, field));
     let count = declared.len() + unheld.len();
 
+    // A list's read and write go through these rather than through
+    // `read_declared` and `write_declared` directly, so an element type with
+    // one hand-written half can still be used by a generated list. The derive
+    // supplies each only where every field's matching half is mechanical;
+    // otherwise the view writes it, which is where its hatch already lives.
+    let element_read = if declared.iter().any(|field| field.manual_read) {
+        TokenStream::new()
+    } else {
+        quote! {
+            /// Reads one element of a list of this type.
+            pub fn read_element(structure: &::rakata_formats::GffStruct) -> Self {
+                Self::read_declared(structure)
+            }
+        }
+    };
+    let element_write = if declared.iter().any(|field| field.manual_write) {
+        TokenStream::new()
+    } else {
+        quote! {
+            /// Writes one element of a list of this type.
+            pub fn write_element(&self, structure: &mut ::rakata_formats::GffStruct) {
+                self.write_declared(structure);
+            }
+        }
+    };
+
     Ok(quote! {
         impl #name {
             /// This view's schema, one entry per declared field.
@@ -122,6 +148,9 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
             pub fn write_declared(&self, root: &mut ::rakata_formats::GffStruct) {
                 #(#writes)*
             }
+
+            #element_read
+            #element_write
         }
 
         impl ::std::default::Default for #name {
@@ -355,7 +384,7 @@ fn read_field(field: &Declared) -> TokenStream {
         return quote! {
             #ident: match root.field(#label) {
                 ::std::option::Option::Some(::rakata_formats::GffValue::List(items)) => {
-                    items.iter().map(<#element>::read_declared).collect()
+                    items.iter().map(<#element>::read_element).collect()
                 }
                 _ => #fallback,
             }
@@ -395,7 +424,7 @@ fn write_field(index: usize, field: &Declared) -> TokenStream {
                     .map(|(index, element)| {
                         let _ = index;
                         let mut inner = ::rakata_formats::GffStruct::new(#id);
-                        <#element>::write_declared(element, &mut inner);
+                        <#element>::write_element(element, &mut inner);
                         inner
                     })
                     .collect();

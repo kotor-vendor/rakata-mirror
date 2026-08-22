@@ -6,7 +6,7 @@
 
 use rakata_core::ResRef;
 use rakata_formats::schema::{
-    Absent, GffType, HasSchema, Life, OmitWhen, Resolution, Silence, Substitute,
+    Absent, GffScalar, GffType, HasSchema, Life, OmitWhen, Resolution, Silence, Substitute,
 };
 use rakata_formats::{gff_label, GffModel, GffStruct, GffValue};
 
@@ -41,6 +41,32 @@ struct Entry {
 /// value no consumer has asked for. Both are established facts with nowhere
 /// to live, and leaving them out would make an unrecognised-field check fire
 /// on files that are correct.
+/// An element with one hand-written read half. The derive supplies no
+/// `read_element` for it, so the view says how an element is assembled and
+/// every generated list of it picks that up.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+struct HatchEntry {
+    #[gff(Repos_Posy, live, stamped = 0, manual_read)]
+    grid_y: u16,
+    #[gff(Infinite, live, stamped = false)]
+    infinite: bool,
+}
+
+impl HatchEntry {
+    /// The canonical spelling has an alternate the write never emits, so the
+    /// read is a chain and the write is an ordinary upsert.
+    fn read_element(structure: &GffStruct) -> Self {
+        let mut entry = Self::read_declared(structure);
+        if let Some(found) = structure
+            .field("Repos_Posy")
+            .or_else(|| structure.field("Repos_PosY"))
+        {
+            entry.grid_y = u16::from_gff_value(found).unwrap_or(entry.grid_y);
+        }
+        entry
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, GffModel)]
 #[gff_entry(Repos_PosY, wire = u16, read_only_dead = "an older tool's grid coordinate")]
 #[gff_entry(ObjectId, wire = u32, stamped = 0x7F00_0000)]
@@ -113,14 +139,18 @@ struct Probe {
     #[gff(FactionList, live, unexamined, list = Entry, positional, omit = empty(133))]
     factions: Vec<Entry>,
 
+    /// A generated list whose element carries a hatch.
+    #[gff(RepList, live, not_a_constant, list = HatchEntry, positional)]
+    reputations: Vec<HatchEntry>,
+
     /// No `#[gff]`, so the derive leaves it alone entirely.
     not_a_gff_field: bool,
 }
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 16, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 16);
+    assert_eq!(Probe::SCHEMA.len(), 17, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 17);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -139,6 +169,7 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "TransitionDestin",
             "ItemList",
             "FactionList",
+            "RepList",
             "Repos_PosY",
             "ObjectId"
         ]
@@ -465,4 +496,33 @@ fn an_entry_with_no_member_does_not_move_a_declared_one() {
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(labels[0], "Charges");
     assert_eq!(labels[Probe::SCHEMA.len() - 2], "Repos_PosY");
+}
+
+/// One unusual half used to cost the whole element codec, and then the whole
+/// list's, which is the field-level split's defect one level up.
+#[test]
+fn a_list_element_with_a_hatch_still_reads_through_the_generated_list() {
+    // Only the alternate spelling, which the generated read never looks at.
+    let mut element = GffStruct::new(0);
+    element.push_field(gff_label!("Repos_PosY"), GffValue::UInt16(9));
+    let mut root = GffStruct::new(-1);
+    root.push_field(gff_label!("RepList"), GffValue::List(vec![element]));
+
+    let read = Probe::read_declared(&root);
+    assert_eq!(
+        read.reputations[0].grid_y, 9,
+        "the view's own element read has to be the one the list calls"
+    );
+    assert!(
+        !read.reputations[0].infinite,
+        "and the rest still generates"
+    );
+
+    // The write half is mechanical here, so the derive supplies it.
+    let mut out = GffStruct::new(-1);
+    read.write_declared(&mut out);
+    let Some(GffValue::List(items)) = out.field("RepList") else {
+        panic!("RepList was written");
+    };
+    assert_eq!(items[0].field("Infinite"), Some(&GffValue::UInt8(0)));
 }

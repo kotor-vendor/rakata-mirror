@@ -64,17 +64,17 @@ fn schema_for(file_type: &[u8; 4]) -> Option<&'static [FieldSchema]> {
         b"GIT " => Some(Git::schema()),
         b"IFO " => Some(Ifo::schema()),
         b"UTC " => Some(Utc::schema()),
-        b"UTD " => Some(Utd::schema()),
         b"UTE " => Some(Ute::schema()),
         b"UTI " => Some(Uti::schema()),
         b"UTM " => Some(Utm::schema()),
         b"UTP " => Some(Utp::schema()),
         b"UTS " => Some(Uts::schema()),
         b"UTT " => Some(Utt::schema()),
-        // UTW's schema is a `rakata_formats::schema::Field` slice now, which
-        // this validator cannot walk. Its per-format rules still run; the
-        // field checks come back when the validator moves over, which is when
-        // the last view does. Until then a `.utw` reports LINT-001.
+        // A view that has moved to `rakata_formats::schema::Field` is not
+        // here, because this validator cannot walk that slice. Its per-format
+        // rules still run; the field checks come back when the validator moves
+        // over, which is when the last view does. Until then those types
+        // report LINT-001.
         _ => None,
     }
 }

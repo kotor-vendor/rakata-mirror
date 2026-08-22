@@ -59,7 +59,6 @@ symmetry!(fac_writes_back_what_it_reads, Fac);
 symmetry!(git_writes_back_what_it_reads, Git);
 symmetry!(ifo_writes_back_what_it_reads, Ifo);
 symmetry!(utc_writes_back_what_it_reads, Utc);
-symmetry!(utd_writes_back_what_it_reads, Utd);
 symmetry!(ute_writes_back_what_it_reads, Ute);
 symmetry!(uti_writes_back_what_it_reads, Uti);
 symmetry!(utm_writes_back_what_it_reads, Utm);
@@ -91,4 +90,5 @@ macro_rules! model_symmetry {
     };
 }
 
+model_symmetry!(utd_writes_back_what_it_reads, Utd);
 model_symmetry!(utw_writes_back_what_it_reads, Utw);

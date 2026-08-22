@@ -28,7 +28,7 @@ use rakata_formats::gff_compare::{AbsenceCensus, SchemaShape};
 use rakata_formats::gff_schema::{walk, AbsentDefault, GffSchema};
 use rakata_formats::{read_gff_from_bytes, GffStruct};
 use rakata_generics::coverage;
-use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt};
+use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Ute, Uti, Utm, Utp, Uts, Utt};
 
 use crate::common::{make_corpus, open_game};
 
@@ -84,7 +84,7 @@ pub fn run(game_dir: &Path, saves_dir: Option<&Path>, threads: Option<usize>) {
     // rather than reading as though it covered the views.
     sweep!(
         Are => Are, Dlg => Dlg, Fac => Fac, Git => Git, Ifo => Ifo, Utc => Utc,
-        Utd => Utd, Ute => Ute, Uti => Uti, Utm => Utm, Utp => Utp, Uts => Uts,
+        Ute => Ute, Uti => Uti, Utm => Utm, Utp => Utp, Uts => Uts,
         Utt => Utt,
     );
 

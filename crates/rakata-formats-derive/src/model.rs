@@ -22,7 +22,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Fields};
 
-use crate::model_field::{Absent, Declared, Life};
+use crate::model_field::{Absent, Declared, ElementId, Life};
 
 pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
     let Data::Struct(data) = &input.data else {
@@ -181,12 +181,40 @@ fn entry(field: &Declared) -> syn::Result<TokenStream> {
     // A field the file holds as some other type says so, and the entry takes
     // that type's mapping rather than its own.
     let wire = field.wire.as_ref().unwrap_or(ty);
+    let shape = match (&field.list, &field.element_id) {
+        (None, None) => quote! {
+            ::rakata_formats::schema::Shape::Scalar(
+                <#wire as ::rakata_formats::schema::GffScalar>::GFF_TYPE,
+            )
+        },
+        (Some(element), Some(id)) => {
+            let id = match id {
+                ElementId::Fixed(value) => {
+                    quote!(::rakata_formats::schema::ElementId::Fixed(#value))
+                }
+                ElementId::Positional => quote!(::rakata_formats::schema::ElementId::Positional),
+            };
+            quote! {
+                ::rakata_formats::schema::Shape::List {
+                    element: &<#element>::SCHEMA,
+                    element_id: #id,
+                    split: ::std::option::Option::None,
+                }
+            }
+        }
+        // Both or neither: an element type with no id would leave the writer
+        // guessing, and an id with no element type names nothing.
+        _ => {
+            return Err(syn::Error::new_spanned(
+                label,
+                "a list declares both its element type and its element id",
+            ))
+        }
+    };
     Ok(quote! {
         ::rakata_formats::schema::Field {
             label: ::rakata_formats::gff_label!(#label),
-            shape: ::rakata_formats::schema::Shape::Scalar(
-                <#wire as ::rakata_formats::schema::GffScalar>::GFF_TYPE,
-            ),
+            shape: #shape,
             life: #life,
             absent: #absent,
             required: #required,
@@ -213,6 +241,26 @@ fn life_tokens(life: &Life) -> TokenStream {
 /// turn a literal into a value without this crate naming the type.
 fn absent_tokens(field: &Declared) -> TokenStream {
     let ty = &field.ty;
+    // A container carries no absent value and no chosen substitute: none of
+    // the audit's list or struct entries declares either. What it does hand
+    // back is an empty one, and saying so is what keeps a consumer from
+    // meeting a finding with nothing beside it.
+    if field.list.is_some() {
+        let why = match &field.absent {
+            Absent::Resolves { .. } => quote!(::rakata_formats::schema::Silence::NotAConstant),
+            Absent::Silent { why, .. } => silence_tokens(why),
+        };
+        return quote! {
+            ::rakata_formats::schema::Absent::Silent(
+                #why,
+                ::rakata_formats::schema::Substitute::TypeDefault(
+                    ::rakata_formats::schema::Produced::new(|| {
+                        ::rakata_formats::GffValue::List(::std::vec::Vec::new())
+                    }),
+                ),
+            )
+        };
+    }
     match &field.absent {
         Absent::Resolves { how, value } => {
             let how = match how.as_str() {
@@ -229,12 +277,7 @@ fn absent_tokens(field: &Declared) -> TokenStream {
             }
         }
         Absent::Silent { why, substitute } => {
-            let why = match why.as_str() {
-                "not_a_constant" => quote!(::rakata_formats::schema::Silence::NotAConstant),
-                "undefined" => quote!(::rakata_formats::schema::Silence::Undefined),
-                "unanswered" => quote!(::rakata_formats::schema::Silence::Unanswered),
-                _ => quote!(::rakata_formats::schema::Silence::Unexamined),
-            };
+            let why = silence_tokens(why);
             let substitute = match substitute {
                 None => quote! {
                     ::rakata_formats::schema::Substitute::TypeDefault(
@@ -258,6 +301,15 @@ fn absent_tokens(field: &Declared) -> TokenStream {
     }
 }
 
+fn silence_tokens(why: &str) -> TokenStream {
+    match why {
+        "not_a_constant" => quote!(::rakata_formats::schema::Silence::NotAConstant),
+        "undefined" => quote!(::rakata_formats::schema::Silence::Undefined),
+        "unanswered" => quote!(::rakata_formats::schema::Silence::Unanswered),
+        _ => quote!(::rakata_formats::schema::Silence::Unexamined),
+    }
+}
+
 /// `Default` takes the same answer the reader gives an absent field, so the
 /// two cannot drift: a `Default` value and an omitted-label read are the same
 /// question asked twice.
@@ -270,6 +322,9 @@ fn default_field(field: &Declared) -> TokenStream {
 /// What an absent label resolves to, in the field's own type.
 fn fallback(field: &Declared) -> TokenStream {
     let ty = &field.ty;
+    if field.list.is_some() {
+        return quote!(<#ty as ::std::default::Default>::default());
+    }
     match &field.absent {
         Absent::Resolves { value, .. } => quote!(#value),
         Absent::Silent { substitute, .. } => match substitute {
@@ -284,6 +339,18 @@ fn read_field(field: &Declared) -> TokenStream {
     let label = &field.label;
     let ty = &field.ty;
     let fallback = fallback(field);
+    if let Some(element) = &field.list {
+        // A label of the wrong type reads as absent, the same as every other
+        // field: a mistyped list is not a read failure.
+        return quote! {
+            #ident: match root.field(#label) {
+                ::std::option::Option::Some(::rakata_formats::GffValue::List(items)) => {
+                    items.iter().map(<#element>::read_declared).collect()
+                }
+                _ => #fallback,
+            }
+        };
+    }
     quote! {
         #ident: root
             .field(#label)
@@ -302,6 +369,37 @@ fn write_field(index: usize, field: &Declared) -> TokenStream {
     let ty = &field.ty;
     // The read needs no equivalent: a type tolerating the wider encoding is
     // what `GffScalar` already states, so only the emitted one is a choice.
+    if let Some(element) = &field.list {
+        let id = match field.element_id {
+            Some(ElementId::Positional) | None => quote! {
+                ::std::convert::TryFrom::try_from(index).unwrap_or(0)
+            },
+            Some(ElementId::Fixed(ref value)) => quote!(#value),
+        };
+        return quote! {
+            {
+                let items: ::std::vec::Vec<::rakata_formats::GffStruct> = self
+                    .#ident
+                    .iter()
+                    .enumerate()
+                    .map(|(index, element)| {
+                        let _ = index;
+                        let mut inner = ::rakata_formats::GffStruct::new(#id);
+                        <#element>::write_declared(element, &mut inner);
+                        inner
+                    })
+                    .collect();
+                let value = ::rakata_formats::GffValue::List(items);
+                if !Self::SCHEMA[#index].may_omit(&value) {
+                    ::rakata_formats::gff::upsert_field(
+                        root,
+                        ::rakata_formats::gff_label!(#label),
+                        value,
+                    );
+                }
+            }
+        };
+    }
     let value = match &field.wire {
         None => quote! {
             <#ty as ::rakata_formats::schema::GffScalar>::to_gff_value(

@@ -7,6 +7,12 @@
 use syn::spanned::Spanned;
 use syn::{Expr, Field, Ident, LitInt, LitStr, Type};
 
+/// The struct id an element carries.
+pub enum ElementId {
+    Fixed(LitInt),
+    Positional,
+}
+
 /// What the engine does with a label.
 pub enum Life {
     Live,
@@ -40,6 +46,10 @@ pub struct Declared {
     pub range_int: Option<(Expr, Expr)>,
     /// The type the file holds this field as, where it is not the field's own.
     pub wire: Option<Type>,
+    /// The element type, for a list.
+    pub list: Option<Type>,
+    /// The struct id the engine's writer puts on each element.
+    pub element_id: Option<ElementId>,
     /// The read is hand-written on the view, so generate everything but it.
     pub manual_read: bool,
     /// The write is hand-written on the view, so generate everything but it.
@@ -73,6 +83,8 @@ impl Declared {
             omit: parsed.omit,
             range_int: parsed.range_int,
             wire: parsed.wire,
+            list: parsed.list,
+            element_id: parsed.element_id,
             manual_read: parsed.manual_read,
             manual_write: parsed.manual_write,
         }))
@@ -93,6 +105,8 @@ struct Parsed {
     omit: Option<(String, LitInt)>,
     range_int: Option<(Expr, Expr)>,
     wire: Option<Type>,
+    list: Option<Type>,
+    element_id: Option<ElementId>,
     manual_read: bool,
     manual_write: bool,
 }
@@ -116,6 +130,8 @@ impl Parsed {
             omit: None,
             range_int: None,
             wire: None,
+            list: None,
+            element_id: None,
             manual_read: false,
             manual_write: false,
         };
@@ -155,6 +171,15 @@ impl Parsed {
         };
         // The denominator, not the value omitted at: a row means the label was
         // looked for across this many files and appeared in none of them.
+        let number = |value: Option<Expr>| -> syn::Result<LitInt> {
+            match value {
+                Some(Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Int(found),
+                    ..
+                })) => Ok(found),
+                _ => Err(syn::Error::new_spanned(key, "this key takes an integer")),
+            }
+        };
         let named_type = |value: Option<Expr>| -> syn::Result<Type> {
             match value {
                 Some(Expr::Path(path)) => Ok(Type::Path(syn::TypePath {
@@ -216,6 +241,9 @@ impl Parsed {
             // everywhere and a `UInt16` once, so which one the file holds is a
             // fact about the field rather than about `bool`.
             "wire" => self.wire = Some(named_type(value)?),
+            "list" => self.list = Some(named_type(value)?),
+            "element_id" => self.element_id = Some(ElementId::Fixed(number(value)?)),
+            "positional" => self.element_id = Some(ElementId::Positional),
             "live" => self.life = Life::Live,
             "read_only_dead" => self.life = Life::ReadOnlyDead(text(value)?),
             "write_only_dead" => self.life = Life::WriteOnlyDead(text(value)?),

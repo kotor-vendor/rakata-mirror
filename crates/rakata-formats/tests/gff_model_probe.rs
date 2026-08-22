@@ -5,7 +5,9 @@
 //! check by comparing two hand-written descriptions.
 
 use rakata_core::ResRef;
-use rakata_formats::schema::{Absent, HasSchema, Life, OmitWhen, Resolution, Silence, Substitute};
+use rakata_formats::schema::{
+    Absent, GffType, HasSchema, Life, OmitWhen, Resolution, Silence, Substitute,
+};
 use rakata_formats::{gff_label, GffModel, GffStruct, GffValue};
 
 /// A newtype the derive has never heard of, declared here rather than beside
@@ -23,6 +25,16 @@ impl rakata_formats::schema::GffScalar for ObjectId {
     fn to_gff_value(self) -> GffValue {
         GffValue::UInt32(self.0)
     }
+}
+
+/// A list element, carrying the newtype the derive has never heard of, so the
+/// delegation is exercised one level down rather than only at the root.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+struct Entry {
+    #[gff(ObjectId, live, stamped = ObjectId(7))]
+    object_id: ObjectId,
+    #[gff(Dropable, live, stamped = false)]
+    dropable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, GffModel)]
@@ -86,14 +98,23 @@ struct Probe {
     #[gff(TransitionDestin, unexamined = 7, manual_read)]
     transition: u16,
 
+    /// Every element carries the same struct id.
+    #[gff(ItemList, live, not_a_constant, list = Entry, element_id = 3)]
+    items: Vec<Entry>,
+
+    /// An element's id is its index, which no constant can express, and the
+    /// engine's own writer leaves the label out when there are none.
+    #[gff(FactionList, live, unexamined, list = Entry, positional, omit = empty(133))]
+    factions: Vec<Entry>,
+
     /// No `#[gff]`, so the derive leaves it alone entirely.
     not_a_gff_field: bool,
 }
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 12, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 12);
+    assert_eq!(Probe::SCHEMA.len(), 14, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 14);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -109,7 +130,9 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "XPosition",
             "YPosition",
             "ZOrientation",
-            "TransitionDestin"
+            "TransitionDestin",
+            "ItemList",
+            "FactionList"
         ]
     );
 }
@@ -320,4 +343,87 @@ fn a_declared_wire_type_moves_the_entry_and_the_write() {
     let mut source = GffStruct::new(-1);
     source.push_field(gff_label!("FactionGlobal"), GffValue::UInt16(0));
     assert!(!Probe::read_declared(&source).faction_global);
+}
+
+#[test]
+fn a_list_carries_its_element_schema_and_its_id_rule() {
+    use rakata_formats::schema::{ElementId, Shape};
+
+    let Shape::List {
+        element,
+        element_id,
+        split,
+    } = entry("ItemList").shape
+    else {
+        panic!("ItemList is a list");
+    };
+    assert_eq!(element.len(), 2, "the element's own declarations");
+    assert_eq!(element[0].shape, Shape::Scalar(GffType::UInt32));
+    assert_eq!(element_id, ElementId::Fixed(3));
+    assert!(split.is_none());
+
+    let Shape::List { element_id, .. } = entry("FactionList").shape else {
+        panic!("FactionList is a list");
+    };
+    assert_eq!(element_id, ElementId::Positional);
+}
+
+#[test]
+fn a_list_round_trips_through_its_elements() {
+    let value = Probe {
+        items: vec![
+            Entry {
+                object_id: ObjectId(11),
+                dropable: true,
+            },
+            Entry {
+                object_id: ObjectId(12),
+                dropable: false,
+            },
+        ],
+        factions: vec![Entry {
+            object_id: ObjectId(13),
+            dropable: true,
+        }],
+        ..Probe::default()
+    };
+
+    let mut root = GffStruct::new(-1);
+    value.write_declared(&mut root);
+
+    // A fixed id lands on every element; a positional one counts.
+    let Some(GffValue::List(items)) = root.field("ItemList") else {
+        panic!("ItemList was written");
+    };
+    assert_eq!(
+        items.iter().map(|item| item.struct_id).collect::<Vec<_>>(),
+        [3, 3]
+    );
+    let Some(GffValue::List(factions)) = root.field("FactionList") else {
+        panic!("FactionList was written");
+    };
+    assert_eq!(factions[0].struct_id, 0);
+
+    let back = Probe::read_declared(&root);
+    assert_eq!(back.items, value.items);
+    assert_eq!(back.factions, value.factions);
+}
+
+#[test]
+fn an_empty_list_is_left_out_only_where_the_entry_says_so() {
+    let mut root = GffStruct::new(-1);
+    Probe::default().write_declared(&mut root);
+    assert!(root.field("FactionList").is_none(), "opted in, and empty");
+    assert_eq!(
+        root.field("ItemList"),
+        Some(&GffValue::List(Vec::new())),
+        "declares no omission, so it is written empty"
+    );
+}
+
+#[test]
+fn a_mistyped_list_reads_as_absent() {
+    let mut root = GffStruct::new(-1);
+    root.push_field(gff_label!("ItemList"), GffValue::UInt32(3));
+    assert!(Probe::read_declared(&root).items.is_empty());
 }

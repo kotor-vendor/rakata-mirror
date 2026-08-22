@@ -266,6 +266,7 @@ fn entry(field: &Declared) -> syn::Result<TokenStream> {
                     quote!(::rakata_formats::schema::ElementId::Fixed(#value))
                 }
                 ElementId::Positional => quote!(::rakata_formats::schema::ElementId::Positional),
+                ElementId::Meaningful => quote!(::rakata_formats::schema::ElementId::Meaningful),
             };
             quote! {
                 ::rakata_formats::schema::Shape::List {
@@ -523,6 +524,9 @@ fn write_field(index: usize, field: &Declared) -> TokenStream {
                 ::std::convert::TryFrom::try_from(index).unwrap_or(0)
             },
             Some(ElementId::Fixed(ref value)) => quote!(#value),
+            // The id is data the view holds, so its write is hand-written and
+            // this arm is never generated.
+            Some(ElementId::Meaningful) => quote!(0),
         };
         return quote! {
             {

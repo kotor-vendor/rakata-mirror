@@ -160,6 +160,11 @@ struct Probe {
     #[gff(TransitionDestin, unexamined = 7, manual_read)]
     transition: u16,
 
+    /// The id is data the engine reads off the element header, so the write
+    /// is the view's and the entry says the id means something.
+    #[gff(Equip_ItemList, live, unexamined, list = Entry, element_id = meaningful, manual_write)]
+    equipment: Vec<Entry>,
+
     /// Every element carries the same struct id.
     #[gff(ItemList, live, not_a_constant, list = Entry, element_id = 3)]
     items: Vec<Entry>,
@@ -179,8 +184,8 @@ struct Probe {
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 24, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 24);
+    assert_eq!(Probe::SCHEMA.len(), 25, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 25);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -202,6 +207,7 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "YPosition",
             "ZOrientation",
             "TransitionDestin",
+            "Equip_ItemList",
             "ItemList",
             "FactionList",
             "RepList",
@@ -658,4 +664,23 @@ fn a_container_entry_declares_a_shape_and_no_children() {
     Probe::default().write_declared(&mut root);
     assert!(root.field("SWVarTable").is_none());
     assert!(root.field("VarTable").is_none());
+}
+
+/// An id the engine reads as data cannot be a constant or an index, and an
+/// absence standing in for it would be the shape `Positional` exists to avoid.
+#[test]
+fn an_element_id_the_engine_reads_says_so() {
+    let Shape::List { element_id, .. } = entry("Equip_ItemList").shape else {
+        panic!("Equip_ItemList is a list");
+    };
+    assert_eq!(element_id, rakata_formats::schema::ElementId::Meaningful);
+
+    // The write is the view's, so the derive emits nothing for it.
+    let mut root = GffStruct::new(-1);
+    Probe {
+        equipment: vec![Entry::default()],
+        ..Probe::default()
+    }
+    .write_declared(&mut root);
+    assert!(root.field("Equip_ItemList").is_none());
 }

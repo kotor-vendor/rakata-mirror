@@ -32,6 +32,7 @@ fn quote_ident(ty: &Type) -> String {
 pub enum ElementId {
     Fixed(LitInt),
     Positional,
+    Meaningful,
 }
 
 /// What the engine does with a label.
@@ -264,9 +265,12 @@ impl Parsed {
                 Some(Expr::Path(path)) if path.path.is_ident("positional") => {
                     Ok(ElementId::Positional)
                 }
+                Some(Expr::Path(path)) if path.path.is_ident("meaningful") => {
+                    Ok(ElementId::Meaningful)
+                }
                 _ => Err(syn::Error::new_spanned(
                     key,
-                    "this key takes the id every element carries, or `positional`",
+                    "this key takes the id every element carries, or `positional`, or `meaningful`",
                 )),
             }
         };

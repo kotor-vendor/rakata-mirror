@@ -170,6 +170,14 @@ pub enum ElementId {
     Fixed(i32),
     /// Each element carries its own index in the list.
     Positional,
+    /// The id is data: the engine reads the element's struct id off the header
+    /// rather than any field, so a writer has to preserve it and the model has
+    /// to carry it somewhere.
+    ///
+    /// `Equip_ItemList` is the case. Its id is the equipment slot, which no
+    /// label repeats, so an element written with the wrong one equips into the
+    /// wrong slot with nothing in the file to say so.
+    Meaningful,
 }
 
 /// Whether the engine reads a label at a path, and if not, why saying so helps.

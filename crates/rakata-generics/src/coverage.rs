@@ -362,7 +362,7 @@ pub fn carries(view: &str, path: &[&str]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{carries, NOT_CARRIED};
-    use rakata_formats::gff_schema::{walk, FieldSchema, GffSchema, GffType, OmitWhen};
+    use rakata_formats::gff_schema::{walk, GffSchema, GffType, OmitWhen};
 
     #[test]
     fn a_listed_path_does_not_survive_and_its_neighbours_do() {
@@ -431,7 +431,7 @@ mod tests {
         // against does not compile. Every view still here is one this can
         // reach, and the list shrinks by one per migration until the whole
         // module goes.
-        check!(Are, Dlg, Git);
+        check!(Dlg, Git);
 
         assert!(
             wrong.is_empty(),
@@ -440,23 +440,14 @@ mod tests {
         );
     }
 
-    /// The fail-safe direction, and that the opt-in is reachable at all.
-    ///
-    /// Without the positive case both assertions could pass against a schema
-    /// where nothing opted in.
-    #[test]
-    fn an_entry_without_an_opt_in_is_never_omitted() {
-        let opted = |schema: &'static [FieldSchema], label: &str| {
-            schema
-                .iter()
-                .find(|field| field.label == label)
-                .is_some_and(|field| field.omit_at_default.is_some())
-        };
-        // Both sides against one view still on this vocabulary: the opt-in
-        // reaches an entry that declares it, and does not reach one beside it.
-        assert!(opted(crate::Are::schema(), "RestrictMode"));
-        assert!(!opted(crate::Are::schema(), "Tag"));
-    }
+    // The positive-and-negative pair that used to sit here is gone with its
+    // subject: `Are` held the last `omit_at_default` on this vocabulary, so
+    // both halves would now run against a schema where nothing opts in, and
+    // the negative half alone passes for the wrong reason. What replaced it
+    // is stricter than a test. An omission whose test is equality with the
+    // engine's absent-value does not compile on a field that has none, and
+    // the derive's probe asserts the row carries the population it was
+    // measured against.
 
     #[test]
     fn rows_are_sorted_and_unique() {

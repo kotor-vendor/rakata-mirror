@@ -28,7 +28,7 @@ use rakata_formats::gff_compare::{AbsenceCensus, SchemaShape};
 use rakata_formats::gff_schema::{walk, AbsentDefault, GffSchema};
 use rakata_formats::{read_gff_from_bytes, GffStruct};
 use rakata_generics::coverage;
-use rakata_generics::{Are, Dlg, Git};
+use rakata_generics::{Dlg, Git};
 
 use crate::common::{make_corpus, open_game};
 
@@ -78,12 +78,12 @@ pub fn run(game_dir: &Path, saves_dir: Option<&Path>, threads: Option<usize>) {
         };
     }
 
-    // Utw is gone from this list because its schema is no longer a
+    // A view is gone from this list once its schema stops being a
     // `FieldSchema`, not because it has nothing to report. This command has
     // not moved to the new vocabulary yet, so the sweep names what it covered
     // rather than reading as though it covered the views.
     sweep!(
-        Are => Are, Dlg => Dlg, Git => Git,             );
+        Dlg => Dlg, Git => Git,             );
 
     println!(
         "Swept: {}",

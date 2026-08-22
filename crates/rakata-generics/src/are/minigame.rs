@@ -31,43 +31,46 @@
 //! repeats the code's own misreading.
 
 use rakata_core::ResRef;
-use rakata_formats::{
-    gff_schema::{
-        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType, ReaderSubstitute,
-    },
-    GffStruct, GffValue,
-};
-
-use crate::are::AreError;
-use rakata_formats::gff::{get_bool, get_f32, get_i32, get_resref, get_u32, get_u8, upsert_field};
-use rakata_formats::gff_label;
+use rakata_formats::{GffModel, GffStruct};
 
 /// Typed view over the ARE `MiniGame` nested struct.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct AreMiniGame {
     /// Mini-game type (`Type`): 1 = swoop, 2 = turret.
+    #[gff(Type, unexamined)]
     pub mini_game_type: u32,
     /// Movement speed (`MovementPerSec`).
+    #[gff(MovementPerSec, unexamined)]
     pub movement_per_sec: f32,
     /// Lateral acceleration (`LateralAccel`).
+    #[gff(LateralAccel, unexamined = 60.0)]
     pub lateral_accel: f32,
     /// Bump plane index (`Bump_Plane`).
+    #[gff(Bump_Plane, unexamined)]
     pub bump_plane: u32,
     /// Bumping enabled (`DoBumping`).
+    #[gff(DoBumping, unexamined)]
     pub do_bumping: bool,
     /// Inertia enabled (`UseInertia`).
+    #[gff(UseInertia, unexamined)]
     pub use_inertia: bool,
     /// Degrees of freedom (`DOF`).
+    #[gff(DOF, unexamined)]
     pub dof: u32,
     /// Music resref (`Music`).
+    #[gff(Music, unexamined)]
     pub music: ResRef,
     /// Far clip distance (`Far_Clip`).
+    #[gff(Far_Clip, unexamined = 100.0)]
     pub far_clip: f32,
     /// Near clip distance (`Near_Clip`).
+    #[gff(Near_Clip, unexamined = 0.1)]
     pub near_clip: f32,
     /// Camera view angle (`CameraViewAngle`).
+    #[gff(CameraViewAngle, unexamined = 65.0)]
     pub camera_view_angle: f32,
     /// Player sub-struct (`Player`).
+    #[gff(Player, unexamined, nested = AreMiniGamePlayer, optional)]
     pub player: Option<AreMiniGamePlayer>,
     /// Mouse axis settings (`Mouse`), when the area carries the struct.
     ///
@@ -86,168 +89,14 @@ pub struct AreMiniGame {
     /// What the engine does with an absent `Mouse` is untraced, which is the
     /// argument for `Option` rather than against it: preserving the file's
     /// actual state invents nothing under that ignorance.
+    #[gff(Mouse, not_a_constant, nested = AreMiniGameMouse, optional)]
     pub mouse: Option<AreMiniGameMouse>,
     /// Enemy list (`Enemies`), a sibling of `Player`.
+    #[gff(Enemies, unexamined, list = AreMiniGameEnemy, element_id = 0)]
     pub enemies: Vec<AreMiniGameEnemy>,
     /// Obstacle list (`Obstacles`), a sibling of `Player`.
+    #[gff(Obstacles, unexamined, list = AreMiniGameObstacle, element_id = 0)]
     pub obstacles: Vec<AreMiniGameObstacle>,
-}
-
-impl Default for AreMiniGame {
-    fn default() -> Self {
-        Self {
-            mini_game_type: 0,
-            movement_per_sec: 0.0,
-            lateral_accel: 60.0,
-            bump_plane: 0,
-            do_bumping: false,
-            use_inertia: false,
-            dof: 0,
-            music: ResRef::blank(),
-            far_clip: 100.0,
-            near_clip: 0.1,
-            camera_view_angle: 65.0,
-            player: None,
-            mouse: None,
-            enemies: Vec::new(),
-            obstacles: Vec::new(),
-        }
-    }
-}
-
-impl AreMiniGame {
-    pub(crate) fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
-        let player = match structure.field("Player") {
-            Some(GffValue::Struct(s)) => Some(AreMiniGamePlayer::from_struct(s)?),
-            _ => None,
-        };
-
-        // Siblings of `Player`, not children. `CSWMiniGame::Load` reads the
-        // `Enemies` and `Obstacles` lists off this struct, and every vanilla
-        // minigame area puts them here. `Mouse` sits alongside them in the
-        // one file that has it; its loader path is untraced, so the level is
-        // data-attested rather than engine-attested.
-        let mouse = match structure.field("Mouse") {
-            Some(GffValue::Struct(s)) => Some(AreMiniGameMouse::from_struct(s)),
-            _ => None,
-        };
-
-        let enemies = match structure.field("Enemies") {
-            Some(GffValue::List(items)) => items
-                .iter()
-                .map(AreMiniGameEnemy::from_struct)
-                .collect::<Result<Vec<_>, _>>()?,
-            _ => Vec::new(),
-        };
-
-        let obstacles = match structure.field("Obstacles") {
-            Some(GffValue::List(items)) => items
-                .iter()
-                .map(AreMiniGameObstacle::from_struct)
-                .collect::<Result<Vec<_>, _>>()?,
-            _ => Vec::new(),
-        };
-
-        Ok(Self {
-            mini_game_type: get_u32(structure, "Type").unwrap_or(0),
-            movement_per_sec: get_f32(structure, "MovementPerSec").unwrap_or(0.0),
-            lateral_accel: get_f32(structure, "LateralAccel").unwrap_or(60.0),
-            bump_plane: get_u32(structure, "Bump_Plane").unwrap_or(0),
-            do_bumping: get_bool(structure, "DoBumping").unwrap_or(false),
-            use_inertia: get_bool(structure, "UseInertia").unwrap_or(false),
-            dof: get_u32(structure, "DOF").unwrap_or(0),
-            music: get_resref(structure, "Music").unwrap_or_default(),
-            far_clip: get_f32(structure, "Far_Clip").unwrap_or(100.0),
-            near_clip: get_f32(structure, "Near_Clip").unwrap_or(0.1),
-            camera_view_angle: get_f32(structure, "CameraViewAngle").unwrap_or(65.0),
-            player,
-            mouse,
-            enemies,
-            obstacles,
-        })
-    }
-
-    pub(crate) fn to_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        upsert_field(
-            &mut s,
-            gff_label!("Type"),
-            GffValue::UInt32(self.mini_game_type),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("MovementPerSec"),
-            GffValue::Single(self.movement_per_sec),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("LateralAccel"),
-            GffValue::Single(self.lateral_accel),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Bump_Plane"),
-            GffValue::UInt32(self.bump_plane),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("DoBumping"),
-            GffValue::UInt8(u8::from(self.do_bumping)),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("UseInertia"),
-            GffValue::UInt8(u8::from(self.use_inertia)),
-        );
-        upsert_field(&mut s, gff_label!("DOF"), GffValue::UInt32(self.dof));
-        upsert_field(&mut s, gff_label!("Music"), GffValue::ResRef(self.music));
-        upsert_field(
-            &mut s,
-            gff_label!("Far_Clip"),
-            GffValue::Single(self.far_clip),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Near_Clip"),
-            GffValue::Single(self.near_clip),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("CameraViewAngle"),
-            GffValue::Single(self.camera_view_angle),
-        );
-        if let Some(player) = &self.player {
-            upsert_field(
-                &mut s,
-                gff_label!("Player"),
-                GffValue::Struct(Box::new(player.to_struct())),
-            );
-        }
-        if let Some(mouse) = &self.mouse {
-            upsert_field(
-                &mut s,
-                gff_label!("Mouse"),
-                GffValue::Struct(Box::new(mouse.to_struct())),
-            );
-        }
-        let enemy_structs: Vec<GffStruct> = self
-            .enemies
-            .iter()
-            .map(AreMiniGameEnemy::to_struct)
-            .collect();
-        upsert_field(&mut s, gff_label!("Enemies"), GffValue::List(enemy_structs));
-        let obstacle_structs: Vec<GffStruct> = self
-            .obstacles
-            .iter()
-            .map(AreMiniGameObstacle::to_struct)
-            .collect();
-        upsert_field(
-            &mut s,
-            gff_label!("Obstacles"),
-            GffValue::List(obstacle_structs),
-        );
-        s
-    }
 }
 
 /// The `Scripts` struct every minigame object carries.
@@ -265,60 +114,23 @@ impl AreMiniGame {
 /// scan the write-up was checked against, because the ARE root carries a
 /// script field under the same label: a scan keyed on bare labels sees the
 /// root's and counts the nested one as already modelled.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct AreMiniGameObjectScripts {
     /// Fired when the object is created (`OnCreate`).
+    #[gff(OnCreate, stamped)]
     pub on_create: ResRef,
     /// Fired on the object's heartbeat (`OnHeartbeat`).
+    #[gff(OnHeartbeat, stamped)]
     pub on_heartbeat: ResRef,
     /// Fired on a model animation event (`OnAnimEvent`).
+    #[gff(OnAnimEvent, stamped)]
     pub on_anim_event: ResRef,
     /// Fired when a bullet hits the object (`OnHitBullet`).
+    #[gff(OnHitBullet, stamped)]
     pub on_hit_bullet: ResRef,
     /// Fired when a track follower hits the object (`OnHitFollower`).
+    #[gff(OnHitFollower, stamped)]
     pub on_hit_follower: ResRef,
-}
-
-impl AreMiniGameObjectScripts {
-    fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            on_create: get_resref(structure, "OnCreate").unwrap_or_default(),
-            on_heartbeat: get_resref(structure, "OnHeartbeat").unwrap_or_default(),
-            on_anim_event: get_resref(structure, "OnAnimEvent").unwrap_or_default(),
-            on_hit_bullet: get_resref(structure, "OnHitBullet").unwrap_or_default(),
-            on_hit_follower: get_resref(structure, "OnHitFollower").unwrap_or_default(),
-        }
-    }
-
-    fn write_into(&self, s: &mut GffStruct) {
-        upsert_field(s, gff_label!("OnCreate"), GffValue::ResRef(self.on_create));
-        upsert_field(
-            s,
-            gff_label!("OnHeartbeat"),
-            GffValue::ResRef(self.on_heartbeat),
-        );
-        upsert_field(
-            s,
-            gff_label!("OnAnimEvent"),
-            GffValue::ResRef(self.on_anim_event),
-        );
-        upsert_field(
-            s,
-            gff_label!("OnHitBullet"),
-            GffValue::ResRef(self.on_hit_bullet),
-        );
-        upsert_field(
-            s,
-            gff_label!("OnHitFollower"),
-            GffValue::ResRef(self.on_hit_follower),
-        );
-    }
-
-    fn to_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        self.write_into(&mut s);
-        s
-    }
 }
 
 /// The `Scripts` struct on a vehicle, which is the object set plus five more.
@@ -326,60 +138,26 @@ impl AreMiniGameObjectScripts {
 /// `CSWTrackFollower::LoadScripts` overrides the base and reads the extra five
 /// on top of it. Obstacles never carry them, and the corpus agrees: an
 /// obstacle's `Scripts` holds exactly the base set.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct AreMiniGameVehicleScripts {
     /// The slots shared with obstacles.
+    #[gff(flatten = AreMiniGameObjectScripts)]
     pub object: AreMiniGameObjectScripts,
     /// Fired when the vehicle takes damage (`OnDamage`).
+    #[gff(OnDamage, stamped)]
     pub on_damage: ResRef,
     /// Fired when the vehicle is destroyed (`OnDeath`).
+    #[gff(OnDeath, stamped)]
     pub on_death: ResRef,
     /// Fired when the vehicle fires a gun bank (`OnFire`).
+    #[gff(OnFire, stamped)]
     pub on_fire: ResRef,
     /// Fired when the vehicle hits an obstacle (`OnHitObstacle`).
+    #[gff(OnHitObstacle, stamped)]
     pub on_hit_obstacle: ResRef,
     /// Fired each time the vehicle completes a track loop (`OnTrackLoop`).
+    #[gff(OnTrackLoop, stamped)]
     pub on_track_loop: ResRef,
-}
-
-impl AreMiniGameVehicleScripts {
-    fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            object: AreMiniGameObjectScripts::from_struct(structure),
-            on_damage: get_resref(structure, "OnDamage").unwrap_or_default(),
-            on_death: get_resref(structure, "OnDeath").unwrap_or_default(),
-            on_fire: get_resref(structure, "OnFire").unwrap_or_default(),
-            on_hit_obstacle: get_resref(structure, "OnHitObstacle").unwrap_or_default(),
-            on_track_loop: get_resref(structure, "OnTrackLoop").unwrap_or_default(),
-        }
-    }
-
-    fn to_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        self.object.write_into(&mut s);
-        upsert_field(
-            &mut s,
-            gff_label!("OnDamage"),
-            GffValue::ResRef(self.on_damage),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("OnDeath"),
-            GffValue::ResRef(self.on_death),
-        );
-        upsert_field(&mut s, gff_label!("OnFire"), GffValue::ResRef(self.on_fire));
-        upsert_field(
-            &mut s,
-            gff_label!("OnHitObstacle"),
-            GffValue::ResRef(self.on_hit_obstacle),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("OnTrackLoop"),
-            GffValue::ResRef(self.on_track_loop),
-        );
-        s
-    }
 }
 
 /// The `Sounds` struct on a vehicle.
@@ -388,28 +166,14 @@ impl AreMiniGameVehicleScripts {
 /// written into their slots whether or not the file supplied them, the same
 /// overwrite-on-absence pattern the scripts follow. A non-empty `Engine` sound
 /// is additionally forced into looping playback.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct AreMiniGameSounds {
     /// Looping engine sound (`Engine`).
+    #[gff(Engine, stamped)]
     pub engine: ResRef,
     /// One-shot destruction sound (`Death`).
+    #[gff(Death, stamped)]
     pub death: ResRef,
-}
-
-impl AreMiniGameSounds {
-    fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            engine: get_resref(structure, "Engine").unwrap_or_default(),
-            death: get_resref(structure, "Death").unwrap_or_default(),
-        }
-    }
-
-    fn to_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        upsert_field(&mut s, gff_label!("Engine"), GffValue::ResRef(self.engine));
-        upsert_field(&mut s, gff_label!("Death"), GffValue::ResRef(self.death));
-        s
-    }
 }
 
 /// The `BankID` value that means "no bank".
@@ -436,68 +200,29 @@ pub const BANK_ID_NONE: u32 = 0xFFFF_FFFF;
 /// saying so is a diagnostic's job: the schema marks them required and lint
 /// reports the dropped bank. Seven `Option`s would push that judgement onto
 /// every caller that only wanted to read a rate of fire.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct AreMiniGameBullet {
     /// Damage per hit (`Damage`).
+    #[gff(Damage, required, not_a_constant)]
     pub damage: u32,
     /// Seconds before the bullet expires (`Lifespan`).
+    #[gff(Lifespan, required, not_a_constant)]
     pub lifespan: f32,
     /// Seconds between shots (`Rate_Of_Fire`).
+    #[gff(Rate_Of_Fire, required, not_a_constant)]
     pub rate_of_fire: f32,
     /// Travel speed (`Speed`).
+    #[gff(Speed, required, not_a_constant)]
     pub speed: f32,
     /// What the bank is allowed to shoot at (`Target_Type`).
+    #[gff(Target_Type, required, not_a_constant)]
     pub target_type: u32,
     /// Bullet model resref (`Bullet_Model`).
+    #[gff(Bullet_Model, stamped)]
     pub bullet_model: ResRef,
     /// Sound played on impact (`Collision_Sound`).
+    #[gff(Collision_Sound, stamped)]
     pub collision_sound: ResRef,
-}
-
-impl AreMiniGameBullet {
-    fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            damage: get_u32(structure, "Damage").unwrap_or(0),
-            lifespan: get_f32(structure, "Lifespan").unwrap_or(0.0),
-            rate_of_fire: get_f32(structure, "Rate_Of_Fire").unwrap_or(0.0),
-            speed: get_f32(structure, "Speed").unwrap_or(0.0),
-            target_type: get_u32(structure, "Target_Type").unwrap_or(0),
-            bullet_model: get_resref(structure, "Bullet_Model").unwrap_or_default(),
-            collision_sound: get_resref(structure, "Collision_Sound").unwrap_or_default(),
-        }
-    }
-
-    fn to_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        upsert_field(&mut s, gff_label!("Damage"), GffValue::UInt32(self.damage));
-        upsert_field(
-            &mut s,
-            gff_label!("Lifespan"),
-            GffValue::Single(self.lifespan),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Rate_Of_Fire"),
-            GffValue::Single(self.rate_of_fire),
-        );
-        upsert_field(&mut s, gff_label!("Speed"), GffValue::Single(self.speed));
-        upsert_field(
-            &mut s,
-            gff_label!("Target_Type"),
-            GffValue::UInt32(self.target_type),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Bullet_Model"),
-            GffValue::ResRef(self.bullet_model),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Collision_Sound"),
-            GffValue::ResRef(self.collision_sound),
-        );
-        s
-    }
 }
 
 /// The AI aiming parameters an enemy gun bank carries.
@@ -506,20 +231,24 @@ impl AreMiniGameBullet {
 /// and read only for enemies: the player's own guns never carry them. Grouped
 /// here because they are one concept and because the grouping is what lets
 /// the bank say "this is an enemy's" without a separate flag.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct AreMiniGameTargeting {
     /// How far the bank looks for a target (`Sensing_Radius`).
+    #[gff(Sensing_Radius, not_a_constant)]
     pub sensing_radius: f32,
     /// Horizontal firing arc (`Horiz_Spread`).
+    #[gff(Horiz_Spread, not_a_constant)]
     pub horiz_spread: f32,
     /// Vertical firing arc (`Vert_Spread`).
+    #[gff(Vert_Spread, not_a_constant)]
     pub vert_spread: f32,
     /// How far shots stray from the target (`Inaccuracy`).
+    #[gff(Inaccuracy, not_a_constant)]
     pub inaccuracy: f32,
 }
 
 impl AreMiniGameTargeting {
-    /// The four labels, which are read and written as a set.
+    /// The four labels, read and written as a set.
     const LABELS: [&'static str; 4] = [
         "Sensing_Radius",
         "Horiz_Spread",
@@ -535,56 +264,27 @@ impl AreMiniGameTargeting {
     /// so treating that as `Some` would report a working set where the file
     /// describes a broken one. No vanilla bank is partial: enemy banks carry
     /// all four and player banks carry none.
-    fn from_struct(structure: &GffStruct) -> Option<Self> {
-        if !Self::LABELS
+    fn read_group(structure: &GffStruct) -> Option<Self> {
+        Self::LABELS
             .iter()
             .all(|label| structure.field(label).is_some())
-        {
-            return None;
-        }
-        Some(Self {
-            sensing_radius: get_f32(structure, "Sensing_Radius").unwrap_or(0.0),
-            horiz_spread: get_f32(structure, "Horiz_Spread").unwrap_or(0.0),
-            vert_spread: get_f32(structure, "Vert_Spread").unwrap_or(0.0),
-            inaccuracy: get_f32(structure, "Inaccuracy").unwrap_or(0.0),
-        })
-    }
-
-    fn write_into(&self, s: &mut GffStruct) {
-        upsert_field(
-            s,
-            gff_label!("Sensing_Radius"),
-            GffValue::Single(self.sensing_radius),
-        );
-        upsert_field(
-            s,
-            gff_label!("Horiz_Spread"),
-            GffValue::Single(self.horiz_spread),
-        );
-        upsert_field(
-            s,
-            gff_label!("Vert_Spread"),
-            GffValue::Single(self.vert_spread),
-        );
-        upsert_field(
-            s,
-            gff_label!("Inaccuracy"),
-            GffValue::Single(self.inaccuracy),
-        );
+            .then(|| Self::read_declared(structure))
     }
 }
 
 /// One entry in a vehicle's `Gun_Banks` list.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct AreMiniGameGunBank {
     /// Which hardpoint this bank occupies (`BankID`).
     ///
     /// [`BANK_ID_NONE`] means the engine skips the bank entirely.
+    #[gff(BankID, required, stamped = 4294967295)]
     pub bank_id: u32,
     /// Gun model resref (`Gun_Model`).
     ///
     /// An invalid or absent resref aborts the bank, so an empty value here
     /// describes a bank that will not be created.
+    #[gff(Gun_Model, required, not_a_constant)]
     pub gun_model: ResRef,
     /// Ballistics (`Bullet`), absent when the bank carries no such struct.
     ///
@@ -593,68 +293,43 @@ pub struct AreMiniGameGunBank {
     /// all-zero one and wrote it back would turn a bank the engine drops into
     /// one it creates and fires at zero speed. That is a silent change of
     /// meaning on write, which is the failure this type exists to avoid.
+    #[gff(Bullet, unexamined, nested = AreMiniGameBullet, optional)]
     pub bullet: Option<AreMiniGameBullet>,
     /// Sound played when the bank fires (`Fire_Sound`).
     ///
     /// A sibling of `Bullet`, not a field inside it, despite reading like one.
+    #[gff(Fire_Sound, stamped)]
     pub fire_sound: ResRef,
-    /// AI aiming parameters, present on enemy banks and absent on the
-    /// player's.
+    /// AI aiming parameters, absent on a player's own banks.
+    ///
+    /// Flat on the bank entry rather than under a label of its own, so the
+    /// four sit beside `Bullet` in the file. Whether the bank carries them at
+    /// all is a rule no attribute states, which is why both codec halves are
+    /// this type's: the engine reads the four as a presence-gated chain and
+    /// drops the whole bank if one is missing, so a partial set is not a
+    /// group to fill in with defaults.
+    #[gff(flatten = AreMiniGameTargeting, manual_read, manual_write)]
     pub targeting: Option<AreMiniGameTargeting>,
 }
 
-impl Default for AreMiniGameGunBank {
-    fn default() -> Self {
-        Self {
-            bank_id: BANK_ID_NONE,
-            gun_model: ResRef::blank(),
-            bullet: None,
-            fire_sound: ResRef::blank(),
-            targeting: None,
-        }
-    }
-}
-
 impl AreMiniGameGunBank {
-    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
-        let bullet = match structure.field("Bullet") {
-            Some(GffValue::Struct(s)) => Some(AreMiniGameBullet::from_struct(s)),
-            _ => None,
-        };
-
-        Ok(Self {
-            bank_id: get_u32(structure, "BankID").unwrap_or(BANK_ID_NONE),
-            gun_model: get_resref(structure, "Gun_Model").unwrap_or_default(),
-            bullet,
-            fire_sound: get_resref(structure, "Fire_Sound").unwrap_or_default(),
-            targeting: AreMiniGameTargeting::from_struct(structure),
-        })
+    /// Reads one `Gun_Banks` element.
+    ///
+    /// The derive supplies neither element half for a type with a
+    /// hand-written codec, so the targeting group's presence rule lives here.
+    fn read_element(structure: &GffStruct) -> Self {
+        Self {
+            targeting: AreMiniGameTargeting::read_group(structure),
+            ..Self::read_declared(structure)
+        }
     }
 
-    fn to_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        upsert_field(&mut s, gff_label!("BankID"), GffValue::UInt32(self.bank_id));
-        upsert_field(
-            &mut s,
-            gff_label!("Gun_Model"),
-            GffValue::ResRef(self.gun_model),
-        );
-        if let Some(bullet) = &self.bullet {
-            upsert_field(
-                &mut s,
-                gff_label!("Bullet"),
-                GffValue::Struct(Box::new(bullet.to_struct())),
-            );
-        }
-        upsert_field(
-            &mut s,
-            gff_label!("Fire_Sound"),
-            GffValue::ResRef(self.fire_sound),
-        );
+    /// Writes one `Gun_Banks` element.
+    fn write_element(&self, structure: &mut GffStruct) {
+        self.write_declared(structure);
         if let Some(targeting) = &self.targeting {
-            targeting.write_into(&mut s);
+            targeting.write_element(structure);
         }
-        s
     }
 }
 
@@ -675,35 +350,43 @@ impl AreMiniGameGunBank {
 ///
 /// Obstacles sit outside this entirely. `CSWMGObstacle::Load` reads a name and
 /// a scripts struct, with no lifecycle, weapon or track data at all.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct AreMiniGameVehicle {
     /// Model list (`Models`).
+    #[gff(Models, unexamined, list = AreMiniGameModel, element_id = 0)]
     pub models: Vec<AreMiniGameModel>,
     /// Track resref (`Track`) the vehicle follows.
+    #[gff(Track, unexamined)]
     pub track: ResRef,
     /// Current hit points (`Hit_Points`).
     ///
     /// The engine applies the file's value only when it is greater than zero.
     /// A zero or absent value leaves whatever the object was constructed with,
     /// so zero here means "engine decides", not "starts dead".
+    #[gff(Hit_Points, unanswered)]
     pub hit_points: u32,
     /// Maximum hit points (`Max_HPs`), gated the same way as [`Self::hit_points`].
+    #[gff(Max_HPs, unanswered)]
     pub max_hps: u32,
     /// Collision sphere radius (`Sphere_Radius`).
     ///
     /// Default `-1.0`, which the engine reads as a sentinel: it applies the
     /// value only when it is at or above zero, so a negative radius means the
     /// constructed default stands.
+    #[gff(Sphere_Radius, unanswered = -1.0)]
     pub sphere_radius: f32,
     /// Invulnerability window in seconds after a hit (`Invince_Period`).
+    #[gff(Invince_Period, stamped)]
     pub invince_period: f32,
     /// Damage dealt to whatever this vehicle bumps into (`Bump_Damage`).
+    #[gff(Bump_Damage, stamped)]
     pub bump_damage: i32,
     /// Number of times the vehicle loops its track (`Num_Loops`).
     ///
     /// Default `-10`, a sentinel the engine passes through to a virtual setter
     /// whose own handling of it was not traced. Vanilla writes `-1` for every
     /// enemy, which is a different sentinel again.
+    #[gff(Num_Loops, unanswered = -10)]
     pub num_loops: i32,
     /// Script slots (`Scripts`).
     ///
@@ -715,145 +398,40 @@ pub struct AreMiniGameVehicle {
     /// a label but no behaviour. Once absent-value auditing can express "omit
     /// when equal to the audited default", an all-empty `Scripts` is a
     /// candidate to stop being written at all.
+    #[gff(Scripts, unexamined, nested = AreMiniGameVehicleScripts)]
     pub scripts: AreMiniGameVehicleScripts,
     /// Engine and destruction sounds (`Sounds`), on the same footing as
     /// [`Self::scripts`].
+    #[gff(Sounds, unexamined, nested = AreMiniGameSounds)]
     pub sounds: AreMiniGameSounds,
     /// Weapon hardpoints (`Gun_Banks`).
+    #[gff(Gun_Banks, unexamined, list = AreMiniGameGunBank, element_id = 0)]
     pub gun_banks: Vec<AreMiniGameGunBank>,
 }
 
-impl Default for AreMiniGameVehicle {
-    fn default() -> Self {
-        Self {
-            models: Vec::new(),
-            track: ResRef::blank(),
-            hit_points: 0,
-            max_hps: 0,
-            sphere_radius: -1.0,
-            invince_period: 0.0,
-            bump_damage: 0,
-            num_loops: -10,
-            scripts: AreMiniGameVehicleScripts::default(),
-            sounds: AreMiniGameSounds::default(),
-            gun_banks: Vec::new(),
-        }
-    }
-}
-
-impl AreMiniGameVehicle {
-    /// Reads the shared fields off a `Player` struct or an `Enemies` entry.
-    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
-        let models = match structure.field("Models") {
-            Some(GffValue::List(items)) => items
-                .iter()
-                .map(AreMiniGameModel::from_struct)
-                .collect::<Vec<_>>(),
-            _ => Vec::new(),
-        };
-
-        let scripts = match structure.field("Scripts") {
-            Some(GffValue::Struct(s)) => AreMiniGameVehicleScripts::from_struct(s),
-            _ => AreMiniGameVehicleScripts::default(),
-        };
-
-        let sounds = match structure.field("Sounds") {
-            Some(GffValue::Struct(s)) => AreMiniGameSounds::from_struct(s),
-            _ => AreMiniGameSounds::default(),
-        };
-
-        let gun_banks = match structure.field("Gun_Banks") {
-            Some(GffValue::List(items)) => items
-                .iter()
-                .map(AreMiniGameGunBank::from_struct)
-                .collect::<Result<Vec<_>, _>>()?,
-            _ => Vec::new(),
-        };
-
-        Ok(Self {
-            models,
-            track: get_resref(structure, "Track").unwrap_or_default(),
-            hit_points: get_u32(structure, "Hit_Points").unwrap_or(0),
-            max_hps: get_u32(structure, "Max_HPs").unwrap_or(0),
-            sphere_radius: get_f32(structure, "Sphere_Radius").unwrap_or(-1.0),
-            invince_period: get_f32(structure, "Invince_Period").unwrap_or(0.0),
-            bump_damage: get_i32(structure, "Bump_Damage").unwrap_or(0),
-            num_loops: get_i32(structure, "Num_Loops").unwrap_or(-10),
-            scripts,
-            sounds,
-            gun_banks,
-        })
-    }
-
-    /// Writes the shared fields into an already-created struct, so the caller
-    /// can add its own on top.
-    fn write_into(&self, s: &mut GffStruct) {
-        let model_structs: Vec<GffStruct> = self
-            .models
-            .iter()
-            .map(AreMiniGameModel::to_struct)
-            .collect();
-        upsert_field(s, gff_label!("Models"), GffValue::List(model_structs));
-        upsert_field(s, gff_label!("Track"), GffValue::ResRef(self.track));
-        upsert_field(
-            s,
-            gff_label!("Hit_Points"),
-            GffValue::UInt32(self.hit_points),
-        );
-        upsert_field(s, gff_label!("Max_HPs"), GffValue::UInt32(self.max_hps));
-        upsert_field(
-            s,
-            gff_label!("Sphere_Radius"),
-            GffValue::Single(self.sphere_radius),
-        );
-        upsert_field(
-            s,
-            gff_label!("Invince_Period"),
-            GffValue::Single(self.invince_period),
-        );
-        upsert_field(
-            s,
-            gff_label!("Bump_Damage"),
-            GffValue::Int32(self.bump_damage),
-        );
-        upsert_field(s, gff_label!("Num_Loops"), GffValue::Int32(self.num_loops));
-        upsert_field(
-            s,
-            gff_label!("Scripts"),
-            GffValue::Struct(Box::new(self.scripts.to_struct())),
-        );
-        upsert_field(
-            s,
-            gff_label!("Sounds"),
-            GffValue::Struct(Box::new(self.sounds.to_struct())),
-        );
-        let bank_structs: Vec<GffStruct> = self
-            .gun_banks
-            .iter()
-            .map(AreMiniGameGunBank::to_struct)
-            .collect();
-        upsert_field(s, gff_label!("Gun_Banks"), GffValue::List(bank_structs));
-    }
-}
-
 /// Typed view over the `MiniGame.Player` sub-struct.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct AreMiniGamePlayer {
     /// The vehicle fields shared with every enemy.
+    #[gff(flatten = AreMiniGameVehicle)]
     pub vehicle: AreMiniGameVehicle,
     /// Camera resref (`Camera`) - only used for turret type (type 2).
+    #[gff(Camera, unexamined)]
     pub camera: ResRef,
     /// Camera rotation flag (`CameraRotate`).
+    #[gff(CameraRotate, unexamined)]
     pub camera_rotate: bool,
     /// Lower speed bound (`Minimum_Speed`).
     ///
     /// Default `-1.0`, a sentinel: the engine applies the value only when it
     /// is at or above zero, so a negative bound leaves the constructed one.
+    #[gff(Minimum_Speed, unanswered = -1.0)]
     pub minimum_speed: f32,
     /// Upper speed bound (`Maximum_Speed`), default `100.0`.
     ///
     /// Gated the same way as [`Self::minimum_speed`], which for a default of
     /// `100.0` means the gate never rejects it.
+    #[gff(Maximum_Speed, stamped = 100.0)]
     pub maximum_speed: f32,
     /// Seconds to accelerate across the speed range (`Accel_Secs`).
     ///
@@ -863,274 +441,91 @@ pub struct AreMiniGamePlayer {
     /// negative value skips the derivation, and anything else divides the
     /// range by it. The view models the file's value, since that is what the
     /// file holds and what a caller edits.
+    #[gff(Accel_Secs, not_a_constant = -1.0)]
     pub accel_secs: f32,
     /// Positive-X track boundary (`TunnelXPos`).
+    #[gff(TunnelXPos, stamped)]
     pub tunnel_x_pos: f32,
     /// Negative-X track boundary (`TunnelXNeg`).
+    #[gff(TunnelXNeg, stamped)]
     pub tunnel_x_neg: f32,
     /// Positive-Y track boundary (`TunnelYPos`).
+    #[gff(TunnelYPos, unexamined)]
     pub tunnel_y_pos: f32,
     /// Negative-Y track boundary (`TunnelYNeg`).
+    #[gff(TunnelYNeg, unexamined)]
     pub tunnel_y_neg: f32,
     /// Positive-Z track boundary (`TunnelZPos`).
+    #[gff(TunnelZPos, stamped)]
     pub tunnel_z_pos: f32,
     /// Negative-Z track boundary (`TunnelZNeg`).
+    #[gff(TunnelZNeg, stamped)]
     pub tunnel_z_neg: f32,
     /// Per-axis flags for an unbounded tunnel (`TunnelInfinite`).
     ///
     /// A GFF vector rather than three floats, unlike the bounds it modifies.
+    #[gff(TunnelInfinite, unexamined)]
     pub tunnel_infinite: [f32; 3],
     /// Start position X offset (`Start_Offset_X`).
     ///
     /// The engine assembles the three into one vector and feeds it to the
     /// vehicle's origin. They stay three fields here because that is how the
     /// file stores them.
+    #[gff(Start_Offset_X, stamped)]
     pub start_offset_x: f32,
     /// Start position Y offset (`Start_Offset_Y`).
+    #[gff(Start_Offset_Y, stamped)]
     pub start_offset_y: f32,
     /// Start position Z offset (`Start_Offset_Z`).
+    #[gff(Start_Offset_Z, stamped)]
     pub start_offset_z: f32,
     /// Camera target X offset (`Target_Offset_X`).
     ///
     /// Three independent floats, and not assembled into a vector the way the
     /// start offsets are.
+    #[gff(Target_Offset_X, stamped)]
     pub target_offset_x: f32,
     /// Camera target Y offset (`Target_Offset_Y`).
+    #[gff(Target_Offset_Y, stamped)]
     pub target_offset_y: f32,
     /// Camera target Z offset (`Target_Offset_Z`).
+    #[gff(Target_Offset_Z, stamped)]
     pub target_offset_z: f32,
 }
 
-impl Default for AreMiniGamePlayer {
-    fn default() -> Self {
-        Self {
-            vehicle: AreMiniGameVehicle::default(),
-            camera: ResRef::blank(),
-            camera_rotate: false,
-            minimum_speed: -1.0,
-            maximum_speed: 100.0,
-            accel_secs: -1.0,
-            tunnel_x_pos: 0.0,
-            tunnel_x_neg: 0.0,
-            tunnel_y_pos: 0.0,
-            tunnel_y_neg: 0.0,
-            tunnel_z_pos: 0.0,
-            tunnel_z_neg: 0.0,
-            tunnel_infinite: [0.0; 3],
-            start_offset_x: 0.0,
-            start_offset_y: 0.0,
-            start_offset_z: 0.0,
-            target_offset_x: 0.0,
-            target_offset_y: 0.0,
-            target_offset_z: 0.0,
-        }
-    }
-}
-
-impl AreMiniGamePlayer {
-    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
-        Ok(Self {
-            vehicle: AreMiniGameVehicle::from_struct(structure)?,
-            camera: get_resref(structure, "Camera").unwrap_or_default(),
-            camera_rotate: get_bool(structure, "CameraRotate").unwrap_or(false),
-            minimum_speed: get_f32(structure, "Minimum_Speed").unwrap_or(-1.0),
-            maximum_speed: get_f32(structure, "Maximum_Speed").unwrap_or(100.0),
-            accel_secs: get_f32(structure, "Accel_Secs").unwrap_or(-1.0),
-            tunnel_x_pos: get_f32(structure, "TunnelXPos").unwrap_or(0.0),
-            tunnel_x_neg: get_f32(structure, "TunnelXNeg").unwrap_or(0.0),
-            tunnel_y_pos: get_f32(structure, "TunnelYPos").unwrap_or(0.0),
-            tunnel_y_neg: get_f32(structure, "TunnelYNeg").unwrap_or(0.0),
-            tunnel_z_pos: get_f32(structure, "TunnelZPos").unwrap_or(0.0),
-            tunnel_z_neg: get_f32(structure, "TunnelZNeg").unwrap_or(0.0),
-            tunnel_infinite: match structure.field("TunnelInfinite") {
-                Some(GffValue::Vector3(v)) => *v,
-                _ => [0.0; 3],
-            },
-            start_offset_x: get_f32(structure, "Start_Offset_X").unwrap_or(0.0),
-            start_offset_y: get_f32(structure, "Start_Offset_Y").unwrap_or(0.0),
-            start_offset_z: get_f32(structure, "Start_Offset_Z").unwrap_or(0.0),
-            target_offset_x: get_f32(structure, "Target_Offset_X").unwrap_or(0.0),
-            target_offset_y: get_f32(structure, "Target_Offset_Y").unwrap_or(0.0),
-            target_offset_z: get_f32(structure, "Target_Offset_Z").unwrap_or(0.0),
-        })
-    }
-
-    fn to_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        self.vehicle.write_into(&mut s);
-        upsert_field(&mut s, gff_label!("Camera"), GffValue::ResRef(self.camera));
-        upsert_field(
-            &mut s,
-            gff_label!("CameraRotate"),
-            GffValue::UInt8(u8::from(self.camera_rotate)),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Minimum_Speed"),
-            GffValue::Single(self.minimum_speed),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Maximum_Speed"),
-            GffValue::Single(self.maximum_speed),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Accel_Secs"),
-            GffValue::Single(self.accel_secs),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("TunnelXPos"),
-            GffValue::Single(self.tunnel_x_pos),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("TunnelXNeg"),
-            GffValue::Single(self.tunnel_x_neg),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("TunnelYPos"),
-            GffValue::Single(self.tunnel_y_pos),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("TunnelYNeg"),
-            GffValue::Single(self.tunnel_y_neg),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("TunnelZPos"),
-            GffValue::Single(self.tunnel_z_pos),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("TunnelZNeg"),
-            GffValue::Single(self.tunnel_z_neg),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("TunnelInfinite"),
-            GffValue::Vector3(self.tunnel_infinite),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Start_Offset_X"),
-            GffValue::Single(self.start_offset_x),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Start_Offset_Y"),
-            GffValue::Single(self.start_offset_y),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Start_Offset_Z"),
-            GffValue::Single(self.start_offset_z),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Target_Offset_X"),
-            GffValue::Single(self.target_offset_x),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Target_Offset_Y"),
-            GffValue::Single(self.target_offset_y),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Target_Offset_Z"),
-            GffValue::Single(self.target_offset_z),
-        );
-        s
-    }
-}
-
 /// Typed view over one model entry in a mini-game model list.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct AreMiniGameModel {
     /// Model resref (`Model`).
+    #[gff(Model, unexamined)]
     pub model: ResRef,
     /// Whether the model rotates (`RotatingModel`).
+    #[gff(RotatingModel, unexamined = true)]
     pub rotating_model: bool,
 }
 
-impl Default for AreMiniGameModel {
-    fn default() -> Self {
-        Self {
-            model: ResRef::blank(),
-            rotating_model: true,
-        }
-    }
-}
-
-impl AreMiniGameModel {
-    fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            model: get_resref(structure, "Model").unwrap_or_default(),
-            rotating_model: get_bool(structure, "RotatingModel").unwrap_or(true),
-        }
-    }
-
-    fn to_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        upsert_field(&mut s, gff_label!("Model"), GffValue::ResRef(self.model));
-        upsert_field(
-            &mut s,
-            gff_label!("RotatingModel"),
-            GffValue::UInt8(u8::from(self.rotating_model)),
-        );
-        s
-    }
-}
-
 /// Typed view over the `MiniGame.Player.Mouse` sub-struct.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct AreMiniGameMouse {
     /// X axis index (`AxisX`).
+    #[gff(AxisX, unexamined)]
     pub axis_x: u32,
     /// Y axis index (`AxisY`).
+    #[gff(AxisY, unexamined)]
     pub axis_y: u32,
     /// Flip X axis (`FlipAxisX`).
+    #[gff(FlipAxisX, unexamined)]
     pub flip_axis_x: bool,
     /// Flip Y axis (`FlipAxisY`).
+    #[gff(FlipAxisY, unexamined)]
     pub flip_axis_y: bool,
 }
 
-impl AreMiniGameMouse {
-    fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            axis_x: get_u32(structure, "AxisX").unwrap_or(0),
-            axis_y: get_u32(structure, "AxisY").unwrap_or(0),
-            flip_axis_x: get_bool(structure, "FlipAxisX").unwrap_or(false),
-            flip_axis_y: get_bool(structure, "FlipAxisY").unwrap_or(false),
-        }
-    }
-
-    fn to_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        upsert_field(&mut s, gff_label!("AxisX"), GffValue::UInt32(self.axis_x));
-        upsert_field(&mut s, gff_label!("AxisY"), GffValue::UInt32(self.axis_y));
-        upsert_field(
-            &mut s,
-            gff_label!("FlipAxisX"),
-            GffValue::UInt8(u8::from(self.flip_axis_x)),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("FlipAxisY"),
-            GffValue::UInt8(u8::from(self.flip_axis_y)),
-        );
-        s
-    }
-}
-
 /// Typed view over one enemy entry in `MiniGame.Enemies`.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct AreMiniGameEnemy {
     /// The vehicle fields shared with the player.
+    #[gff(flatten = AreMiniGameVehicle)]
     pub vehicle: AreMiniGameVehicle,
     /// Enemy-only flag (`Trigger`), default `0`.
     ///
@@ -1160,23 +555,8 @@ pub struct AreMiniGameEnemy {
     /// outside `0`/`1` in any of the six. The narrowing is lossless against
     /// real content and latent rather than live, so this is a note and a
     /// cheap future audit question, not a defect.
+    #[gff(Trigger, stamped)]
     pub trigger: u8,
-}
-
-impl AreMiniGameEnemy {
-    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
-        Ok(Self {
-            vehicle: AreMiniGameVehicle::from_struct(structure)?,
-            trigger: get_u8(structure, "Trigger").unwrap_or(0),
-        })
-    }
-
-    fn to_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        self.vehicle.write_into(&mut s);
-        upsert_field(&mut s, gff_label!("Trigger"), GffValue::UInt8(self.trigger));
-        s
-    }
 }
 
 /// Typed view over one obstacle entry in `MiniGame.Obstacles`.
@@ -1184,1089 +564,61 @@ impl AreMiniGameEnemy {
 /// The lightest of the three object shapes. `CSWMGObstacle::Load` matches the
 /// entry to an already-placed object by `Name` and reads its `Scripts` struct,
 /// and nothing else: no lifecycle, no weapons, no track geometry.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct AreMiniGameObstacle {
     /// Obstacle name resref (`Name`), matched against a placed object.
+    #[gff(Name, unexamined)]
     pub name: ResRef,
     /// Script slots (`Scripts`), the base set with none of the vehicle
     /// additions.
+    #[gff(Scripts, unexamined, nested = AreMiniGameObjectScripts)]
     pub scripts: AreMiniGameObjectScripts,
 }
 
-impl AreMiniGameObstacle {
-    fn from_struct(structure: &GffStruct) -> Result<Self, AreError> {
-        let scripts = match structure.field("Scripts") {
-            Some(GffValue::Struct(s)) => AreMiniGameObjectScripts::from_struct(s),
-            _ => AreMiniGameObjectScripts::default(),
-        };
-
-        Ok(Self {
-            name: get_resref(structure, "Name").unwrap_or_default(),
-            scripts,
-        })
-    }
-
-    fn to_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        upsert_field(&mut s, gff_label!("Name"), GffValue::ResRef(self.name));
-        upsert_field(
-            &mut s,
-            gff_label!("Scripts"),
-            GffValue::Struct(Box::new(self.scripts.to_struct())),
-        );
-        s
-    }
-}
-
-/// One entry in a `Models` list.
-static MODEL_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "Model",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "RotatingModel",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::Invented(DefaultValue::UInt8(1))),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// The `Scripts` struct on an obstacle: the base set and nothing else.
-static OBJECT_SCRIPTS_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "OnCreate",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnHeartbeat",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnAnimEvent",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnHitBullet",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnHitFollower",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// The `Scripts` struct on a vehicle: the base set plus five.
-static VEHICLE_SCRIPTS_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "OnCreate",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnHeartbeat",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnAnimEvent",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnHitBullet",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnHitFollower",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnDamage",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnDeath",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnFire",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnHitObstacle",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnTrackLoop",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: every script field defaults to an empty CResRef and is always written into the script-slot array, so an absent field overwrites with empty rather than leaving a prior value")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// The `Sounds` struct on a vehicle.
-static SOUNDS_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "Engine",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: LoadSounds reads Engine and Death, both defaulting to empty CResRef and always written")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Death",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: LoadSounds reads Engine and Death, both defaulting to empty CResRef and always written")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// The `Bullet` struct inside one gun bank.
-///
-/// The first five are `required` because absence does something worse than
-/// default: each read reports a presence flag gating the next, so one missing
-/// field truncates the chain and the bank is never created. A file missing
-/// `Speed` does not get a zero-speed bank, it gets no bank.
-static BULLET_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "Damage",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: true,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Lifespan",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: true,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Rate_Of_Fire",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: true,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Speed",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: true,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Target_Type",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: true,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Bullet_Model",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: default empty, read unconditionally once Target_Type has succeeded")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Collision_Sound",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: default empty, read unconditionally once Target_Type has succeeded")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// One entry in a `Gun_Banks` list.
-///
-/// `BankID` and `Gun_Model` are `required` for the same reason as the
-/// `Bullet` five: an absent `BankID` resolves to the skip sentinel and an
-/// invalid `Gun_Model` aborts the bank, so in both cases the bank does not
-/// exist rather than existing with a default.
-///
-/// The four targeting fields are read only for enemies. A player's bank
-/// carries none of them, which is legitimate rather than missing, so they
-/// are not `required`.
-static GUN_BANK_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "BankID",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: true,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0xFFFF_FFFF), DocCitation::new("minigame_deep_dive.md: BankID is read with a default of 0xffffffff if absent, and the build gate checks the resolved value against that same literal")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Gun_Model",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: true,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: Gun_Model defaults empty and is gated by resref validity; invalid or absent aborts the whole bank"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Bullet",
-        expected_type: GffType::Struct,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(BULLET_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Fire_Sound",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Text(""), DocCitation::new("minigame_deep_dive.md: Fire_Sound defaults empty and is read unconditionally after the Bullet struct completes")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Sensing_Radius",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Horiz_Spread",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Vert_Spread",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Inaccuracy",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: each read reports a presence flag gating whether the next field is attempted, so a genuine absence truncates the chain and the bank is never created"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// The `MiniGame.Player` struct: the shared vehicle set plus the camera
-/// and the movement block only the player reads.
-static PLAYER_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "Models",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(MODEL_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Track",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Hit_Points",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Max_HPs",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Sphere_Radius",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"), ReaderSubstitute::Invented(DefaultValue::Single(-1.0))),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Invince_Period",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: Invince_Period defaults to 0.0 and is applied whenever the read value is >= 0.0, which is trivially true")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Bump_Damage",
-        expected_type: GffType::Int32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("minigame_deep_dive.md: Bump_Damage defaults to 0, written unconditionally with no gate")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Num_Loops",
-        expected_type: GffType::Int32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: Num_Loops passes a default sentinel of -10 unconditionally into a virtual setter whose own absence handling was not traced further"), ReaderSubstitute::Invented(DefaultValue::Int32(-10))),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Scripts",
-        expected_type: GffType::Struct,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(VEHICLE_SCRIPTS_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Sounds",
-        expected_type: GffType::Struct,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(SOUNDS_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Gun_Banks",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(GUN_BANK_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Camera",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CameraRotate",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Minimum_Speed",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#movement-and-track-geometry-player-only: the movement table gives Minimum_Speed a default sentinel of -1.0 applied only if >= 0.0, so the gate fails and the constructed value stands; the page does not name it"), ReaderSubstitute::Invented(DefaultValue::Single(-1.0))),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Maximum_Speed",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(100.0), DocCitation::new("minigame_deep_dive.md: Maximum_Speed defaults to 100.0, applied only if >= 0.0, which is effectively always")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Accel_Secs",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: the raw Accel_Secs field is never stored; only the acceleration derived from it and the speed pair is kept"), ReaderSubstitute::Invented(DefaultValue::Single(-1.0))),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TunnelXPos",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the tunnel bounds default to 0.0 each, written unconditionally with no carry-over gate")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TunnelXNeg",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the tunnel bounds default to 0.0 each, written unconditionally with no carry-over gate")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TunnelYPos",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TunnelYNeg",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TunnelZPos",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the tunnel bounds default to 0.0 each, written unconditionally with no carry-over gate")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TunnelZNeg",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the tunnel bounds default to 0.0 each, written unconditionally with no carry-over gate")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TunnelInfinite",
-        expected_type: GffType::Vector3,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Start_Offset_X",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the start offsets default to 0.0 each, fed to SetOrigin unconditionally")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Start_Offset_Y",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the start offsets default to 0.0 each, fed to SetOrigin unconditionally")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Start_Offset_Z",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the start offsets default to 0.0 each, fed to SetOrigin unconditionally")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Target_Offset_X",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the target offsets default to 0.0 each, unconditional")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Target_Offset_Y",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the target offsets default to 0.0 each, unconditional")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Target_Offset_Z",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: the target offsets default to 0.0 each, unconditional")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// One `MiniGame.Enemies` entry: the shared vehicle set plus `Trigger`.
-static ENEMY_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "Models",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(MODEL_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Track",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Hit_Points",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Max_HPs",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Sphere_Radius",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: the read's default fails its own apply gate, so the object's already-constructed value is left untouched; the page does not name that constructed value"), ReaderSubstitute::Invented(DefaultValue::Single(-1.0))),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Invince_Period",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Single(0.0), DocCitation::new("minigame_deep_dive.md: Invince_Period defaults to 0.0 and is applied whenever the read value is >= 0.0, which is trivially true")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Bump_Damage",
-        expected_type: GffType::Int32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::Int32(0), DocCitation::new("minigame_deep_dive.md: Bump_Damage defaults to 0, written unconditionally with no gate")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Num_Loops",
-        expected_type: GffType::Int32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unanswered(DocCitation::new("minigame_deep_dive.md#the-shared-vehicle-base-cswtrackfollower: Num_Loops passes a default sentinel of -10 unconditionally into a virtual setter whose own absence handling was not traced further"), ReaderSubstitute::Invented(DefaultValue::Int32(-10))),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Scripts",
-        expected_type: GffType::Struct,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(VEHICLE_SCRIPTS_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Sounds",
-        expected_type: GffType::Struct,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(SOUNDS_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Gun_Banks",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(GUN_BANK_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Trigger",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("minigame_deep_dive.md: Trigger defaults to 0 when absent and that default is applied unconditionally, the read's presence flag never inspected")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// One `MiniGame.Obstacles` entry.
-static OBSTACLE_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "Name",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Scripts",
-        expected_type: GffType::Struct,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(OBJECT_SCRIPTS_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// The `MiniGame.Mouse` struct.
-static MOUSE_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "AxisX",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "AxisY",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "FlipAxisX",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "FlipAxisY",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// ARE `MiniGame` struct child schema.
-pub(crate) static MINI_GAME_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "Type",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "MovementPerSec",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "LateralAccel",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::Invented(DefaultValue::Single(60.0))),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Bump_Plane",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "DoBumping",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "UseInertia",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "DOF",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Music",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Far_Clip",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::Invented(DefaultValue::Single(100.0))),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Near_Clip",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::Invented(DefaultValue::Single(0.1))),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CameraViewAngle",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::Invented(DefaultValue::Single(65.0))),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Player",
-        expected_type: GffType::Struct,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(PLAYER_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Mouse",
-        expected_type: GffType::Struct,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("minigame_deep_dive.md: the MiniGame struct configures an optional subsystem gated on its own Type field, so an omitted struct builds no minigame rather than resolving a value"), ReaderSubstitute::NotDerived),
-        children: Some(MOUSE_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Enemies",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(ENEMY_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Obstacles",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(OBSTACLE_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
 #[cfg(test)]
 mod tests {
+    use rakata_formats::schema::{Field, Shape};
+    use rakata_formats::{gff_label, GffValue};
+
+    /// One value written into a struct of its own, which is what the old
+    /// `to_struct` pair returned.
+    macro_rules! written_struct {
+        ($value:expr) => {{
+            let mut structure = GffStruct::new(0);
+            $value.write_element(&mut structure);
+            structure
+        }};
+    }
+
     use super::*;
 
     use crate::are::{read_are_from_bytes, write_are_to_vec, Are};
     use rakata_formats::Gff;
 
-    /// Asserts every label the writer emits is declared in the schema at the
-    /// level it lands on.
+    /// Asserts every label the writer emits is declared at the level it lands
+    /// on.
     ///
-    /// Recursion only happens where a schema entry declares `children`, so a
-    /// level with `children: None` is skipped rather than failed. That keeps
-    /// the guard honest while the subsystem's child schemas are still being
-    /// filled in: it covers exactly the levels that claim to be covered.
-    fn assert_declared(structure: &GffStruct, schema: &[FieldSchema], path: &str) {
+    /// A container references its child's parts, so a flattened grandchild's
+    /// fields are in the walk. Recursion stops where a container declares no
+    /// child schema, which is the view modelling nothing behind it rather
+    /// than a level going unchecked.
+    fn assert_declared(structure: &GffStruct, parts: &[&[Field]], path: &str) {
         for field in &structure.fields {
-            let entry = schema
+            let entry = parts
                 .iter()
-                .find(|f| f.label == field.label.as_str())
+                .flat_map(|part| part.iter())
+                .find(|f| f.label.as_str() == field.label.as_str())
                 .unwrap_or_else(|| {
                     panic!("{path}.{} is written but not in the schema", field.label)
                 });
             let child_path = format!("{path}.{}", field.label);
-            match (&field.value, entry.children) {
-                (GffValue::Struct(inner), Some(children)) => {
-                    assert_declared(inner, children, &child_path);
+            match (&field.value, entry.shape) {
+                (GffValue::Struct(inner), Shape::Struct { fields }) if !fields.is_empty() => {
+                    assert_declared(inner, fields, &child_path);
                 }
-                (GffValue::List(items), Some(children)) => {
+                (GffValue::List(items), Shape::List { element, .. }) if !element.is_empty() => {
                     for item in items {
-                        assert_declared(item, children, &child_path);
+                        assert_declared(item, element, &child_path);
                     }
                 }
                 _ => {}
@@ -2304,7 +656,8 @@ mod tests {
             ..AreMiniGame::default()
         };
 
-        let written = mini_game.to_struct();
+        let mut written = GffStruct::new(0);
+        mini_game.write_element(&mut written);
         // Assert the walk reaches the deepest level before trusting that it
         // found nothing there. A guard that passes by stopping early is the
         // failure this whole batch keeps running into.
@@ -2323,7 +676,7 @@ mod tests {
             "the fixture must reach MiniGame.Player.Gun_Banks[].Bullet"
         );
 
-        assert_declared(&written, MINI_GAME_CHILDREN, "MiniGame");
+        assert_declared(&written, AreMiniGame::PARTS, "MiniGame");
     }
 
     #[test]
@@ -2500,12 +853,11 @@ mod tests {
         // one on read and writing it back would turn a bank the engine drops
         // into a bank it creates, firing zero-speed bullets. The round-trip
         // would look stable the whole time.
-        let bank = AreMiniGameGunBank::from_struct(&GffStruct::new(0))
-            .expect("a bank with no fields still parses");
+        let bank = AreMiniGameGunBank::read_element(&GffStruct::new(0));
         assert!(bank.bullet.is_none());
         assert_eq!(bank.bank_id, BANK_ID_NONE);
 
-        let written = bank.to_struct();
+        let written = written_struct!(bank);
         assert!(
             written.field("Bullet").is_none(),
             "an absent Bullet must not be invented on write"
@@ -2522,19 +874,19 @@ mod tests {
         partial.push_field(gff_label!("Sensing_Radius"), GffValue::Single(200.0));
         partial.push_field(gff_label!("Horiz_Spread"), GffValue::Single(70.0));
         partial.push_field(gff_label!("Vert_Spread"), GffValue::Single(70.0));
-        let bank = AreMiniGameGunBank::from_struct(&partial).expect("parses");
+        let bank = AreMiniGameGunBank::read_element(&partial);
         assert!(bank.targeting.is_none(), "three of four is not a set");
 
         let mut full = partial.clone();
         full.push_field(gff_label!("Inaccuracy"), GffValue::Single(0.01));
-        let bank = AreMiniGameGunBank::from_struct(&full).expect("parses");
+        let bank = AreMiniGameGunBank::read_element(&full);
         let targeting = bank.targeting.expect("all four present");
         assert!((targeting.sensing_radius - 200.0).abs() < f32::EPSILON);
         assert!((targeting.inaccuracy - 0.01).abs() < f32::EPSILON);
 
         // A player bank carries none of them and must not gain four zeroes.
-        let player_bank = AreMiniGameGunBank::from_struct(&GffStruct::new(0)).expect("parses");
-        let written = player_bank.to_struct();
+        let player_bank = AreMiniGameGunBank::read_element(&GffStruct::new(0));
+        let written = written_struct!(player_bank);
         for label in AreMiniGameTargeting::LABELS {
             assert!(
                 written.field(label).is_none(),
@@ -2549,7 +901,7 @@ mod tests {
         // three are sentinels meaning "leave the constructed value alone". A
         // player struct with none of them set must come back saying that,
         // not saying the vehicle has a zero speed range.
-        let bare = AreMiniGamePlayer::from_struct(&GffStruct::new(0)).expect("parses");
+        let bare = AreMiniGamePlayer::read_element(&GffStruct::new(0));
         assert!((bare.minimum_speed - -1.0).abs() < f32::EPSILON);
         assert!((bare.maximum_speed - 100.0).abs() < f32::EPSILON);
         assert!((bare.accel_secs - -1.0).abs() < f32::EPSILON);
@@ -2575,12 +927,12 @@ mod tests {
             ..AreMiniGamePlayer::default()
         };
 
-        let back = AreMiniGamePlayer::from_struct(&player.to_struct()).expect("parses");
+        let back = AreMiniGamePlayer::read_element(&written_struct!(player));
         assert_eq!(back, player);
 
         // `TunnelInfinite` is a GFF vector while the bounds it modifies are
         // separate floats, so the writer has to keep them different shapes.
-        let written = player.to_struct();
+        let written = written_struct!(player);
         assert!(matches!(
             written.field("TunnelInfinite"),
             Some(GffValue::Vector3([0.0, 0.0, 1.0]))

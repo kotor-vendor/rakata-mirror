@@ -532,7 +532,7 @@ pub fn run(game_dir: &Path, saves: Option<&Path>, threads: Option<usize>) {
     }
 
     let reports = vec![
-        view!("Are", ResourceType::Are, Are),
+        model!("Are", ResourceType::Are, Are),
         view!("Dlg", ResourceType::Dlg, Dlg),
         model!("Fac", ResourceType::Fac, Fac),
         view!("Git", ResourceType::Git, Git),

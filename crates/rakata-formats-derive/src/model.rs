@@ -334,8 +334,15 @@ fn absent_tokens(field: &Declared) -> TokenStream {
                 _ => quote!(::rakata_formats::schema::Resolution::Stamped),
             };
             let produced = produced_value(ty, own, value.as_ref(), hatched);
+            // An optional field keeps the absence rather than taking the
+            // engine's value, which is the only other thing a reader may do.
+            let taken = if field.optional.is_some() {
+                quote!(::rakata_formats::schema::Taken::PresenceKept)
+            } else {
+                quote!(::rakata_formats::schema::Taken::Same)
+            };
             quote! {
-                ::rakata_formats::schema::Absent::Resolves(#how, #produced)
+                ::rakata_formats::schema::Absent::Resolves(#how, #produced, #taken)
             }
         }
         Absent::Silent { why, substitute } => {

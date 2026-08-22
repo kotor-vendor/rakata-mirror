@@ -61,7 +61,7 @@ use rakata_formats::gff_schema::{
     ReaderSubstitute, SchemaEntry,
 };
 use rakata_formats::schema::{
-    Absent, Field, HasSchema, Life, Produced, Resolution, Shape, Silence, Substitute,
+    Absent, Field, HasSchema, Life, Produced, Resolution, Shape, Silence, Substitute, Taken,
 };
 use rakata_formats::GffValue;
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
@@ -221,11 +221,17 @@ fn life_model(life: Life) -> String {
 /// schema and invisible in the docs.
 fn absent_model(absent: Absent) -> String {
     match absent {
-        Absent::Resolves(Resolution::Stamped, value) => {
-            format!("stamps `{}`", produced(value))
-        }
-        Absent::Resolves(Resolution::Constructed, value) => {
-            format!("keeps `{}`", produced(value))
+        // The `Taken` half is our reader's, so it reads as a clause about us
+        // rather than replacing what the engine does.
+        Absent::Resolves(how, value, taken) => {
+            let engine = match how {
+                Resolution::Stamped => format!("stamps `{}`", produced(value)),
+                Resolution::Constructed => format!("keeps `{}`", produced(value)),
+            };
+            match taken {
+                Taken::Same => engine,
+                Taken::PresenceKept => format!("{engine}; we keep the absence instead"),
+            }
         }
         Absent::Silent(silence, substitute) => {
             let finding = match silence {

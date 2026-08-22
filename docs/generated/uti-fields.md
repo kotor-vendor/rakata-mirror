@@ -46,7 +46,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `PropertiesList[].ChanceAppear` **(required)** | BYTE | whatever the memory held; we substitute `100` |
 | `PropertiesList[].Useable` | BYTE | not one constant; the field holds the absence |
 | `PropertiesList[].UsesPerDay` | BYTE | stamps `0` |
-| `PropertiesList[].UpgradeType` | BYTE | stamps `0` |
+| `PropertiesList[].UpgradeType` | BYTE | stamps `0`; we keep the absence instead |
 | `MaxCharges` | BYTE | not one constant; our reader works it out from other fields |
 | `ModelVariation` | BYTE | not one constant; our reader works it out from other fields |
 | `ModelPart1` | BYTE | not one constant; our reader works it out from other fields |

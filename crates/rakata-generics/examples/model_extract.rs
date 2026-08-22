@@ -28,7 +28,7 @@ use std::fmt::Write as _;
 
 use rakata_formats::schema::{
     Absent, Constraint, Field, HasSchema, Life, OmitWhen, Produced, Resolution, Shape, Silence,
-    Substitute,
+    Substitute, Taken,
 };
 use rakata_formats::GffValue;
 use rakata_generics::{Fac, Utd, Uti, Utm, Uts, Utw};
@@ -149,15 +149,20 @@ fn life(life: Life) -> String {
 
 fn absent(absent: Absent) -> String {
     match absent {
-        Absent::Resolves(how, value) => {
+        Absent::Resolves(how, value, taken) => {
             let how = match how {
                 Resolution::Stamped => "stamped",
                 Resolution::Constructed => "constructed",
             };
+            let taken = match taken {
+                Taken::Same => "same",
+                Taken::PresenceKept => "presence_kept",
+            };
             format!(
-                "{{\"kind\":{},\"value\":{}}}",
+                "{{\"kind\":{},\"value\":{},\"taken\":{}}}",
                 quote(how),
-                normalised(value)
+                normalised(value),
+                quote(taken)
             )
         }
         Absent::Silent(why, substitute) => {

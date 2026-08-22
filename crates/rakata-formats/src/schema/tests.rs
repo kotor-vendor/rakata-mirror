@@ -43,6 +43,7 @@ const SCHEMA: [Field; 4] = [
         absent: Absent::Resolves(
             Resolution::Stamped,
             Produced::new(|| <u8 as GffScalar>::to_gff_value(50)),
+            Taken::Same,
         ),
         required: false,
         constraint: Some(Constraint::RangeInt(0, 255)),
@@ -75,6 +76,7 @@ const SCHEMA: [Field; 4] = [
         absent: Absent::Resolves(
             Resolution::Constructed,
             Produced::new(|| <ObjectId as GffScalar>::to_gff_value(ObjectId(0x7F00_0000))),
+            Taken::Same,
         ),
         required: false,
         constraint: None,
@@ -115,11 +117,12 @@ fn a_schema_holding_heap_values_is_still_a_const() {
 fn a_resolved_value_leaves_no_room_for_a_substitute() {
     // Not an assertion about behaviour: `Absent::Resolves` has no substitute
     // field, so an entry claiming both cannot be written at all.
-    let Absent::Resolves(kind, value) = SCHEMA[0].absent else {
+    let Absent::Resolves(kind, value, taken) = SCHEMA[0].absent else {
         panic!("Charges resolves");
     };
     assert_eq!(kind, Resolution::Stamped);
     assert_eq!(value.get(), GffValue::UInt8(50));
+    assert_eq!(taken, Taken::Same);
 }
 
 #[test]

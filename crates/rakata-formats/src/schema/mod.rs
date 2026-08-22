@@ -75,7 +75,7 @@ impl Field {
         };
         match omission.when {
             OmitWhen::AuditedConstant => match self.absent {
-                Absent::Resolves(_, default) => same_value(&default.get(), value),
+                Absent::Resolves(_, default, _) => same_value(&default.get(), value),
                 // No audited constant to compare against, which the derive
                 // rejects at the declaration. Reachable only from a schema
                 // written by hand.
@@ -209,11 +209,28 @@ pub enum Life {
 /// the engine already has a value: [`Absent::Resolves`] has no room for one.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Absent {
-    /// The engine resolves the missing label to a value, and our reader takes
-    /// the same one.
-    Resolves(Resolution, Produced),
+    /// The engine resolves the missing label to a value.
+    ///
+    /// [`Taken`] says whether our reader takes it. There is no slot for a
+    /// value of our own: a reader either takes the engine's or keeps the
+    /// absence, and inventing a third answer stays unrepresentable.
+    Resolves(Resolution, Produced, Taken),
     /// The engine's answer names no value, so the reader decides for itself.
     Silent(Silence, Substitute),
+}
+
+/// What our reader does with a value the engine resolves.
+///
+/// Holds no value of its own, which is what keeps the axis closed: a consumer
+/// can read that our reader declined the engine's answer, never an
+/// alternative number in its place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Taken {
+    /// Our reader hands back the engine's value.
+    Same,
+    /// Our model holds the absence instead, because absence and the engine's
+    /// value are both real in the corpus and collapsing them would lose one.
+    PresenceKept,
 }
 
 /// How the engine's value for a missing label arises.

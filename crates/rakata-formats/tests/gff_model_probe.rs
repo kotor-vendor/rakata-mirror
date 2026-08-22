@@ -7,6 +7,7 @@
 use rakata_core::ResRef;
 use rakata_formats::schema::{
     Absent, GffScalar, GffType, HasSchema, Life, OmitWhen, Resolution, Shape, Silence, Substitute,
+    Taken,
 };
 use rakata_formats::{gff_label, GffModel, GffStruct, GffValue};
 
@@ -264,11 +265,11 @@ fn each_axis_lands_on_the_entry_it_was_declared_with() {
 
     assert!(matches!(
         by("Charges").absent,
-        Absent::Resolves(Resolution::Stamped, _)
+        Absent::Resolves(Resolution::Stamped, _, Taken::Same)
     ));
     assert!(matches!(
         by("CreatorId").absent,
-        Absent::Resolves(Resolution::Constructed, _)
+        Absent::Resolves(Resolution::Constructed, _, Taken::Same)
     ));
     assert!(matches!(
         by("Far_Clip").absent,
@@ -508,7 +509,8 @@ fn an_entry_with_no_member_reaches_the_schema_and_nothing_else() {
         entry("ObjectId").absent,
         Absent::Resolves(
             Resolution::Stamped,
-            rakata_formats::schema::Produced::new(|| GffValue::UInt32(0x7F00_0000))
+            rakata_formats::schema::Produced::new(|| GffValue::UInt32(0x7F00_0000)),
+            Taken::Same
         )
     );
 
@@ -561,7 +563,7 @@ fn a_list_element_with_a_hatch_still_reads_through_the_generated_list() {
 /// ordinary case has to be the one that says nothing.
 #[test]
 fn an_unwritten_resolved_value_is_the_field_types_own_default() {
-    let Absent::Resolves(Resolution::Constructed, value) = entry("Bearing").absent else {
+    let Absent::Resolves(Resolution::Constructed, value, _) = entry("Bearing").absent else {
         panic!("Bearing resolves");
     };
     assert_eq!(value.get(), GffValue::Single(0.0));
@@ -611,10 +613,15 @@ fn an_optional_field_holds_the_absence_rather_than_standing_in_for_it() {
 
 #[test]
 fn an_optional_field_keeps_the_engines_own_finding() {
-    let Absent::Resolves(Resolution::Stamped, value) = entry("UsesPerDay").absent else {
+    let Absent::Resolves(Resolution::Stamped, value, taken) = entry("UsesPerDay").absent else {
         panic!("the engine stamps a value whether or not our model holds one");
     };
     assert_eq!(value.get(), GffValue::UInt8(0));
+    assert_eq!(
+        taken,
+        Taken::PresenceKept,
+        "our reader keeps the absence rather than taking the engine's value"
+    );
     assert_eq!(Probe::default().uses_per_day, None);
 }
 

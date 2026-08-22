@@ -28,16 +28,6 @@ pub enum ValidateCommand {
         #[arg(long)]
         saves: Option<std::path::PathBuf>,
     },
-    /// Hash what each view emits, so a change to a view can be diffed.
-    ///
-    /// Answers "did this change alter what we write", which is narrower than
-    /// `validate gff`'s "is what we write faithful". One line per resource,
-    /// so a diff names the resource rather than only the count.
-    Emitted {
-        /// Restrict to one view by name, e.g. `Uti`. Omit for all fourteen.
-        #[arg(long)]
-        view: Option<String>,
-    },
     /// Round-trip every model in the install.
     Mdl {
         /// Parse only: skip the write, re-read and diff.

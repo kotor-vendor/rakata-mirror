@@ -74,9 +74,6 @@ fn main() {
             validate::ValidateCommand::Gff { saves } => {
                 gff::corpus::run(game_dir, saves.as_deref(), threads);
             }
-            validate::ValidateCommand::Emitted { view } => {
-                gff::emitted::run(game_dir, view.as_deref(), threads);
-            }
             validate::ValidateCommand::Mdl { quick, ascii } => {
                 if ascii {
                     mdl::ascii_corpus::run(game_dir, threads);

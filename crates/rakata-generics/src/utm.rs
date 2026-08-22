@@ -16,61 +16,57 @@
 
 use std::io::{Cursor, Read, Write};
 
-use crate::shared::InventoryGridPosition;
 use rakata_core::ResRef;
-use rakata_formats::gff::{get_u16, get_u8, upsert_field};
-use rakata_formats::gff_label;
+use rakata_formats::gff::get_u16;
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema},
-    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
-    GffValue, GffView,
+    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
+    GffStruct,
 };
 use thiserror::Error;
 
+/// Bit 0 of `BuySellFlag`: the store buys from the player.
+const BUY_BIT: u8 = 0b0000_0001;
+/// Bit 1 of `BuySellFlag`: the store sells to the player.
+const SELL_BIT: u8 = 0b0000_0010;
+
 /// Typed UTM model built from/to [`Gff`] data.
-#[derive(Debug, Clone, PartialEq, GffView)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct Utm {
     /// Merchant template resref (`ResRef`).
-    #[gff("ResRef", life = unexamined, absent = unexamined(""))]
+    #[gff(ResRef, unexamined)]
     pub resref: ResRef,
     /// Merchant tag (`Tag`).
-    #[gff("Tag", life = unexamined, absent = stamped("", why = "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"))]
+    #[gff(Tag, stamped)]
     pub tag: String,
     /// Localized merchant name (`LocName`).
-    #[gff("LocName", life = unexamined, absent = stamped(why = "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"))]
+    #[gff(LocName, stamped)]
     pub name: GffLocalizedString,
     /// Markup percentage (`MarkUp`).
-    #[gff("MarkUp", life = unexamined, absent = stamped(0, why = "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"))]
+    #[gff(MarkUp, stamped)]
     pub mark_up: i32,
     /// Markdown percentage (`MarkDown`).
-    #[gff("MarkDown", life = unexamined, absent = stamped(0, why = "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"))]
+    #[gff(MarkDown, stamped)]
     pub mark_down: i32,
     /// On-open-store script (`OnOpenStore`).
-    #[gff("OnOpenStore", life = unexamined, absent = stamped("", why = "utm.md: Tag and LocName are unconditional literal stamps, MarkUp and MarkDown unconditional literal 0, and OnOpenStore an unconditional empty resref, none with a presence check consulted afterward"))]
+    #[gff(OnOpenStore, stamped)]
     pub on_open_store: ResRef,
     /// Toolset comment (`Comment`).
-    #[gff("Comment", life = unexamined, absent = unexamined(""))]
+    #[gff(Comment, unexamined)]
     pub comment: String,
     /// Deprecated ID field (`ID`).
-    #[gff("ID", life = unexamined, absent = unexamined(0))]
+    #[gff(ID, unexamined)]
     pub id: u8,
-    /// Whether store can buy from the player (bit 0 of `BuySellFlag`).
+    /// What the store will trade (`BuySellFlag`), as the byte the file holds.
     ///
-    /// This member carries the label for the whole byte. The codec is
-    /// hand-written because one label feeds three members here, and only one
-    /// of them can hold it.
-    #[gff("BuySellFlag", life = unexamined, absent = constructed(3, why = "utm.md: BuySellFlag falls back to whatever the store already holds rather than resetting to a literal, and a freshly constructed store starts at 3, buy and sell both allowed"), manual(UInt8), default = true)]
-    pub can_buy: bool,
-    /// Whether store can sell to the player (bit 1 of `BuySellFlag`).
-    #[gff(skip, default = true)]
-    pub can_sell: bool,
-    /// Preserved unknown bits from `BuySellFlag`. Only bit 0 (buy) and bit 1 (sell) are standard.
-    #[gff(skip)]
-    pub buy_sell_unknown_bits: u8,
+    /// The whole byte, rather than a member per bit. Bit 0 is buy and bit 1 is
+    /// sell; the rest are unaccounted for and are preserved by being here at
+    /// all. [`Self::can_buy`] and [`Self::can_sell`] read the two that mean
+    /// something, which keeps the declared field the label's actual value the
+    /// way every other entry in the tree is.
+    #[gff(BuySellFlag, constructed = 3)]
+    pub buy_sell_flag: u8,
     /// Inventory entries (`ItemList`).
-    ///
-    /// Hand-written: an element's struct id is its position in the list.
-    #[gff("ItemList", life = unexamined, absent = not_a_constant(why = "utm.md: LoadStore gates its whole ItemList block on the list being found and is purely additive either way, so an absent list leaves the store's existing stock untouched rather than cleared"), manual(List), element = UtmInventoryItem, default = Vec::new())]
+    #[gff(ItemList, not_a_constant, list = UtmInventoryItem, positional)]
     pub inventory: Vec<UtmInventoryItem>,
 }
 
@@ -80,121 +76,97 @@ impl Utm {
         Self::default()
     }
 
+    /// Whether the store buys from the player.
+    pub fn can_buy(&self) -> bool {
+        self.buy_sell_flag & BUY_BIT != 0
+    }
+
+    /// Whether the store sells to the player.
+    pub fn can_sell(&self) -> bool {
+        self.buy_sell_flag & SELL_BIT != 0
+    }
+
+    /// The bits of `BuySellFlag` nothing is known to read.
+    pub fn unknown_flag_bits(&self) -> u8 {
+        self.buy_sell_flag & !(BUY_BIT | SELL_BIT)
+    }
+
     /// Builds typed UTM data from a parsed GFF container.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UtmError::UnsupportedFileType`] for a container that is
+    /// neither `UTM ` nor the generic `GFF ` form.
     pub fn from_gff(gff: &Gff) -> Result<Self, UtmError> {
         if gff.file_type != *b"UTM " && gff.file_type != *b"GFF " {
             return Err(UtmError::UnsupportedFileType(gff.file_type));
         }
 
-        let root = &gff.root;
-
-        let mut store = Self::read_declared_fields(root);
-
-        store.inventory = match root.field("ItemList") {
-            Some(GffValue::List(item_structs)) => item_structs
-                .iter()
-                .map(UtmInventoryItem::from_struct)
-                .collect::<Vec<_>>(),
-            _ => Vec::new(),
-        };
-
-        // K1 `LoadStore` reads `BuySellFlag` as raw bits and runtime behavior
-        // is controlled by bit 0 (buy) + bit 1 (sell).
-        // A fresh store constructs to 3, buy and sell both allowed, and the
-        // read carries that over rather than resetting to a literal.
-        let buy_sell_flag = get_u8(root, "BuySellFlag").unwrap_or(3);
-        store.can_buy = (buy_sell_flag & 0b0000_0001) != 0;
-        store.can_sell = (buy_sell_flag & 0b0000_0010) != 0;
-        store.buy_sell_unknown_bits = buy_sell_flag & !0b0000_0011;
-
-        Ok(store)
+        Ok(Self::read_declared(&gff.root))
     }
 
     /// Converts this typed UTM value into a GFF container.
     pub fn to_gff(&self) -> Gff {
         let mut root = GffStruct::new(-1);
-        self.write_declared_fields(&mut root);
-
-        let buy_sell_flag =
-            self.buy_sell_unknown_bits | u8::from(self.can_buy) | (u8::from(self.can_sell) << 1);
-        upsert_field(
-            &mut root,
-            gff_label!("BuySellFlag"),
-            GffValue::UInt8(buy_sell_flag),
-        );
-
-        let item_structs = self
-            .inventory
-            .iter()
-            .enumerate()
-            .map(|(index, item)| item.to_struct(index))
-            .collect::<Vec<GffStruct>>();
-        upsert_field(
-            &mut root,
-            gff_label!("ItemList"),
-            GffValue::List(item_structs),
-        );
-
+        self.write_declared(&mut root);
         Gff::new(*b"UTM ", root)
     }
 }
 
 /// One UTM inventory entry from the `ItemList` field.
-#[derive(Debug, Clone, PartialEq, GffView)]
-#[gff(schema_only("ObjectId", shape = UInt32, life = unexamined, absent = stamped(0x7F00_0000, why = "utm.md: the read's fallback is the 0x7F000000 sentinel; CSWSObject's base constructor then discards a matching value for a freshly allocated unique id, which is resolution rather than the read's own answer")))]
-#[gff(schema_only("Repos_PosY", shape = UInt16, life = read_only_dead("utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these"), absent = not_a_constant(why = "utm.md: nothing reads this, so there is no absent-value for a reader to hold")))]
+///
+/// `ObjectId` and `Repos_PosY` are declared without members. The first is a
+/// value the engine resolves that no consumer has asked for; the second is a
+/// spelling of the row below that only non-binary sources produce.
+#[derive(Debug, Clone, PartialEq, Eq, GffModel)]
+#[gff_entry(ObjectId, wire = u32, stamped = 0x7F00_0000)]
+#[gff_entry(
+    Repos_PosY,
+    wire = u16,
+    read_only_dead = "an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these",
+    not_a_constant
+)]
 pub struct UtmInventoryItem {
     /// Inventory item resref (`InventoryRes`).
-    #[gff("InventoryRes", life = unexamined, absent = unexamined(""))]
+    #[gff(InventoryRes, unexamined)]
     pub inventory_res: ResRef,
     /// Repository position X (`Repos_PosX`). Legacy field completely ignored by the engine, which builds the UI dynamically.
-    #[gff("Repos_PosX", life = read_only_dead("utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these"), absent = not_a_constant(0, why = "utm.md: nothing reads this, so there is no absent-value for a reader to hold"))]
+    #[gff(
+        Repos_PosX,
+        read_only_dead = "an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these",
+        not_a_constant
+    )]
     pub repos_pos_x: u16,
     /// Repository position Y (`Repos_Posy`). Legacy field completely ignored by the engine, which builds the UI dynamically.
     ///
-    /// The read is overridden in `from_struct`, which falls back to the
-    /// `Repos_PosY` spelling before it falls back to a value. The write is an
-    /// unconditional upsert either way, so the field stays declared.
-    #[gff("Repos_Posy", life = read_only_dead("utm.md: an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these"), absent = not_a_constant(0, why = "utm.md: nothing reads this, so there is no absent-value for a reader to hold"))]
+    /// The read is hand-written: it takes the `Repos_PosY` spelling too, which
+    /// a binary GFF cannot carry but other sources produce. The write is an
+    /// ordinary upsert of the canonical one.
+    #[gff(
+        Repos_Posy,
+        read_only_dead = "an older tool's shop-grid coordinate; the engine builds its shop UI dynamically when opened and never reads these",
+        not_a_constant,
+        manual_read
+    )]
     pub repos_pos_y: u16,
     /// Droppable flag (`Dropable`).
-    #[gff("Dropable", life = unexamined, absent = not_a_constant(false, why = "utm.md: LoadStore's ItemList loop never reads Dropable; it is inherited from the item load chain, and on the pure template-store path the entry is never asked for it at all"))]
+    #[gff(Dropable, not_a_constant)]
     pub droppable: bool,
     /// Infinite-stock flag (`Infinite`).
-    #[gff("Infinite", life = unexamined, absent = stamped(false, why = "utm.md: Infinite is read directly off each ItemList entry with an unconditional literal 0 default, setting a bit the store loader owns exclusively"))]
+    #[gff(Infinite, stamped)]
     pub infinite: bool,
 }
 
 impl UtmInventoryItem {
-    fn from_struct(structure: &GffStruct) -> Self {
-        let mut item = Self::read_declared_fields(structure);
-        // Falls back to the other spelling before it falls back to a value,
-        // which is why this one read is not generated.
-        item.repos_pos_y = get_u16(structure, "Repos_Posy")
-            .or_else(|| get_u16(structure, "Repos_PosY"))
-            .unwrap_or(0);
-        item
-    }
-
-    fn to_struct(&self, index: usize) -> GffStruct {
-        let mut structure =
-            GffStruct::new(i32::try_from(index).expect("store item index fits i32"));
-        self.write_declared_fields(&mut structure);
-        structure
-    }
-
-    /// Returns this item's repository/grid position as a shared typed value.
-    pub fn position(&self) -> InventoryGridPosition {
-        InventoryGridPosition {
-            x: self.repos_pos_x,
-            y: self.repos_pos_y,
+    /// Reads one `ItemList` element.
+    fn read_element(structure: &GffStruct) -> Self {
+        let mut item = Self::read_declared(structure);
+        if let Some(found) =
+            get_u16(structure, "Repos_Posy").or_else(|| get_u16(structure, "Repos_PosY"))
+        {
+            item.repos_pos_y = found;
         }
-    }
-
-    /// Applies repository/grid position from a shared typed value.
-    pub fn set_position(&mut self, position: InventoryGridPosition) {
-        self.repos_pos_x = position.x;
-        self.repos_pos_y = position.y;
+        item
     }
 }
 
@@ -248,16 +220,11 @@ pub fn write_utm_to_vec(utm: &Utm) -> Result<Vec<u8>, UtmError> {
     Ok(cursor.into_inner())
 }
 
-/// UTM `ItemList` entry child schema.
-impl GffSchema for Utm {
-    fn schema() -> &'static [FieldSchema] {
-        Self::DECLARED_SCHEMA
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rakata_formats::schema::{HasSchema, Shape};
+    use rakata_formats::{gff_label, GffValue};
 
     const TEST_UTM: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -276,9 +243,9 @@ mod tests {
         assert_eq!(utm.on_open_store, "onopenstore");
         assert_eq!(utm.comment, "comment");
         assert_eq!(utm.id, 5);
-        assert!(utm.can_buy);
-        assert!(utm.can_sell);
-        assert_eq!(utm.buy_sell_unknown_bits, 0);
+        assert!(utm.can_buy());
+        assert!(utm.can_sell());
+        assert_eq!(utm.unknown_flag_bits(), 0);
 
         assert_eq!(utm.inventory.len(), 2);
         assert_eq!(utm.inventory[0].inventory_res, "g_i_drdltplat001");
@@ -309,9 +276,9 @@ mod tests {
             .push_field(gff_label!("BuySellFlag"), GffValue::UInt8(0b0000_0100));
 
         let utm = Utm::from_gff(&gff).expect("typed parse");
-        assert!(!utm.can_buy);
-        assert!(!utm.can_sell);
-        assert_eq!(utm.buy_sell_unknown_bits, 0b0000_0100);
+        assert!(!utm.can_buy());
+        assert!(!utm.can_sell());
+        assert_eq!(utm.unknown_flag_bits(), 0b0000_0100);
 
         let rebuilt = utm.to_gff();
         assert_eq!(
@@ -324,16 +291,15 @@ mod tests {
     fn typed_edits_roundtrip_through_gff_writer() {
         let mut utm = read_utm_from_bytes(TEST_UTM).expect("fixture must parse");
         utm.tag = "dan_droid_rust".into();
-        utm.can_buy = false;
-        utm.can_sell = true;
+        utm.buy_sell_flag = 0b0000_0010;
         utm.inventory[0].droppable = true;
 
         let bytes = write_utm_to_vec(&utm).expect("write succeeds");
         let reparsed = read_utm_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(reparsed.tag, "dan_droid_rust");
-        assert!(!reparsed.can_buy);
-        assert!(reparsed.can_sell);
+        assert!(!reparsed.can_buy());
+        assert!(reparsed.can_sell());
         assert!(reparsed.inventory[0].droppable);
     }
 
@@ -389,27 +355,23 @@ mod tests {
 
     #[test]
     fn schema_no_duplicate_labels() {
-        let schema = Utm::schema();
-        let mut labels: Vec<&str> = schema.iter().map(|f| f.label).collect();
-        labels.sort();
+        let mut labels: Vec<&str> = Utm::schema().iter().map(|f| f.label.as_str()).collect();
+        labels.sort_unstable();
         let before = labels.len();
         labels.dedup();
         assert_eq!(before, labels.len(), "duplicate labels in UTM schema");
     }
 
     #[test]
-    fn schema_item_list_has_children() {
+    fn schema_item_list_carries_its_element() {
         let item_list = Utm::schema()
             .iter()
-            .find(|f| f.label == "ItemList")
-            .expect("test fixture must be valid");
-        assert!(item_list.children.is_some());
-        assert_eq!(
-            item_list
-                .children
-                .expect("test fixture must be valid")
-                .len(),
-            7
-        );
+            .find(|f| f.label.as_str() == "ItemList")
+            .expect("ItemList is declared");
+        let Shape::List { element, .. } = item_list.shape else {
+            panic!("ItemList is a list");
+        };
+        // Five members and the two labels no member holds.
+        assert_eq!(element.len(), 7);
     }
 }

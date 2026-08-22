@@ -24,7 +24,7 @@ pub fn lint(utm: &Utm) -> Vec<LintDiagnostic> {
     }
 
     // UTM-002: Unknown Buy/Sell Flags
-    if utm.buy_sell_unknown_bits != 0 {
+    if utm.unknown_flag_bits() != 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTM-002",
             fields: vec!["BuySellFlag".to_string()],
@@ -34,7 +34,7 @@ pub fn lint(utm: &Utm) -> Vec<LintDiagnostic> {
     }
 
     // UTM-003: Legacy Store UI Behavior
-    if !utm.can_buy && !utm.can_sell && utm.buy_sell_unknown_bits == 0 {
+    if !utm.can_buy() && !utm.can_sell() && utm.unknown_flag_bits() == 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTM-003",
             fields: vec!["BuySellFlag".to_string()],

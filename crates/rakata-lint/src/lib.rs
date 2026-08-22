@@ -66,7 +66,6 @@ fn schema_for(file_type: &[u8; 4]) -> Option<&'static [FieldSchema]> {
         b"UTC " => Some(Utc::schema()),
         b"UTE " => Some(Ute::schema()),
         b"UTI " => Some(Uti::schema()),
-        b"UTM " => Some(Utm::schema()),
         b"UTP " => Some(Utp::schema()),
         b"UTS " => Some(Uts::schema()),
         b"UTT " => Some(Utt::schema()),

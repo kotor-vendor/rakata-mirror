@@ -431,7 +431,7 @@ mod tests {
         // against does not compile. Every view still here is one this can
         // reach, and the list shrinks by one per migration until the whole
         // module goes.
-        check!(Are, Dlg, Git, Utc, Ute, Utt);
+        check!(Are, Dlg, Git, Utc, Utt);
 
         assert!(
             wrong.is_empty(),
@@ -452,9 +452,10 @@ mod tests {
                 .find(|field| field.label == label)
                 .is_some_and(|field| field.omit_at_default.is_some())
         };
-        assert!(opted(crate::Ute::schema(), "Started"));
-        assert!(!opted(crate::Ute::schema(), "Tag"));
-        assert!(!opted(crate::Utc::schema(), "Started"));
+        // Both sides against one view still on this vocabulary: the opt-in
+        // reaches an entry that declares it, and does not reach one beside it.
+        assert!(opted(crate::Utc::schema(), "Invulnerable"));
+        assert!(!opted(crate::Utc::schema(), "Tag"));
     }
 
     #[test]

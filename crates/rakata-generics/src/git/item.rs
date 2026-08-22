@@ -5,17 +5,56 @@ use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType, ReaderSubstitute,
     },
-    GffLocalizedString, GffStruct, GffValue,
+    GffLocalizedString, GffStruct, GffValue, GffView,
 };
 
 use super::object_id_or_invalid;
 use crate::shared::ObjectId;
-use crate::uti::UtiProperty;
 use rakata_formats::gff::{
     get_bool, get_f32, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
     upsert_field,
 };
 use rakata_formats::gff_label;
+
+/// One entry of a placed item's `PropertiesList`.
+///
+/// A copy of `Uti`'s element while the two vocabularies coexist. All ten
+/// labels are recorded identically on both sides -- type, required,
+/// constraint, omission, liveness, absent-value and substitute -- so the two
+/// collapse back into one type when GIT moves.
+#[derive(Debug, Clone, PartialEq, Eq, GffView)]
+pub struct UtiProperty {
+    /// Cost table index (`CostTable`).
+    #[gff("CostTable", life = unexamined, absent = undefined(0, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub cost_table: u8,
+    /// Cost table value (`CostValue`).
+    #[gff("CostValue", life = unexamined, absent = undefined(0, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub cost_value: u16,
+    /// Parameter table index (`Param1`).
+    #[gff("Param1", life = unexamined, absent = undefined(0, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub param1: u8,
+    /// Parameter value (`Param1Value`).
+    #[gff("Param1Value", life = unexamined, absent = undefined(0, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub param1_value: u8,
+    /// Property identifier (`PropertyName`).
+    #[gff("PropertyName", life = unexamined, absent = undefined(0, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub property_name: u16,
+    /// Property subtype (`Subtype`).
+    #[gff("Subtype", life = unexamined, absent = undefined(0, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub subtype: u16,
+    /// Chance the property appears (`ChanceAppear`).
+    #[gff("ChanceAppear", life = unexamined, absent = undefined(100, why = "uti.md: each of the seven PropertiesList scalars is written behind its own presence flag and the property array comes from an unzeroed allocator, so an absent field leaves whatever the heap held; an entirely empty entry leaves the same garbage a whole slot wide"), required)]
+    pub chance_appear: u8,
+    /// Usable flag (`Useable`), when the entry carries one.
+    #[gff("Useable", life = unexamined, absent = not_a_constant(true, why = "uti.md: when a PropertiesList entry omits a field the engine fills it from a fixed table keyed on PropertyName, Useable=1 for active properties and 0 for passive, so the value is table-derived rather than a single literal"))]
+    pub useable: Option<bool>,
+    /// Uses per day (`UsesPerDay`), when the entry carries one.
+    #[gff("UsesPerDay", life = unexamined, absent = stamped(0, why = "uti.md: Useable, UsesPerDay and UpgradeType are stamped unconditionally with no presence gate, the only PropertiesList fields that are deterministic when absent"))]
+    pub uses_per_day: Option<u8>,
+    /// Upgrade type (`UpgradeType`), when the entry carries one.
+    #[gff("UpgradeType", life = unexamined, absent = stamped(0, why = "uti.md: Useable, UsesPerDay and UpgradeType are stamped unconditionally with no presence gate, the only PropertiesList fields that are deterministic when absent"))]
+    pub upgrade_type: Option<u8>,
+}
 
 /// An item instance placed in the area (struct type 0).
 #[derive(Debug, Clone, PartialEq, Default)]

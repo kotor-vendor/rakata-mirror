@@ -65,7 +65,6 @@ fn schema_for(file_type: &[u8; 4]) -> Option<&'static [FieldSchema]> {
         b"IFO " => Some(Ifo::schema()),
         b"UTC " => Some(Utc::schema()),
         b"UTE " => Some(Ute::schema()),
-        b"UTI " => Some(Uti::schema()),
         b"UTP " => Some(Utp::schema()),
         b"UTT " => Some(Utt::schema()),
         // A view that has moved to `rakata_formats::schema::Field` is not
@@ -272,10 +271,18 @@ mod tests {
     /// assertion above would still pass.
     #[test]
     fn a_supported_type_does_not_claim_it_was_unchecked() {
-        let gff = read_gff_from_bytes(TEST_UTI).expect("fixture parses");
+        // Any type the validator still has a schema for. This has been
+        // retargeted twice as views moved, which is the point: the assertion
+        // is about the branch, not about the type that happens to reach it.
+        let mut gff = read_gff_from_bytes(TEST_UTI).expect("fixture parses");
+        gff.file_type = *b"UTC ";
+        assert!(
+            schema_for(&gff.file_type).is_some(),
+            "the fixture has to name a type the validator still covers"
+        );
         assert!(
             !lint(&gff).iter().any(|d| d.rule_id == "LINT-001"),
-            "UTI has a schema, so it must not report as unchecked"
+            "a type with a schema must not report as unchecked"
         );
     }
 

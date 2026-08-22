@@ -454,6 +454,25 @@ struct UtcSkillRank {
     rank: u8,
 }
 
+/// One `KnownList0` element.
+///
+/// Declared only to give the entry its element schema; the model holds the
+/// power identifiers alone, because an entry at the absent sentinel is one the
+/// engine drops rather than one it loads at some default.
+///
+/// The two flags beside the id are written and never read back. They are here
+/// because the view emits them, and a schema that left them out would say this
+/// list holds one label when the file and our own writer both carry three.
+#[derive(Debug, Clone, PartialEq, Eq, GffModel)]
+struct UtcKnownPower {
+    #[gff(Spell, unexamined)]
+    spell: u16,
+    #[gff(SpellFlags, unexamined)]
+    spell_flags: u8,
+    #[gff(SpellMetaMagic, unexamined)]
+    spell_meta_magic: u8,
+}
+
 /// One `FeatList` element, which carries the feat id and nothing else.
 ///
 /// Declared only to give the entry its element schema; the model holds the
@@ -621,7 +640,14 @@ impl Utc {
 #[gff_entry(SpellsPerDayList, container = list, not_a_constant)]
 pub struct UtcClass {
     /// Spell/power identifiers from `KnownList0` (`Spell`).
-    #[gff(KnownList0, manual_read, manual_write, not_a_constant, container = list)]
+    #[gff(
+        KnownList0,
+        manual_read,
+        manual_write,
+        not_a_constant,
+        list = UtcKnownPower,
+        element_id = 3
+    )]
     pub powers: Vec<u16>,
     /// Class identifier (`Class`).
     #[gff(Class, unexamined)]

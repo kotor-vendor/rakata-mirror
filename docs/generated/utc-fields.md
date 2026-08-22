@@ -106,6 +106,9 @@ Whether the engine reads these has not been established, which is not the same a
 | `ScriptEndDialogu` | CResRef | keeps `"default"` |
 | `ClassList` | List | **NOT EXAMINED**; we substitute `container` |
 | `ClassList[].KnownList0` | List | not one constant; we substitute `container` |
+| `ClassList[].KnownList0[].Spell` | WORD | **NOT EXAMINED**; we substitute `0` |
+| `ClassList[].KnownList0[].SpellFlags` | BYTE | **NOT EXAMINED**; we substitute `0` |
+| `ClassList[].KnownList0[].SpellMetaMagic` | BYTE | **NOT EXAMINED**; we substitute `0` |
 | `ClassList[].Class` | INT | **NOT EXAMINED**; we substitute `0` |
 | `ClassList[].ClassLevel` | SHORT | **NOT EXAMINED**; we substitute `0` |
 | `ClassList[].SpellsPerDayList` | List | not one constant; we substitute `container` |

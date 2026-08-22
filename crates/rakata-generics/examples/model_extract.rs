@@ -1,0 +1,239 @@
+//! Dumps the migrated views' schemas as JSON Lines, one record per position.
+//!
+//! ```text
+//! cargo run -q -p rakata-generics --example model_extract > /tmp/model.jsonl
+//! ```
+//!
+//! # Why an example rather than a test
+//!
+//! The thing it is compared against is `.agents/schema-audit.jsonl`, which is
+//! not in the repository and cannot be regenerated: its extractor described
+//! the vocabulary being replaced and is gone. A committed test reaching for it
+//! would fail on a fresh clone, and one that skipped when the file was missing
+//! would be a green result over nothing.
+//!
+//! The comparison itself lives beside that file. This half only has to be
+//! runnable and to emit every position, which the trailing count reports on
+//! stderr so a truncated dump does not read as a clean one.
+//!
+//! # The record
+//!
+//! Positions sharing a `decl` are the same declaration reached down more than
+//! one path. Values are normalised rather than debug-printed, because the two
+//! vocabularies spell the same value differently: a resref default is `Text`
+//! on the old side and a `ResRef` on this one, and a comparison over debug
+//! strings would call that a mismatch.
+
+use std::fmt::Write as _;
+
+use rakata_formats::schema::{
+    Absent, Constraint, Field, HasSchema, Life, OmitWhen, Produced, Resolution, Shape, Silence,
+    Substitute,
+};
+use rakata_formats::GffValue;
+use rakata_generics::Utw;
+
+fn main() {
+    let mut out = String::new();
+    let mut positions = 0usize;
+
+    let mut emit = |view: &str, schema: &'static [Field]| {
+        let mut found = Vec::new();
+        walk(schema, &[], &mut found);
+        for (path, field) in &found {
+            let _ = writeln!(out, "{}", record(view, path, field));
+            positions += 1;
+        }
+    };
+
+    emit("Utw", Utw::schema());
+
+    print!("{out}");
+    eprintln!("positions: {positions}");
+    assert!(positions > 0, "the walk reached no schema");
+}
+
+/// Every field paired with the path it sits at, parents before children.
+fn walk(schema: &'static [Field], prefix: &[String], out: &mut Vec<(Vec<String>, &'static Field)>) {
+    for field in schema {
+        let mut path = prefix.to_vec();
+        path.push(field.label.as_str().to_owned());
+        out.push((path.clone(), field));
+        match field.shape {
+            Shape::Scalar(_) => {}
+            Shape::Struct { fields } => walk(fields, &path, out),
+            Shape::List { element, split, .. } => {
+                walk(element, &path, out);
+                if let Some(split) = split {
+                    walk(split.when_set, &path, out);
+                    walk(split.when_clear, &path, out);
+                }
+            }
+        }
+    }
+}
+
+fn record(view: &str, path: &[String], field: &'static Field) -> String {
+    let path_json: Vec<String> = path.iter().map(|part| quote(part)).collect();
+    format!(
+        "{{\"view\":{},\"decl\":{},\"path\":[{}],\"label\":{},\"type\":{},\
+         \"required\":{},\"constraint\":{},\"omit\":{},\"life\":{},\"absent\":{}}}",
+        quote(view),
+        // The address is the declaration's identity: two positions reaching
+        // one entry share it, and a rebuild that gave them separate entries
+        // would show up here even with every axis still matching.
+        std::ptr::from_ref(field) as usize,
+        path_json.join(","),
+        quote(field.label.as_str()),
+        quote(&shape_name(field.shape)),
+        field.required,
+        constraint(field.constraint),
+        omission(field),
+        life(field.life),
+        absent(field.absent),
+    )
+}
+
+/// The variant name rather than the wire name, because that is what the
+/// baseline recorded: `CResRef` on the wire is `ResRef` in the file it is
+/// compared against.
+fn shape_name(shape: Shape) -> String {
+    match shape {
+        Shape::Scalar(ty) => format!("{ty:?}"),
+        Shape::Struct { .. } => "Struct".to_owned(),
+        Shape::List { .. } => "List".to_owned(),
+    }
+}
+
+fn constraint(constraint: Option<Constraint>) -> String {
+    match constraint {
+        None => "null".to_owned(),
+        Some(Constraint::RangeInt(min, max)) => {
+            format!("{{\"kind\":\"int\",\"min\":{min},\"max\":{max}}}")
+        }
+        Some(Constraint::RangeFloat(min, max)) => {
+            format!("{{\"kind\":\"float\",\"min\":{min:?},\"max\":{max:?}}}")
+        }
+    }
+}
+
+fn omission(field: &Field) -> String {
+    let Some(omission) = field.omission else {
+        return "null".to_owned();
+    };
+    let when = match omission.when {
+        OmitWhen::AuditedConstant => "audited_constant".to_owned(),
+        OmitWhen::Empty => "empty".to_owned(),
+        OmitWhen::Matches(sibling) => format!("matches:{}", sibling.as_str()),
+    };
+    format!("{{\"when\":{},\"files\":{}}}", quote(&when), omission.files)
+}
+
+fn life(life: Life) -> String {
+    match life {
+        Life::Live => "{\"kind\":\"live\"}".to_owned(),
+        Life::Unexamined => "{\"kind\":\"unexamined\"}".to_owned(),
+        Life::ReadOnlyDead(why) => {
+            format!("{{\"kind\":\"read_only_dead\",\"why\":{}}}", quote(why))
+        }
+        Life::WriteOnlyDead(why) => {
+            format!("{{\"kind\":\"write_only_dead\",\"why\":{}}}", quote(why))
+        }
+    }
+}
+
+fn absent(absent: Absent) -> String {
+    match absent {
+        Absent::Resolves(how, value) => {
+            let how = match how {
+                Resolution::Stamped => "stamped",
+                Resolution::Constructed => "constructed",
+            };
+            format!(
+                "{{\"kind\":{},\"value\":{}}}",
+                quote(how),
+                normalised(value)
+            )
+        }
+        Absent::Silent(why, substitute) => {
+            let why = match why {
+                Silence::NotAConstant => "not_a_constant",
+                Silence::Undefined => "undefined",
+                Silence::Unanswered => "unanswered",
+                Silence::Unexamined => "unexamined",
+            };
+            let (kind, value) = match substitute {
+                Substitute::TypeDefault(value) => ("type_default", value),
+                Substitute::Ours(value) => ("ours", value),
+            };
+            format!(
+                "{{\"kind\":{},\"substitute\":{{\"kind\":{},\"value\":{}}}}}",
+                quote(why),
+                quote(kind),
+                normalised(value)
+            )
+        }
+    }
+}
+
+/// A produced value in a form both vocabularies can be read into.
+fn normalised(value: Produced) -> String {
+    match value.get() {
+        GffValue::UInt8(v) => int(i128::from(v)),
+        GffValue::Int8(v) => int(i128::from(v)),
+        GffValue::UInt16(v) => int(i128::from(v)),
+        GffValue::Int16(v) => int(i128::from(v)),
+        GffValue::UInt32(v) => int(i128::from(v)),
+        GffValue::Int32(v) => int(i128::from(v)),
+        GffValue::UInt64(v) => int(i128::from(v)),
+        GffValue::Int64(v) => int(i128::from(v)),
+        GffValue::Single(v) => format!("{{\"kind\":\"float\",\"value\":{v:?}}}"),
+        GffValue::Double(v) => format!("{{\"kind\":\"float\",\"value\":{v:?}}}"),
+        GffValue::String(v) => format!("{{\"kind\":\"text\",\"value\":{}}}", quote(&v)),
+        GffValue::ResRef(v) => format!("{{\"kind\":\"text\",\"value\":{}}}", quote(&v.to_string())),
+        GffValue::LocalizedString(v) => format!(
+            "{{\"kind\":\"locstring\",\"strref\":{},\"substrings\":{}}}",
+            v.string_ref.raw(),
+            v.substrings.len()
+        ),
+        GffValue::Binary(v) => {
+            let hex: String = v.iter().map(|byte| format!("{byte:02x}")).collect();
+            format!("{{\"kind\":\"bytes\",\"value\":{}}}", quote(&hex))
+        }
+        GffValue::Vector3(v) => format!(
+            "{{\"kind\":\"vector\",\"value\":[{:?},{:?},{:?}]}}",
+            v[0], v[1], v[2]
+        ),
+        GffValue::Vector4(v) => format!(
+            "{{\"kind\":\"vector\",\"value\":[{:?},{:?},{:?},{:?}]}}",
+            v[0], v[1], v[2], v[3]
+        ),
+        GffValue::Struct(_) | GffValue::List(_) => "{\"kind\":\"container\"}".to_owned(),
+    }
+}
+
+fn int(value: i128) -> String {
+    format!("{{\"kind\":\"int\",\"value\":{value}}}")
+}
+
+/// Minimal JSON string escaping. A liveness reason is prose and carries
+/// quotes and apostrophes; everything else here is an identifier.
+fn quote(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for ch in value.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}

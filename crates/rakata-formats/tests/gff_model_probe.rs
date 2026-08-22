@@ -109,6 +109,11 @@ struct Probe {
     #[gff(Bearing, live, constructed)]
     bearing: f32,
 
+    /// Left out when it matches the sibling it chains off, which is a test
+    /// one entry cannot answer, so the writer's fail-safe is to write it.
+    #[gff(MaxCharges, live, not_a_constant, omit = matches("Charges", 993))]
+    max_charges: u8,
+
     /// The engine clamps a read value into these bounds.
     #[gff(Reflex, live, stamped = 0, range_int = (0, 100))]
     reflex: u8,
@@ -154,8 +159,8 @@ struct Probe {
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 18, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 18);
+    assert_eq!(Probe::SCHEMA.len(), 19, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 19);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -168,6 +173,7 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "TemplateResRef",
             "FactionGlobal",
             "Bearing",
+            "MaxCharges",
             "Reflex",
             "XPosition",
             "YPosition",
@@ -542,4 +548,20 @@ fn an_unwritten_resolved_value_is_the_field_types_own_default() {
     };
     assert_eq!(value.get(), GffValue::Single(0.0));
     assert_eq!(Probe::default().bearing, 0.0);
+}
+
+#[test]
+fn a_sibling_keyed_omission_names_the_sibling_and_still_writes() {
+    let omission = entry("MaxCharges").omission.expect("declared");
+    assert_eq!(omission.files, 993);
+    let OmitWhen::Matches(sibling) = omission.when else {
+        panic!("MaxCharges chains off a sibling");
+    };
+    assert_eq!(sibling.as_str(), "Charges");
+
+    // One entry cannot resolve a sibling, so the fail-safe is to write the
+    // label rather than to drop it on a guess.
+    let mut root = GffStruct::new(-1);
+    Probe::default().write_declared(&mut root);
+    assert_eq!(root.field("MaxCharges"), Some(&GffValue::UInt8(0)));
 }

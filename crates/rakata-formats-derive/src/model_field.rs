@@ -7,6 +7,14 @@
 use syn::spanned::Spanned;
 use syn::{Expr, Field, Ident, LitInt, LitStr, Type};
 
+/// An omission: which test decides it, and the population it was measured
+/// across.
+pub struct Omission {
+    pub test: String,
+    pub sibling: Option<LitStr>,
+    pub files: LitInt,
+}
+
 /// The struct id an element carries.
 pub enum ElementId {
     Fixed(LitInt),
@@ -43,7 +51,7 @@ pub struct Declared {
     pub absent: Absent,
     pub required: bool,
     /// The omission test and the population it was measured across.
-    pub omit: Option<(String, LitInt)>,
+    pub omit: Option<Omission>,
     /// Inclusive integer bounds the engine clamps a read value into.
     pub range_int: Option<(Expr, Expr)>,
     /// The type the file holds this field as, where it is not the field's own.
@@ -141,7 +149,7 @@ struct Parsed {
     life: Life,
     absent: Option<Absent>,
     required: bool,
-    omit: Option<(String, LitInt)>,
+    omit: Option<Omission>,
     range_int: Option<(Expr, Expr)>,
     wire: Option<Type>,
     list: Option<Type>,
@@ -242,23 +250,45 @@ impl Parsed {
         // One key with a form per omission test, rather than a key each: the
         // number is the population the test was measured across, never the
         // value the label is left out at.
-        let omission = |value: Option<Expr>| -> syn::Result<(String, LitInt)> {
+        let omission = |value: Option<Expr>| -> syn::Result<Omission> {
             if let Some(Expr::Call(call)) = value {
                 if let Expr::Path(path) = call.func.as_ref() {
-                    if let (Some(name), 1) = (path.path.get_ident(), call.args.len()) {
-                        if let Some(Expr::Lit(syn::ExprLit {
+                    let name = path.path.get_ident().map(ToString::to_string);
+                    let mut args = call.args.iter();
+                    // The population is always last, and `matches` puts the
+                    // sibling it chains off in front of it.
+                    let sibling = match args.len() {
+                        2 => match args.next() {
+                            Some(Expr::Lit(syn::ExprLit {
+                                lit: syn::Lit::Str(label),
+                                ..
+                            })) => Some(label.clone()),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    if let (
+                        Some(name),
+                        Some(Expr::Lit(syn::ExprLit {
                             lit: syn::Lit::Int(files),
                             ..
-                        })) = call.args.first()
-                        {
-                            return Ok((name.to_string(), files.clone()));
+                        })),
+                    ) = (name, args.next())
+                    {
+                        if (name == "matches") == sibling.is_some() {
+                            return Ok(Omission {
+                                test: name,
+                                sibling,
+                                files: files.clone(),
+                            });
                         }
                     }
                 }
             }
             Err(syn::Error::new_spanned(
                 key,
-                "this key takes a test and its population, as audited_constant(2058)",
+                "this key takes a test and its population, as audited_constant(2058) \
+                 or matches(\"Charges\", 993)",
             ))
         };
 

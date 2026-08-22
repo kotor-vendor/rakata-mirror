@@ -178,8 +178,9 @@ fn entry(field: &Declared) -> syn::Result<TokenStream> {
     let required = field.required;
     let omission = match &field.omit {
         None => quote!(::std::option::Option::None),
-        Some((test, files)) => {
-            let when = match test.as_str() {
+        Some(omission) => {
+            let files = &omission.files;
+            let when = match omission.test.as_str() {
                 "audited_constant" => {
                     // The test is equality with the engine's own absent-value,
                     // so a field the engine has no value for has nothing to
@@ -193,13 +194,18 @@ fn entry(field: &Declared) -> syn::Result<TokenStream> {
                     quote!(::rakata_formats::schema::OmitWhen::AuditedConstant)
                 }
                 "empty" => quote!(::rakata_formats::schema::OmitWhen::Empty),
-                _ => {
-                    return Err(syn::Error::new_spanned(
-                        files,
-                        "unrecognised omission test; matches(sibling) arrives with the view \
-                         that declares one",
-                    ))
+                "matches" => {
+                    let sibling = omission
+                        .sibling
+                        .as_ref()
+                        .expect("the parser pairs matches with a sibling");
+                    quote! {
+                        ::rakata_formats::schema::OmitWhen::Matches(
+                            ::rakata_formats::gff_label!(#sibling),
+                        )
+                    }
                 }
+                _ => return Err(syn::Error::new_spanned(files, "unrecognised omission test")),
             };
             quote! {
                 ::std::option::Option::Some(::rakata_formats::schema::Omission {

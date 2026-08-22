@@ -130,6 +130,15 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
             /// This view's schema, one entry per declared field.
             pub const SCHEMA: [::rakata_formats::schema::Field; #count] = [ #(#entries),* ];
 
+            /// This type's schema in parts, which is what a container holding
+            /// it references.
+            ///
+            /// One part today for every type; a type flattening a child adds
+            /// that child's parts beside its own, so the shared fields stay
+            /// one declaration reached twice rather than two copies.
+            pub const PARTS: &'static [&'static [::rakata_formats::schema::Field]] =
+                &[&Self::SCHEMA];
+
             /// Reads every declared field off `root`.
             ///
             /// Absent fields take the entry's own answer, so a fallback is
@@ -270,7 +279,7 @@ fn entry(field: &Declared) -> syn::Result<TokenStream> {
             };
             quote! {
                 ::rakata_formats::schema::Shape::List {
-                    element: &<#element>::SCHEMA,
+                    element: <#element>::PARTS,
                     element_id: #id,
                     split: ::std::option::Option::None,
                 }

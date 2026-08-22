@@ -118,13 +118,22 @@ pub enum Shape {
     Scalar(GffType),
     /// A nested struct with its own fields.
     Struct {
-        /// The child schema.
-        fields: &'static [Field],
+        /// The child schema, in parts.
+        ///
+        /// A sequence rather than one slice so a type can be its own fields
+        /// plus a flattened child's without copying either. Copying would make
+        /// each shared field two declarations where the audit records one.
+        fields: &'static [&'static [Field]],
     },
     /// A list of structs, all carrying `element`, some carrying more.
     List {
-        /// What every element carries, whichever form it takes.
-        element: &'static [Field],
+        /// What every element carries, whichever form it takes, in parts.
+        ///
+        /// Two lists whose elements differ by one label point the shared part
+        /// at one array and add their own: an entry node's links are
+        /// `RepliesList` and a reply node's are `EntriesList`, and the
+        /// twenty-eight they share stay twenty-eight declarations.
+        element: &'static [&'static [Field]],
         /// The struct id vanilla writes on each element.
         element_id: ElementId,
         /// `None` for an ordinary list.

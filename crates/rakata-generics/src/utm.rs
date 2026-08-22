@@ -372,6 +372,6 @@ mod tests {
             panic!("ItemList is a list");
         };
         // Five members and the two labels no member holds.
-        assert_eq!(element.len(), 7);
+        assert_eq!(element.iter().map(|p| p.len()).sum::<usize>(), 7);
     }
 }

@@ -451,6 +451,6 @@ mod tests {
         let Shape::List { element, .. } = sounds.shape else {
             panic!("Sounds is a list");
         };
-        assert_eq!(element.len(), 1);
+        assert_eq!(element.iter().map(|p| p.len()).sum::<usize>(), 1);
     }
 }

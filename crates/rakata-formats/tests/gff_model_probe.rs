@@ -439,8 +439,10 @@ fn a_list_carries_its_element_schema_and_its_id_rule() {
     else {
         panic!("ItemList is a list");
     };
-    assert_eq!(element.len(), 2, "the element's own declarations");
-    assert_eq!(element[0].shape, Shape::Scalar(GffType::UInt32));
+    // One part, since `Entry` flattens nothing.
+    assert_eq!(element.len(), 1);
+    assert_eq!(element[0].len(), 2, "the element's own declarations");
+    assert_eq!(element[0][0].shape, Shape::Scalar(GffType::UInt32));
     assert_eq!(element_id, ElementId::Fixed(3));
     assert!(split.is_none());
 

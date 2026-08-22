@@ -99,6 +99,12 @@ pub fn describe_legacy(schema: &'static [FieldSchema]) -> Vec<Described> {
         .collect()
 }
 
+/// Describes a container's parts, which is a sequence so a shared part can be
+/// referenced rather than copied.
+pub fn describe_parts(parts: &'static [&'static [ModelField]]) -> Vec<Described> {
+    parts.iter().flat_map(|part| describe_model(part)).collect()
+}
+
 /// Describes a schema written as [`rakata_formats::schema::Field`].
 ///
 /// A split's arms join the element schema, because an element carrying only
@@ -109,9 +115,9 @@ pub fn describe_model(schema: &'static [ModelField]) -> Vec<Described> {
         .map(|field| {
             let (expected_type, children) = match field.shape {
                 Shape::Scalar(ty) => (ty, Vec::new()),
-                Shape::Struct { fields } => (GffType::Struct, describe_model(fields)),
+                Shape::Struct { fields } => (GffType::Struct, describe_parts(fields)),
                 Shape::List { element, split, .. } => {
-                    let mut children = describe_model(element);
+                    let mut children = describe_parts(element);
                     if let Some(split) = split {
                         children.extend(describe_model(split.when_set));
                         children.extend(describe_model(split.when_clear));

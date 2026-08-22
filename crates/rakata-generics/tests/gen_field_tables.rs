@@ -165,6 +165,18 @@ fn render_model(view: &str, schema: &'static [Field]) -> String {
 /// A split's two arms are walked alongside the element schema, since both are
 /// fields an element may carry and a table listing only the shared ones would
 /// describe the shape rather than the format.
+/// Walks a container's parts. A schema is a sequence so a shared part can be
+/// referenced rather than copied; every part is walked at the same path.
+fn walk_model_parts(
+    parts: &'static [&'static [Field]],
+    prefix: &str,
+    out: &mut Vec<(String, &'static Field)>,
+) {
+    for part in parts {
+        walk_model(part, prefix, out);
+    }
+}
+
 fn walk_model(schema: &'static [Field], prefix: &str, out: &mut Vec<(String, &'static Field)>) {
     for field in schema {
         let path = if prefix.is_empty() {
@@ -175,10 +187,10 @@ fn walk_model(schema: &'static [Field], prefix: &str, out: &mut Vec<(String, &'s
         out.push((path.clone(), field));
         match field.shape {
             Shape::Scalar(_) => {}
-            Shape::Struct { fields } => walk_model(fields, &path, out),
+            Shape::Struct { fields } => walk_model_parts(fields, &path, out),
             Shape::List { element, split, .. } => {
                 let inner = format!("{path}[]");
-                walk_model(element, &inner, out);
+                walk_model_parts(element, &inner, out);
                 if let Some(split) = split {
                     walk_model(split.when_set, &inner, out);
                     walk_model(split.when_clear, &inner, out);

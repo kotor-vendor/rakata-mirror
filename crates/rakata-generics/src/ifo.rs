@@ -927,7 +927,9 @@ mod tests {
                 .find(|f| f.label.as_str() == label)
                 .expect("declared");
             match field.shape {
-                Shape::List { element, .. } => element.len(),
+                // Summed across parts: a schema is a sequence so a shared part
+                // can be referenced rather than copied.
+                Shape::List { element, .. } => element.iter().map(|p| p.len()).sum::<usize>(),
                 other => panic!("{label} is a list, got {other:?}"),
             }
         };

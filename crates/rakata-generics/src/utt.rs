@@ -422,6 +422,6 @@ mod tests {
         let Shape::List { element, .. } = geometry.shape else {
             panic!("Geometry is a list");
         };
-        assert_eq!(element.len(), 3);
+        assert_eq!(element.iter().map(|p| p.len()).sum::<usize>(), 3);
     }
 }

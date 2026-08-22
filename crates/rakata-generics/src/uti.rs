@@ -621,6 +621,6 @@ mod tests {
         let Shape::List { element, .. } = props.shape else {
             panic!("PropertiesList is a list");
         };
-        assert_eq!(element.len(), 10);
+        assert_eq!(element.iter().map(|p| p.len()).sum::<usize>(), 10);
     }
 }

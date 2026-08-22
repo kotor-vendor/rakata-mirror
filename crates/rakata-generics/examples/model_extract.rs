@@ -64,6 +64,18 @@ fn main() {
 }
 
 /// Every field paired with the path it sits at, parents before children.
+/// Walks a container's parts. A schema is a sequence so a shared part can be
+/// referenced rather than copied; every part is walked at the same path.
+fn walk_parts(
+    parts: &'static [&'static [Field]],
+    prefix: &[String],
+    out: &mut Vec<(Vec<String>, &'static Field)>,
+) {
+    for part in parts {
+        walk(part, prefix, out);
+    }
+}
+
 fn walk(schema: &'static [Field], prefix: &[String], out: &mut Vec<(Vec<String>, &'static Field)>) {
     for field in schema {
         let mut path = prefix.to_vec();
@@ -71,9 +83,9 @@ fn walk(schema: &'static [Field], prefix: &[String], out: &mut Vec<(Vec<String>,
         out.push((path.clone(), field));
         match field.shape {
             Shape::Scalar(_) => {}
-            Shape::Struct { fields } => walk(fields, &path, out),
+            Shape::Struct { fields } => walk_parts(fields, &path, out),
             Shape::List { element, split, .. } => {
-                walk(element, &path, out);
+                walk_parts(element, &path, out);
                 if let Some(split) = split {
                     walk(split.when_set, &path, out);
                     walk(split.when_clear, &path, out);

@@ -60,6 +60,10 @@ use rakata_formats::gff_schema::{
     walk, AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffSchema, GffType,
     ReaderSubstitute, SchemaEntry,
 };
+use rakata_formats::schema::{
+    Absent, Field, HasSchema, Life, Produced, Resolution, Shape, Silence, Substitute,
+};
+use rakata_formats::GffValue;
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
 /// Where the rendered tables live, as a sibling of the book source.
@@ -77,7 +81,200 @@ fn tables() -> Vec<(&'static str, String)> {
             )),+]
         };
     }
-    render_all!(Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw)
+    macro_rules! render_models {
+        ($($view:ident),+ $(,)?) => {
+            vec![$((
+                stringify!($view),
+                render_model(stringify!($view), <$view as HasSchema>::schema()),
+            )),+]
+        };
+    }
+    let mut all = render_all!(Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt);
+    all.extend(render_models!(Utw));
+    all
+}
+
+/// Renders a view whose schema is a [`Field`] slice.
+///
+/// The same two sections as [`render`] and no numbered sources, because
+/// provenance left the schema: a claim's grounding is on the format page,
+/// keyed by the same label. What the engine does with a field and what our
+/// reader substitutes therefore both read in the cell rather than in a
+/// footnote.
+fn render_model(view: &str, schema: &'static [Field]) -> String {
+    let mut entries = Vec::new();
+    walk_model(schema, "", &mut entries);
+    assert!(
+        !entries.is_empty(),
+        "{view}: the schema walk produced no entries, so there is no table to write"
+    );
+
+    let (examined, unexamined): (Vec<_>, Vec<_>) = entries
+        .iter()
+        .partition(|(_, field)| !matches!(field.life, Life::Unexamined));
+
+    let mut out = String::new();
+    out.push_str("<!-- Generated from the schema. Edit the schema, then run\n");
+    out.push_str("     cargo test --test gen_field_tables -- --ignored -->\n\n");
+
+    if !examined.is_empty() {
+        out.push_str("#### What the engine does with each field\n\n");
+        out.push_str("| Field | Type | Engine | When absent |\n");
+        out.push_str("|---|---|---|---|\n");
+        for (path, field) in &examined {
+            let _ = writeln!(
+                out,
+                "| {} | {} | {} | {} |",
+                name_model(path, field),
+                shape_name(field.shape),
+                cell(&life_model(field.life)),
+                cell(&absent_model(field.absent)),
+            );
+        }
+        out.push('\n');
+    }
+
+    if !unexamined.is_empty() {
+        out.push_str("#### Fields nobody has examined\n\n");
+        out.push_str(
+            "Whether the engine reads these has not been established, which is not the \
+             same as establishing that it does not. Where **When absent** carries an \
+             answer, that half is settled.\n\n",
+        );
+        out.push_str("| Field | Type | When absent |\n");
+        out.push_str("|---|---|---|\n");
+        for (path, field) in &unexamined {
+            let _ = writeln!(
+                out,
+                "| {} | {} | {} |",
+                name_model(path, field),
+                shape_name(field.shape),
+                cell(&absent_model(field.absent)),
+            );
+        }
+        out.push('\n');
+    }
+
+    out
+}
+
+/// Every field in a schema paired with the path it sits at.
+///
+/// A split's two arms are walked alongside the element schema, since both are
+/// fields an element may carry and a table listing only the shared ones would
+/// describe the shape rather than the format.
+fn walk_model(schema: &'static [Field], prefix: &str, out: &mut Vec<(String, &'static Field)>) {
+    for field in schema {
+        let path = if prefix.is_empty() {
+            field.label.as_str().to_owned()
+        } else {
+            format!("{prefix}.{}", field.label.as_str())
+        };
+        out.push((path.clone(), field));
+        match field.shape {
+            Shape::Scalar(_) => {}
+            Shape::Struct { fields } => walk_model(fields, &path, out),
+            Shape::List { element, split, .. } => {
+                let inner = format!("{path}[]");
+                walk_model(element, &inner, out);
+                if let Some(split) = split {
+                    walk_model(split.when_set, &inner, out);
+                    walk_model(split.when_clear, &inner, out);
+                }
+            }
+        }
+    }
+}
+
+/// The field's path, carrying the required marker.
+fn name_model(path: &str, field: &Field) -> String {
+    if field.required {
+        format!("`{path}` **(required)**")
+    } else {
+        format!("`{path}`")
+    }
+}
+
+/// The type column, which for a container names the container.
+fn shape_name(shape: Shape) -> &'static str {
+    match shape {
+        Shape::Scalar(ty) => type_name(ty),
+        Shape::Struct { .. } => "Struct",
+        Shape::List { .. } => "List",
+    }
+}
+
+/// What the engine does with the label, with the reason in the cell.
+fn life_model(life: Life) -> String {
+    match life {
+        Life::Live => "reads it".to_owned(),
+        Life::Unexamined => "**NOT EXAMINED**".to_owned(),
+        Life::ReadOnlyDead(why) => format!("never reads it: {why}"),
+        Life::WriteOnlyDead(why) => format!("writes it, never reads it back: {why}"),
+    }
+}
+
+/// What the engine holds when a file omits the label, and what we hand back.
+///
+/// The pair is the unit. Two consumers have independently printed the finding
+/// and dropped the substitute, which is how 43 rows came to be recorded in a
+/// schema and invisible in the docs.
+fn absent_model(absent: Absent) -> String {
+    match absent {
+        Absent::Resolves(Resolution::Stamped, value) => {
+            format!("stamps `{}`", produced(value))
+        }
+        Absent::Resolves(Resolution::Constructed, value) => {
+            format!("keeps `{}`", produced(value))
+        }
+        Absent::Silent(silence, substitute) => {
+            let finding = match silence {
+                Silence::NotAConstant => "not one constant",
+                Silence::Undefined => "whatever the memory held",
+                Silence::Unanswered => "the page does not say",
+                Silence::Unexamined => "**NOT EXAMINED**",
+            };
+            match substitute {
+                Substitute::TypeDefault(value) => {
+                    format!("{finding}; we substitute `{}`", produced(value))
+                }
+                Substitute::Ours(value) => {
+                    format!("{finding}; we substitute `{}`", produced(value))
+                }
+            }
+        }
+    }
+}
+
+/// A produced value as it should read in a table cell.
+fn produced(value: Produced) -> String {
+    match value.get() {
+        GffValue::UInt8(v) => v.to_string(),
+        GffValue::Int8(v) => v.to_string(),
+        GffValue::UInt16(v) => v.to_string(),
+        GffValue::Int16(v) => v.to_string(),
+        GffValue::UInt32(v) => v.to_string(),
+        GffValue::Int32(v) => v.to_string(),
+        GffValue::UInt64(v) => v.to_string(),
+        GffValue::Int64(v) => v.to_string(),
+        GffValue::Single(v) => format!("{v:?}"),
+        GffValue::Double(v) => format!("{v:?}"),
+        GffValue::String(v) => format!("\"{v}\""),
+        GffValue::ResRef(v) => format!("\"{v}\""),
+        GffValue::LocalizedString(v) if v.string_ref.is_invalid() && v.substrings.is_empty() => {
+            "empty".to_owned()
+        }
+        GffValue::LocalizedString(v) => format!("strref {}", v.string_ref.raw()),
+        GffValue::Binary(v) => {
+            let hex: String = v.iter().map(|byte| format!("{byte:02x}")).collect();
+            format!("`{hex}`")
+        }
+        GffValue::Vector3(v) => format!("({:?}, {:?}, {:?})", v[0], v[1], v[2]),
+        GffValue::Vector4(v) => format!("({:?}, {:?}, {:?}, {:?})", v[0], v[1], v[2], v[3]),
+        // A container carries no absent-value: none of the audit's list or
+        // struct entries declares one, and the derive generates none.
+        GffValue::Struct(_) | GffValue::List(_) => "container".to_owned(),
+    }
 }
 
 /// Renders one schema as a Markdown table.

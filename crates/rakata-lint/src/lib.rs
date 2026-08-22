@@ -71,7 +71,10 @@ fn schema_for(file_type: &[u8; 4]) -> Option<&'static [FieldSchema]> {
         b"UTP " => Some(Utp::schema()),
         b"UTS " => Some(Uts::schema()),
         b"UTT " => Some(Utt::schema()),
-        b"UTW " => Some(Utw::schema()),
+        // UTW's schema is a `rakata_formats::schema::Field` slice now, which
+        // this validator cannot walk. Its per-format rules still run; the
+        // field checks come back when the validator moves over, which is when
+        // the last view does. Until then a `.utw` reports LINT-001.
         _ => None,
     }
 }
@@ -271,10 +274,29 @@ mod tests {
     /// assertion above would still pass.
     #[test]
     fn a_supported_type_does_not_claim_it_was_unchecked() {
-        let gff = read_gff_from_bytes(TEST_UTW).expect("fixture parses");
+        let gff = read_gff_from_bytes(TEST_UTI).expect("fixture parses");
         assert!(
             !lint(&gff).iter().any(|d| d.rule_id == "LINT-001"),
-            "UTW has a schema, so it must not report as unchecked"
+            "UTI has a schema, so it must not report as unchecked"
+        );
+    }
+
+    /// A view whose schema has moved to the new vocabulary reports the gap
+    /// rather than passing quietly, and its own rules keep running.
+    ///
+    /// Delete this with the arm it covers, once the validator walks the new
+    /// entries and `.utw` gets its field checks back.
+    #[test]
+    fn a_migrated_view_says_its_fields_were_not_checked() {
+        let gff = read_gff_from_bytes(TEST_UTW).expect("fixture parses");
+        let diagnostics = lint(&gff);
+        assert!(
+            diagnostics.iter().any(|d| d.rule_id == "LINT-001"),
+            "UTW has no field schema this validator can walk yet"
+        );
+        assert!(
+            !diagnostics.iter().any(|d| d.rule_id.starts_with("SCHEMA-")),
+            "and nothing pretends it does"
         );
     }
 

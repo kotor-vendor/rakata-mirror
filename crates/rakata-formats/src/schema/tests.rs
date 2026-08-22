@@ -23,7 +23,10 @@ const CHILD: [Field; 1] = [Field {
     label: gff_label!("Stolen"),
     shape: Shape::Scalar(<u8 as GffScalar>::GFF_TYPE),
     life: Life::Unexamined,
-    absent: Absent::Silent(Silence::Unexamined, Substitute::TypeDefault),
+    absent: Absent::Silent(
+        Silence::Unexamined,
+        Substitute::TypeDefault(Produced::new(|| <u8 as GffScalar>::to_gff_value(0))),
+    ),
     required: false,
     constraint: None,
     omission: None,
@@ -89,7 +92,10 @@ const SCHEMA: [Field; 4] = [
             }),
         },
         life: Life::Live,
-        absent: Absent::Silent(Silence::NotAConstant, Substitute::TypeDefault),
+        absent: Absent::Silent(
+            Silence::NotAConstant,
+            Substitute::TypeDefault(Produced::new(|| GffValue::List(Vec::new()))),
+        ),
         required: false,
         constraint: None,
         omission: None,

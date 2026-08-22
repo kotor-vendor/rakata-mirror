@@ -77,6 +77,7 @@ use rakata_formats::gff_compare::{
     value_differences, CaseVariantGroup, InventedLabels, LabelCensus, LabelObservation,
 };
 use rakata_formats::gff_schema::GffSchema;
+use rakata_formats::schema::HasSchema;
 use rakata_formats::{read_gff_from_bytes, Gff, GffStruct};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
@@ -113,19 +114,21 @@ struct PartialLeaf {
 /// direct enumeration, so `--threads` applies here as it does to every other
 /// corpus command. The per-file results are independent, so the merge is a
 /// fold.
-fn check<T, V, R, W>(
+fn check<T, R, W>(
     corpus: &crate::common::Corpus<'_>,
     view: &'static str,
     kind: ResourceType,
     read: R,
     write: W,
     saves: Option<&Path>,
+    // Passed rather than read off a schema trait, so the two schema
+    // vocabularies can both feed this while the views move between them.
+    omit_labels: &[&'static str],
 ) -> ViewReport
 where
     R: Fn(&Gff) -> Option<T> + Send + Sync,
     W: Fn(&T) -> Gff + Send + Sync,
     T: Send,
-    V: GffSchema,
 {
     /// One file's contribution, kept small so it can cross a thread boundary.
     struct FileOutcome {
@@ -210,15 +213,12 @@ where
         // corpus rather than of the invented set. A label we have stopped
         // writing leaves the invented set, so checking membership there would
         // report every successful omission as a failure.
-        omit_rows_the_corpus_carries: V::schema()
+        omit_rows_the_corpus_carries: omit_labels
             .iter()
-            .filter(|field| field.omit_at_default.is_some() && census.corpus_carries(field.label))
-            .map(|field| format!("{view}.{}", field.label))
+            .filter(|label| census.corpus_carries(label))
+            .map(|label| format!("{view}.{label}"))
             .collect(),
-        omit_opt_ins: V::schema()
-            .iter()
-            .filter(|field| field.omit_at_default.is_some())
-            .count(),
+        omit_opt_ins: omit_labels.len(),
         invented: census.invented(),
         case_variants: census.case_variants(),
         misplaced: census
@@ -413,13 +413,41 @@ pub fn run(game_dir: &Path, saves: Option<&Path>, threads: Option<usize>) {
     // the type system does not.
     macro_rules! view {
         ($name:literal, $kind:expr, $t:ty) => {
-            check::<_, $t, _, _>(
+            check(
                 &corpus,
                 $name,
                 $kind,
                 |gff| <$t>::from_gff(gff).ok(),
                 <$t>::to_gff,
                 saves,
+                &<$t as GffSchema>::schema()
+                    .iter()
+                    .filter(|field| field.omit_at_default.is_some())
+                    .map(|field| field.label)
+                    .collect::<Vec<_>>(),
+            )
+        };
+    }
+
+    /// A view whose schema is a `rakata_formats::schema::Field` slice.
+    ///
+    /// Same check, and it takes the same omission list; the two macros differ
+    /// only in which vocabulary they read it out of. The old one goes when the
+    /// last view does.
+    macro_rules! model {
+        ($name:literal, $kind:expr, $t:ty) => {
+            check(
+                &corpus,
+                $name,
+                $kind,
+                |gff| <$t>::from_gff(gff).ok(),
+                <$t>::to_gff,
+                saves,
+                &<$t as HasSchema>::schema()
+                    .iter()
+                    .filter(|field| field.omission.is_some())
+                    .map(|field| field.label.as_str())
+                    .collect::<Vec<_>>(),
             )
         };
     }
@@ -438,7 +466,7 @@ pub fn run(game_dir: &Path, saves: Option<&Path>, threads: Option<usize>) {
         view!("Utp", ResourceType::Utp, Utp),
         view!("Uts", ResourceType::Uts, Uts),
         view!("Utt", ResourceType::Utt, Utt),
-        view!("Utw", ResourceType::Utw, Utw),
+        model!("Utw", ResourceType::Utw, Utw),
     ];
 
     report(&reports);

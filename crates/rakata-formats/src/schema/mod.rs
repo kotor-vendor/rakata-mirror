@@ -241,8 +241,12 @@ pub enum Silence {
 /// them.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Substitute {
-    /// The field's Rust type decides, so a rebuild regenerates it.
-    TypeDefault,
+    /// The field's Rust type decided, so a rebuild regenerates it.
+    ///
+    /// Carries the value anyway. A consumer that can name the state but not
+    /// the value can only print "the type decides", and the two consumers that
+    /// dropped a substitute did so because the cell had nothing to say.
+    TypeDefault(Produced),
     /// A specific value this layer chose. Not an engine fact.
     Ours(Produced),
 }

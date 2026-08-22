@@ -27,7 +27,7 @@
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
 mod support;
-use support::populated_variants;
+use support::{describe_legacy, describe_model, populated_variants};
 
 /// Parses a fully-populated file, writes it back, and parses again. The two
 /// typed values must agree.
@@ -35,7 +35,9 @@ macro_rules! symmetry {
     ($name:ident, $view:ty) => {
         #[test]
         fn $name() {
-            for (branch, gff) in populated_variants::<$view>() {
+            for (branch, gff) in populated_variants(&describe_legacy(
+                <$view as rakata_formats::gff_schema::GffSchema>::schema(),
+            )) {
                 let parsed = <$view>::from_gff(&gff).expect("populated schema must parse");
                 let reparsed = <$view>::from_gff(&parsed.to_gff())
                     .expect("what the view writes must parse back");
@@ -64,4 +66,29 @@ symmetry!(utm_writes_back_what_it_reads, Utm);
 symmetry!(utp_writes_back_what_it_reads, Utp);
 symmetry!(uts_writes_back_what_it_reads, Uts);
 symmetry!(utt_writes_back_what_it_reads, Utt);
-symmetry!(utw_writes_back_what_it_reads, Utw);
+
+/// Same guard for a view whose schema is a `rakata_formats::schema::Field`
+/// slice. The two macros differ only in which vocabulary they describe.
+macro_rules! model_symmetry {
+    ($name:ident, $view:ty) => {
+        #[test]
+        fn $name() {
+            for (branch, gff) in populated_variants(&describe_model(
+                <$view as rakata_formats::schema::HasSchema>::schema(),
+            )) {
+                let parsed = <$view>::from_gff(&gff).expect("populated schema must parse");
+                let reparsed = <$view>::from_gff(&parsed.to_gff())
+                    .expect("what the view writes must parse back");
+
+                assert_eq!(
+                    reparsed,
+                    parsed,
+                    "{} {branch}: changed across a write, a field it reads is not written back",
+                    stringify!($view)
+                );
+            }
+        }
+    };
+}
+
+model_symmetry!(utw_writes_back_what_it_reads, Utw);

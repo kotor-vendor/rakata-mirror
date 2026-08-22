@@ -6,7 +6,8 @@
 //! to actually have elements, which a default-constructed value cannot give
 //! them.
 
-use rakata_formats::gff_schema::{FieldConstraint, FieldSchema, GffSchema, GffType};
+use rakata_formats::gff_schema::{FieldConstraint, FieldSchema, GffType};
+use rakata_formats::schema::{Constraint as ModelConstraint, Field as ModelField, Shape};
 use rakata_formats::{Gff, GffLocalizedString, GffLocalizedSubstring, GffStruct, GffValue};
 
 use rakata_core::{ResRef, StrRef};
@@ -65,7 +66,7 @@ impl Distinct {
 }
 
 /// Builds a struct carrying every field the schema declares.
-pub fn populate(schema: &[FieldSchema], values: &mut Distinct) -> GffStruct {
+pub fn populate(schema: &[Described], values: &mut Distinct) -> GffStruct {
     let mut structure = GffStruct::new(0);
     for field in schema {
         structure.push_field(GffLabel::from_static(field.label), value_for(field, values));
@@ -73,7 +74,65 @@ pub fn populate(schema: &[FieldSchema], values: &mut Distinct) -> GffStruct {
     structure
 }
 
-fn value_for(field: &FieldSchema, values: &mut Distinct) -> GffValue {
+/// One field as the generator needs it: a label, a width, a range to stay
+/// inside, and whatever a container holds.
+///
+/// Both schema vocabularies convert into this, so one walk drives views on
+/// either side of the rebuild. It goes when the old vocabulary does.
+pub struct Described {
+    label: &'static str,
+    expected_type: GffType,
+    constraint: Option<FieldConstraint>,
+    children: Vec<Described>,
+}
+
+/// Describes a schema still written as [`FieldSchema`].
+pub fn describe_legacy(schema: &'static [FieldSchema]) -> Vec<Described> {
+    schema
+        .iter()
+        .map(|field| Described {
+            label: field.label,
+            expected_type: field.expected_type,
+            constraint: field.constraint.clone(),
+            children: field.children.map(describe_legacy).unwrap_or_default(),
+        })
+        .collect()
+}
+
+/// Describes a schema written as [`rakata_formats::schema::Field`].
+///
+/// A split's arms join the element schema, because an element carrying only
+/// the shared fields exercises the shape rather than the format.
+pub fn describe_model(schema: &'static [ModelField]) -> Vec<Described> {
+    schema
+        .iter()
+        .map(|field| {
+            let (expected_type, children) = match field.shape {
+                Shape::Scalar(ty) => (ty, Vec::new()),
+                Shape::Struct { fields } => (GffType::Struct, describe_model(fields)),
+                Shape::List { element, split, .. } => {
+                    let mut children = describe_model(element);
+                    if let Some(split) = split {
+                        children.extend(describe_model(split.when_set));
+                        children.extend(describe_model(split.when_clear));
+                    }
+                    (GffType::List, children)
+                }
+            };
+            Described {
+                label: field.label.as_str(),
+                expected_type,
+                constraint: field.constraint.map(|c| match c {
+                    ModelConstraint::RangeInt(min, max) => FieldConstraint::RangeInt(min, max),
+                    ModelConstraint::RangeFloat(min, max) => FieldConstraint::RangeFloat(min, max),
+                }),
+                children,
+            }
+        })
+        .collect()
+}
+
+fn value_for(field: &Described, values: &mut Distinct) -> GffValue {
     let constraint = field.constraint.as_ref();
     match field.expected_type {
         GffType::UInt8 => GffValue::UInt8(
@@ -134,22 +193,19 @@ fn value_for(field: &FieldSchema, values: &mut Distinct) -> GffValue {
             f32::from(u8::try_from(values.next() % 200).expect("bounded")) + 0.5,
             f32::from(u8::try_from(values.next() % 200).expect("bounded")) + 0.5,
         ]),
-        GffType::Struct => GffValue::Struct(Box::new(match field.children {
-            Some(children) => populate(children, values),
-            None => GffStruct::new(0),
-        })),
+        GffType::Struct => GffValue::Struct(Box::new(populate(&field.children, values))),
         // Two elements rather than one: a writer that drops all but the first,
         // or one that loses element order, shows up only with more than one.
-        GffType::List => GffValue::List(match field.children {
-            Some(children) => (0..2)
+        GffType::List if field.children.is_empty() => GffValue::List(Vec::new()),
+        GffType::List => GffValue::List(
+            (0..2)
                 .map(|index| {
-                    let mut element = populate(children, values);
+                    let mut element = populate(&field.children, values);
                     element.struct_id = index;
                     element
                 })
                 .collect(),
-            None => Vec::new(),
-        }),
+        ),
     }
 }
 
@@ -177,14 +233,14 @@ const DISPATCH_FLAGS: &[&str] = &["UseTemplates"];
 /// single file to forget it with.
 ///
 /// Every view accepts the generic `GFF ` magic alongside its own.
-pub fn populated_variants<T: GffSchema>() -> Vec<(String, Gff)> {
+pub fn populated_variants(schema: &[Described]) -> Vec<(String, Gff)> {
     let mut values = Distinct(0);
-    let mut root = populate(T::schema(), &mut values);
+    let mut root = populate(schema, &mut values);
     root.struct_id = -1;
 
     let Some(flag) = DISPATCH_FLAGS
         .iter()
-        .find(|label| T::schema().iter().any(|field| field.label == **label))
+        .find(|label| schema.iter().any(|field| field.label == **label))
     else {
         return vec![(String::new(), Gff::new(*b"GFF ", root))];
     };

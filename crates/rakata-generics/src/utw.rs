@@ -18,83 +18,79 @@
 use std::io::{Cursor, Read, Write};
 
 use rakata_core::ResRef;
-use rakata_formats::gff::{get_f32, upsert_field};
+use rakata_formats::gff::upsert_field;
 use rakata_formats::gff_label;
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema},
-    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
-    GffValue, GffView,
+    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
+    GffStruct, GffValue,
 };
 use thiserror::Error;
 
 /// Typed UTW model built from/to [`Gff`] data.
-#[derive(Debug, Clone, PartialEq, GffView)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct Utw {
     /// Waypoint template resref (`TemplateResRef`).
-    #[gff("TemplateResRef", life = unexamined, absent = unexamined(""))]
+    #[gff(TemplateResRef)]
     pub template_resref: ResRef,
     /// Waypoint tag (`Tag`).
-    #[gff("Tag", life = unexamined, absent = stamped("", why = "utw.md: both are read with an empty-value literal default and applied unconditionally, LoadWaypoint's own presence flag captured and never inspected, so an absent field overwrites with empty rather than leaving a prior value"))]
+    #[gff(Tag, stamped = String::new())]
     pub tag: String,
     /// Localized waypoint name (`LocalizedName`).
-    #[gff("LocalizedName", life = unexamined, absent = stamped(why = "utw.md: both are read with an empty-value literal default and applied unconditionally, LoadWaypoint's own presence flag captured and never inspected, so an absent field overwrites with empty rather than leaving a prior value"))]
+    #[gff(LocalizedName, stamped = GffLocalizedString::default())]
     pub name: GffLocalizedString,
     /// Waypoint appearance id (`Appearance`). Never read by the K1 engine.
-    #[gff("Appearance", life = read_only_dead("utw.md: a placed waypoint has no rendered model to select, and LoadWaypoint's fully-decompiled field list has no room for it"), absent = not_a_constant(0, why = "utw.md: nothing reads this, so there is no absent-value for a reader to hold"))]
+    #[gff(
+        Appearance,
+        read_only_dead = "a placed waypoint has no rendered model to select, and LoadWaypoint's fully-decompiled field list has no room for it",
+        not_a_constant
+    )]
     pub appearance_id: u8,
     /// Has-map-note flag (`HasMapNote`).
-    #[gff("HasMapNote", life = unexamined, absent = constructed(false, why = "utw.md: an absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio silently, leaving the waypoint at its constructed defaults"))]
+    #[gff(HasMapNote, constructed = false)]
     pub has_map_note: bool,
     /// Map-note-enabled flag (`MapNoteEnabled`). Engine ignores this if `has_map_note` is false.
-    #[gff("MapNoteEnabled", life = unexamined, absent = stamped(false, why = "utw.md: MapNoteEnabled's own default is an unconditional literal 0, not a carry-over, and unlike MapNote its own presence is never separately checked"))]
+    #[gff(MapNoteEnabled, stamped = false)]
     pub map_note_enabled: bool,
     /// Localized map note (`MapNote`). Engine ignores this if `has_map_note` is false.
-    #[gff("MapNote", life = unexamined, absent = constructed(why = "utw.md: an absent MapNote on an otherwise-HasMapNote=1 file discards the whole trio silently, leaving the waypoint at its constructed defaults"))]
+    #[gff(MapNote, constructed = GffLocalizedString::default())]
     pub map_note: GffLocalizedString,
     /// Palette id (`PaletteID`).
-    #[gff("PaletteID", life = unexamined, absent = unexamined(0))]
+    #[gff(PaletteID)]
     pub palette_id: u8,
     /// Toolset comment (`Comment`).
-    #[gff("Comment", life = unexamined, absent = unexamined(""))]
+    #[gff(Comment)]
     pub comment: String,
     /// Deprecated linked target (`LinkedTo`).
-    #[gff("LinkedTo", life = unexamined, absent = unexamined(""))]
+    #[gff(LinkedTo)]
     pub linked_to: String,
     /// Deprecated localized description (`Description`).
-    #[gff("Description", life = unexamined, absent = unexamined())]
+    #[gff(Description)]
     pub description: GffLocalizedString,
     /// World X position (`XPosition`).
-    #[gff("XPosition", life = unexamined, absent = stamped(0.0, why = "utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward"), omit = audited_constant(2058))]
+    #[gff(XPosition, stamped = 0.0, omit_at_default = 2058)]
     pub x_position: f32,
     /// World Y position (`YPosition`).
-    #[gff("YPosition", life = unexamined, absent = stamped(0.0, why = "utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward"), omit = audited_constant(2058))]
+    #[gff(YPosition, stamped = 0.0, omit_at_default = 2058)]
     pub y_position: f32,
     /// World Z position (`ZPosition`).
-    #[gff("ZPosition", life = unexamined, absent = stamped(0.0, why = "utw.md: LoadWaypoint unconditionally reads all six placement components and applies them before anything else, each falling back to a literal 0.0 if individually absent with no presence check consulted afterward"), omit = audited_constant(2058))]
+    #[gff(ZPosition, stamped = 0.0, omit_at_default = 2058)]
     pub z_position: f32,
     /// Facing X component (`XOrientation`).
     ///
     /// The engine normalizes the orientation vector at runtime if its
-    /// magnitude is not 1.0. The codec is hand-written because the write
-    /// condition is the whole vector rather than any one component, and the
-    /// omit opt-in is keyed one label at a time. The condition is in `to_gff`.
-    #[gff("XOrientation", life = unexamined, absent = not_a_constant(why = "utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), manual(Single), default = 0.0)]
+    /// magnitude is not 1.0. The write is hand-written because the condition
+    /// is the whole vector rather than any one component. It is in `to_gff`.
+    #[gff(XOrientation, not_a_constant, manual_write)]
     pub x_orientation: f32,
     /// Facing Y component (`YOrientation`).
     ///
-    /// The engine normalizes the orientation vector at runtime if its
-    /// magnitude is not 1.0. The codec is hand-written because the write
-    /// condition is the whole vector rather than any one component, and the
-    /// omit opt-in is keyed one label at a time. The condition is in `to_gff`.
-    #[gff("YOrientation", life = unexamined, absent = not_a_constant(why = "utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), manual(Single), default = 0.0)]
+    /// Written with the rest of the vector. See [`Utw::x_orientation`].
+    #[gff(YOrientation, not_a_constant, manual_write)]
     pub y_orientation: f32,
     /// Facing Z component (`ZOrientation`).
     ///
-    /// The engine normalizes the orientation vector at runtime if its
-    /// magnitude is not 1.0. The codec is hand-written because the write
-    /// condition is the whole vector rather than any one component, and the
-    /// omit opt-in is keyed one label at a time. The condition is in `to_gff`.
-    #[gff("ZOrientation", life = unexamined, absent = not_a_constant(why = "utw.md: below a magnitude of 1e-9 Normalize does not divide at all and snaps to a sentinel facing of (1.0, 0.0, 0.0), so a fully-absent orientation vector lands there rather than on the component's own literal"), manual(Single), default = 0.0)]
+    /// Written with the rest of the vector. See [`Utw::x_orientation`].
+    #[gff(ZOrientation, not_a_constant, manual_write)]
     pub z_orientation: f32,
 }
 
@@ -115,20 +111,13 @@ impl Utw {
             return Err(UtwError::UnsupportedFileType(gff.file_type));
         }
 
-        let root = &gff.root;
-
-        let mut utw = Self::read_declared_fields(root);
-        utw.x_orientation = get_f32(root, "XOrientation").unwrap_or(0.0);
-        utw.y_orientation = get_f32(root, "YOrientation").unwrap_or(0.0);
-        utw.z_orientation = get_f32(root, "ZOrientation").unwrap_or(0.0);
-
-        Ok(utw)
+        Ok(Self::read_declared(&gff.root))
     }
 
     /// Converts this typed UTW value into a GFF container.
     pub fn to_gff(&self) -> Gff {
         let mut root = GffStruct::new(-1);
-        self.write_declared_fields(&mut root);
+        self.write_declared(&mut root);
 
         // Omitted as a group or not at all. No vanilla waypoint carries any
         // of the three, and `utw.md` records the fallback as a property of
@@ -144,7 +133,6 @@ impl Utw {
         // produces after the read, and this view projects the file: an
         // omitted component reads back as 0.0, so omitting at zero
         // round-trips and omitting at the sentinel would not.
-        //
         let facing_unset =
             self.x_orientation == 0.0 && self.y_orientation == 0.0 && self.z_orientation == 0.0;
         if !facing_unset {
@@ -166,12 +154,6 @@ impl Utw {
         }
 
         Gff::new(*b"UTW ", root)
-    }
-}
-
-impl GffSchema for Utw {
-    fn schema() -> &'static [FieldSchema] {
-        Self::DECLARED_SCHEMA
     }
 }
 
@@ -228,6 +210,7 @@ pub fn write_utw_to_vec(utw: &Utw) -> Result<Vec<u8>, UtwError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rakata_formats::schema::HasSchema;
 
     #[test]
     fn orientation_is_omitted_as_a_group_or_written_as_a_group() {
@@ -397,9 +380,8 @@ mod tests {
 
     #[test]
     fn schema_no_duplicate_labels() {
-        let schema = Utw::schema();
-        let mut labels: Vec<&str> = schema.iter().map(|f| f.label).collect();
-        labels.sort();
+        let mut labels: Vec<&str> = Utw::schema().iter().map(|f| f.label.as_str()).collect();
+        labels.sort_unstable();
         let before = labels.len();
         labels.dedup();
         assert_eq!(before, labels.len(), "duplicate labels in UTW schema");

@@ -198,7 +198,15 @@ fn absent_tokens(field: &Declared) -> TokenStream {
                 _ => quote!(::rakata_formats::schema::Silence::Unexamined),
             };
             let substitute = match substitute {
-                None => quote!(::rakata_formats::schema::Substitute::TypeDefault),
+                None => quote! {
+                    ::rakata_formats::schema::Substitute::TypeDefault(
+                        ::rakata_formats::schema::Produced::new(|| {
+                            <#ty as ::rakata_formats::schema::GffScalar>::to_gff_value(
+                                <#ty as ::std::default::Default>::default(),
+                            )
+                        }),
+                    )
+                },
                 Some(value) => quote! {
                     ::rakata_formats::schema::Substitute::Ours(
                         ::rakata_formats::schema::Produced::new(|| {

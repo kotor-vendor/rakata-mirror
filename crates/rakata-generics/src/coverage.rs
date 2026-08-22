@@ -425,7 +425,13 @@ mod tests {
                 }
             })*};
         }
-        check!(Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw);
+        // Utw is off this list because its schema is no longer a
+        // `FieldSchema`. Its opt-ins are checked at the declaration instead:
+        // `omit_at_default` on a field with no engine absent-value to compare
+        // against does not compile. Every view still here is one this can
+        // reach, and the list shrinks by one per migration until the whole
+        // module goes.
+        check!(Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt);
 
         assert!(
             wrong.is_empty(),

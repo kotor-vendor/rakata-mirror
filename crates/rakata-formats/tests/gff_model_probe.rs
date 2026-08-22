@@ -164,14 +164,20 @@ fn each_axis_lands_on_the_entry_it_was_declared_with() {
         by("Far_Clip").absent,
         Absent::Silent(Silence::Unexamined, Substitute::Ours(_))
     ));
-    assert!(matches!(
-        by("Comment").absent,
-        Absent::Silent(Silence::Unexamined, Substitute::TypeDefault)
-    ));
-    assert!(matches!(
-        by("Repos_Posy").absent,
-        Absent::Silent(Silence::Unanswered, Substitute::TypeDefault)
-    ));
+    // A type default carries the value the type produced, so the cell a
+    // consumer renders says what our reader hands back rather than that some
+    // type decided it.
+    let Absent::Silent(Silence::Unexamined, Substitute::TypeDefault(empty)) = by("Comment").absent
+    else {
+        panic!("Comment falls back to its type");
+    };
+    assert_eq!(empty.get(), GffValue::String(String::new()));
+    let Absent::Silent(Silence::Unanswered, Substitute::TypeDefault(zero)) =
+        by("Repos_Posy").absent
+    else {
+        panic!("Repos_Posy falls back to its type");
+    };
+    assert_eq!(zero.get(), GffValue::UInt16(0));
 }
 
 #[test]

@@ -60,7 +60,9 @@ pub enum Absent {
 pub struct Declared {
     pub ident: Ident,
     pub ty: Type,
-    pub label: LitStr,
+    /// `None` for a flattened member, which carries no label of its own: its
+    /// child's labels sit at this struct's level.
+    pub label: Option<LitStr>,
     pub life: Life,
     pub absent: Absent,
     pub required: bool,
@@ -72,6 +74,15 @@ pub struct Declared {
     pub wire: Option<Type>,
     /// The element type, for a list.
     pub list: Option<Type>,
+    /// Declarations every element of this list carries on top of the element
+    /// type's own, which is how two lists of one element type differ by a
+    /// label without either copying the rest.
+    pub element_extra: Option<Type>,
+    /// The child type, for a field holding a struct this view models.
+    pub nested: Option<Type>,
+    /// The child type, for a member whose labels sit at this struct's level
+    /// rather than under one of its own.
+    pub flatten: Option<Type>,
     /// The inner type, for a field that holds the label's absence itself.
     pub optional: Option<Type>,
     /// A container the view declares without modelling what it holds.
@@ -111,6 +122,12 @@ impl Declared {
                 ))
             }
         };
+        if parsed.label.is_none() {
+            return Err(syn::Error::new_spanned(
+                attr,
+                "an entry stands for a label, so it names one first",
+            ));
+        }
         Ok(Self {
             ident: Ident::new("_entry", attr.span()),
             ty,
@@ -125,6 +142,9 @@ impl Declared {
             range_int: parsed.range_int,
             wire: parsed.wire,
             list: parsed.list,
+            element_extra: parsed.element_extra,
+            nested: parsed.nested,
+            flatten: parsed.flatten,
             optional: parsed.optional,
             container: parsed.container,
             element_id: parsed.element_id,
@@ -161,6 +181,9 @@ impl Declared {
             range_int: parsed.range_int,
             wire: parsed.wire,
             list: parsed.list,
+            element_extra: parsed.element_extra,
+            nested: parsed.nested,
+            flatten: parsed.flatten,
             optional: parsed.optional,
             container: parsed.container,
             element_id: parsed.element_id,
@@ -177,8 +200,11 @@ impl Declared {
 /// identifier paths. Three of the corpus's labels are not Rust identifiers --
 /// `Creature List` has a space in it -- so the label has to be able to arrive
 /// as a string, and it leads because it is the one key every field carries.
+///
+/// A flattened member is the one field with no label at all, so the leading
+/// position is empty there and the body opens on a key.
 struct Parsed {
-    label: LitStr,
+    label: Option<LitStr>,
     life: Life,
     absent: Option<Absent>,
     required: bool,
@@ -186,6 +212,12 @@ struct Parsed {
     range_int: Option<(Expr, Expr)>,
     wire: Option<Type>,
     list: Option<Type>,
+    element_extra: Option<Type>,
+    nested: Option<Type>,
+    flatten: Option<Type>,
+    /// Whether the member holds the label's absence itself. The inner type is
+    /// separate because a `nested` member has already named it.
+    is_optional: bool,
     optional: Option<Type>,
     container: Option<String>,
     element_id: Option<ElementId>,
@@ -196,13 +228,18 @@ struct Parsed {
 
 impl Parsed {
     fn parse(input: syn::parse::ParseStream<'_>) -> syn::Result<Self> {
+        // A key is an identifier taking a value, so an identifier followed by
+        // `=` is one, and the leading label is absent. No label takes a value,
+        // which is what makes the two forms tell apart on one token.
         let label = if input.peek(LitStr) {
-            input.parse::<LitStr>()?
+            Some(input.parse::<LitStr>()?)
+        } else if input.peek(Ident) && input.peek2(syn::Token![=]) {
+            None
         } else {
             let ident: Ident = input.parse().map_err(|_| {
                 input.error("a declared field names its GFF label first, bare or quoted")
             })?;
-            LitStr::new(&ident.to_string(), ident.span())
+            Some(LitStr::new(&ident.to_string(), ident.span()))
         };
 
         let mut parsed = Self {
@@ -214,6 +251,10 @@ impl Parsed {
             range_int: None,
             wire: None,
             list: None,
+            element_extra: None,
+            nested: None,
+            flatten: None,
+            is_optional: false,
             optional: None,
             container: None,
             element_id: None,
@@ -222,10 +263,15 @@ impl Parsed {
             manual_write: false,
         };
 
+        let mut first = parsed.label.is_none();
         while !input.is_empty() {
-            input.parse::<syn::Token![,]>()?;
-            if input.is_empty() {
-                break;
+            if first {
+                first = false;
+            } else {
+                input.parse::<syn::Token![,]>()?;
+                if input.is_empty() {
+                    break;
+                }
             }
             let key: Ident = input.parse()?;
             let name = key.to_string();
@@ -238,6 +284,25 @@ impl Parsed {
                 None
             };
             parsed.absorb(&key, &name, value)?;
+        }
+        // A nested member has already named its child type, so `optional`
+        // beside it takes no value rather than repeating one.
+        if parsed.is_optional && parsed.optional.is_none() {
+            parsed.optional = parsed.nested.clone();
+        }
+        if parsed.is_optional && parsed.optional.is_none() {
+            return Err(input.error(
+                "optional names the type inside the Option, or sits beside nested, \
+                 which has already named it",
+            ));
+        }
+        if parsed.label.is_none() && parsed.flatten.is_none() {
+            return Err(input.error("a declared field names its GFF label first, bare or quoted"));
+        }
+        if parsed.label.is_some() && parsed.flatten.is_some() {
+            return Err(input.error(
+                "a flattened member's labels sit at this struct's level, so it has none of its own",
+            ));
         }
         Ok(parsed)
     }
@@ -361,7 +426,23 @@ impl Parsed {
             // fact about the field rather than about `bool`.
             "wire" => self.wire = Some(named_type(value)?),
             "list" => self.list = Some(named_type(value)?),
-            "optional" => self.optional = Some(named_type(value)?),
+            // What this list's elements carry beyond the element type's own
+            // declarations. Two lists of one node type differ by a single
+            // label, and copying the rest would make each shared field two
+            // declarations where the audit records one.
+            "element_extra" => self.element_extra = Some(named_type(value)?),
+            "nested" => self.nested = Some(named_type(value)?),
+            // The child's labels sit at this struct's level. The engine's own
+            // loaders do this: a vehicle's fields are read by one function
+            // that the player and enemy loaders both delegate to before
+            // reading their own.
+            "flatten" => self.flatten = Some(named_type(value)?),
+            "optional" => {
+                self.is_optional = true;
+                if value.is_some() {
+                    self.optional = Some(named_type(value)?);
+                }
+            }
             // A container the view declares but does not model. Its child
             // schema is empty because there is no child type to take one
             // from, and leaving the label out entirely would make an

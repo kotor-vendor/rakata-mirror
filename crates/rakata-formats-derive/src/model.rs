@@ -17,12 +17,35 @@
 //!
 //! **Own a fact.** Every value in the output traces to a token in the
 //! declaration or to a trait impl beside a type.
+//!
+//! # What composes, and where it stops
+//!
+//! A type's schema is a sequence of parts: its own fields, then one part per
+//! flattened child. A container references the child's `PARTS` rather than its
+//! `SCHEMA`, so a flattened grandchild's fields stay in the walk.
+//!
+//! Two compositions would need those parts concatenated, which a const cannot
+//! do, so both are assertions that fail the build: a type flattening something
+//! that itself flattens, and a list element carrying an extra where either
+//! side flattens. Neither exists today. Left to run, each would drop the
+//! flattened fields out of the schema and report nothing, which is why they
+//! are refused rather than worked around.
 
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Fields};
 
 use crate::model_field::{Absent, Declared, ElementId, Life};
+
+/// The struct id a nested struct is written with, which is what every
+/// hand-written nested writer in this tree already puts there.
+///
+/// Not declarable per field, because the corpus does not hold one value per
+/// path: across the install's `.are` files, `Map` carries `14` on most and `0`
+/// on the rest, and `.git`'s `AreaProperties` splits the same two ways with
+/// different values. A schema fact keyed by path could not describe that. The
+/// ids that do carry meaning belong to list elements, which declare theirs.
+const NESTED_STRUCT_ID: i32 = 0;
 
 pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
     let Data::Struct(data) = &input.data else {
@@ -72,32 +95,98 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
         .collect::<syn::Result<Vec<_>>>()?;
 
     let name = &input.ident;
+    // A flattened member holds no label of its own, so it reaches no entry
+    // here: its child's declarations arrive through `PARTS`.
     let entries = declared
         .iter()
         .chain(unheld.iter())
-        .map(entry)
+        .filter_map(|field| field.label.as_ref().map(|label| entry(field, label)))
         .collect::<syn::Result<Vec<_>>>()?;
     let defaults = declared.iter().map(default_field);
     // A hand-written read still gets its member filled, from the same answer
     // an absent label would take, so the view overwrites rather than having to
     // construct the whole value.
     let reads = declared.iter().map(|field| {
-        if field.manual_read {
-            let ident = &field.ident;
-            let value = fallback(field);
-            quote!(#ident: #value)
-        } else {
-            read_field(field)
+        let ident = &field.ident;
+        match (&field.flatten, &field.label) {
+            (Some(child), _) => quote!(#ident: <#child>::read_element(root)),
+            (None, Some(label)) if !field.manual_read => read_field(field, label),
+            (None, _) => {
+                let value = fallback(field);
+                quote!(#ident: #value)
+            }
         }
     });
     // Indexed against the schema, so a hand-written write does not shift the
-    // entry its neighbours are asking about.
-    let writes = declared
+    // entry its neighbours are asking about. A flattened member consumes no
+    // index, having no entry to point at.
+    let mut position = 0usize;
+    let writes: Vec<TokenStream> = declared
         .iter()
-        .enumerate()
-        .filter(|(_, field)| !field.manual_write)
-        .map(|(index, field)| write_field(index, field));
-    let count = declared.len() + unheld.len();
+        .map(|field| {
+            let ident = &field.ident;
+            let Some(label) = &field.label else {
+                let child = field
+                    .flatten
+                    .as_ref()
+                    .expect("the parser pairs an absent label with a flattened child");
+                return quote!(<#child>::write_element(&self.#ident, root););
+            };
+            let index = position;
+            position += 1;
+            if field.manual_write {
+                TokenStream::new()
+            } else {
+                write_field(index, field, label)
+            }
+        })
+        .collect();
+    let count = position + unheld.len();
+
+    // A flattened child's own schema, beside this type's, so the shared
+    // fields stay one declaration reached twice rather than two copies.
+    let flattened: Vec<&syn::Type> = declared.iter().filter_map(|f| f.flatten.as_ref()).collect();
+    let flattened_parts = flattened.iter().map(|child| quote!(&<#child>::SCHEMA));
+    // Reading a flattened child's `SCHEMA` rather than its `PARTS` is what
+    // makes a chain unrepresentable: nothing here can concatenate, so a child
+    // that flattens in turn has to say so at the build rather than lose its
+    // own child's fields out of the walk.
+    let flatten_guards = flattened.iter().map(|child| {
+        quote! {
+            const _: () = ::std::assert!(
+                <#child>::PARTS.len() == 1,
+                "a flattened type cannot itself flatten: its parent would have to \
+                 concatenate the parts, which a const cannot do, and the inner \
+                 child's fields would silently leave the schema",
+            );
+        }
+    });
+    // The same limit on the other composition. An element type carrying an
+    // extra is read for its own schema rather than its parts, so a flattening
+    // element would lose the flattened half.
+    let extra_guards = declared
+        .iter()
+        .filter_map(|field| Some((field.list.as_ref()?, field.element_extra.as_ref()?)))
+        .map(|(element, extra)| {
+            quote! {
+                const _: () = ::std::assert!(
+                    <#element>::PARTS.len() == 1 && <#extra>::PARTS.len() == 1,
+                    "a list element carrying an extra cannot flatten, and neither can \
+                     the extra: the list would have to concatenate the parts, which a \
+                     const cannot do, and the flattened fields would silently leave \
+                     the schema",
+                );
+            }
+        });
+    if let Some(field) = declared
+        .iter()
+        .find(|field| field.element_extra.is_some() && field.list.is_none())
+    {
+        return Err(syn::Error::new(
+            field.ident.span(),
+            "an element extra adds to a list's element type, so it needs one",
+        ));
+    }
 
     // A list's read and write go through these rather than through
     // `read_declared` and `write_declared` directly, so an element type with
@@ -126,6 +215,9 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
     };
 
     Ok(quote! {
+        #(#flatten_guards)*
+        #(#extra_guards)*
+
         impl #name {
             /// This view's schema, one entry per declared field.
             pub const SCHEMA: [::rakata_formats::schema::Field; #count] = [ #(#entries),* ];
@@ -133,11 +225,10 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
             /// This type's schema in parts, which is what a container holding
             /// it references.
             ///
-            /// One part today for every type; a type flattening a child adds
-            /// that child's parts beside its own, so the shared fields stay
-            /// one declaration reached twice rather than two copies.
+            /// Own fields first, then one part per flattened child in the
+            /// order they are declared.
             pub const PARTS: &'static [&'static [::rakata_formats::schema::Field]] =
-                &[&Self::SCHEMA];
+                &[&Self::SCHEMA #(, #flattened_parts)*];
 
             /// Reads every declared field off `root`.
             ///
@@ -179,8 +270,7 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
 }
 
 /// The schema entry for one field.
-fn entry(field: &Declared) -> syn::Result<TokenStream> {
-    let label = &field.label;
+fn entry(field: &Declared, label: &syn::LitStr) -> syn::Result<TokenStream> {
     let ty = &field.ty;
     let life = life_tokens(&field.life);
     let absent = absent_tokens(field);
@@ -263,6 +353,19 @@ fn entry(field: &Declared) -> syn::Result<TokenStream> {
             }
         });
     }
+    if let Some(child) = &field.nested {
+        return Ok(quote! {
+            ::rakata_formats::schema::Field {
+                label: ::rakata_formats::gff_label!(#label),
+                shape: ::rakata_formats::schema::Shape::Struct { fields: <#child>::PARTS },
+                life: #life,
+                absent: #absent,
+                required: #required,
+                constraint: ::std::option::Option::None,
+                omission: #omission,
+            }
+        });
+    }
     let shape = match (&field.list, &field.element_id) {
         (None, None) => quote! {
             ::rakata_formats::schema::Shape::Scalar(
@@ -277,9 +380,17 @@ fn entry(field: &Declared) -> syn::Result<TokenStream> {
                 ElementId::Positional => quote!(::rakata_formats::schema::ElementId::Positional),
                 ElementId::Meaningful => quote!(::rakata_formats::schema::ElementId::Meaningful),
             };
+            // An extra is a part added to the element type's own, and nothing
+            // here can concatenate, so both sides have to be single-part. A
+            // list element that flattens fails the build rather than dropping
+            // the flattened fields out of the walk.
+            let element = match &field.element_extra {
+                None => quote!(<#element>::PARTS),
+                Some(extra) => quote!(&[&<#element>::SCHEMA, &<#extra>::SCHEMA]),
+            };
             quote! {
                 ::rakata_formats::schema::Shape::List {
-                    element: <#element>::PARTS,
+                    element: #element,
                     element_id: #id,
                     split: ::std::option::Option::None,
                 }
@@ -348,18 +459,34 @@ fn absent_tokens(field: &Declared) -> TokenStream {
             )
         };
     }
-    if field.list.is_some() || field.container.is_some() {
+    if field.list.is_some() || field.container.is_some() || field.nested.is_some() {
         let why = match &field.absent {
             Absent::Resolves { .. } => quote!(::rakata_formats::schema::Silence::NotAConstant),
             Absent::Silent { why, .. } => silence_tokens(why),
+        };
+        // What the reader hands back. An empty list for a list; for a nested
+        // struct the child's own `Default`, written out, since that is the
+        // value the member arrives at and it is not an empty struct.
+        let produced = match &field.nested {
+            None => quote! {
+                ::rakata_formats::GffValue::List(::std::vec::Vec::new())
+            },
+            Some(child) => quote! {
+                {
+                    let mut inner = ::rakata_formats::GffStruct::new(#NESTED_STRUCT_ID);
+                    <#child>::write_element(
+                        &<#child as ::std::default::Default>::default(),
+                        &mut inner,
+                    );
+                    ::rakata_formats::GffValue::Struct(::std::boxed::Box::new(inner))
+                }
+            },
         };
         return quote! {
             ::rakata_formats::schema::Absent::Silent(
                 #why,
                 ::rakata_formats::schema::Substitute::TypeDefault(
-                    ::rakata_formats::schema::Produced::new(|| {
-                        ::rakata_formats::GffValue::List(::std::vec::Vec::new())
-                    }),
+                    ::rakata_formats::schema::Produced::new(|| #produced),
                 ),
             )
         };
@@ -455,7 +582,11 @@ fn default_field(field: &Declared) -> TokenStream {
 /// What an absent label resolves to, in the field's own type.
 fn fallback(field: &Declared) -> TokenStream {
     let ty = &field.ty;
-    if field.list.is_some() || field.optional.is_some() {
+    if field.list.is_some()
+        || field.optional.is_some()
+        || field.nested.is_some()
+        || field.flatten.is_some()
+    {
         return quote!(<#ty as ::std::default::Default>::default());
     }
     match &field.absent {
@@ -470,11 +601,26 @@ fn fallback(field: &Declared) -> TokenStream {
     }
 }
 
-fn read_field(field: &Declared) -> TokenStream {
+fn read_field(field: &Declared, label: &syn::LitStr) -> TokenStream {
     let ident = &field.ident;
-    let label = &field.label;
     let ty = &field.ty;
     let fallback = fallback(field);
+    if let Some(child) = &field.nested {
+        // A label of the wrong type reads as absent, the same as every other
+        // field. An optional member keeps that absence; a plain one takes the
+        // child's own answer for a struct holding nothing.
+        let found = if field.optional.is_some() {
+            quote!(::std::option::Option::Some(<#child>::read_element(inner)))
+        } else {
+            quote!(<#child>::read_element(inner))
+        };
+        return quote! {
+            #ident: match root.field(#label) {
+                ::std::option::Option::Some(::rakata_formats::GffValue::Struct(inner)) => #found,
+                _ => #fallback,
+            }
+        };
+    }
     if let Some(inner) = &field.optional {
         return quote! {
             #ident: root
@@ -506,10 +652,34 @@ fn read_field(field: &Declared) -> TokenStream {
 ///
 /// The entry answers rather than this restating its test, so correcting an
 /// omission moves the writer with it.
-fn write_field(index: usize, field: &Declared) -> TokenStream {
+fn write_field(index: usize, field: &Declared, label: &syn::LitStr) -> TokenStream {
     let ident = &field.ident;
-    let label = &field.label;
     let ty = &field.ty;
+    if let Some(child) = &field.nested {
+        let body = quote! {
+            let mut inner = ::rakata_formats::GffStruct::new(#NESTED_STRUCT_ID);
+            <#child>::write_element(held, &mut inner);
+            let value = ::rakata_formats::GffValue::Struct(::std::boxed::Box::new(inner));
+            if !Self::SCHEMA[#index].may_omit(&value) {
+                ::rakata_formats::gff::upsert_field(
+                    root,
+                    ::rakata_formats::gff_label!(#label),
+                    value,
+                );
+            }
+        };
+        // Nothing is written for a struct the model says was not there, the
+        // same half of the round trip an optional scalar keeps.
+        return if field.optional.is_some() {
+            quote! {
+                if let ::std::option::Option::Some(held) = &self.#ident { #body }
+            }
+        } else {
+            quote! {
+                { let held = &self.#ident; #body }
+            }
+        };
+    }
     // The read needs no equivalent: a type tolerating the wider encoding is
     // what `GffScalar` already states, so only the emitted one is a choice.
     if let Some(inner) = &field.optional {

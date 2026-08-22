@@ -3,6 +3,11 @@
 //! A probe rather than a round-trip test: it asserts the generated code says
 //! what the declaration said, which is the property the deleted guards used to
 //! check by comparing two hand-written descriptions.
+//!
+//! Two of the derive's cases are absent because they are compile errors: a
+//! type flattening something that itself flattens, and a list element carrying
+//! an extra where either side flattens. Both are `const` assertions in the
+//! generated output, so a case reaching one never links.
 
 use rakata_core::ResRef;
 use rakata_formats::schema::{
@@ -66,6 +71,43 @@ impl HatchEntry {
         }
         entry
     }
+}
+
+/// The base set an engine loader reads before its caller reads anything of
+/// its own, which is what a flattened member stands for.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+struct BaseScripts {
+    #[gff(OnCreate, live, unexamined)]
+    on_create: ResRef,
+}
+
+/// Flattens the base and adds to it, so its schema is two parts and the
+/// flattened labels sit at this struct's own level.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+struct FullScripts {
+    #[gff(flatten = BaseScripts)]
+    base: BaseScripts,
+    #[gff(OnDamage, live, unexamined)]
+    on_damage: ResRef,
+}
+
+/// A modelled child struct holding a child that flattens, which is the case a
+/// container pointing at a child's `SCHEMA` rather than its `PARTS` loses
+/// without anything reporting it.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+struct Vehicle {
+    #[gff(Scripts, nested = FullScripts, unexamined)]
+    scripts: FullScripts,
+    #[gff(Track, live, unexamined)]
+    track: ResRef,
+}
+
+/// What one list's elements carry beyond the element type's own declarations.
+/// Referenced for its schema; nothing here reads or writes it.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+struct LinkExtra {
+    #[gff(DisplayInactive, live, unexamined)]
+    display_inactive: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, GffModel)]
@@ -178,14 +220,36 @@ struct Probe {
     #[gff(RepList, live, not_a_constant, list = HatchEntry, element_id = positional)]
     reputations: Vec<HatchEntry>,
 
+    /// A list whose elements carry one declaration the element type does not
+    /// own, which is how two lists of one element type differ by a label
+    /// without either copying the rest.
+    #[gff(
+        RepliesList,
+        live,
+        unexamined,
+        list = Entry,
+        element_extra = LinkExtra,
+        element_id = positional
+    )]
+    replies: Vec<Entry>,
+
+    /// A modelled child struct.
+    #[gff(Player, nested = Vehicle, unexamined)]
+    player: Vehicle,
+
+    /// A modelled child struct the file need not carry, so the member holds
+    /// the absence rather than standing in for it.
+    #[gff(Mouse, nested = Vehicle, optional, not_a_constant)]
+    mouse: Option<Vehicle>,
+
     /// No `#[gff]`, so the derive leaves it alone entirely.
     not_a_gff_field: bool,
 }
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 25, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 25);
+    assert_eq!(Probe::SCHEMA.len(), 28, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 28);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -211,6 +275,9 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "ItemList",
             "FactionList",
             "RepList",
+            "RepliesList",
+            "Player",
+            "Mouse",
             "Repos_PosY",
             "SWVarTable",
             "VarTable",
@@ -685,4 +752,179 @@ fn an_element_id_the_engine_reads_says_so() {
     }
     .write_declared(&mut root);
     assert!(root.field("Equip_ItemList").is_none());
+}
+
+/// Every label a part carries, in the order the parts are listed.
+fn part_labels(parts: &[&'static [rakata_formats::schema::Field]]) -> Vec<&'static str> {
+    parts
+        .iter()
+        .flat_map(|part| part.iter())
+        .map(|field| field.label.as_str())
+        .collect()
+}
+
+/// A flattened child's labels sit at its parent's level, so they arrive as a
+/// second part rather than as a nested struct.
+#[test]
+fn a_flattened_child_is_a_part_beside_its_parents_own() {
+    assert_eq!(
+        FullScripts::SCHEMA.len(),
+        1,
+        "the flattened member holds no label of its own"
+    );
+    assert_eq!(FullScripts::PARTS.len(), 2);
+    assert_eq!(part_labels(FullScripts::PARTS), ["OnDamage", "OnCreate"]);
+
+    let mut root = GffStruct::new(-1);
+    let scripts = FullScripts {
+        base: BaseScripts {
+            on_create: ResRef::new("k_on_create").expect("a legal resref"),
+        },
+        on_damage: ResRef::new("k_on_damage").expect("a legal resref"),
+    };
+    scripts.write_element(&mut root);
+    assert_eq!(
+        root.field("OnCreate"),
+        Some(&GffValue::ResRef(scripts.base.on_create)),
+        "the flattened label is written at this level, not under a child struct"
+    );
+    assert!(root.field("Base").is_none(), "the member names no label");
+    assert_eq!(FullScripts::read_element(&root), scripts);
+}
+
+/// A container references its child's parts, so a grandchild's flattened
+/// fields stay in the walk. Pointing at the child's `SCHEMA` instead drops
+/// them with nothing reporting it, which is why this asserts the labels
+/// rather than the shape.
+#[test]
+fn a_nested_struct_carries_its_childs_flattened_fields() {
+    let Shape::Struct { fields } = entry("Player").shape else {
+        panic!("Player is a nested struct");
+    };
+    assert_eq!(fields.len(), 1, "Vehicle itself flattens nothing");
+    let scripts = fields[0]
+        .iter()
+        .find(|field| field.label.as_str() == "Scripts")
+        .expect("Vehicle declares Scripts");
+    let Shape::Struct { fields } = scripts.shape else {
+        panic!("Scripts is a nested struct");
+    };
+    assert_eq!(part_labels(fields), ["OnDamage", "OnCreate"]);
+}
+
+/// What the reader hands back for an absent nested struct is the child's own
+/// `Default`, which is not an empty struct.
+#[test]
+fn a_nested_structs_substitute_is_what_the_child_defaults_to() {
+    let Absent::Silent(Silence::Unexamined, Substitute::TypeDefault(produced)) =
+        entry("Player").absent
+    else {
+        panic!("no engine value is recorded for a container");
+    };
+    let GffValue::Struct(inner) = produced.get() else {
+        panic!("a nested struct produces a struct");
+    };
+    assert_eq!(
+        inner.field("Track"),
+        Some(&GffValue::ResRef(ResRef::blank()))
+    );
+    assert!(inner.field("Scripts").is_some(), "its own child too");
+}
+
+#[test]
+fn a_nested_struct_round_trips_through_its_own_label() {
+    let mut root = GffStruct::new(-1);
+    let value = Probe {
+        player: Vehicle {
+            scripts: FullScripts {
+                base: BaseScripts {
+                    on_create: ResRef::new("k_spawn").expect("a legal resref"),
+                },
+                on_damage: ResRef::blank(),
+            },
+            track: ResRef::new("m01aa_track").expect("a legal resref"),
+        },
+        ..Probe::default()
+    };
+    value.write_declared(&mut root);
+
+    let Some(GffValue::Struct(player)) = root.field("Player") else {
+        panic!("Player is written as a struct");
+    };
+    let Some(GffValue::Struct(scripts)) = player.field("Scripts") else {
+        panic!("Scripts is written as a struct");
+    };
+    assert_eq!(
+        scripts.field("OnCreate"),
+        Some(&GffValue::ResRef(value.player.scripts.base.on_create))
+    );
+    assert_eq!(Probe::read_declared(&root).player, value.player);
+}
+
+/// A nested struct the file need not carry keeps the absence, the same half of
+/// the round trip an optional scalar keeps.
+#[test]
+fn an_optional_nested_struct_stays_absent() {
+    assert_eq!(
+        entry("Mouse").absent,
+        Absent::Silent(Silence::NotAConstant, Substitute::NoValue)
+    );
+    assert_eq!(Probe::default().mouse, None);
+
+    let mut root = GffStruct::new(-1);
+    Probe::default().write_declared(&mut root);
+    assert!(root.field("Mouse").is_none(), "absent stays absent");
+
+    let mut root = GffStruct::new(-1);
+    Probe {
+        mouse: Some(Vehicle::default()),
+        ..Probe::default()
+    }
+    .write_declared(&mut root);
+    assert!(matches!(root.field("Mouse"), Some(GffValue::Struct(_))));
+    assert_eq!(
+        Probe::read_declared(&root).mouse,
+        Some(Vehicle::default()),
+        "a struct holding nothing reads back as the child's own answer"
+    );
+}
+
+/// Two lists of one element type share the element's declarations rather than
+/// copying them, which is the property that keeps a shared field one
+/// declaration in the schema.
+#[test]
+fn an_element_extra_adds_a_part_and_shares_the_rest() {
+    let Shape::List { element, .. } = entry("RepliesList").shape else {
+        panic!("RepliesList is a list");
+    };
+    assert_eq!(
+        part_labels(element),
+        ["ObjectId", "Dropable", "DisplayInactive"]
+    );
+
+    let Shape::List { element: plain, .. } = entry("ItemList").shape else {
+        panic!("ItemList is a list");
+    };
+    assert!(
+        std::ptr::eq(element[0], plain[0]),
+        "the shared part is one array reached twice, not two copies"
+    );
+}
+
+/// The extra is a schema fact and nothing more: its codec belongs to whichever
+/// member the view puts behind it, so the generated element write emits the
+/// element type's labels and not the extra's.
+#[test]
+fn an_element_extra_generates_no_codec() {
+    let mut root = GffStruct::new(-1);
+    Probe {
+        replies: vec![Entry::default()],
+        ..Probe::default()
+    }
+    .write_declared(&mut root);
+    let Some(GffValue::List(items)) = root.field("RepliesList") else {
+        panic!("RepliesList is written as a list");
+    };
+    assert!(items[0].field("ObjectId").is_some());
+    assert!(items[0].field("DisplayInactive").is_none());
 }

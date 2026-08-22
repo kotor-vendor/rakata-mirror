@@ -91,6 +91,29 @@ struct FullScripts {
     on_damage: ResRef,
 }
 
+/// A flattened block the file carries all of or none of. Its four labels sit
+/// at the parent's level like any flatten, but whether the parent holds one at
+/// all is a presence rule no attribute states, so the parent hatches both
+/// halves and the declarations still live here.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+struct Targeting {
+    #[gff(Sensing_Radius, live, unexamined)]
+    sensing_radius: f32,
+    #[gff(Inaccuracy, live, unexamined)]
+    inaccuracy: f32,
+}
+
+impl Targeting {
+    /// Present only when the file carries every label, because a partial set
+    /// is one the engine drops rather than one it fills in.
+    fn read_group(structure: &GffStruct) -> Option<Self> {
+        let carried = ["Sensing_Radius", "Inaccuracy"]
+            .iter()
+            .all(|label| structure.field(label).is_some());
+        carried.then(|| Self::read_declared(structure))
+    }
+}
+
 /// A modelled child struct holding a child that flattens, which is the case a
 /// container pointing at a child's `SCHEMA` rather than its `PARTS` loses
 /// without anything reporting it.
@@ -100,6 +123,26 @@ struct Vehicle {
     scripts: FullScripts,
     #[gff(Track, live, unexamined)]
     track: ResRef,
+    #[gff(flatten = Targeting, manual_read, manual_write)]
+    targeting: Option<Targeting>,
+}
+
+impl Vehicle {
+    /// Both halves of the group are the view's, so the derive supplies
+    /// neither and this is where a list or a parent reaches it.
+    fn read_element(structure: &GffStruct) -> Self {
+        Self {
+            targeting: Targeting::read_group(structure),
+            ..Self::read_declared(structure)
+        }
+    }
+
+    fn write_element(&self, structure: &mut GffStruct) {
+        self.write_declared(structure);
+        if let Some(targeting) = &self.targeting {
+            targeting.write_element(structure);
+        }
+    }
 }
 
 /// What one list's elements carry beyond the element type's own declarations.
@@ -801,7 +844,11 @@ fn a_nested_struct_carries_its_childs_flattened_fields() {
     let Shape::Struct { fields } = entry("Player").shape else {
         panic!("Player is a nested struct");
     };
-    assert_eq!(fields.len(), 1, "Vehicle itself flattens nothing");
+    assert_eq!(
+        fields.len(),
+        2,
+        "Vehicle's own fields, then its flattened group"
+    );
     let scripts = fields[0]
         .iter()
         .find(|field| field.label.as_str() == "Scripts")
@@ -843,6 +890,7 @@ fn a_nested_struct_round_trips_through_its_own_label() {
                 on_damage: ResRef::blank(),
             },
             track: ResRef::new("m01aa_track").expect("a legal resref"),
+            targeting: None,
         },
         ..Probe::default()
     };
@@ -927,4 +975,43 @@ fn an_element_extra_generates_no_codec() {
     };
     assert!(items[0].field("ObjectId").is_some());
     assert!(items[0].field("DisplayInactive").is_none());
+}
+
+/// A flattened group whose presence is a rule no attribute states keeps its
+/// declarations in the schema and its codec on the view. Both halves are the
+/// view's, so the derive writing either would be writing over the rule.
+#[test]
+fn a_hatched_flatten_declares_its_labels_and_generates_no_codec() {
+    assert_eq!(
+        part_labels(Vehicle::PARTS),
+        ["Scripts", "Track", "Sensing_Radius", "Inaccuracy"]
+    );
+
+    // Absent from `write_declared`, which is the half the derive supplies.
+    let mut root = GffStruct::new(-1);
+    let carried = Vehicle {
+        targeting: Some(Targeting {
+            sensing_radius: 30.0,
+            inaccuracy: 0.5,
+        }),
+        ..Vehicle::default()
+    };
+    carried.write_declared(&mut root);
+    assert!(root.field("Sensing_Radius").is_none());
+    assert_eq!(Vehicle::read_declared(&root).targeting, None);
+
+    // Present through the view's own pair.
+    let mut root = GffStruct::new(-1);
+    carried.write_element(&mut root);
+    assert_eq!(root.field("Sensing_Radius"), Some(&GffValue::Single(30.0)));
+    assert_eq!(Vehicle::read_element(&root).targeting, carried.targeting);
+
+    // A partial group is one the rule rejects, and the rule is the view's.
+    let mut partial = GffStruct::new(-1);
+    rakata_formats::gff::upsert_field(
+        &mut partial,
+        gff_label!("Sensing_Radius"),
+        GffValue::Single(30.0),
+    );
+    assert_eq!(Vehicle::read_element(&partial).targeting, None);
 }

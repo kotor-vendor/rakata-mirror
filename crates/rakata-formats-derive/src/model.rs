@@ -109,9 +109,11 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
     let reads = declared.iter().map(|field| {
         let ident = &field.ident;
         match (&field.flatten, &field.label) {
-            (Some(child), _) => quote!(#ident: <#child>::read_element(root)),
+            (Some(child), _) if !field.manual_read => {
+                quote!(#ident: <#child>::read_element(root))
+            }
             (None, Some(label)) if !field.manual_read => read_field(field, label),
-            (None, _) => {
+            (_, _) => {
                 let value = fallback(field);
                 quote!(#ident: #value)
             }
@@ -126,6 +128,9 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
         .map(|field| {
             let ident = &field.ident;
             let Some(label) = &field.label else {
+                if field.manual_write {
+                    return TokenStream::new();
+                }
                 let child = field
                     .flatten
                     .as_ref()

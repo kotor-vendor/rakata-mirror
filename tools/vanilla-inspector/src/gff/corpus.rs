@@ -74,7 +74,8 @@ use std::path::Path;
 
 use rakata_core::{ResRef, ResourceType};
 use rakata_formats::gff_compare::{
-    value_differences, CaseVariantGroup, InventedLabels, LabelCensus, LabelObservation,
+    struct_id_differences, value_differences, CaseVariantGroup, InventedLabels, LabelCensus,
+    LabelObservation,
 };
 use rakata_formats::gff_schema::GffSchema;
 use rakata_formats::schema::HasSchema;
@@ -89,6 +90,11 @@ struct ViewReport {
     files: usize,
     unparsed: usize,
     changed: BTreeSet<String>,
+    /// Nested structs the rewrite gave a different id, as `path before->after`.
+    struct_ids: BTreeSet<String>,
+    /// Structs paired across every file, so a clean line says whether the
+    /// check reached anything.
+    structs_compared: usize,
     invented: InventedLabels,
     omit_rows_the_corpus_carries: Vec<String>,
     /// Root-level labels whose schema entry declares an omission.
@@ -134,22 +140,37 @@ where
     struct FileOutcome {
         parsed: Option<(GffStruct, GffStruct)>,
         changed: BTreeSet<String>,
+        struct_ids: BTreeSet<String>,
+        structs_compared: usize,
     }
 
     let folded = corpus.for_each(
         kind,
-        || (LabelCensus::new(), BTreeSet::new(), 0_usize, 0_usize),
+        || {
+            (
+                LabelCensus::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                0_usize,
+                0_usize,
+                0_usize,
+            )
+        },
         |_resref: &ResRef, data: &[u8]| {
             let Ok(original) = read_gff_from_bytes(data) else {
                 return FileOutcome {
                     parsed: None,
                     changed: BTreeSet::new(),
+                    struct_ids: BTreeSet::new(),
+                    structs_compared: 0,
                 };
             };
             let Some(parsed) = read(&original) else {
                 return FileOutcome {
                     parsed: None,
                     changed: BTreeSet::new(),
+                    struct_ids: BTreeSet::new(),
+                    structs_compared: 0,
                 };
             };
             let rewritten = write(&parsed);
@@ -157,29 +178,69 @@ where
                 .into_iter()
                 .map(|difference| difference.label)
                 .collect();
+            let comparison = struct_id_differences(&original.root, &rewritten.root);
+            let structs_compared = comparison.compared;
+            let struct_ids = comparison
+                .differences
+                .into_iter()
+                .map(|difference| {
+                    let path = if difference.path.is_empty() {
+                        "<root>"
+                    } else {
+                        &difference.path
+                    };
+                    format!("{path} {}->{}", difference.before, difference.after)
+                })
+                .collect();
             FileOutcome {
                 parsed: Some((original.root, rewritten.root)),
                 changed,
+                struct_ids,
+                structs_compared,
             }
         },
-        |(mut census, mut changed, mut files, mut unparsed), outcome: FileOutcome| {
+        |(
+            mut census,
+            mut changed,
+            mut struct_ids,
+            mut structs_compared,
+            mut files,
+            mut unparsed,
+        ),
+         outcome: FileOutcome| {
             match outcome.parsed {
                 Some((original, rewritten)) => {
                     census.observe(&original, &rewritten);
                     changed.extend(outcome.changed);
+                    struct_ids.extend(outcome.struct_ids);
+                    structs_compared += outcome.structs_compared;
                     files += 1;
                 }
                 None => unparsed += 1,
             }
-            (census, changed, files, unparsed)
+            (
+                census,
+                changed,
+                struct_ids,
+                structs_compared,
+                files,
+                unparsed,
+            )
         },
     );
 
-    let (census, changed, files, unparsed) = match folded {
+    let (census, changed, struct_ids, structs_compared, files, unparsed) = match folded {
         Ok(result) => result,
         Err(error) => {
             eprintln!("{view}: enumeration failed ({error}), reporting nothing for it");
-            (LabelCensus::new(), BTreeSet::new(), 0, 0)
+            (
+                LabelCensus::new(),
+                BTreeSet::new(),
+                BTreeSet::new(),
+                0,
+                0,
+                0,
+            )
         }
     };
 
@@ -209,6 +270,8 @@ where
         files,
         unparsed,
         changed,
+        struct_ids,
+        structs_compared,
         // Asked of the census while it is still alive, and asked of the
         // corpus rather than of the invented set. A label we have stopped
         // writing leaves the invented set, so checking membership there would
@@ -275,6 +338,22 @@ fn report(reports: &[ViewReport]) {
             println!("  changed values ({}):", report.changed.len());
             for label in &report.changed {
                 println!("    {label}");
+            }
+        }
+
+        if report.struct_ids.is_empty() {
+            println!(
+                "  changed struct ids: none of {} compared",
+                report.structs_compared
+            );
+        } else {
+            println!(
+                "  changed struct ids ({} of {} compared):",
+                report.struct_ids.len(),
+                report.structs_compared
+            );
+            for change in &report.struct_ids {
+                println!("    {change}");
             }
         }
 

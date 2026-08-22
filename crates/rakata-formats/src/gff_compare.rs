@@ -42,6 +42,76 @@ pub struct ValueDifference {
     pub after: GffValue,
 }
 
+/// One nested struct whose own id the rewrite changed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StructIdDifference {
+    /// Dotted path to the struct, with the root reported as an empty string.
+    pub path: String,
+    /// Id the original carried.
+    pub before: i32,
+    /// Id the rewrite carried.
+    pub after: i32,
+}
+
+/// What [`struct_id_differences`] found, and how many structs it looked at.
+///
+/// The population is here rather than left to the caller because most views
+/// carry no nested struct at all, so an empty `differences` means "nothing to
+/// compare" as often as it means "compared and agreed". Those read the same
+/// without `compared` beside them.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct StructIdComparison {
+    /// Structs paired between the two trees, the root included.
+    pub compared: usize,
+    /// The ones whose ids differed.
+    pub differences: Vec<StructIdDifference>,
+}
+
+/// Reports every nested struct the rewrite gave a different id.
+///
+/// A struct id is not a free tag. Several formats read it as a discriminator,
+/// and no label search finds a wrong one, so a rewrite that invents one
+/// changes the file with nothing else here reporting it:
+/// [`value_differences`] recurses through a pair of structs to reach their
+/// fields and never looks at the structs themselves.
+///
+/// The scope is the same pairing [`value_differences`] uses, and it is
+/// narrower than the warning above: the root, plus every nested struct
+/// reachable by label from it. **List elements are not compared**, because
+/// element order in a rewrite is the view's rather than the file's, so there
+/// is no element to pair one against. The ids that discriminate object kinds
+/// live on list elements, so this sees the case nothing else covers and not
+/// the case that is already known to matter.
+pub fn struct_id_differences(original: &GffStruct, rewritten: &GffStruct) -> StructIdComparison {
+    let mut out = StructIdComparison::default();
+    collect_id_differences(original, rewritten, "", &mut out);
+    out
+}
+
+fn collect_id_differences(
+    original: &GffStruct,
+    rewritten: &GffStruct,
+    path: &str,
+    out: &mut StructIdComparison,
+) {
+    out.compared += 1;
+    if original.struct_id != rewritten.struct_id {
+        out.differences.push(StructIdDifference {
+            path: path.to_string(),
+            before: original.struct_id,
+            after: rewritten.struct_id,
+        });
+    }
+    for field in &rewritten.fields {
+        let (GffValue::Struct(after), Some(GffValue::Struct(before))) =
+            (&field.value, original.field(field.label.as_str()))
+        else {
+            continue;
+        };
+        collect_id_differences(before, after, &child_path(path, field.label.as_str()), out);
+    }
+}
+
 /// Reports every field the rewrite changed the value of.
 ///
 /// Walks the rewritten tree and compares each field against the original's
@@ -671,6 +741,55 @@ mod tests {
         // This is the blind spot that makes LabelCensus necessary: comparing
         // values alone cannot see a label that was invented.
         assert!(value_differences(&scalar("Tag", 1), &scalar("Taag", 1)).is_empty());
+    }
+
+    /// The gap this closes: a value comparison recurses through a pair of
+    /// structs to reach their fields and never looks at the structs.
+    #[test]
+    fn a_changed_struct_id_is_invisible_to_the_value_comparison() {
+        let nest = |id| {
+            let mut root = GffStruct::new(0);
+            let mut inner = scalar("Deep", 1);
+            inner.struct_id = id;
+            root.push_field(gff_label!("Inner"), GffValue::Struct(Box::new(inner)));
+            root
+        };
+
+        assert!(value_differences(&nest(14), &nest(0)).is_empty());
+
+        let found = struct_id_differences(&nest(14), &nest(0));
+        assert_eq!(found.compared, 2, "the root and the nested struct");
+        assert_eq!(found.differences.len(), 1);
+        assert_eq!(found.differences[0].path, "Inner");
+        assert_eq!(found.differences[0].before, 14);
+        assert_eq!(found.differences[0].after, 0);
+    }
+
+    /// A struct nobody nested still gets compared, so a clean report on a view
+    /// with no nested struct says the root agreed rather than saying nothing.
+    #[test]
+    fn a_root_with_no_nested_struct_is_still_a_comparison() {
+        let found = struct_id_differences(&scalar("Tag", 1), &scalar("Tag", 1));
+        assert_eq!(found.compared, 1);
+        assert!(found.differences.is_empty());
+    }
+
+    /// Element order in a rewrite is the view's, so there is no element to
+    /// pair one against and the ids that discriminate object kinds are out of
+    /// scope here.
+    #[test]
+    fn list_element_ids_are_not_compared() {
+        let list = |id| {
+            let mut root = GffStruct::new(0);
+            let mut element = scalar("Deep", 1);
+            element.struct_id = id;
+            root.push_field(gff_label!("Items"), GffValue::List(vec![element]));
+            root
+        };
+
+        let found = struct_id_differences(&list(6), &list(0));
+        assert_eq!(found.compared, 1, "the root alone");
+        assert!(found.differences.is_empty());
     }
 
     #[test]

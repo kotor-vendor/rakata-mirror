@@ -226,10 +226,11 @@ fn entry(field: &Declared) -> syn::Result<TokenStream> {
     // A field the file holds as some other type says so, and the entry takes
     // that type's mapping rather than its own.
     let wire = field.wire.as_ref().unwrap_or(ty);
+    let scalar = field.optional.as_ref().unwrap_or(wire);
     let shape = match (&field.list, &field.element_id) {
         (None, None) => quote! {
             ::rakata_formats::schema::Shape::Scalar(
-                <#wire as ::rakata_formats::schema::GffScalar>::GFF_TYPE,
+                <#scalar as ::rakata_formats::schema::GffScalar>::GFF_TYPE,
             )
         },
         (Some(element), Some(id)) => {
@@ -294,6 +295,19 @@ fn absent_tokens(field: &Declared) -> TokenStream {
     // the audit's list or struct entries declares either. What it does hand
     // back is an empty one, and saying so is what keeps a consumer from
     // meeting a finding with nothing beside it.
+    if let Some(inner) = &field.optional {
+        let _ = inner;
+        let why = match &field.absent {
+            Absent::Resolves { .. } => quote!(::rakata_formats::schema::Silence::NotAConstant),
+            Absent::Silent { why, .. } => silence_tokens(why),
+        };
+        return quote! {
+            ::rakata_formats::schema::Absent::Silent(
+                #why,
+                ::rakata_formats::schema::Substitute::NoValue,
+            )
+        };
+    }
     if field.list.is_some() {
         let why = match &field.absent {
             Absent::Resolves { .. } => quote!(::rakata_formats::schema::Silence::NotAConstant),
@@ -391,7 +405,7 @@ fn default_field(field: &Declared) -> TokenStream {
 /// What an absent label resolves to, in the field's own type.
 fn fallback(field: &Declared) -> TokenStream {
     let ty = &field.ty;
-    if field.list.is_some() {
+    if field.list.is_some() || field.optional.is_some() {
         return quote!(<#ty as ::std::default::Default>::default());
     }
     match &field.absent {
@@ -411,6 +425,13 @@ fn read_field(field: &Declared) -> TokenStream {
     let label = &field.label;
     let ty = &field.ty;
     let fallback = fallback(field);
+    if let Some(inner) = &field.optional {
+        return quote! {
+            #ident: root
+                .field(#label)
+                .and_then(<#inner as ::rakata_formats::schema::GffScalar>::from_gff_value)
+        };
+    }
     if let Some(element) = &field.list {
         // A label of the wrong type reads as absent, the same as every other
         // field: a mistyped list is not a read failure.
@@ -441,6 +462,21 @@ fn write_field(index: usize, field: &Declared) -> TokenStream {
     let ty = &field.ty;
     // The read needs no equivalent: a type tolerating the wider encoding is
     // what `GffScalar` already states, so only the emitted one is a choice.
+    if let Some(inner) = &field.optional {
+        // Nothing is written for a value the model says was not there, which
+        // is the half that makes the round trip hold.
+        return quote! {
+            if let ::std::option::Option::Some(held) = &self.#ident {
+                ::rakata_formats::gff::upsert_field(
+                    root,
+                    ::rakata_formats::gff_label!(#label),
+                    <#inner as ::rakata_formats::schema::GffScalar>::to_gff_value(
+                        ::std::clone::Clone::clone(held),
+                    ),
+                );
+            }
+        };
+    }
     if let Some(element) = &field.list {
         let id = match field.element_id {
             Some(ElementId::Positional) | None => quote! {

@@ -6,7 +6,7 @@
 
 use rakata_core::ResRef;
 use rakata_formats::schema::{
-    Absent, GffScalar, GffType, HasSchema, Life, OmitWhen, Resolution, Silence, Substitute,
+    Absent, GffScalar, GffType, HasSchema, Life, OmitWhen, Resolution, Shape, Silence, Substitute,
 };
 use rakata_formats::{gff_label, GffModel, GffStruct, GffValue};
 
@@ -114,6 +114,11 @@ struct Probe {
     #[gff(MaxCharges, live, not_a_constant, omit = matches("Charges", 993))]
     max_charges: u8,
 
+    /// Present on some entries and not others, so the model holds the
+    /// absence itself rather than standing in for it.
+    #[gff(Useable, live, not_a_constant, optional = bool)]
+    useable: Option<bool>,
+
     /// The engine clamps a read value into these bounds.
     #[gff(Reflex, live, stamped = 0, range_int = (0, 100))]
     reflex: u8,
@@ -159,8 +164,8 @@ struct Probe {
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 19, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 19);
+    assert_eq!(Probe::SCHEMA.len(), 20, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 20);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -174,6 +179,7 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "FactionGlobal",
             "Bearing",
             "MaxCharges",
+            "Useable",
             "Reflex",
             "XPosition",
             "YPosition",
@@ -564,4 +570,29 @@ fn a_sibling_keyed_omission_names_the_sibling_and_still_writes() {
     let mut root = GffStruct::new(-1);
     Probe::default().write_declared(&mut root);
     assert_eq!(root.field("MaxCharges"), Some(&GffValue::UInt8(0)));
+}
+
+/// A field the model says was not there gets nothing written, which is the
+/// half that makes the round trip hold.
+#[test]
+fn an_optional_field_holds_the_absence_rather_than_standing_in_for_it() {
+    assert_eq!(
+        entry("Useable").absent,
+        Absent::Silent(Silence::NotAConstant, Substitute::NoValue)
+    );
+    assert_eq!(entry("Useable").shape, Shape::Scalar(GffType::UInt8));
+    assert_eq!(Probe::default().useable, None);
+
+    let mut root = GffStruct::new(-1);
+    Probe::default().write_declared(&mut root);
+    assert!(root.field("Useable").is_none(), "absent stays absent");
+
+    let mut root = GffStruct::new(-1);
+    Probe {
+        useable: Some(true),
+        ..Probe::default()
+    }
+    .write_declared(&mut root);
+    assert_eq!(root.field("Useable"), Some(&GffValue::UInt8(1)));
+    assert_eq!(Probe::read_declared(&root).useable, Some(true));
 }

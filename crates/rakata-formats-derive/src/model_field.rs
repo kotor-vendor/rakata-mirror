@@ -58,6 +58,8 @@ pub struct Declared {
     pub wire: Option<Type>,
     /// The element type, for a list.
     pub list: Option<Type>,
+    /// The inner type, for a field that holds the label's absence itself.
+    pub optional: Option<Type>,
     /// The struct id the engine's writer puts on each element.
     pub element_id: Option<ElementId>,
     /// The read is hand-written on the view, so generate everything but it.
@@ -98,6 +100,7 @@ impl Declared {
             range_int: parsed.range_int,
             wire: parsed.wire,
             list: parsed.list,
+            optional: parsed.optional,
             element_id: parsed.element_id,
             manual_read: true,
             manual_write: true,
@@ -131,6 +134,7 @@ impl Declared {
             range_int: parsed.range_int,
             wire: parsed.wire,
             list: parsed.list,
+            optional: parsed.optional,
             element_id: parsed.element_id,
             manual_read: parsed.manual_read,
             manual_write: parsed.manual_write,
@@ -153,6 +157,7 @@ struct Parsed {
     range_int: Option<(Expr, Expr)>,
     wire: Option<Type>,
     list: Option<Type>,
+    optional: Option<Type>,
     element_id: Option<ElementId>,
     manual_read: bool,
     manual_write: bool,
@@ -178,6 +183,7 @@ impl Parsed {
             range_int: None,
             wire: None,
             list: None,
+            optional: None,
             element_id: None,
             manual_read: false,
             manual_write: false,
@@ -308,6 +314,7 @@ impl Parsed {
             // fact about the field rather than about `bool`.
             "wire" => self.wire = Some(named_type(value)?),
             "list" => self.list = Some(named_type(value)?),
+            "optional" => self.optional = Some(named_type(value)?),
             "element_id" => self.element_id = Some(ElementId::Fixed(number(value)?)),
             "positional" => self.element_id = Some(ElementId::Positional),
             "live" => self.life = Life::Live,

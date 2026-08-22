@@ -241,6 +241,10 @@ fn absent_model(absent: Absent) -> String {
                 Substitute::Ours(value) => {
                     format!("{finding}; we substitute `{}`", produced(value))
                 }
+                Substitute::NoValue => format!("{finding}; the field holds the absence"),
+                Substitute::FromSiblings => {
+                    format!("{finding}; our reader works it out from other fields")
+                }
             }
         }
     }

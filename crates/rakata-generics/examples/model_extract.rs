@@ -167,14 +167,17 @@ fn absent(absent: Absent) -> String {
                 Silence::Unexamined => "unexamined",
             };
             let (kind, value) = match substitute {
-                Substitute::TypeDefault(value) => ("type_default", value),
-                Substitute::Ours(value) => ("ours", value),
+                Substitute::TypeDefault(value) => ("type_default", Some(value)),
+                Substitute::Ours(value) => ("ours", Some(value)),
+                Substitute::NoValue => ("no_value", None),
+                Substitute::FromSiblings => ("from_siblings", None),
             };
+            let value = value.map_or_else(|| "null".to_owned(), normalised);
             format!(
                 "{{\"kind\":{},\"substitute\":{{\"kind\":{},\"value\":{}}}}}",
                 quote(why),
                 quote(kind),
-                normalised(value)
+                value
             )
         }
     }

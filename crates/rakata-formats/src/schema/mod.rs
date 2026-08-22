@@ -257,6 +257,18 @@ pub enum Substitute {
     TypeDefault(Produced),
     /// A specific value this layer chose. Not an engine fact.
     Ours(Produced),
+    /// There is nothing to substitute: the model holds the absence itself, so
+    /// a reader hands back "not there" rather than a stand-in.
+    NoValue,
+    /// The reader works it out from sibling fields, and this deliberately does
+    /// not model how.
+    ///
+    /// [`Silence::NotAConstant`] refuses the same thing on the engine's side,
+    /// for the same reason: encoding a derivation would put a small expression
+    /// language in a static table to serve a handful of fields. Three entries
+    /// need it. The derivation lives in the view's own reader, where it can be
+    /// read as code.
+    FromSiblings,
 }
 
 /// A value produced on demand, because a `const` cannot hold a `String`.

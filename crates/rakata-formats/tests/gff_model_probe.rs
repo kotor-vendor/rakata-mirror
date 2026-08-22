@@ -55,6 +55,10 @@ struct Probe {
     #[gff(TemplateResRef, live, required, unexamined)]
     template_resref: ResRef,
 
+    /// The engine clamps a read value into these bounds.
+    #[gff(Reflex, live, stamped = 0, range_int = (0, 100))]
+    reflex: u8,
+
     /// The engine's own writer leaves this out at the value it stamps, and
     /// the row carries the population that was searched.
     #[gff(XPosition, live, stamped = 0.0, omit_at_default = 2058)]
@@ -77,8 +81,8 @@ struct Probe {
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 9, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 9);
+    assert_eq!(Probe::SCHEMA.len(), 10, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 10);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -89,6 +93,7 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "Comment",
             "Repos_Posy",
             "TemplateResRef",
+            "Reflex",
             "XPosition",
             "YPosition",
             "ZOrientation"
@@ -255,4 +260,16 @@ fn entry(label: &str) -> &'static rakata_formats::schema::Field {
         .iter()
         .find(|field| field.label.as_str() == label)
         .unwrap_or_else(|| panic!("{label} is not in the probe's schema"))
+}
+
+#[test]
+fn a_declared_range_reaches_the_entry() {
+    assert_eq!(
+        entry("Reflex").constraint,
+        Some(rakata_formats::schema::Constraint::RangeInt(0, 100))
+    );
+    assert!(
+        entry("Charges").constraint.is_none(),
+        "Charges declares no range"
+    );
 }

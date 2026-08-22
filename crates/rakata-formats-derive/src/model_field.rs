@@ -36,6 +36,8 @@ pub struct Declared {
     pub required: bool,
     /// How many files the omission was measured across, where one is declared.
     pub omit_at_default: Option<LitInt>,
+    /// Inclusive integer bounds the engine clamps a read value into.
+    pub range_int: Option<(Expr, Expr)>,
     /// The write is hand-written on the view, so generate everything but it.
     pub manual_write: bool,
 }
@@ -65,6 +67,7 @@ impl Declared {
             }),
             required: parsed.required,
             omit_at_default: parsed.omit_at_default,
+            range_int: parsed.range_int,
             manual_write: parsed.manual_write,
         }))
     }
@@ -82,6 +85,7 @@ struct Parsed {
     absent: Option<Absent>,
     required: bool,
     omit_at_default: Option<LitInt>,
+    range_int: Option<(Expr, Expr)>,
     manual_write: bool,
 }
 
@@ -102,6 +106,7 @@ impl Parsed {
             absent: None,
             required: false,
             omit_at_default: None,
+            range_int: None,
             manual_write: false,
         };
 
@@ -140,6 +145,20 @@ impl Parsed {
         };
         // The denominator, not the value omitted at: a row means the label was
         // looked for across this many files and appeared in none of them.
+        let bounds = |value: Option<Expr>| -> syn::Result<(Expr, Expr)> {
+            match value {
+                Some(Expr::Tuple(tuple)) if tuple.elems.len() == 2 => {
+                    let mut elems = tuple.elems.into_iter();
+                    let low = elems.next().expect("the tuple has two elements");
+                    let high = elems.next().expect("the tuple has two elements");
+                    Ok((low, high))
+                }
+                _ => Err(syn::Error::new_spanned(
+                    key,
+                    "this key takes an inclusive pair, as (low, high)",
+                )),
+            }
+        };
         let population = |value: Option<Expr>| -> syn::Result<LitInt> {
             match value {
                 Some(Expr::Lit(syn::ExprLit {
@@ -157,6 +176,9 @@ impl Parsed {
             "required" => self.required = true,
             "manual_write" => self.manual_write = true,
             "omit_at_default" => self.omit_at_default = Some(population(value)?),
+            // No float bounds key: nothing in the audit declares one, and a
+            // key nothing reaches looks exactly like a key nothing needs.
+            "range_int" => self.range_int = Some(bounds(value)?),
             "live" => self.life = Life::Live,
             "read_only_dead" => self.life = Life::ReadOnlyDead(text(value)?),
             "write_only_dead" => self.life = Life::WriteOnlyDead(text(value)?),

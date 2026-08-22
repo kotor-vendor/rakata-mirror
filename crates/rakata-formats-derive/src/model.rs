@@ -143,6 +143,14 @@ fn entry(field: &Declared) -> syn::Result<TokenStream> {
             }
         }
     };
+    let constraint = match &field.range_int {
+        None => quote!(::std::option::Option::None),
+        Some((low, high)) => quote! {
+            ::std::option::Option::Some(
+                ::rakata_formats::schema::Constraint::RangeInt(#low, #high),
+            )
+        },
+    };
     Ok(quote! {
         ::rakata_formats::schema::Field {
             label: ::rakata_formats::gff_label!(#label),
@@ -152,7 +160,7 @@ fn entry(field: &Declared) -> syn::Result<TokenStream> {
             life: #life,
             absent: #absent,
             required: #required,
-            constraint: ::std::option::Option::None,
+            constraint: #constraint,
             omission: #omission,
         }
     })

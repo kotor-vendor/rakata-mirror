@@ -55,7 +55,6 @@ macro_rules! symmetry {
 
 symmetry!(are_writes_back_what_it_reads, Are);
 symmetry!(dlg_writes_back_what_it_reads, Dlg);
-symmetry!(fac_writes_back_what_it_reads, Fac);
 symmetry!(git_writes_back_what_it_reads, Git);
 symmetry!(ifo_writes_back_what_it_reads, Ifo);
 symmetry!(utc_writes_back_what_it_reads, Utc);
@@ -90,5 +89,6 @@ macro_rules! model_symmetry {
     };
 }
 
+model_symmetry!(fac_writes_back_what_it_reads, Fac);
 model_symmetry!(utd_writes_back_what_it_reads, Utd);
 model_symmetry!(utw_writes_back_what_it_reads, Utw);

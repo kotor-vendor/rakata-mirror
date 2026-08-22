@@ -22,6 +22,10 @@
 //! entire galaxy against the player. Use [`Fac::reputation`], which applies the
 //! baseline.
 //!
+//! That baseline applies to a pair with no entry at all. A present entry
+//! missing only its `FactionRep` is a different case and lands on `0`, which
+//! is what [`FacReputation::standing`] declares.
+//!
 //! `docs/src/formats/gff/fac.md` has the rule and how the engine rebuilds the
 //! full matrix from it.
 
@@ -30,8 +34,7 @@ use std::io::{Cursor, Read, Write};
 use rakata_formats::gff::upsert_field;
 use rakata_formats::gff_label;
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema},
-    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue, GffView,
+    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffModel, GffStruct, GffValue,
 };
 use thiserror::Error;
 
@@ -44,20 +47,17 @@ pub const DEFAULT_REPUTATION: u8 = 100;
 const MAX_REPUTATION: i64 = 100;
 
 /// Typed FAC model built from/to [`Gff`] data.
-#[derive(Debug, Clone, PartialEq, GffView)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct Fac {
     /// Faction roster (`FactionList`). A faction's id is its index here.
-    ///
-    /// The codec is hand-written because an element's struct id is its
-    /// position in the list, which no constant can express.
-    #[gff("FactionList", life = unexamined, absent = unexamined(), manual(List), element = FacFaction, default = Vec::new())]
+    #[gff(FactionList, unexamined, list = FacFaction, positional)]
     pub factions: Vec<FacFaction>,
     /// Stored pairwise standings (`RepList`). Sparse: see [`Fac::reputation`].
     ///
-    /// Hand-written for the same reason, and for a second one: the write
-    /// drops any pair already at the baseline, so it is a filter rather than
-    /// an omission keyed on one label.
-    #[gff("RepList", life = unexamined, absent = not_a_constant(why = "fac.md: reputation is stored sparsely and an absent list leaves every pair at the rebuilt baseline of 100"), manual(List), element = FacReputation, default = Vec::new())]
+    /// Both halves are hand-written. The write drops any pair already at the
+    /// baseline, which is a filter over elements rather than a test on the
+    /// label, and the read has to reach an element codec of its own.
+    #[gff(RepList, not_a_constant, list = FacReputation, positional, manual_read, manual_write)]
     pub reputations: Vec<FacReputation>,
 }
 
@@ -95,18 +95,17 @@ impl Fac {
     ///
     /// # Errors
     ///
-    /// Returns an error when the container is not a FAC (or generic GFF), or
-    /// when `FactionList` / `RepList` are present but are not lists.
+    /// Returns an error when the container is not a FAC (or generic GFF).
     pub fn from_gff(gff: &Gff) -> Result<Self, FacError> {
         if gff.file_type != *b"FAC " && gff.file_type != *b"GFF " {
             return Err(FacError::UnsupportedFileType(gff.file_type));
         }
 
-        let root = &gff.root;
-        Ok(Self {
-            factions: read_list(root, "FactionList", FacFaction::from_struct),
-            reputations: read_list(root, "RepList", FacReputation::from_struct),
-        })
+        let mut fac = Self::read_declared(&gff.root);
+        if let Some(GffValue::List(entries)) = gff.root.field("RepList") {
+            fac.reputations = entries.iter().map(FacReputation::from_struct).collect();
+        }
+        Ok(fac)
     }
 
     /// Converts this typed FAC value into a GFF container.
@@ -121,18 +120,8 @@ impl Fac {
     /// deliberately out-of-range value is still written out.
     pub fn to_gff(&self) -> Gff {
         let mut root = GffStruct::new(-1);
+        self.write_declared(&mut root);
 
-        upsert_field(
-            &mut root,
-            gff_label!("FactionList"),
-            GffValue::List(
-                self.factions
-                    .iter()
-                    .enumerate()
-                    .map(|(index, faction)| faction.to_struct(index))
-                    .collect(),
-            ),
-        );
         upsert_field(
             &mut root,
             gff_label!("RepList"),
@@ -150,61 +139,41 @@ impl Fac {
     }
 }
 
-/// Reads one list field, mapping each element through `build`.
-fn read_list<T>(root: &GffStruct, label: &'static str, build: impl Fn(&GffStruct) -> T) -> Vec<T> {
-    match root.field(label) {
-        Some(GffValue::List(entries)) => entries.iter().map(build).collect(),
-        _ => Vec::new(),
-    }
-}
-
 /// One faction from the `FactionList`.
 ///
 /// The faction's own id is its position in the list and is not stored on the
 /// element.
-#[derive(Debug, Clone, PartialEq, Eq, GffView)]
+#[derive(Debug, Clone, PartialEq, Eq, GffModel)]
 pub struct FacFaction {
     /// Display/lookup name (`FactionName`).
-    #[gff("FactionName", life = unexamined, absent = stamped("", why = "fac.md: FactionName defaults to a literal empty string when absent, unconditionally; an empty name stays in the roster but matches none of the six special named roles"))]
+    #[gff(FactionName, stamped = String::new())]
     pub name: String,
     /// Parent faction id (`FactionParentID`).
     ///
-    /// Kept as a raw id. Every one of the 21 factions in all four committed
-    /// save fixtures carries `0xFFFFFFFF`, which looks like a no-parent
-    /// sentinel, but that reading has not been confirmed against the binary
-    /// and the engine audit does not record a meaning for it. Modelling this
-    /// as an absent parent would encode the guess; widening to an `Option`
-    /// later costs nothing if an audit confirms it.
-    #[gff("FactionParentID", life = unexamined, absent = stamped(0, why = "fac.md: LoadFactionsFromSaveGame reads the field through the ordinary reader with a literal 0 default; the 0xFFFFFFFF every real save carries belongs to the fresh-game seeding path, which never calls a field reader for it"))]
+    /// Kept as a raw id. Every one of the factions in all four committed save
+    /// fixtures carries `0xFFFFFFFF`, which looks like a no-parent sentinel,
+    /// but that reading has not been confirmed against the binary and the
+    /// engine audit does not record a meaning for it. Modelling this as an
+    /// absent parent would encode the guess; widening to an `Option` later
+    /// costs nothing if an audit confirms it.
+    #[gff(FactionParentID, stamped = 0)]
     pub parent_id: u32,
     /// Whether this is one of the standard shared factions (`FactionGlobal`).
     ///
     /// Absent on load means `true`. The file holds it as a `WORD`, which is
     /// the one case the declared Rust type does not settle the encoding.
-    #[gff("FactionGlobal", life = unexamined, absent = stamped(true, why = "fac.md: a missing FactionGlobal defaults to 1, global"), encoding = u16)]
+    #[gff(FactionGlobal, stamped = true, wire = u16)]
     pub global: bool,
 }
 
-impl FacFaction {
-    fn from_struct(structure: &GffStruct) -> Self {
-        Self::read_declared_fields(structure)
-    }
-
-    fn to_struct(&self, index: usize) -> GffStruct {
-        let mut structure = GffStruct::new(i32::try_from(index).expect("faction index fits i32"));
-        self.write_declared_fields(&mut structure);
-        structure
-    }
-}
-
 /// One stored standing from the `RepList`.
-#[derive(Debug, Clone, PartialEq, Eq, GffView)]
+#[derive(Debug, Clone, PartialEq, Eq, GffModel)]
 pub struct FacReputation {
     /// Source faction id (`FactionID1`).
-    #[gff("FactionID1", life = unexamined, absent = stamped(0, why = "fac.md: defaults to a literal 0, which passes the row check as a legitimate faction index, so the entry is written against faction 0 rather than dropped"))]
+    #[gff(FactionID1, stamped = 0)]
     pub source: u32,
     /// Target faction id (`FactionID2`).
-    #[gff("FactionID2", life = unexamined, absent = stamped(0, why = "fac.md: defaults to a literal 0, which fails the strictly-greater-than-zero check the write is gated on, so the whole entry is silently skipped"))]
+    #[gff(FactionID2, stamped = 0)]
     pub target: u32,
     /// How `source` regards `target` (`FactionRep`), as stored.
     ///
@@ -212,9 +181,9 @@ pub struct FacReputation {
     /// out-of-range value still shows it. The engine clamps to `0`-`100` when
     /// it loads; [`Self::effective_standing`] applies that.
     ///
-    /// The codec is hand-written: the file holds a `DWORD` and the engine
-    /// reads it signed, so neither the read nor the write is one call.
-    #[gff("FactionRep", life = unexamined, absent = stamped(0, why = "fac.md: an absent FactionRep on a present entry writes a standing of 0, hostile, into the matrix; separately the loader reuses one found-flag per entry and checks it only after this read, so the absence also truncates every RepList entry that follows"), required, manual(UInt32), default = 0)]
+    /// Both halves are hand-written: the file holds a `DWORD` and the engine
+    /// reads it signed, so neither direction is one call.
+    #[gff(FactionRep, required, stamped = 0, wire = u32, manual_read, manual_write)]
     pub standing: i32,
 }
 
@@ -228,15 +197,17 @@ impl FacReputation {
     }
 
     fn from_struct(structure: &GffStruct) -> Self {
-        let mut entry = Self::read_declared_fields(structure);
-        entry.standing = read_standing(structure);
+        let mut entry = Self::read_declared(structure);
+        if let Some(standing) = read_standing(structure) {
+            entry.standing = standing;
+        }
         entry
     }
 
     fn to_struct(&self, index: usize) -> GffStruct {
         let mut structure =
             GffStruct::new(i32::try_from(index).expect("reputation index fits i32"));
-        self.write_declared_fields(&mut structure);
+        self.write_declared(&mut structure);
         upsert_field(
             &mut structure,
             gff_label!("FactionRep"),
@@ -256,15 +227,20 @@ impl FacReputation {
 /// clamps *up* to `100` (friendly) when the engine clamps it *down* to `0`
 /// (hostile). Signedness is how the field is read correctly; the range clamp
 /// is a separate step and belongs to [`FacReputation::effective_standing`].
-fn read_standing(structure: &GffStruct) -> i32 {
-    match structure.field("FactionRep") {
-        Some(GffValue::UInt32(value)) => i32::from_ne_bytes(value.to_ne_bytes()),
-        Some(GffValue::Int32(value)) => *value,
-        Some(GffValue::UInt16(value)) => i32::from(*value),
-        Some(GffValue::Int16(value)) => i32::from(*value),
-        Some(GffValue::UInt8(value)) => i32::from(*value),
-        Some(GffValue::Int8(value)) => i32::from(*value),
-        _ => i32::from(DEFAULT_REPUTATION),
+///
+/// `None` where the label is absent, which leaves the entry at the `0` its
+/// declaration carries. `fac.md` is explicit that this is not the `100`
+/// baseline: that one applies to a pair with no entry at all, and a present
+/// entry missing only its standing writes hostile.
+fn read_standing(structure: &GffStruct) -> Option<i32> {
+    match structure.field("FactionRep")? {
+        GffValue::UInt32(value) => Some(i32::from_ne_bytes(value.to_ne_bytes())),
+        GffValue::Int32(value) => Some(*value),
+        GffValue::UInt16(value) => Some(i32::from(*value)),
+        GffValue::Int16(value) => Some(i32::from(*value)),
+        GffValue::UInt8(value) => Some(i32::from(*value)),
+        GffValue::Int8(value) => Some(i32::from(*value)),
+        _ => None,
     }
 }
 
@@ -344,12 +320,6 @@ pub fn write_fac_to_vec(fac: &Fac) -> Result<Vec<u8>, FacError> {
     Ok(cursor.into_inner())
 }
 
-impl GffSchema for Fac {
-    fn schema() -> &'static [FieldSchema] {
-        Self::DECLARED_SCHEMA
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -419,7 +389,7 @@ mod tests {
         let mut structure = GffStruct::new(0);
         structure.push_field(gff_label!("FactionName"), GffValue::String("X".to_string()));
 
-        assert!(FacFaction::from_struct(&structure).global);
+        assert!(FacFaction::read_declared(&structure).global);
     }
 
     #[test]
@@ -429,7 +399,12 @@ mod tests {
         let mut structure = GffStruct::new(0);
         structure.push_field(gff_label!("FactionRep"), GffValue::UInt32(u32::MAX));
 
-        assert_eq!(read_standing(&structure), -1);
+        assert_eq!(read_standing(&structure), Some(-1));
+
+        // An absent label is not a value, so the entry keeps the 0 its
+        // declaration carries rather than the 100 sparse-matrix baseline.
+        assert_eq!(read_standing(&GffStruct::new(0)), None);
+        assert_eq!(FacReputation::default().standing, 0);
     }
 
     #[test]

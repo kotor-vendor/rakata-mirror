@@ -5,7 +5,7 @@
 //! into each.
 
 use syn::spanned::Spanned;
-use syn::{Expr, Field, Ident, LitStr, Type};
+use syn::{Expr, Field, Ident, LitInt, LitStr, Type};
 
 /// What the engine does with a label.
 pub enum Life {
@@ -34,6 +34,10 @@ pub struct Declared {
     pub life: Life,
     pub absent: Absent,
     pub required: bool,
+    /// How many files the omission was measured across, where one is declared.
+    pub omit_at_default: Option<LitInt>,
+    /// The write is hand-written on the view, so generate everything but it.
+    pub manual_write: bool,
 }
 
 impl Declared {
@@ -60,6 +64,8 @@ impl Declared {
                 substitute: None,
             }),
             required: parsed.required,
+            omit_at_default: parsed.omit_at_default,
+            manual_write: parsed.manual_write,
         }))
     }
 }
@@ -75,6 +81,8 @@ struct Parsed {
     life: Life,
     absent: Option<Absent>,
     required: bool,
+    omit_at_default: Option<LitInt>,
+    manual_write: bool,
 }
 
 impl Parsed {
@@ -93,6 +101,8 @@ impl Parsed {
             life: Life::Unexamined,
             absent: None,
             required: false,
+            omit_at_default: None,
+            manual_write: false,
         };
 
         while !input.is_empty() {
@@ -128,9 +138,25 @@ impl Parsed {
         let required_value = |value: Option<Expr>| -> syn::Result<Expr> {
             value.ok_or_else(|| syn::Error::new_spanned(key, "this key takes a value"))
         };
+        // The denominator, not the value omitted at: a row means the label was
+        // looked for across this many files and appeared in none of them.
+        let population = |value: Option<Expr>| -> syn::Result<LitInt> {
+            match value {
+                Some(Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Int(found),
+                    ..
+                })) => Ok(found),
+                _ => Err(syn::Error::new_spanned(
+                    key,
+                    "this key takes the number of files the omission was measured across",
+                )),
+            }
+        };
 
         match name {
             "required" => self.required = true,
+            "manual_write" => self.manual_write = true,
+            "omit_at_default" => self.omit_at_default = Some(population(value)?),
             "live" => self.life = Life::Live,
             "read_only_dead" => self.life = Life::ReadOnlyDead(text(value)?),
             "write_only_dead" => self.life = Life::WriteOnlyDead(text(value)?),

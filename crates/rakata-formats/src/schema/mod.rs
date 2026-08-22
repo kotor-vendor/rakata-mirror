@@ -57,6 +57,56 @@ pub struct Field {
     pub omission: Option<Omission>,
 }
 
+impl Field {
+    /// Whether the writer may leave this label out when it holds `value`.
+    ///
+    /// The engine's own writer omits some labels at some values, and matching
+    /// it is what lets a file we author round-trip against one it wrote. A
+    /// field declaring no omission answers `false`, so a missing opt-in costs
+    /// a redundant label rather than a dropped value.
+    ///
+    /// [`OmitWhen::Matches`] always answers `false`. Its test is the resolved
+    /// value of a sibling, which is not reachable from one entry, and the
+    /// engine-side rule for it has not been traced; the fail-safe direction is
+    /// to write the label.
+    pub fn may_omit(&self, value: &GffValue) -> bool {
+        let Some(omission) = self.omission else {
+            return false;
+        };
+        match omission.when {
+            OmitWhen::AuditedConstant => match self.absent {
+                Absent::Resolves(_, default) => same_value(&default.get(), value),
+                // No audited constant to compare against, which the derive
+                // rejects at the declaration. Reachable only from a schema
+                // written by hand.
+                Absent::Silent(..) => false,
+            },
+            OmitWhen::Empty => matches!(value, GffValue::List(items) if items.is_empty()),
+            OmitWhen::Matches(_) => false,
+        }
+    }
+}
+
+/// Value equality with floats compared bit for bit.
+///
+/// `-0.0 == 0.0` under `PartialEq`, so a writer using it drops a label whose
+/// bits differ from the default and the file stops round-tripping.
+fn same_value(a: &GffValue, b: &GffValue) -> bool {
+    match (a, b) {
+        (GffValue::Single(x), GffValue::Single(y)) => x.to_bits() == y.to_bits(),
+        (GffValue::Double(x), GffValue::Double(y)) => x.to_bits() == y.to_bits(),
+        (GffValue::Vector3(x), GffValue::Vector3(y)) => {
+            x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits())
+        }
+        (GffValue::Vector4(x), GffValue::Vector4(y)) => {
+            x.iter().zip(y).all(|(p, q)| p.to_bits() == q.to_bits())
+        }
+        // Every remaining variant holds either an integer, a byte string or a
+        // composite of those, and their `PartialEq` is exact.
+        _ => a == b,
+    }
+}
+
 /// What a field holds.
 ///
 /// One fact rather than the old split across an expected type and a separate

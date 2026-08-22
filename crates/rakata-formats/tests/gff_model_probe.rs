@@ -5,7 +5,7 @@
 //! check by comparing two hand-written descriptions.
 
 use rakata_core::ResRef;
-use rakata_formats::schema::{Absent, HasSchema, Life, Resolution, Silence, Substitute};
+use rakata_formats::schema::{Absent, HasSchema, Life, OmitWhen, Resolution, Silence, Substitute};
 use rakata_formats::{gff_label, GffModel, GffStruct, GffValue};
 
 /// A newtype the derive has never heard of, declared here rather than beside
@@ -55,14 +55,30 @@ struct Probe {
     #[gff(TemplateResRef, live, required, unexamined)]
     template_resref: ResRef,
 
+    /// The engine's own writer leaves this out at the value it stamps, and
+    /// the row carries the population that was searched.
+    #[gff(XPosition, live, stamped = 0.0, omit_at_default = 2058)]
+    x_position: f32,
+
+    /// Declares no omission, so it is written whatever it holds. Same type and
+    /// same stamped value as the field above, so the two differ in the one
+    /// axis under test.
+    #[gff(YPosition, live, stamped = 0.0)]
+    y_position: f32,
+
+    /// The write is hand-written on the view. The entry, the read and
+    /// `Default` are still generated.
+    #[gff(ZOrientation, live, not_a_constant, manual_write)]
+    z_orientation: f32,
+
     /// No `#[gff]`, so the derive leaves it alone entirely.
     not_a_gff_field: bool,
 }
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 6, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 6);
+    assert_eq!(Probe::SCHEMA.len(), 9, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 9);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -72,7 +88,10 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "Far_Clip",
             "Comment",
             "Repos_Posy",
-            "TemplateResRef"
+            "TemplateResRef",
+            "XPosition",
+            "YPosition",
+            "ZOrientation"
         ]
     );
 }
@@ -165,4 +184,69 @@ fn the_entry_records_the_value_the_reader_invents() {
         panic!("Far_Clip declares a substitute");
     };
     assert_eq!(value.get(), GffValue::Single(100.0));
+}
+
+#[test]
+fn an_omission_carries_the_population_it_was_measured_against() {
+    let omission = entry("XPosition")
+        .omission
+        .expect("XPosition declares an omission");
+    assert_eq!(omission.when, OmitWhen::AuditedConstant);
+    assert_eq!(omission.files, 2058);
+    assert!(
+        entry("YPosition").omission.is_none(),
+        "YPosition declares none"
+    );
+}
+
+#[test]
+fn the_writer_omits_only_where_the_entry_says_it_may() {
+    // At the stamped value both fields hold the same number, so the only
+    // thing separating them is the opt-in.
+    let mut root = GffStruct::new(-1);
+    Probe::default().write_declared(&mut root);
+    assert!(
+        root.field("XPosition").is_none(),
+        "opted in, at the default"
+    );
+    assert_eq!(root.field("YPosition"), Some(&GffValue::Single(0.0)));
+
+    // And the opt-in stops applying the moment the value moves.
+    let mut root = GffStruct::new(-1);
+    Probe {
+        x_position: 1.5,
+        ..Probe::default()
+    }
+    .write_declared(&mut root);
+    assert_eq!(root.field("XPosition"), Some(&GffValue::Single(1.5)));
+}
+
+#[test]
+fn a_hand_written_write_still_gets_an_entry_a_read_and_a_default() {
+    assert!(entry("ZOrientation").omission.is_none());
+
+    let mut source = GffStruct::new(-1);
+    source.push_field(gff_label!("ZOrientation"), GffValue::Single(0.25));
+    assert_eq!(Probe::read_declared(&source).z_orientation, 0.25);
+    assert_eq!(Probe::default().z_orientation, 0.0);
+
+    let mut root = GffStruct::new(-1);
+    Probe {
+        z_orientation: 0.25,
+        ..Probe::default()
+    }
+    .write_declared(&mut root);
+    assert!(
+        root.field("ZOrientation").is_none(),
+        "the view writes this one, not the derive"
+    );
+}
+
+/// The entry for a label, so a probe naming a missing one fails loudly rather
+/// than passing over nothing.
+fn entry(label: &str) -> &'static rakata_formats::schema::Field {
+    Probe::schema()
+        .iter()
+        .find(|field| field.label.as_str() == label)
+        .unwrap_or_else(|| panic!("{label} is not in the probe's schema"))
 }

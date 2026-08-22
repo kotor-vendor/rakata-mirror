@@ -63,10 +63,19 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
         .map(|ident| quote!(#ident: ::std::default::Default::default()));
 
     let name = &input.ident;
-    let entries = declared.iter().map(entry);
+    let entries = declared
+        .iter()
+        .map(entry)
+        .collect::<syn::Result<Vec<_>>>()?;
     let defaults = declared.iter().map(default_field);
     let reads = declared.iter().map(read_field);
-    let writes = declared.iter().map(write_field);
+    // Indexed against the schema, so a hand-written write does not shift the
+    // entry its neighbours are asking about.
+    let writes = declared
+        .iter()
+        .enumerate()
+        .filter(|(_, field)| !field.manual_write)
+        .map(|(index, field)| write_field(index, field));
     let count = declared.len();
 
     Ok(quote! {
@@ -82,7 +91,10 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
                 Self { #(#reads,)* #(#untouched_read),* }
             }
 
-            /// Writes every declared field onto `root`.
+            /// Writes every declared field onto `root`, leaving out the ones
+            /// their entry says the engine's own writer leaves out.
+            ///
+            /// A field declaring a hand-written write is not touched here.
             pub fn write_declared(&self, root: &mut ::rakata_formats::GffStruct) {
                 #(#writes)*
             }
@@ -105,13 +117,33 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
 }
 
 /// The schema entry for one field.
-fn entry(field: &Declared) -> TokenStream {
+fn entry(field: &Declared) -> syn::Result<TokenStream> {
     let label = &field.label;
     let ty = &field.ty;
     let life = life_tokens(&field.life);
     let absent = absent_tokens(field);
     let required = field.required;
-    quote! {
+    let omission = match &field.omit_at_default {
+        None => quote!(::std::option::Option::None),
+        Some(files) => {
+            // The test is equality with the engine's own absent-value, so a
+            // field the engine has no value for has nothing to compare
+            // against and could never omit.
+            if !matches!(field.absent, Absent::Resolves { .. }) {
+                return Err(syn::Error::new_spanned(
+                    files,
+                    "omit_at_default needs an engine absent-value to compare against",
+                ));
+            }
+            quote! {
+                ::std::option::Option::Some(::rakata_formats::schema::Omission {
+                    when: ::rakata_formats::schema::OmitWhen::AuditedConstant,
+                    files: #files,
+                })
+            }
+        }
+    };
+    Ok(quote! {
         ::rakata_formats::schema::Field {
             label: ::rakata_formats::gff_label!(#label),
             shape: ::rakata_formats::schema::Shape::Scalar(
@@ -121,9 +153,9 @@ fn entry(field: &Declared) -> TokenStream {
             absent: #absent,
             required: #required,
             constraint: ::std::option::Option::None,
-            omission: ::std::option::Option::None,
+            omission: #omission,
         }
-    }
+    })
 }
 
 fn life_tokens(life: &Life) -> TokenStream {
@@ -214,17 +246,26 @@ fn read_field(field: &Declared) -> TokenStream {
     }
 }
 
-fn write_field(field: &Declared) -> TokenStream {
+/// One field's write, and the omission decision routed through its entry.
+///
+/// The entry answers rather than this restating its test, so correcting an
+/// omission moves the writer with it.
+fn write_field(index: usize, field: &Declared) -> TokenStream {
     let ident = &field.ident;
     let label = &field.label;
     let ty = &field.ty;
     quote! {
-        ::rakata_formats::gff::upsert_field(
-            root,
-            ::rakata_formats::gff_label!(#label),
-            <#ty as ::rakata_formats::schema::GffScalar>::to_gff_value(
+        {
+            let value = <#ty as ::rakata_formats::schema::GffScalar>::to_gff_value(
                 ::std::clone::Clone::clone(&self.#ident),
-            ),
-        );
+            );
+            if !Self::SCHEMA[#index].may_omit(&value) {
+                ::rakata_formats::gff::upsert_field(
+                    root,
+                    ::rakata_formats::gff_label!(#label),
+                    value,
+                );
+            }
+        }
     }
 }

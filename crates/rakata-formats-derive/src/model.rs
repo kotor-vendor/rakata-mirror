@@ -227,6 +227,33 @@ fn entry(field: &Declared) -> syn::Result<TokenStream> {
     // that type's mapping rather than its own.
     let wire = field.wire.as_ref().unwrap_or(ty);
     let scalar = field.optional.as_ref().unwrap_or(wire);
+    if let Some(container) = &field.container {
+        let shape = if container == "nested" {
+            quote!(::rakata_formats::schema::Shape::Struct { fields: &[] })
+        } else {
+            quote! {
+                ::rakata_formats::schema::Shape::List {
+                    element: &[],
+                    element_id: ::rakata_formats::schema::ElementId::Positional,
+                    split: ::std::option::Option::None,
+                }
+            }
+        };
+        let life = life_tokens(&field.life);
+        let absent = absent_tokens(field);
+        let required = field.required;
+        return Ok(quote! {
+            ::rakata_formats::schema::Field {
+                label: ::rakata_formats::gff_label!(#label),
+                shape: #shape,
+                life: #life,
+                absent: #absent,
+                required: #required,
+                constraint: ::std::option::Option::None,
+                omission: ::std::option::Option::None,
+            }
+        });
+    }
     let shape = match (&field.list, &field.element_id) {
         (None, None) => quote! {
             ::rakata_formats::schema::Shape::Scalar(
@@ -311,7 +338,7 @@ fn absent_tokens(field: &Declared) -> TokenStream {
             )
         };
     }
-    if field.list.is_some() {
+    if field.list.is_some() || field.container.is_some() {
         let why = match &field.absent {
             Absent::Resolves { .. } => quote!(::rakata_formats::schema::Silence::NotAConstant),
             Absent::Silent { why, .. } => silence_tokens(why),

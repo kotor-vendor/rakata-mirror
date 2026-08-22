@@ -15,6 +15,19 @@ pub struct Omission {
     pub files: LitInt,
 }
 
+/// The last path segment of a type, as a string.
+fn quote_ident(ty: &Type) -> String {
+    match ty {
+        Type::Path(path) => path
+            .path
+            .segments
+            .last()
+            .map(|s| s.ident.to_string())
+            .unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
 /// The struct id an element carries.
 pub enum ElementId {
     Fixed(LitInt),
@@ -60,6 +73,8 @@ pub struct Declared {
     pub list: Option<Type>,
     /// The inner type, for a field that holds the label's absence itself.
     pub optional: Option<Type>,
+    /// A container the view declares without modelling what it holds.
+    pub container: Option<String>,
     /// The struct id the engine's writer puts on each element.
     pub element_id: Option<ElementId>,
     /// Our reader works the value out from sibling fields.
@@ -82,12 +97,19 @@ impl Declared {
     /// field type to take the mapping from.
     pub fn parse_entry(attr: &syn::Attribute) -> syn::Result<Self> {
         let parsed = attr.parse_args_with(Parsed::parse)?;
-        let ty = parsed.wire.clone().ok_or_else(|| {
-            syn::Error::new_spanned(
-                attr,
-                "an entry with no member names the type the file holds it as, with wire",
-            )
-        })?;
+        // A container needs no wire type: it holds a shape rather than a
+        // value, and the view models neither.
+        let ty = match (&parsed.wire, &parsed.container) {
+            (Some(ty), _) => ty.clone(),
+            (None, Some(_)) => syn::parse_quote!(u8),
+            (None, None) => {
+                return Err(syn::Error::new_spanned(
+                    attr,
+                    "an entry with no member names the type the file holds it as, \
+                     with wire, or names the container it is with container",
+                ))
+            }
+        };
         Ok(Self {
             ident: Ident::new("_entry", attr.span()),
             ty,
@@ -103,6 +125,7 @@ impl Declared {
             wire: parsed.wire,
             list: parsed.list,
             optional: parsed.optional,
+            container: parsed.container,
             element_id: parsed.element_id,
             from_siblings: parsed.from_siblings,
             manual_read: true,
@@ -138,6 +161,7 @@ impl Declared {
             wire: parsed.wire,
             list: parsed.list,
             optional: parsed.optional,
+            container: parsed.container,
             element_id: parsed.element_id,
             from_siblings: parsed.from_siblings,
             manual_read: parsed.manual_read,
@@ -162,6 +186,7 @@ struct Parsed {
     wire: Option<Type>,
     list: Option<Type>,
     optional: Option<Type>,
+    container: Option<String>,
     element_id: Option<ElementId>,
     from_siblings: bool,
     manual_read: bool,
@@ -189,6 +214,7 @@ impl Parsed {
             wire: None,
             list: None,
             optional: None,
+            container: None,
             element_id: None,
             from_siblings: false,
             manual_read: false,
@@ -332,6 +358,21 @@ impl Parsed {
             "wire" => self.wire = Some(named_type(value)?),
             "list" => self.list = Some(named_type(value)?),
             "optional" => self.optional = Some(named_type(value)?),
+            // A container the view declares but does not model. Its child
+            // schema is empty because there is no child type to take one
+            // from, and leaving the label out entirely would make an
+            // unrecognised-field check fire on files that are correct.
+            "container" => {
+                let name = named_type(value)?;
+                let name = quote_ident(&name);
+                if name != "nested" && name != "list" {
+                    return Err(syn::Error::new_spanned(
+                        key,
+                        "a container is `nested` or `list`",
+                    ));
+                }
+                self.container = Some(name);
+            }
             "element_id" => self.element_id = Some(element_id(value)?),
             "live" => self.life = Life::Live,
             "read_only_dead" => self.life = Life::ReadOnlyDead(text(value)?),

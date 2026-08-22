@@ -70,6 +70,10 @@ impl HatchEntry {
 
 #[derive(Debug, Clone, PartialEq, GffModel)]
 #[gff_entry(Repos_PosY, wire = u16, read_only_dead = "an older tool's grid coordinate")]
+// Containers the view declares without modelling what they hold. Leaving them
+// out would make an unrecognised-field check fire on files that are correct.
+#[gff_entry(SWVarTable, container = nested, not_a_constant)]
+#[gff_entry(VarTable, container = list, not_a_constant)]
 #[gff_entry(ObjectId, wire = u32, stamped = 0x7F00_0000)]
 struct Probe {
     /// A literal the engine stamps, so the reader and `Default` both take it.
@@ -175,8 +179,8 @@ struct Probe {
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 22, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 22);
+    assert_eq!(Probe::SCHEMA.len(), 24, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 24);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -202,6 +206,8 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "FactionList",
             "RepList",
             "Repos_PosY",
+            "SWVarTable",
+            "VarTable",
             "ObjectId"
         ]
     );
@@ -527,7 +533,7 @@ fn an_entry_with_no_member_reaches_the_schema_and_nothing_else() {
 fn an_entry_with_no_member_does_not_move_a_declared_one() {
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(labels[0], "Charges");
-    assert_eq!(labels[Probe::SCHEMA.len() - 2], "Repos_PosY");
+    assert_eq!(labels[Probe::SCHEMA.len() - 4], "Repos_PosY");
 }
 
 /// One unusual half used to cost the whole element codec, and then the whole
@@ -631,4 +637,25 @@ fn a_derived_substitute_says_so_rather_than_naming_a_value() {
         entry("ModelVariation").absent,
         Absent::Silent(Silence::NotAConstant, Substitute::FromSiblings)
     );
+}
+
+/// A container the view models nothing behind still has to be recognised, or a
+/// correct file reports an unknown label.
+#[test]
+fn a_container_entry_declares_a_shape_and_no_children() {
+    let Shape::Struct { fields } = entry("SWVarTable").shape else {
+        panic!("SWVarTable is a struct");
+    };
+    assert!(fields.is_empty(), "the view models nothing behind it");
+
+    let Shape::List { element, .. } = entry("VarTable").shape else {
+        panic!("VarTable is a list");
+    };
+    assert!(element.is_empty());
+
+    // Neither is written, and neither reads into anything.
+    let mut root = GffStruct::new(-1);
+    Probe::default().write_declared(&mut root);
+    assert!(root.field("SWVarTable").is_none());
+    assert!(root.field("VarTable").is_none());
 }

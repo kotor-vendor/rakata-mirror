@@ -37,7 +37,13 @@ struct Entry {
     dropable: bool,
 }
 
+/// A second spelling of a field that already has a member, and a resolved
+/// value no consumer has asked for. Both are established facts with nowhere
+/// to live, and leaving them out would make an unrecognised-field check fire
+/// on files that are correct.
 #[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(Repos_PosY, wire = u16, read_only_dead = "an older tool's grid coordinate")]
+#[gff_entry(ObjectId, wire = u32, stamped = 0x7F00_0000)]
 struct Probe {
     /// A literal the engine stamps, so the reader and `Default` both take it.
     #[gff(Charges, live, stamped = 50)]
@@ -113,8 +119,8 @@ struct Probe {
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 14, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 14);
+    assert_eq!(Probe::SCHEMA.len(), 16, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 16);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -132,7 +138,9 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "ZOrientation",
             "TransitionDestin",
             "ItemList",
-            "FactionList"
+            "FactionList",
+            "Repos_PosY",
+            "ObjectId"
         ]
     );
 }
@@ -426,4 +434,35 @@ fn a_mistyped_list_reads_as_absent() {
     let mut root = GffStruct::new(-1);
     root.push_field(gff_label!("ItemList"), GffValue::UInt32(3));
     assert!(Probe::read_declared(&root).items.is_empty());
+}
+
+#[test]
+fn an_entry_with_no_member_reaches_the_schema_and_nothing_else() {
+    assert_eq!(
+        entry("Repos_PosY").shape,
+        rakata_formats::schema::Shape::Scalar(GffType::UInt16),
+        "the type comes from the declaration, since there is no member to take it from"
+    );
+    assert_eq!(
+        entry("ObjectId").absent,
+        Absent::Resolves(
+            Resolution::Stamped,
+            rakata_formats::schema::Produced::new(|| GffValue::UInt32(0x7F00_0000))
+        )
+    );
+
+    // Neither is written, and neither is read into anything.
+    let mut root = GffStruct::new(-1);
+    Probe::default().write_declared(&mut root);
+    assert!(root.field("Repos_PosY").is_none());
+    assert!(root.field("ObjectId").is_none());
+}
+
+/// The entries land after the declared fields, so a field's index into the
+/// schema is its declaration order and the writer's omission lookups hold.
+#[test]
+fn an_entry_with_no_member_does_not_move_a_declared_one() {
+    let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
+    assert_eq!(labels[0], "Charges");
+    assert_eq!(labels[Probe::SCHEMA.len() - 2], "Repos_PosY");
 }

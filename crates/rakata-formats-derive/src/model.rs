@@ -62,9 +62,19 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
         .iter()
         .map(|ident| quote!(#ident: ::std::default::Default::default()));
 
+    // Labels the view declares without holding them, appended after the
+    // declared fields so the writer's indices into the schema do not move.
+    let unheld: Vec<Declared> = input
+        .attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("gff_entry"))
+        .map(Declared::parse_entry)
+        .collect::<syn::Result<Vec<_>>>()?;
+
     let name = &input.ident;
     let entries = declared
         .iter()
+        .chain(unheld.iter())
         .map(entry)
         .collect::<syn::Result<Vec<_>>>()?;
     let defaults = declared.iter().map(default_field);
@@ -87,7 +97,7 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
         .enumerate()
         .filter(|(_, field)| !field.manual_write)
         .map(|(index, field)| write_field(index, field));
-    let count = declared.len();
+    let count = declared.len() + unheld.len();
 
     Ok(quote! {
         impl #name {

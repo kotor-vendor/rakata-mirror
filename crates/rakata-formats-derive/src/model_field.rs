@@ -57,6 +57,43 @@ pub struct Declared {
 }
 
 impl Declared {
+    /// A label the view declares without holding it in a member.
+    ///
+    /// Some labels are established facts with nowhere to live: a second
+    /// spelling of a field that already has one, or a value the engine
+    /// resolves that no consumer has asked for. Leaving them out of the schema
+    /// would make an unrecognised-field check fire on files that are correct.
+    ///
+    /// `wire` is required rather than optional here, because there is no
+    /// field type to take the mapping from.
+    pub fn parse_entry(attr: &syn::Attribute) -> syn::Result<Self> {
+        let parsed = attr.parse_args_with(Parsed::parse)?;
+        let ty = parsed.wire.clone().ok_or_else(|| {
+            syn::Error::new_spanned(
+                attr,
+                "an entry with no member names the type the file holds it as, with wire",
+            )
+        })?;
+        Ok(Self {
+            ident: Ident::new("_entry", attr.span()),
+            ty,
+            label: parsed.label,
+            life: parsed.life,
+            absent: parsed.absent.unwrap_or(Absent::Silent {
+                why: "unexamined".to_owned(),
+                substitute: None,
+            }),
+            required: parsed.required,
+            omit: parsed.omit,
+            range_int: parsed.range_int,
+            wire: parsed.wire,
+            list: parsed.list,
+            element_id: parsed.element_id,
+            manual_read: true,
+            manual_write: true,
+        })
+    }
+
     /// Returns `None` for a field carrying no `#[gff(...)]`, which is how a
     /// view keeps a member the format has no label for.
     pub fn parse(field: &Field) -> syn::Result<Option<Self>> {

@@ -63,7 +63,7 @@ pub fn derive_gff_view(input: TokenStream) -> TokenStream {
 /// The replacement for [`GffView`](macro@GffView), against
 /// `rakata_formats::schema`. Views move onto it one at a time; both exist until
 /// the last one has.
-#[proc_macro_derive(GffModel, attributes(gff))]
+#[proc_macro_derive(GffModel, attributes(gff, gff_entry))]
 pub fn derive_gff_model(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = syn::parse_macro_input!(input as syn::DeriveInput);
     model::expand(&input)

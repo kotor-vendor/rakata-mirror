@@ -70,43 +70,49 @@ pub enum Shape {
     Struct {
         /// The child schema.
         fields: &'static [Field],
-        /// The struct id the engine's own writer emits for it.
-        id: i32,
     },
-    /// A list whose elements all share one schema.
+    /// A list of structs, all carrying `element`, some carrying more.
     List {
-        /// The element schema.
+        /// What every element carries, whichever form it takes.
         element: &'static [Field],
         /// The struct id vanilla writes on each element.
-        id: i32,
-    },
-    /// A list whose element schema is chosen by a sibling field.
-    ///
-    /// GIT's object lists are this: `UseTemplates` sits at the root beside
-    /// them and decides, for every list at once, whether an element is a
-    /// placement referencing a blueprint or a full object snapshot. The
-    /// selector is a sibling, so resolving the shape needs only the struct the
-    /// list was found on.
-    ///
-    /// `common` is not a convenience. Measured across the install and the save
-    /// fixtures, a `Creature List` element carries one label in the templated
-    /// form only, a hundred and six in the saved form only, and five in both.
-    /// Two whole schemas would restate those five, with their own liveness and
-    /// absent-value each, once per object list.
-    Split {
-        /// Label of the sibling that decides which arm applies. Its own entry
-        /// carries what its absence means, so that is not restated here.
-        selector: GffLabel,
-        /// Fields both arms carry.
-        common: &'static [Field],
-        /// Extra fields where the selector is set.
-        when_set: &'static [Field],
-        /// Extra fields where it is clear or absent.
-        when_clear: &'static [Field],
-        /// The struct id vanilla writes on each element.
-        id: i32,
+        element_id: ElementId,
+        /// `None` for an ordinary list.
+        split: Option<Split>,
     },
 }
+
+/// A list whose elements carry extra fields chosen by a sibling of the list.
+///
+/// An addition to a list rather than a kind of list, which is what the GIT
+/// case turned out to need. `UseTemplates` sits at the root beside every
+/// object list and decides, for all of them at once, whether an element points
+/// at a blueprint or carries the object whole. The selector is a sibling, so
+/// resolving a shape needs only the struct the list was found on, and its own
+/// entry says what its absence means rather than this restating it.
+///
+/// Two whole schemas was the first shape and it did not survive contact with
+/// the corpus: a `Creature List` element carries one label in the templated
+/// form only, 106 in the saved form only, and five in both. Those five would
+/// have been restated in each arm, with their own liveness and absent-value,
+/// on every object list using the shape. As an addition they are simply the
+/// element schema, declared once.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Split {
+    /// Label of the sibling that decides which extras apply.
+    pub selector: GffLabel,
+    /// Extra fields where the selector is set.
+    pub when_set: &'static [Field],
+    /// Extra fields where it is clear or absent.
+    pub when_clear: &'static [Field],
+}
+
+/// The struct id the engine's own writer puts on a list's elements.
+///
+/// A newtype because it is an id rather than a number: nothing adds two of
+/// them, and passing one where a count belongs should not compile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ElementId(pub i32);
 
 /// Whether the engine reads a label at a path, and if not, why saying so helps.
 ///

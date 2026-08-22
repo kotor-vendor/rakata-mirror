@@ -79,12 +79,14 @@ const SCHEMA: [Field; 4] = [
     },
     Field {
         label: gff_label!("Creature List"),
-        shape: Shape::Split {
-            selector: gff_label!("UseTemplates"),
-            common: &CHILD,
-            when_set: &CHILD,
-            when_clear: &CHILD,
-            id: 4,
+        shape: Shape::List {
+            element: &CHILD,
+            element_id: ElementId(4),
+            split: Some(Split {
+                selector: gff_label!("UseTemplates"),
+                when_set: &CHILD,
+                when_clear: &CHILD,
+            }),
         },
         life: Life::Live,
         absent: Absent::Silent(Silence::NotAConstant, Substitute::TypeDefault),
@@ -121,15 +123,15 @@ fn the_gff_type_comes_from_the_field_type() {
 }
 
 #[test]
-fn a_split_names_a_selector_and_keeps_the_shared_fields_once() {
-    let Shape::Split {
-        selector, common, ..
-    } = SCHEMA[3].shape
-    else {
-        panic!("Creature List is a split");
+fn a_split_is_an_addition_to_a_list_not_a_kind_of_list() {
+    let Shape::List { element, split, .. } = SCHEMA[3].shape else {
+        panic!("Creature List is a list");
     };
-    assert_eq!(selector.as_str(), "UseTemplates");
-    assert_eq!(common.len(), 1);
+    // The shared fields are the element schema, declared once, rather than
+    // restated in each arm.
+    assert_eq!(element.len(), 1);
+    let split = split.expect("Creature List declares a split");
+    assert_eq!(split.selector.as_str(), "UseTemplates");
 }
 
 #[test]

@@ -63,6 +63,21 @@ impl Default for ObjectId {
     }
 }
 
+/// The mapping lives beside the newtype rather than in a table inside the
+/// derive, which is what lets a view declare an `ObjectId` field with no edit
+/// anywhere else.
+impl rakata_formats::schema::GffScalar for ObjectId {
+    const GFF_TYPE: rakata_formats::schema::GffType = rakata_formats::schema::GffType::UInt32;
+
+    fn from_gff_value(value: &rakata_formats::GffValue) -> Option<Self> {
+        <u32 as rakata_formats::schema::GffScalar>::from_gff_value(value).map(Self)
+    }
+
+    fn to_gff_value(self) -> rakata_formats::GffValue {
+        rakata_formats::GffValue::UInt32(self.0)
+    }
+}
+
 impl From<u32> for ObjectId {
     fn from(raw: u32) -> Self {
         Self(raw)

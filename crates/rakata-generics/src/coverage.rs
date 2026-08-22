@@ -431,7 +431,7 @@ mod tests {
         // against does not compile. Every view still here is one this can
         // reach, and the list shrinks by one per migration until the whole
         // module goes.
-        check!(Are, Dlg, Git, Ifo, Utc, Ute, Utt);
+        check!(Are, Dlg, Git, Utc, Ute, Utt);
 
         assert!(
             wrong.is_empty(),

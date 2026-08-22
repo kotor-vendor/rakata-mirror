@@ -31,7 +31,7 @@ use rakata_formats::schema::{
     Substitute, Taken,
 };
 use rakata_formats::GffValue;
-use rakata_generics::{Fac, Utd, Uti, Utm, Utp, Uts, Utw};
+use rakata_generics::{Fac, Ifo, Utd, Uti, Utm, Utp, Uts, Utw};
 
 fn main() {
     let mut out = String::new();
@@ -47,6 +47,7 @@ fn main() {
     };
 
     emit("Fac", Fac::schema());
+    emit("Ifo", Ifo::schema());
     emit("Utd", Utd::schema());
     emit("Uti", Uti::schema());
     emit("Utm", Utm::schema());

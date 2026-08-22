@@ -62,7 +62,6 @@ fn schema_for(file_type: &[u8; 4]) -> Option<&'static [FieldSchema]> {
         b"ARE " => Some(Are::schema()),
         b"DLG " => Some(Dlg::schema()),
         b"GIT " => Some(Git::schema()),
-        b"IFO " => Some(Ifo::schema()),
         b"UTC " => Some(Utc::schema()),
         b"UTE " => Some(Ute::schema()),
         b"UTT " => Some(Utt::schema()),

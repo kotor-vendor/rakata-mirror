@@ -56,7 +56,6 @@ macro_rules! symmetry {
 symmetry!(are_writes_back_what_it_reads, Are);
 symmetry!(dlg_writes_back_what_it_reads, Dlg);
 symmetry!(git_writes_back_what_it_reads, Git);
-symmetry!(utc_writes_back_what_it_reads, Utc);
 symmetry!(utt_writes_back_what_it_reads, Utt);
 
 /// Same guard for a view whose schema is a `rakata_formats::schema::Field`
@@ -84,6 +83,7 @@ macro_rules! model_symmetry {
 }
 
 model_symmetry!(fac_writes_back_what_it_reads, Fac);
+model_symmetry!(utc_writes_back_what_it_reads, Utc);
 model_symmetry!(ifo_writes_back_what_it_reads, Ifo);
 model_symmetry!(utd_writes_back_what_it_reads, Utd);
 model_symmetry!(ute_writes_back_what_it_reads, Ute);

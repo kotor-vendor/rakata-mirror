@@ -35,999 +35,433 @@
 
 use std::io::{Cursor, Read, Write};
 
-use crate::shared::{PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED, SOUNDSET_UNASSIGNED};
-use rakata_core::{ResRef, StrRef};
-use rakata_formats::gff::upsert_unless_default;
-use rakata_formats::gff::GffLabel;
-use rakata_formats::gff::{
-    get_bool, get_f32, get_i16, get_i32, get_locstring, get_resref, get_string, get_u16, get_u32,
-    get_u8, upsert_field,
-};
+use rakata_core::ResRef;
+use rakata_formats::gff::{get_i32, get_u16, get_u8, upsert_field, GffLabel};
 use rakata_formats::gff_label;
 use rakata_formats::{
-    gff_schema::{
-        AbsentDefault, DefaultValue, DocCitation, FieldConstraint, FieldLife, FieldSchema,
-        GffSchema, GffType, OmitAtDefault, OmitWhen, ReaderSubstitute,
-    },
-    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
-    GffValue,
+    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
+    GffStruct, GffValue,
 };
 use thiserror::Error;
 
 /// Typed UTC model built from/to [`Gff`] data.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(CreatureSize, wire = i32, stamped = 3)]
+#[gff_entry(IsDestroyable, wire = u8, stamped = 1)]
+#[gff_entry(IsRaiseable, wire = u8, stamped = 1)]
+#[gff_entry(DeadSelectable, wire = u8, stamped = 1)]
+#[gff_entry(AmbientAnimState, wire = u8, stamped)]
+#[gff_entry(Animation, wire = i32, stamped = 10000)]
+#[gff_entry(CreatnScrptFird, wire = u8, stamped)]
+#[gff_entry(PM_IsDisguised, wire = u8, stamped)]
+#[gff_entry(PM_Appearance, wire = u16, stamped)]
+#[gff_entry(Listening, wire = u8, stamped)]
+#[gff_entry(AreaId, wire = u32, stamped)]
+#[gff_entry(DetectMode, wire = u8, stamped)]
+#[gff_entry(StealthMode, wire = u8, stamped)]
+#[gff_entry(LvlStatList, container = list, not_a_constant)]
 pub struct Utc {
-    /// Creature template resref (`TemplateResRef`).
-    pub template_resref: ResRef,
-    /// Creature tag (`Tag`).
-    pub tag: String,
-    /// Toolset/comment field (`Comment`). Never read by the K1 engine.
-    pub comment: String,
-    /// Conversation resref (`Conversation`).
-    pub conversation: ResRef,
+    /// Maximum hit points (`MaxHitPoints`).
+    #[gff(
+        MaxHitPoints,
+        write_only_dead = "the field-name string has exactly two cross-references in the binary, both writers, and zero readers anywhere on any path",
+        not_a_constant
+    )]
+    pub max_hp: i16,
     /// Localized first name (`FirstName`).
+    #[gff(FirstName, stamped)]
     pub first_name: GffLocalizedString,
     /// Localized last name (`LastName`).
+    #[gff(LastName, stamped)]
     pub last_name: GffLocalizedString,
+    /// Deprecated localized description (`Description`).
+    #[gff(Description, constructed)]
+    pub description: GffLocalizedString,
+    /// Player-character flag (`IsPC`).
+    #[gff(IsPC, unexamined)]
+    pub is_pc: bool,
+    /// Creature tag (`Tag`).
+    #[gff(Tag, constructed)]
+    pub tag: String,
+    /// Conversation resref (`Conversation`).
+    #[gff(Conversation, constructed)]
+    pub conversation: ResRef,
+    /// Interruptable flag (`Interruptable`).
+    #[gff(Interruptable, constructed)]
+    pub interruptable: bool,
     /// Age (`Age`).
+    #[gff(Age, constructed)]
     pub age: i32,
-    /// Starting package ID (`StartingPackage`).
-    pub starting_package: u8,
-    /// Gold carried (`Gold`).
-    pub gold: u32,
-    /// Invulnerability flag (`Invulnerable`).
-    pub invulnerable: bool,
-    /// Accumulated experience (`Experience`).
-    pub experience: u32,
-    /// Subrace ID (`SubraceIndex`).
-    pub subrace_id: u8,
-    /// Perception range ID (`PerceptionRange`).
-    pub perception_id: u8,
-    /// Race ID (`Race`).
-    pub race_id: u8,
-    /// Skin color index (`Color_Skin`).
-    pub color_skin: u8,
-    /// Hair color index (`Color_Hair`).
-    pub color_hair: u8,
-    /// First tattoo color index (`Color_Tattoo1`).
-    pub color_tattoo1: u8,
-    /// Second tattoo color index (`Color_Tattoo2`).
-    pub color_tattoo2: u8,
-    /// Head appearance index (`Appearance_Head`). If 0, the engine forces this to 1 at runtime.
-    pub appearance_head: u8,
-    /// Duplicating-head index (`DuplicatingHead`).
-    pub duplicating_head: u8,
-    /// Backup-head flag (`UseBackupHead`).
-    pub use_backup_head: u8,
-    /// Appearance ID (`Appearance_Type`).
-    pub appearance_id: u16,
     /// Gender ID (`Gender`). Natively clamped by the engine to a maximum of 4.
+    #[gff(Gender, constructed, range_int = (0, 4))]
     pub gender_id: u8,
-    /// Faction ID (`FactionID`).
-    pub faction_id: u16,
-    /// Walk-rate ID (`WalkRate`).
-    pub walkrate_id: i32,
-    /// AI state flags (`AIState`).
-    pub ai_state: u16,
-    /// Unspent skill points (`SkillPoints`).
-    pub skill_points: u16,
-    /// Movement rate ID (`MovementRate`).
-    pub movement_rate: u8,
-    /// Sound-set ID (`SoundSetFile`).
-    pub soundset_id: u16,
-    /// Portrait ID (`PortraitId`).
-    pub portrait_id: u16,
-    /// Portrait resref override (`Portrait`).
-    pub portrait_resref: ResRef,
-    /// Will save (`SaveWill`). Strictly ignored by the KOTOR engine; reads `willbonus` instead.
-    pub save_will: u8,
-    /// Fortitude save (`SaveFortitude`). Strictly ignored by the KOTOR engine; reads `fortbonus` instead.
-    pub save_fortitude: u8,
-    /// Morale (`Morale`). Never read by the K1 engine.
-    pub morale: u8,
-    /// Morale recovery (`MoraleRecovery`). Never read by the K1 engine.
-    pub morale_recovery: u8,
-    /// Morale breakpoint (`MoraleBreakpoint`). Never read by the K1 engine.
-    pub morale_breakpoint: u8,
-    /// Palette ID (`PaletteID`). Never read by the K1 engine.
-    pub palette_id: u8,
-    /// Body-bag ID (`BodyBag`).
-    pub bodybag_id: u8,
-    /// Body variation (`BodyVariation`). Never read by the K1 engine.
-    pub body_variation: u8,
-    /// Texture variation (`TextureVar`). Never read by the K1 engine.
-    pub texture_variation: u8,
-    /// Good/Evil alignment (`GoodEvil`). Natively clamped by the engine to a maximum of 100.
-    pub alignment: u8,
-    /// Challenge rating (`ChallengeRating`).
-    pub challenge_rating: f32,
-    /// Blind-spot value (`BlindSpot`). Never read by the K1 engine.
-    pub blindspot: f32,
-    /// Multiplier-set ID (`MultiplierSet`). Never read by the K1 engine.
-    pub multiplier_set: u8,
-    /// Natural armor class (`NaturalAC`).
-    pub natural_ac: u8,
-    /// Reflex save bonus (`refbonus`).
-    pub reflex_bonus: i16,
-    /// Will save bonus (`willbonus`).
-    pub willpower_bonus: i16,
-    /// Fortitude save bonus (`fortbonus`).
-    pub fortitude_bonus: i16,
+    /// Starting package ID (`StartingPackage`).
+    #[gff(StartingPackage, constructed)]
+    pub starting_package: u8,
+    /// Race ID (`Race`).
+    #[gff(Race, unexamined)]
+    pub race_id: u8,
+    /// Deprecated textual subrace (`Subrace`).
+    #[gff(Subrace, constructed)]
+    pub subrace_name: String,
+    /// Subrace ID (`SubraceIndex`).
+    #[gff(SubraceIndex, constructed)]
+    pub subrace_id: u8,
+    /// Deprecated deity field (`Deity`).
+    #[gff(Deity, constructed)]
+    pub deity: String,
     /// Strength (`Str`).
+    #[gff(Str, constructed)]
     pub strength: u8,
     /// Dexterity (`Dex`).
+    #[gff(Dex, constructed)]
     pub dexterity: u8,
-    /// Constitution (`Con`).
-    pub constitution: u8,
     /// Intelligence (`Int`).
+    #[gff(Int, constructed)]
     pub intelligence: u8,
     /// Wisdom (`Wis`).
+    #[gff(Wis, constructed)]
     pub wisdom: u8,
+    /// Constitution (`Con`).
+    #[gff(Con, constructed)]
+    pub constitution: u8,
     /// Charisma (`Cha`).
+    #[gff(Cha, constructed)]
     pub charisma: u8,
-    /// Current hit points (`CurrentHitPoints`).
-    pub current_hp: i16,
-    /// Maximum hit points (`MaxHitPoints`).
-    pub max_hp: i16,
-    /// Base hit points (`HitPoints`).
-    pub hp: i16,
-    /// Current force points (`CurrentForce`).
-    pub fp: i16,
-    /// Maximum force points (`ForcePoints`).
-    pub max_fp: i16,
-    /// Non-reorienting flag (`NotReorienting`).
-    pub not_reorienting: bool,
-    /// Party-interact flag (`PartyInteract`).
-    pub party_interact: bool,
-    /// Permanent-death disabled flag (`NoPermDeath`). Never read by the K1 engine.
-    pub no_perm_death: bool,
-    /// Min-1HP flag (`Min1HP`).
-    pub min1_hp: bool,
+    /// Natural armor class (`NaturalAC`).
+    #[gff(NaturalAC, constructed)]
+    pub natural_ac: u8,
+    /// Sound-set ID (`SoundSetFile`).
+    #[gff(SoundSetFile, stamped = 65535)]
+    pub soundset_id: u16,
+    /// Gold carried (`Gold`).
+    #[gff(Gold, constructed)]
+    pub gold: u32,
+    /// Invulnerability flag (`Invulnerable`).
+    #[gff(Invulnerable, constructed, omit = audited_constant(2361))]
+    pub invulnerable: bool,
     /// Plot flag (`Plot`).
+    #[gff(Plot, constructed)]
     pub plot: bool,
-    /// Interruptable flag (`Interruptable`).
-    pub interruptable: bool,
-    /// Player-character flag (`IsPC`).
-    pub is_pc: bool,
+    /// Min-1HP flag (`Min1HP`).
+    #[gff(Min1HP, constructed)]
+    pub min1_hp: bool,
+    /// Party-interact flag (`PartyInteract`).
+    #[gff(PartyInteract, constructed)]
+    pub party_interact: bool,
+    /// Non-reorienting flag (`NotReorienting`).
+    #[gff(NotReorienting, constructed)]
+    pub not_reorienting: bool,
     /// Disarmable flag (`Disarmable`).
+    #[gff(Disarmable, constructed)]
     pub disarmable: bool,
-    /// Ignore creature pathing (`IgnoreCrePath`). Never read by the K1 engine.
-    pub ignore_cre_path: bool,
-    /// Hologram flag (`Hologram`). Never read by the K1 engine.
-    pub hologram: bool,
-    /// Will-not-render flag (`WillNotRender`). Never read by the K1 engine.
-    pub will_not_render: bool,
-    /// Deprecated deity field (`Deity`).
-    pub deity: String,
-    /// Deprecated localized description (`Description`).
-    pub description: GffLocalizedString,
-    /// Deprecated lawfulness alignment (`LawfulChaotic`). Never read by the K1 engine.
-    pub lawfulness: u8,
+    /// Accumulated experience (`Experience`).
+    #[gff(Experience, constructed)]
+    pub experience: u32,
+    /// Portrait ID (`PortraitId`).
+    #[gff(PortraitId, stamped = 65535)]
+    pub portrait_id: u16,
+    /// Portrait resref override (`Portrait`).
+    #[gff(Portrait, constructed)]
+    pub portrait_resref: ResRef,
+    /// Good/Evil alignment (`GoodEvil`). Natively clamped by the engine to a maximum of 100.
+    #[gff(GoodEvil, constructed, range_int = (0, 100))]
+    pub alignment: u8,
+    /// Skin color index (`Color_Skin`).
+    #[gff(Color_Skin, constructed)]
+    pub color_skin: u8,
+    /// Hair color index (`Color_Hair`).
+    #[gff(Color_Hair, constructed)]
+    pub color_hair: u8,
+    /// First tattoo color index (`Color_Tattoo1`).
+    #[gff(Color_Tattoo1, constructed)]
+    pub color_tattoo1: u8,
+    /// Second tattoo color index (`Color_Tattoo2`).
+    #[gff(Color_Tattoo2, constructed)]
+    pub color_tattoo2: u8,
     /// Deprecated phenotype (`Phenotype`).
+    #[gff(Phenotype, constructed)]
     pub phenotype_id: i32,
-    /// Deprecated textual subrace (`Subrace`).
-    pub subrace_name: String,
-    /// On-end-dialog script (`ScriptEndDialogu`).
-    pub on_end_dialog: ResRef,
-    /// On-blocked script (`ScriptOnBlocked`).
-    pub on_blocked: ResRef,
+    /// Appearance ID (`Appearance_Type`).
+    #[gff(Appearance_Type, constructed)]
+    pub appearance_id: u16,
+    /// Head appearance index (`Appearance_Head`). If 0, the engine forces this to 1 at runtime.
+    #[gff(Appearance_Head, constructed)]
+    pub appearance_head: u8,
+    /// Duplicating-head index (`DuplicatingHead`).
+    #[gff(DuplicatingHead, constructed)]
+    pub duplicating_head: u8,
+    /// Backup-head flag (`UseBackupHead`).
+    #[gff(UseBackupHead, constructed)]
+    pub use_backup_head: u8,
+    /// Faction ID (`FactionID`).
+    #[gff(FactionID, constructed)]
+    pub faction_id: u16,
+    /// Challenge rating (`ChallengeRating`).
+    #[gff(ChallengeRating, constructed)]
+    pub challenge_rating: f32,
+    /// AI state flags (`AIState`).
+    #[gff(AIState, constructed, wire = i32)]
+    pub ai_state: u16,
+    /// Body-bag ID (`BodyBag`).
+    #[gff(BodyBag, constructed)]
+    pub bodybag_id: u8,
+    /// Perception range ID (`PerceptionRange`).
+    #[gff(PerceptionRange, stamped = 11)]
+    pub perception_id: u8,
+    /// Will save bonus (`willbonus`).
+    #[gff(willbonus, constructed)]
+    pub willpower_bonus: i16,
+    /// Fortitude save bonus (`fortbonus`).
+    #[gff(fortbonus, constructed)]
+    pub fortitude_bonus: i16,
+    /// Reflex save bonus (`refbonus`).
+    #[gff(refbonus, constructed)]
+    pub reflex_bonus: i16,
+    /// Base hit points (`HitPoints`).
+    #[gff(HitPoints, live, constructed = 1)]
+    pub hp: i16,
+    /// Maximum force points (`ForcePoints`).
+    #[gff(ForcePoints, constructed)]
+    pub max_fp: i16,
+    /// Current hit points (`CurrentHitPoints`).
+    #[gff(CurrentHitPoints, live, not_a_constant)]
+    pub current_hp: i16,
+    /// Current force points (`CurrentForce`).
+    #[gff(CurrentForce, not_a_constant)]
+    pub fp: i16,
+    /// Unspent skill points (`SkillPoints`).
+    #[gff(SkillPoints, constructed)]
+    pub skill_points: u16,
+    /// Movement rate ID (`MovementRate`).
+    #[gff(MovementRate, manual_read, from_siblings, not_a_constant)]
+    pub movement_rate: u8,
+    /// Walk-rate ID (`WalkRate`).
+    #[gff(WalkRate, not_a_constant)]
+    pub walkrate_id: i32,
     /// On-heartbeat script (`ScriptHeartbeat`).
+    #[gff(ScriptHeartbeat, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_heartbeat: ResRef,
     /// On-notice script (`ScriptOnNotice`).
+    #[gff(ScriptOnNotice, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_notice: ResRef,
     /// On-spell-at script (`ScriptSpellAt`).
+    #[gff(ScriptSpellAt, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_spell: ResRef,
     /// On-attacked script (`ScriptAttacked`).
+    #[gff(ScriptAttacked, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_attacked: ResRef,
     /// On-damaged script (`ScriptDamaged`).
+    #[gff(ScriptDamaged, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_damaged: ResRef,
     /// On-disturbed script (`ScriptDisturbed`).
+    #[gff(ScriptDisturbed, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_disturbed: ResRef,
     /// On-end-round script (`ScriptEndRound`).
+    #[gff(ScriptEndRound, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_end_round: ResRef,
     /// On-dialogue script (`ScriptDialogue`).
+    #[gff(ScriptDialogue, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_dialog: ResRef,
     /// On-spawn script (`ScriptSpawn`).
+    #[gff(ScriptSpawn, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_spawn: ResRef,
     /// On-rested script (`ScriptRested`).
+    #[gff(ScriptRested, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_rested: ResRef,
     /// On-death script (`ScriptDeath`).
+    #[gff(ScriptDeath, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_death: ResRef,
     /// On-user-defined script (`ScriptUserDefine`).
+    #[gff(ScriptUserDefine, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_user_defined: ResRef,
-    /// Skill ranks from `SkillList`.
-    pub skills: UtcSkills,
+    /// On-blocked script (`ScriptOnBlocked`).
+    #[gff(ScriptOnBlocked, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_blocked: ResRef,
+    /// On-end-dialog script (`ScriptEndDialogu`).
+    #[gff(ScriptEndDialogu, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_end_dialog: ResRef,
     /// Class entries from `ClassList`. Engine ignores classes beyond the second. Duplicate class IDs cause a fatal engine crash.
+    #[gff(ClassList, unexamined, list = UtcClass, element_id = 2)]
     pub classes: Vec<UtcClass>,
-    /// Special abilities from `SpecAbilityList`.
-    pub special_abilities: Vec<UtcSpecialAbility>,
     /// Feat identifiers from `FeatList` (`Feat`).
+    #[gff(FeatList, manual_read, manual_write, unexamined, list = UtcFeatEntry, element_id = 1)]
     pub feats: Vec<u16>,
+    /// Skill ranks from `SkillList`.
+    #[gff(SkillList, manual_read, manual_write, not_a_constant, list = UtcSkillRank, element_id = 0)]
+    pub skills: UtcSkills,
     /// Equipped-item entries from `Equip_ItemList`.
+    #[gff(Equip_ItemList, manual_read, manual_write, unexamined, list = UtcEquipmentItem, element_id = meaningful)]
     pub equipment: Vec<UtcEquipmentItem>,
     /// Inventory entries from `ItemList`.
+    #[gff(ItemList, not_a_constant, list = UtcInventoryItem, element_id = positional)]
     pub inventory: Vec<UtcInventoryItem>,
+    /// Special abilities from `SpecAbilityList`.
+    #[gff(SpecAbilityList, not_a_constant, list = UtcSpecialAbility, element_id = 4)]
+    pub special_abilities: Vec<UtcSpecialAbility>,
+    /// Creature template resref (`TemplateResRef`).
+    #[gff(TemplateResRef, not_a_constant)]
+    pub template_resref: ResRef,
+    /// Toolset/comment field (`Comment`). Never read by the K1 engine.
+    #[gff(
+        Comment,
+        read_only_dead = "the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
+        not_a_constant
+    )]
+    pub comment: String,
+    /// Palette ID (`PaletteID`). Never read by the K1 engine.
+    #[gff(
+        PaletteID,
+        read_only_dead = "the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
+        not_a_constant
+    )]
+    pub palette_id: u8,
+    /// Will save (`SaveWill`). Strictly ignored by the KOTOR engine; reads `willbonus` instead.
+    #[gff(
+        SaveWill,
+        read_only_dead = "the template's own save-throw fields are ignored; the engine computes saving throws from base plus ability modifier plus active effects and reads these never",
+        not_a_constant
+    )]
+    pub save_will: u8,
+    /// Fortitude save (`SaveFortitude`). Strictly ignored by the KOTOR engine; reads `fortbonus` instead.
+    #[gff(
+        SaveFortitude,
+        read_only_dead = "the template's own save-throw fields are ignored; the engine computes saving throws from base plus ability modifier plus active effects and reads these never",
+        not_a_constant
+    )]
+    pub save_fortitude: u8,
+    /// Body variation (`BodyVariation`). Never read by the K1 engine.
+    #[gff(
+        BodyVariation,
+        read_only_dead = "the string exists in the binary but its only cross-references are the item loader and saver, so it is a real field name on a different format and no creature function reads it",
+        not_a_constant
+    )]
+    pub body_variation: u8,
+    /// Texture variation (`TextureVar`). Never read by the K1 engine.
+    #[gff(
+        TextureVar,
+        read_only_dead = "the string exists in the binary but its only cross-references are the item loader and saver, so it is a real field name on a different format and no creature function reads it",
+        not_a_constant
+    )]
+    pub texture_variation: u8,
+    /// Morale (`Morale`). Never read by the K1 engine.
+    #[gff(
+        Morale,
+        read_only_dead = "the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
+        not_a_constant
+    )]
+    pub morale: u8,
+    /// Morale recovery (`MoraleRecovery`). Never read by the K1 engine.
+    #[gff(
+        MoraleRecovery,
+        read_only_dead = "the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
+        not_a_constant
+    )]
+    pub morale_recovery: u8,
+    /// Morale breakpoint (`MoraleBreakpoint`). Never read by the K1 engine.
+    #[gff(
+        MoraleBreakpoint,
+        read_only_dead = "the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
+        not_a_constant
+    )]
+    pub morale_breakpoint: u8,
+    /// Blind-spot value (`BlindSpot`). Never read by the K1 engine.
+    #[gff(
+        BlindSpot,
+        read_only_dead = "the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
+        not_a_constant
+    )]
+    pub blindspot: f32,
+    /// Multiplier-set ID (`MultiplierSet`). Never read by the K1 engine.
+    #[gff(
+        MultiplierSet,
+        read_only_dead = "the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
+        not_a_constant
+    )]
+    pub multiplier_set: u8,
+    /// Permanent-death disabled flag (`NoPermDeath`). Never read by the K1 engine.
+    #[gff(
+        NoPermDeath,
+        read_only_dead = "the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
+        not_a_constant
+    )]
+    pub no_perm_death: bool,
+    /// Ignore creature pathing (`IgnoreCrePath`). Never read by the K1 engine.
+    #[gff(
+        IgnoreCrePath,
+        read_only_dead = "the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
+        not_a_constant
+    )]
+    pub ignore_cre_path: bool,
+    /// Hologram flag (`Hologram`). Never read by the K1 engine.
+    #[gff(
+        Hologram,
+        read_only_dead = "the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
+        not_a_constant
+    )]
+    pub hologram: bool,
+    /// Will-not-render flag (`WillNotRender`). Never read by the K1 engine.
+    #[gff(
+        WillNotRender,
+        read_only_dead = "the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
+        not_a_constant
+    )]
+    pub will_not_render: bool,
+    /// Deprecated lawfulness alignment (`LawfulChaotic`). Never read by the K1 engine.
+    #[gff(
+        LawfulChaotic,
+        read_only_dead = "the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
+        not_a_constant
+    )]
+    pub lawfulness: u8,
 }
 
-impl Default for Utc {
-    fn default() -> Self {
-        Self {
-            template_resref: ResRef::blank(),
-            tag: String::new(),
-            comment: String::new(),
-            conversation: ResRef::blank(),
-            first_name: GffLocalizedString::new(StrRef::invalid()),
-            last_name: GffLocalizedString::new(StrRef::invalid()),
-            age: 0,
-            starting_package: 0,
-            gold: 0,
-            invulnerable: false,
-            experience: 0,
-            subrace_id: 0,
-            perception_id: 0,
-            race_id: 0,
-            color_skin: 0,
-            color_hair: 0,
-            color_tattoo1: 0,
-            color_tattoo2: 0,
-            appearance_head: 0,
-            duplicating_head: 0,
-            use_backup_head: 0,
-            appearance_id: 0,
-            gender_id: 0,
-            faction_id: 0,
-            walkrate_id: 0,
-            ai_state: 0,
-            skill_points: 0,
-            movement_rate: 0,
-            // A soundset.2da row index, not a resref, and it constructs to
-            // -1 rather than 0. Row 0 is a real soundset.
-            soundset_id: SOUNDSET_UNASSIGNED,
-            portrait_id: PORTRAIT_ID_USE_RESREF,
-            portrait_resref: ResRef::blank(),
-            save_will: 0,
-            save_fortitude: 0,
-            morale: 0,
-            morale_recovery: 0,
-            morale_breakpoint: 0,
-            palette_id: 0,
-            bodybag_id: 0,
-            body_variation: 0,
-            texture_variation: 0,
-            alignment: 0,
-            challenge_rating: 0.0,
-            blindspot: 0.0,
-            multiplier_set: 0,
-            natural_ac: 0,
-            reflex_bonus: 0,
-            willpower_bonus: 0,
-            fortitude_bonus: 0,
-            strength: 0,
-            dexterity: 0,
-            constitution: 0,
-            intelligence: 0,
-            wisdom: 0,
-            charisma: 0,
-            current_hp: 0,
-            max_hp: 0,
-            // The engine's object constructor holds 1 here, not 0.
-            hp: 1,
-            fp: 0,
-            max_fp: 0,
-            not_reorienting: false,
-            party_interact: false,
-            no_perm_death: false,
-            min1_hp: false,
-            plot: false,
-            interruptable: false,
-            is_pc: false,
-            disarmable: false,
-            ignore_cre_path: false,
-            hologram: false,
-            will_not_render: false,
-            deity: String::new(),
-            description: GffLocalizedString::new(StrRef::invalid()),
-            lawfulness: 0,
-            phenotype_id: 0,
-            subrace_name: String::new(),
-            on_end_dialog: SCRIPT_SLOT_SEED,
-            on_blocked: SCRIPT_SLOT_SEED,
-            on_heartbeat: SCRIPT_SLOT_SEED,
-            on_notice: SCRIPT_SLOT_SEED,
-            on_spell: SCRIPT_SLOT_SEED,
-            on_attacked: SCRIPT_SLOT_SEED,
-            on_damaged: SCRIPT_SLOT_SEED,
-            on_disturbed: SCRIPT_SLOT_SEED,
-            on_end_round: SCRIPT_SLOT_SEED,
-            on_dialog: SCRIPT_SLOT_SEED,
-            on_spawn: SCRIPT_SLOT_SEED,
-            on_rested: SCRIPT_SLOT_SEED,
-            on_death: SCRIPT_SLOT_SEED,
-            on_user_defined: SCRIPT_SLOT_SEED,
-            skills: UtcSkills::default(),
-            classes: Vec::new(),
-            special_abilities: Vec::new(),
-            feats: Vec::new(),
-            equipment: Vec::new(),
-            inventory: Vec::new(),
-        }
+/// The `Spell` value that means "no power here".
+///
+/// `ReadSpellsFromGff` skips a `KnownList0` entry whose `Spell` resolves to
+/// this, appending nothing, so it is a drop marker rather than a value to
+/// load. An absent `Spell` resolves to it too, which is why both cases take
+/// the same branch.
+const SPELL_ABSENT: u16 = 0xFFFF;
+
+impl UtcClass {
+    /// Reads one `ClassList` element.
+    ///
+    /// The derive supplies neither element half for a type with a
+    /// hand-written codec, so the powers rule lives here: a `Spell` defaults
+    /// to the absent sentinel and the whole entry is skipped on it.
+    fn read_element(structure: &GffStruct) -> Self {
+        let mut class = Self::read_declared(structure);
+        class.powers = parse_known_list(structure, "KnownList0");
+        class
+    }
+
+    /// Writes one `ClassList` element.
+    fn write_element(&self, structure: &mut GffStruct) {
+        self.write_declared(structure);
+        write_known_list(structure, gff_label!("KnownList0"), &self.powers);
     }
 }
 
-impl Utc {
-    /// Creates an empty UTC value.
-    pub fn new() -> Self {
-        Self::default()
-    }
+/// One `SkillList` element, which carries the rank and nothing else.
+///
+/// Declared only to give the entry its element schema. The model holds the
+/// eight ranks by name in [`UtcSkills`], because the list is a fixed-size
+/// positional array rather than a collection.
+#[derive(Debug, Clone, PartialEq, Eq, GffModel)]
+struct UtcSkillRank {
+    #[gff(Rank, required, unexamined)]
+    rank: u8,
+}
 
-    /// Builds typed UTC data from a parsed GFF container.
-    pub fn from_gff(gff: &Gff) -> Result<Self, UtcError> {
-        if gff.file_type != *b"UTC " && gff.file_type != *b"GFF " {
-            return Err(UtcError::UnsupportedFileType(gff.file_type));
-        }
-
-        let root = &gff.root;
-
-        let skills = match root.field("SkillList") {
-            Some(GffValue::List(skill_structs)) => UtcSkills::from_list(skill_structs),
-            _ => UtcSkills::default(),
-        };
-
-        let classes = match root.field("ClassList") {
-            Some(GffValue::List(class_structs)) => class_structs
-                .iter()
-                .map(UtcClass::from_struct)
-                .collect::<Vec<_>>(),
-            _ => Vec::new(),
-        };
-
-        let special_abilities = match root.field("SpecAbilityList") {
-            Some(GffValue::List(ability_structs)) => ability_structs
-                .iter()
-                .map(UtcSpecialAbility::from_struct)
-                .collect::<Vec<_>>(),
-            _ => Vec::new(),
-        };
-
-        let feats = match root.field("FeatList") {
-            Some(GffValue::List(feat_structs)) => feat_structs
-                .iter()
-                .map(|feat_struct| get_u16(feat_struct, "Feat").unwrap_or(0))
-                .collect::<Vec<_>>(),
-            _ => Vec::new(),
-        };
-
-        let equipment = match root.field("Equip_ItemList") {
-            Some(GffValue::List(equipment_structs)) => equipment_structs
-                .iter()
-                .map(UtcEquipmentItem::from_struct)
-                .collect::<Vec<_>>(),
-            _ => Vec::new(),
-        };
-
-        let inventory = match root.field("ItemList") {
-            Some(GffValue::List(inventory_structs)) => inventory_structs
-                .iter()
-                .map(UtcInventoryItem::from_struct)
-                .collect::<Vec<_>>(),
-            _ => Vec::new(),
-        };
-
-        Ok(Self {
-            template_resref: get_resref(root, "TemplateResRef").unwrap_or_default(),
-            tag: get_string(root, "Tag").unwrap_or_default(),
-            comment: get_string(root, "Comment").unwrap_or_default(),
-            conversation: get_resref(root, "Conversation").unwrap_or_default(),
-            first_name: get_locstring(root, "FirstName")
-                .cloned()
-                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
-            last_name: get_locstring(root, "LastName")
-                .cloned()
-                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
-            age: get_i32(root, "Age").unwrap_or(0),
-            starting_package: get_u8(root, "StartingPackage").unwrap_or(0),
-            gold: get_u32(root, "Gold").unwrap_or(0),
-            invulnerable: get_bool(root, "Invulnerable").unwrap_or(false),
-            experience: get_u32(root, "Experience").unwrap_or(0),
-            subrace_id: get_u8(root, "SubraceIndex").unwrap_or(0),
-            // 11 is itself the sentinel that routes into the appearance.2da
-            // PERCEPTIONDIST lookup, and a non-PC that fails to resolve it
-            // fails the whole creature load.
-            perception_id: get_u8(root, "PerceptionRange").unwrap_or(11),
-            race_id: get_u8(root, "Race").unwrap_or(0),
-            color_skin: get_u8(root, "Color_Skin").unwrap_or(0),
-            color_hair: get_u8(root, "Color_Hair").unwrap_or(0),
-            color_tattoo1: get_u8(root, "Color_Tattoo1").unwrap_or(0),
-            color_tattoo2: get_u8(root, "Color_Tattoo2").unwrap_or(0),
-            appearance_head: get_u8(root, "Appearance_Head").unwrap_or(0),
-            duplicating_head: get_u8(root, "DuplicatingHead").unwrap_or(0),
-            use_backup_head: get_u8(root, "UseBackupHead").unwrap_or(0),
-            appearance_id: get_u16(root, "Appearance_Type").unwrap_or(0),
-            gender_id: get_u8(root, "Gender").unwrap_or(0),
-            faction_id: get_u16(root, "FactionID").unwrap_or(0),
-            walkrate_id: get_i32(root, "WalkRate").unwrap_or(0),
-            ai_state: get_u16(root, "AIState")
-                .or_else(|| get_i32(root, "AIState").and_then(|v| u16::try_from(v).ok()))
-                .unwrap_or(0),
-            skill_points: get_u16(root, "SkillPoints").unwrap_or(0),
-            // utc.md: `MovementRate` falls back to the `WalkRate` label, the
-            // same legacy-label shape as `Plot`/`Invulnerable`. Reading `0`
-            // for an absent field claimed a real `creaturespeed.2da` row.
-            // `WalkRate` is attempted only when `MovementRate` was absent; if
-            // it was present the `WalkRate` read is skipped outright rather
-            // than defaulted, so the two are not symmetric.
-            //
-            // A resolved value of exactly `7` is a sentinel: it sends the
-            // engine to an `appearance.2da` name lookup instead of a direct
-            // row index. Unreachable from the both-absent path, which lands on
-            // `0`, but it makes an edit to this field able to change which
-            // table the engine consults rather than only which row.
-            movement_rate: get_u8(root, "MovementRate")
-                .or_else(|| get_i32(root, "WalkRate").and_then(|v| u8::try_from(v).ok()))
-                .unwrap_or(0),
-            soundset_id: get_u16(root, "SoundSetFile").unwrap_or(SOUNDSET_UNASSIGNED),
-            portrait_id: get_u16(root, "PortraitId").unwrap_or(PORTRAIT_ID_USE_RESREF),
-            portrait_resref: get_resref(root, "Portrait").unwrap_or_default(),
-            save_will: get_u8(root, "SaveWill").unwrap_or(0),
-            save_fortitude: get_u8(root, "SaveFortitude").unwrap_or(0),
-            morale: get_u8(root, "Morale").unwrap_or(0),
-            morale_recovery: get_u8(root, "MoraleRecovery").unwrap_or(0),
-            morale_breakpoint: get_u8(root, "MoraleBreakpoint").unwrap_or(0),
-            palette_id: get_u8(root, "PaletteID").unwrap_or(0),
-            bodybag_id: get_u8(root, "BodyBag").unwrap_or(0),
-            body_variation: get_u8(root, "BodyVariation").unwrap_or(0),
-            texture_variation: get_u8(root, "TextureVar").unwrap_or(0),
-            alignment: get_u8(root, "GoodEvil").unwrap_or(0),
-            challenge_rating: get_f32(root, "ChallengeRating").unwrap_or(0.0),
-            blindspot: get_f32(root, "BlindSpot").unwrap_or(0.0),
-            multiplier_set: get_u8(root, "MultiplierSet").unwrap_or(0),
-            natural_ac: get_u8(root, "NaturalAC").unwrap_or(0),
-            reflex_bonus: get_i16(root, "refbonus").unwrap_or(0),
-            willpower_bonus: get_i16(root, "willbonus").unwrap_or(0),
-            fortitude_bonus: get_i16(root, "fortbonus").unwrap_or(0),
-            strength: get_u8(root, "Str").unwrap_or(0),
-            dexterity: get_u8(root, "Dex").unwrap_or(0),
-            constitution: get_u8(root, "Con").unwrap_or(0),
-            intelligence: get_u8(root, "Int").unwrap_or(0),
-            wisdom: get_u8(root, "Wis").unwrap_or(0),
-            charisma: get_u8(root, "Cha").unwrap_or(0),
-            current_hp: get_i16(root, "CurrentHitPoints").unwrap_or(0),
-            max_hp: get_i16(root, "MaxHitPoints").unwrap_or(0),
-            // Not 0. The object constructor sets hit points to 1 before any
-            // GFF field is read, so an absent HitPoints leaves a creature on 1.
-            hp: get_i16(root, "HitPoints").unwrap_or(1),
-            fp: get_i16(root, "CurrentForce").unwrap_or(0),
-            max_fp: get_i16(root, "ForcePoints").unwrap_or(0),
-            not_reorienting: get_bool(root, "NotReorienting").unwrap_or(false),
-            party_interact: get_bool(root, "PartyInteract").unwrap_or(false),
-            no_perm_death: get_bool(root, "NoPermDeath").unwrap_or(false),
-            min1_hp: get_bool(root, "Min1HP").unwrap_or(false),
-            plot: get_bool(root, "Plot").unwrap_or(false),
-            interruptable: get_bool(root, "Interruptable").unwrap_or(false),
-            is_pc: get_bool(root, "IsPC").unwrap_or(false),
-            disarmable: get_bool(root, "Disarmable").unwrap_or(false),
-            ignore_cre_path: get_bool(root, "IgnoreCrePath").unwrap_or(false),
-            hologram: get_bool(root, "Hologram").unwrap_or(false),
-            will_not_render: get_bool(root, "WillNotRender").unwrap_or(false),
-            deity: get_string(root, "Deity").unwrap_or_default(),
-            description: get_locstring(root, "Description")
-                .cloned()
-                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
-            lawfulness: get_u8(root, "LawfulChaotic").unwrap_or(0),
-            phenotype_id: get_i32(root, "Phenotype").unwrap_or(0),
-            subrace_name: get_string(root, "Subrace").unwrap_or_default(),
-            on_end_dialog: get_resref(root, "ScriptEndDialogu").unwrap_or(SCRIPT_SLOT_SEED),
-            on_blocked: get_resref(root, "ScriptOnBlocked").unwrap_or(SCRIPT_SLOT_SEED),
-            on_heartbeat: get_resref(root, "ScriptHeartbeat").unwrap_or(SCRIPT_SLOT_SEED),
-            on_notice: get_resref(root, "ScriptOnNotice").unwrap_or(SCRIPT_SLOT_SEED),
-            on_spell: get_resref(root, "ScriptSpellAt").unwrap_or(SCRIPT_SLOT_SEED),
-            on_attacked: get_resref(root, "ScriptAttacked").unwrap_or(SCRIPT_SLOT_SEED),
-            on_damaged: get_resref(root, "ScriptDamaged").unwrap_or(SCRIPT_SLOT_SEED),
-            on_disturbed: get_resref(root, "ScriptDisturbed").unwrap_or(SCRIPT_SLOT_SEED),
-            on_end_round: get_resref(root, "ScriptEndRound").unwrap_or(SCRIPT_SLOT_SEED),
-            on_dialog: get_resref(root, "ScriptDialogue").unwrap_or(SCRIPT_SLOT_SEED),
-            on_spawn: get_resref(root, "ScriptSpawn").unwrap_or(SCRIPT_SLOT_SEED),
-            on_rested: get_resref(root, "ScriptRested").unwrap_or(SCRIPT_SLOT_SEED),
-            on_death: get_resref(root, "ScriptDeath").unwrap_or(SCRIPT_SLOT_SEED),
-            on_user_defined: get_resref(root, "ScriptUserDefine").unwrap_or(SCRIPT_SLOT_SEED),
-            skills,
-            classes,
-            special_abilities,
-            feats,
-            equipment,
-            inventory,
-        })
-    }
-
-    /// Converts this typed UTC value into a GFF container.
-    pub fn to_gff(&self) -> Gff {
-        let mut root = GffStruct::new(-1);
-
-        upsert_field(
-            &mut root,
-            gff_label!("TemplateResRef"),
-            GffValue::ResRef(self.template_resref),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Tag"),
-            GffValue::String(self.tag.clone()),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Comment"),
-            GffValue::String(self.comment.clone()),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Conversation"),
-            GffValue::ResRef(self.conversation),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("FirstName"),
-            GffValue::LocalizedString(self.first_name.clone()),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("LastName"),
-            GffValue::LocalizedString(self.last_name.clone()),
-        );
-
-        upsert_field(&mut root, gff_label!("Age"), GffValue::Int32(self.age));
-        upsert_field(
-            &mut root,
-            gff_label!("StartingPackage"),
-            GffValue::UInt8(self.starting_package),
-        );
-        upsert_field(&mut root, gff_label!("Gold"), GffValue::UInt32(self.gold));
-        upsert_unless_default(
-            &mut root,
-            Self::schema(),
-            gff_label!("Invulnerable"),
-            GffValue::UInt8(u8::from(self.invulnerable)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Experience"),
-            GffValue::UInt32(self.experience),
-        );
-
-        upsert_field(
-            &mut root,
-            gff_label!("SubraceIndex"),
-            GffValue::UInt8(self.subrace_id),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("PerceptionRange"),
-            GffValue::UInt8(self.perception_id),
-        );
-        upsert_field(&mut root, gff_label!("Race"), GffValue::UInt8(self.race_id));
-        upsert_field(
-            &mut root,
-            gff_label!("Color_Skin"),
-            GffValue::UInt8(self.color_skin),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Color_Hair"),
-            GffValue::UInt8(self.color_hair),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Color_Tattoo1"),
-            GffValue::UInt8(self.color_tattoo1),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Color_Tattoo2"),
-            GffValue::UInt8(self.color_tattoo2),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Appearance_Head"),
-            GffValue::UInt8(self.appearance_head),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("DuplicatingHead"),
-            GffValue::UInt8(self.duplicating_head),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("UseBackupHead"),
-            GffValue::UInt8(self.use_backup_head),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Appearance_Type"),
-            GffValue::UInt16(self.appearance_id),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Gender"),
-            GffValue::UInt8(self.gender_id),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("FactionID"),
-            GffValue::UInt16(self.faction_id),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("WalkRate"),
-            GffValue::Int32(self.walkrate_id),
-        );
-        // Engine reads AIState as INT but stores only ushort range.
-        upsert_field(
-            &mut root,
-            gff_label!("AIState"),
-            GffValue::Int32(i32::from(self.ai_state)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("SkillPoints"),
-            GffValue::UInt16(self.skill_points),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("MovementRate"),
-            GffValue::UInt8(self.movement_rate),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("SoundSetFile"),
-            GffValue::UInt16(self.soundset_id),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("PortraitId"),
-            GffValue::UInt16(self.portrait_id),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Portrait"),
-            GffValue::ResRef(self.portrait_resref),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("SaveWill"),
-            GffValue::UInt8(self.save_will),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("SaveFortitude"),
-            GffValue::UInt8(self.save_fortitude),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Morale"),
-            GffValue::UInt8(self.morale),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("MoraleRecovery"),
-            GffValue::UInt8(self.morale_recovery),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("MoraleBreakpoint"),
-            GffValue::UInt8(self.morale_breakpoint),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("PaletteID"),
-            GffValue::UInt8(self.palette_id),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("BodyBag"),
-            GffValue::UInt8(self.bodybag_id),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("BodyVariation"),
-            GffValue::UInt8(self.body_variation),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("TextureVar"),
-            GffValue::UInt8(self.texture_variation),
-        );
-
-        upsert_field(
-            &mut root,
-            gff_label!("GoodEvil"),
-            GffValue::UInt8(self.alignment),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ChallengeRating"),
-            GffValue::Single(self.challenge_rating),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("BlindSpot"),
-            GffValue::Single(self.blindspot),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("MultiplierSet"),
-            GffValue::UInt8(self.multiplier_set),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("NaturalAC"),
-            GffValue::UInt8(self.natural_ac),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("refbonus"),
-            GffValue::Int16(self.reflex_bonus),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("willbonus"),
-            GffValue::Int16(self.willpower_bonus),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("fortbonus"),
-            GffValue::Int16(self.fortitude_bonus),
-        );
-
-        upsert_field(&mut root, gff_label!("Str"), GffValue::UInt8(self.strength));
-        upsert_field(
-            &mut root,
-            gff_label!("Dex"),
-            GffValue::UInt8(self.dexterity),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Con"),
-            GffValue::UInt8(self.constitution),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Int"),
-            GffValue::UInt8(self.intelligence),
-        );
-        upsert_field(&mut root, gff_label!("Wis"), GffValue::UInt8(self.wisdom));
-        upsert_field(&mut root, gff_label!("Cha"), GffValue::UInt8(self.charisma));
-
-        upsert_field(
-            &mut root,
-            gff_label!("CurrentHitPoints"),
-            GffValue::Int16(self.current_hp),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("MaxHitPoints"),
-            GffValue::Int16(self.max_hp),
-        );
-        upsert_field(&mut root, gff_label!("HitPoints"), GffValue::Int16(self.hp));
-        upsert_field(
-            &mut root,
-            gff_label!("CurrentForce"),
-            GffValue::Int16(self.fp),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ForcePoints"),
-            GffValue::Int16(self.max_fp),
-        );
-
-        upsert_field(
-            &mut root,
-            gff_label!("NotReorienting"),
-            GffValue::UInt8(u8::from(self.not_reorienting)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("PartyInteract"),
-            GffValue::UInt8(u8::from(self.party_interact)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("NoPermDeath"),
-            GffValue::UInt8(u8::from(self.no_perm_death)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Min1HP"),
-            GffValue::UInt8(u8::from(self.min1_hp)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Plot"),
-            GffValue::UInt8(u8::from(self.plot)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Interruptable"),
-            GffValue::UInt8(u8::from(self.interruptable)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("IsPC"),
-            GffValue::UInt8(u8::from(self.is_pc)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Disarmable"),
-            GffValue::UInt8(u8::from(self.disarmable)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("IgnoreCrePath"),
-            GffValue::UInt8(u8::from(self.ignore_cre_path)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Hologram"),
-            GffValue::UInt8(u8::from(self.hologram)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("WillNotRender"),
-            GffValue::UInt8(u8::from(self.will_not_render)),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Deity"),
-            GffValue::String(self.deity.clone()),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Description"),
-            GffValue::LocalizedString(self.description.clone()),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("LawfulChaotic"),
-            GffValue::UInt8(self.lawfulness),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Phenotype"),
-            GffValue::Int32(self.phenotype_id),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("Subrace"),
-            GffValue::String(self.subrace_name.clone()),
-        );
-
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptEndDialogu"),
-            GffValue::ResRef(self.on_end_dialog),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptOnBlocked"),
-            GffValue::ResRef(self.on_blocked),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptHeartbeat"),
-            GffValue::ResRef(self.on_heartbeat),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptOnNotice"),
-            GffValue::ResRef(self.on_notice),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptSpellAt"),
-            GffValue::ResRef(self.on_spell),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptAttacked"),
-            GffValue::ResRef(self.on_attacked),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptDamaged"),
-            GffValue::ResRef(self.on_damaged),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptDisturbed"),
-            GffValue::ResRef(self.on_disturbed),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptEndRound"),
-            GffValue::ResRef(self.on_end_round),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptDialogue"),
-            GffValue::ResRef(self.on_dialog),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptSpawn"),
-            GffValue::ResRef(self.on_spawn),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptRested"),
-            GffValue::ResRef(self.on_rested),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptDeath"),
-            GffValue::ResRef(self.on_death),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("ScriptUserDefine"),
-            GffValue::ResRef(self.on_user_defined),
-        );
-
-        upsert_field(
-            &mut root,
-            gff_label!("SkillList"),
-            GffValue::List(self.skills.to_list()),
-        );
-
-        let class_structs = self
-            .classes
-            .iter()
-            .map(UtcClass::to_struct)
-            .collect::<Vec<GffStruct>>();
-        upsert_field(
-            &mut root,
-            gff_label!("ClassList"),
-            GffValue::List(class_structs),
-        );
-
-        let special_ability_structs = self
-            .special_abilities
-            .iter()
-            .map(UtcSpecialAbility::to_struct)
-            .collect::<Vec<GffStruct>>();
-        upsert_field(
-            &mut root,
-            gff_label!("SpecAbilityList"),
-            GffValue::List(special_ability_structs),
-        );
-
-        upsert_field(
-            &mut root,
-            gff_label!("FeatList"),
-            GffValue::List(write_feat_structs(&self.feats, None)),
-        );
-
-        let equipment_structs = self
-            .equipment
-            .iter()
-            .map(UtcEquipmentItem::to_struct)
-            .collect::<Vec<GffStruct>>();
-        upsert_field(
-            &mut root,
-            gff_label!("Equip_ItemList"),
-            GffValue::List(equipment_structs),
-        );
-
-        let inventory_structs = self
-            .inventory
-            .iter()
-            .map(UtcInventoryItem::to_struct)
-            .collect::<Vec<GffStruct>>();
-        upsert_field(
-            &mut root,
-            gff_label!("ItemList"),
-            GffValue::List(inventory_structs),
-        );
-
-        Gff::new(*b"UTC ", root)
-    }
+/// One `FeatList` element, which carries the feat id and nothing else.
+///
+/// Declared only to give the entry its element schema; the model holds the
+/// ids directly, since an entry has nothing else in it.
+#[derive(Debug, Clone, PartialEq, Eq, GffModel)]
+struct UtcFeatEntry {
+    #[gff(Feat, required, unexamined)]
+    feat: u16,
 }
 
 /// Skill ranks mirrored from UTC `SkillList` index ordering.
@@ -1081,93 +515,191 @@ impl UtcSkills {
     }
 }
 
-/// One UTC class entry in `ClassList`.
-#[derive(Debug, Clone, PartialEq)]
+impl Utc {
+    /// Creates an empty UTC value.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Builds typed UTC data from a parsed GFF container.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UtcError::UnsupportedFileType`] for a container that is
+    /// neither `UTC ` nor the generic `GFF ` form.
+    pub fn from_gff(gff: &Gff) -> Result<Self, UtcError> {
+        if gff.file_type != *b"UTC " && gff.file_type != *b"GFF " {
+            return Err(UtcError::UnsupportedFileType(gff.file_type));
+        }
+
+        let root = &gff.root;
+        let mut utc = Self::read_declared(root);
+
+        // Three lists whose elements the model unwraps, each by a different
+        // rule. `utc.md` states the divergence: the skills are a fixed-size
+        // positional array needing a defined baseline, a feat contributes
+        // nothing where it is absent because feats have no slots to reset, and
+        // a power is skipped on the sentinel its read defaults to.
+        if let Some(GffValue::List(ranks)) = root.field("SkillList") {
+            utc.skills = UtcSkills::from_list(ranks);
+        }
+        // The slot is the element's own struct id rather than any label, so
+        // the read takes it off the header the way the engine does.
+        if let Some(GffValue::List(items)) = root.field("Equip_ItemList") {
+            utc.equipment = items
+                .iter()
+                .map(|element| {
+                    let mut item = UtcEquipmentItem::read_declared(element);
+                    item.slot_id = element.struct_id;
+                    item
+                })
+                .collect();
+        }
+        // `MovementRate` falls back to `WalkRate`, which is a sibling rather
+        // than a constant. What the pair resolves to when neither is present
+        // is not documented, so the reader keeps the zero it already holds.
+        utc.movement_rate = get_u8(root, "MovementRate")
+            .or_else(|| get_i32(root, "WalkRate").and_then(|v| u8::try_from(v).ok()))
+            .unwrap_or(0);
+        if let Some(GffValue::List(feats)) = root.field("FeatList") {
+            utc.feats = feats
+                .iter()
+                .map(|entry| get_u16(entry, "Feat").unwrap_or(0))
+                .collect();
+        }
+
+        Ok(utc)
+    }
+
+    /// Converts this typed UTC value into a GFF container.
+    pub fn to_gff(&self) -> Gff {
+        let mut root = GffStruct::new(-1);
+        self.write_declared(&mut root);
+
+        upsert_field(
+            &mut root,
+            gff_label!("SkillList"),
+            GffValue::List(self.skills.to_list()),
+        );
+        upsert_field(
+            &mut root,
+            gff_label!("FeatList"),
+            GffValue::List(
+                self.feats
+                    .iter()
+                    .map(|feat| {
+                        let mut element = GffStruct::new(1);
+                        element.push_field(gff_label!("Feat"), GffValue::UInt16(*feat));
+                        element
+                    })
+                    .collect(),
+            ),
+        );
+        // The element's struct id is the equipment slot the engine reads off
+        // the header, so it comes from the entry rather than from a counter.
+        upsert_field(
+            &mut root,
+            gff_label!("Equip_ItemList"),
+            GffValue::List(
+                self.equipment
+                    .iter()
+                    .map(|item| {
+                        let mut element = GffStruct::new(item.slot_id);
+                        item.write_declared(&mut element);
+                        element
+                    })
+                    .collect(),
+            ),
+        );
+
+        Gff::new(*b"UTC ", root)
+    }
+}
+
+/// Typed UTC one entry of `ClassList`.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(SpellsPerDayList, container = list, not_a_constant)]
 pub struct UtcClass {
+    /// Spell/power identifiers from `KnownList0` (`Spell`).
+    #[gff(KnownList0, manual_read, manual_write, not_a_constant, container = list)]
+    pub powers: Vec<u16>,
     /// Class identifier (`Class`).
+    #[gff(Class, unexamined)]
     pub class_id: i32,
     /// Class level (`ClassLevel`).
+    #[gff(ClassLevel, unexamined)]
     pub class_level: i16,
-    /// Spell/power identifiers from `KnownList0` (`Spell`).
-    pub powers: Vec<u16>,
 }
 
-impl UtcClass {
-    fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            class_id: get_i32(structure, "Class").unwrap_or(0),
-            class_level: get_i16(structure, "ClassLevel").unwrap_or(0),
-            powers: parse_known_list(structure, "KnownList0"),
-        }
-    }
-
-    fn to_struct(&self) -> GffStruct {
-        let mut structure = GffStruct::new(2);
-
-        upsert_field(
-            &mut structure,
-            gff_label!("Class"),
-            GffValue::Int32(self.class_id),
-        );
-        upsert_field(
-            &mut structure,
-            gff_label!("ClassLevel"),
-            GffValue::Int16(self.class_level),
-        );
-        write_known_list(&mut structure, gff_label!("KnownList0"), &self.powers);
-        structure
-    }
-}
-
-/// One UTC special-ability entry from `SpecAbilityList`.
-#[derive(Debug, Clone, PartialEq)]
+/// Typed UTC one entry of `SpecAbilityList`.
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct UtcSpecialAbility {
     /// Ability spell identifier (`Spell`).
+    #[gff(Spell, required, unexamined)]
     pub spell_id: u16,
     /// Ability behavior flags (`SpellFlags`).
+    #[gff(SpellFlags, unexamined)]
     pub spell_flags: u8,
     /// Ability caster level (`SpellCasterLevel`).
+    #[gff(SpellCasterLevel, unexamined)]
     pub spell_caster_level: u8,
 }
 
-impl UtcSpecialAbility {
-    fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            spell_id: get_u16(structure, "Spell").unwrap_or(0),
-            spell_flags: get_u8(structure, "SpellFlags").unwrap_or(0),
-            spell_caster_level: get_u8(structure, "SpellCasterLevel").unwrap_or(0),
-        }
-    }
-
-    fn to_struct(&self) -> GffStruct {
-        let mut structure = GffStruct::new(4);
-
-        upsert_field(
-            &mut structure,
-            gff_label!("Spell"),
-            GffValue::UInt16(self.spell_id),
-        );
-        upsert_field(
-            &mut structure,
-            gff_label!("SpellFlags"),
-            GffValue::UInt8(self.spell_flags),
-        );
-        upsert_field(
-            &mut structure,
-            gff_label!("SpellCasterLevel"),
-            GffValue::UInt8(self.spell_caster_level),
-        );
-        structure
-    }
+/// Typed UTC one entry of `Equip_ItemList`.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(ObjectId, wire = u32, stamped = 2130706432)]
+pub struct UtcEquipmentItem {
+    /// Equipment slot, which is the element's own struct id rather than a
+    /// label. The engine reads it off the GFF element header, so it has to be
+    /// carried somewhere and no field in the file repeats it.
+    pub slot_id: i32,
+    /// Equipped item resref (`EquippedRes`).
+    #[gff(EquippedRes, required, not_a_constant)]
+    pub resref: ResRef,
+    /// Drop flag (`Dropable`).
+    #[gff(Dropable, stamped)]
+    pub droppable: bool,
 }
 
-/// The `Spell` value that means "no power here".
-///
-/// `ReadSpellsFromGff` skips a `KnownList0` entry whose `Spell` resolves to
-/// this, appending nothing, so it is a drop marker rather than a value to
-/// load. An absent `Spell` resolves to it too, which is why both cases take
-/// the same branch.
-const SPELL_ABSENT: u16 = 0xFFFF;
+/// Typed UTC one entry of `ItemList`.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(Infinite, wire = u8, read_only_dead = "the Infinite label has exactly two cross-references in the binary, both inside CSWSStore::LoadStore and SaveStore, so no function in this type's item-loading call graph reads it", not_a_constant)]
+#[gff_entry(ObjectId, wire = u32, stamped = 2130706432)]
+#[gff_entry(Repos_PosY, wire = u16, read_only_dead = "never read anywhere in the creature item-loading call graph; the only reader of either label is ReadContainerItemsFromGff, serving placeable and store containers, which no creature load reaches", not_a_constant)]
+pub struct UtcInventoryItem {
+    /// Item template resref (`InventoryRes`).
+    #[gff(InventoryRes, required, not_a_constant)]
+    pub resref: ResRef,
+    /// Drop flag (`Dropable`).
+    #[gff(Dropable, stamped)]
+    pub droppable: bool,
+    /// Optional inventory grid X (`Repos_PosX`).
+    #[gff(Repos_PosX, read_only_dead = "never read anywhere in the creature item-loading call graph; the only reader of either label is ReadContainerItemsFromGff, serving placeable and store containers, which no creature load reaches", not_a_constant, optional = u16)]
+    pub repos_pos_x: Option<u16>,
+    /// Optional inventory grid Y (`Repos_Posy`).
+    #[gff(Repos_Posy, read_only_dead = "never read anywhere in the creature item-loading call graph; the only reader of either label is ReadContainerItemsFromGff, serving placeable and store containers, which no creature load reaches", not_a_constant, optional = u16)]
+    pub repos_pos_y: Option<u16>,
+}
+
+fn read_skill_rank(list: &[GffStruct], index: usize) -> u8 {
+    list.get(index)
+        .and_then(|skill| get_u8(skill, "Rank"))
+        .unwrap_or(0)
+}
+
+fn write_skill_rank(skill: &mut GffStruct, rank: u8) {
+    upsert_field(skill, gff_label!("Rank"), GffValue::UInt8(rank));
+}
+
+fn default_skill_structs() -> Vec<GffStruct> {
+    let mut list = Vec::with_capacity(8);
+    for _ in 0..8 {
+        let mut skill = GffStruct::new(0);
+        upsert_field(&mut skill, gff_label!("Rank"), GffValue::UInt8(0));
+        list.push(skill);
+    }
+    list
+}
 
 fn parse_known_list(structure: &GffStruct, label: &'static str) -> Vec<u16> {
     match structure.field(label) {
@@ -1199,119 +731,6 @@ fn write_known_list(structure: &mut GffStruct, label: GffLabel, powers: &[u16]) 
         .collect::<Vec<_>>();
 
     upsert_field(structure, label, GffValue::List(power_structs));
-}
-
-/// One equipped item entry from `Equip_ItemList`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct UtcEquipmentItem {
-    /// Equipment slot identifier from list struct id.
-    pub slot_id: i32,
-    /// Equipped item resref (`EquippedRes`).
-    pub resref: ResRef,
-    /// Drop flag (`Dropable`).
-    pub droppable: bool,
-}
-
-impl UtcEquipmentItem {
-    /// Creates a new equipped-item entry.
-    pub fn new(slot_id: i32, resref: ResRef) -> Self {
-        Self {
-            slot_id,
-            resref,
-            droppable: false,
-        }
-    }
-
-    fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            slot_id: structure.struct_id,
-            resref: get_resref(structure, "EquippedRes").unwrap_or_default(),
-            droppable: get_bool(structure, "Dropable").unwrap_or(false),
-        }
-    }
-
-    fn to_struct(&self) -> GffStruct {
-        let mut structure = GffStruct::new(self.slot_id);
-
-        upsert_field(
-            &mut structure,
-            gff_label!("EquippedRes"),
-            GffValue::ResRef(self.resref),
-        );
-        if self.droppable {
-            upsert_field(&mut structure, gff_label!("Dropable"), GffValue::UInt8(1));
-        }
-
-        structure
-    }
-}
-
-/// One inventory item entry from `ItemList`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct UtcInventoryItem {
-    /// Inventory entry identifier from list struct id.
-    pub entry_id: i32,
-    /// Inventory item resref (`InventoryRes`).
-    pub resref: ResRef,
-    /// Drop flag (`Dropable`).
-    pub droppable: bool,
-    /// Optional inventory grid X (`Repos_PosX`).
-    pub repos_pos_x: Option<u16>,
-    /// Optional inventory grid Y (`Repos_Posy`).
-    pub repos_pos_y: Option<u16>,
-}
-
-impl UtcInventoryItem {
-    /// Creates a new inventory-item entry.
-    pub fn new(entry_id: i32, resref: ResRef) -> Self {
-        Self {
-            entry_id,
-            resref,
-            droppable: false,
-            repos_pos_x: None,
-            repos_pos_y: None,
-        }
-    }
-
-    fn from_struct(structure: &GffStruct) -> Self {
-        Self {
-            entry_id: structure.struct_id,
-            resref: get_resref(structure, "InventoryRes").unwrap_or_default(),
-            droppable: get_bool(structure, "Dropable").unwrap_or(false),
-            repos_pos_x: get_u16(structure, "Repos_PosX"),
-            repos_pos_y: get_u16(structure, "Repos_Posy"),
-        }
-    }
-
-    fn to_struct(&self) -> GffStruct {
-        let mut structure = GffStruct::new(self.entry_id);
-
-        upsert_field(
-            &mut structure,
-            gff_label!("InventoryRes"),
-            GffValue::ResRef(self.resref),
-        );
-        if self.droppable {
-            upsert_field(&mut structure, gff_label!("Dropable"), GffValue::UInt8(1));
-        }
-
-        if let Some(value) = self.repos_pos_x {
-            upsert_field(
-                &mut structure,
-                gff_label!("Repos_PosX"),
-                GffValue::UInt16(value),
-            );
-        }
-        if let Some(value) = self.repos_pos_y {
-            upsert_field(
-                &mut structure,
-                gff_label!("Repos_Posy"),
-                GffValue::UInt16(value),
-            );
-        }
-
-        structure
-    }
 }
 
 /// Errors produced while reading or writing typed UTC data.
@@ -1364,1451 +783,12 @@ pub fn write_utc_to_vec(utc: &Utc) -> Result<Vec<u8>, UtcError> {
     Ok(cursor.into_inner())
 }
 
-fn write_feat_structs(feats: &[u16], existing: Option<&[GffStruct]>) -> Vec<GffStruct> {
-    let mut feat_structs = existing.map_or_else(Vec::new, <[GffStruct]>::to_vec);
-
-    while feat_structs.len() < feats.len() {
-        feat_structs.push(GffStruct::new(1));
-    }
-    if feat_structs.len() > feats.len() {
-        feat_structs.truncate(feats.len());
-    }
-
-    for (idx, feat_id) in feats.iter().copied().enumerate() {
-        let feat_struct = &mut feat_structs[idx];
-        upsert_field(feat_struct, gff_label!("Feat"), GffValue::UInt16(feat_id));
-    }
-
-    feat_structs
-}
-
-fn default_skill_structs() -> Vec<GffStruct> {
-    let mut list = Vec::with_capacity(8);
-    for _ in 0..8 {
-        let mut skill = GffStruct::new(0);
-        upsert_field(&mut skill, gff_label!("Rank"), GffValue::UInt8(0));
-        list.push(skill);
-    }
-    list
-}
-
-fn read_skill_rank(list: &[GffStruct], index: usize) -> u8 {
-    list.get(index)
-        .and_then(|skill| get_u8(skill, "Rank"))
-        .unwrap_or(0)
-}
-
-fn write_skill_rank(skill: &mut GffStruct, rank: u8) {
-    upsert_field(skill, gff_label!("Rank"), GffValue::UInt8(rank));
-}
-
-/// UTC `ClassList` entry child schema.
-static CLASS_LIST_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "KnownList0",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: an absent or empty KnownList0 simply leaves that class with zero known powers, no abort"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Class",
-        expected_type: GffType::Int32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "ClassLevel",
-        expected_type: GffType::Int16,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "SpellsPerDayList",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: a Jedi-only SpellsPerDayList/NumSpellsLeft block; an absent list is a soft no-op"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// UTC `FeatList` entry child schema.
-static FEAT_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
-    label: "Feat",
-    expected_type: GffType::UInt16,
-    life: FieldLife::Unexamined,
-    required: true,
-    absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-    children: None,
-    constraint: None,
-    omit_at_default: None,
-}];
-
-/// UTC `SkillList` entry child schema.
-static SKILL_LIST_CHILDREN: &[FieldSchema] = &[FieldSchema {
-    label: "Rank",
-    expected_type: GffType::UInt8,
-    life: FieldLife::Unexamined,
-    required: true,
-    absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-    children: None,
-    constraint: None,
-    omit_at_default: None,
-}];
-
-/// UTC `SpecAbilityList` entry child schema.
-static SPEC_ABILITY_LIST_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "Spell",
-        expected_type: GffType::UInt16,
-        life: FieldLife::Unexamined,
-        required: true,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "SpellFlags",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "SpellCasterLevel",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// UTC `ItemList` entry child schema.
-static ITEM_LIST_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "InventoryRes",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: true,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: presence-gated, and a missing or unresolvable resref destroys the freshly-allocated item on the spot; a resref-less entry is dropped entirely rather than kept with an empty resref"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Infinite",
-        expected_type: GffType::UInt8,
-        life: FieldLife::ReadOnlyDead(
-            "utc.md: the Infinite label has exactly two cross-references in the binary, both inside CSWSStore::LoadStore and SaveStore, so no function in this type's item-loading call graph reads it",
-        ),
-        required: false,
-        absent: AbsentDefault::NotAConstant(
-            DocCitation::new("utc.md: nothing reads this on this path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "ObjectId",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), DocCitation::new("utc.md: a creature's Equip_ItemList and ItemList ObjectId are read by the identical mechanism, the object-reference sentinel rather than a plain zero")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Dropable",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: Dropable is unconditional on both item lists, a literal 0 stamped regardless of presence")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Repos_PosX",
-        expected_type: GffType::UInt16,
-        life: FieldLife::ReadOnlyDead(
-                    "never read anywhere in the creature item-loading call graph; the only reader of either label is ReadContainerItemsFromGff, serving placeable and store containers, which no creature load reaches",
-                ),
-        required: false,
-        absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing on the creature path reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Repos_PosY",
-        expected_type: GffType::UInt16,
-        life: FieldLife::ReadOnlyDead(
-                    "never read anywhere in the creature item-loading call graph; the only reader of either label is ReadContainerItemsFromGff, serving placeable and store containers, which no creature load reaches",
-                ),
-        required: false,
-        absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing on the creature path reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Repos_Posy",
-        expected_type: GffType::UInt16,
-        life: FieldLife::ReadOnlyDead(
-                    "never read anywhere in the creature item-loading call graph; the only reader of either label is ReadContainerItemsFromGff, serving placeable and store containers, which no creature load reaches",
-                ),
-        required: false,
-        absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing on the creature path reads this, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// UTC `Equip_ItemList` entry child schema.
-static EQUIP_ITEM_LIST_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "EquippedRes",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: true,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: presence-gated, and a missing or unresolvable resref destroys the freshly-allocated item on the spot; a resref-less entry is dropped entirely rather than kept with an empty resref"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "ObjectId",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt32(0x7F00_0000), DocCitation::new("utc.md: a creature's Equip_ItemList and ItemList ObjectId are read by the identical mechanism, the object-reference sentinel rather than a plain zero")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Dropable",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: Dropable is unconditional on both item lists, a literal 0 stamped regardless of presence, with no gating")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-impl GffSchema for Utc {
-    fn schema() -> &'static [FieldSchema] {
-        static SCHEMA: &[FieldSchema] = &[
-            FieldSchema {
-                label: "MaxHitPoints",
-                expected_type: GffType::Int16,
-                life: FieldLife::WriteOnlyDead(
-                    "the field-name string has exactly two cross-references in the binary, both writers, and zero readers anywhere on any path",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // ===== ReadStatsFromGff scalars (57) =====
-            // --- Names / identity ---
-            FieldSchema {
-                label: "FirstName",
-                expected_type: GffType::LocalizedString,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utc.md: FirstName and LastName are read against a freshly default-constructed empty localized string, so an absent one overwrites rather than carrying over")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "LastName",
-                expected_type: GffType::LocalizedString,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::EmptyLocalizedString, DocCitation::new("utc.md: FirstName and LastName are read against a freshly default-constructed empty localized string, so an absent one overwrites rather than carrying over")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Description",
-                expected_type: GffType::LocalizedString,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "IsPC",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Tag",
-                expected_type: GffType::String,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Conversation",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Interruptable",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: BodyBag and Interruptable are read live via an ordinary carry-over byte read, unlike the identically-named dead field on UTD and UTP")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Demographics ---
-            FieldSchema {
-                label: "Age",
-                expected_type: GffType::Int32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Int32(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Gender",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: Some(FieldConstraint::RangeInt(0, 4)),
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "StartingPackage",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Race",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Subrace",
-                expected_type: GffType::String,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "SubraceIndex",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Deity",
-                expected_type: GffType::String,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Ability scores ---
-            FieldSchema {
-                label: "Str",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Dex",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Int",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Wis",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Con",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Cha",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the constructor initializes all six ability scores to a literal 0 before any read, so an absent score resolves to 0 rather than a tabletop 10")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "NaturalAC",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Audio / gold ---
-            FieldSchema {
-                label: "SoundSetFile",
-                expected_type: GffType::UInt16,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(
-                    DefaultValue::UInt16(SOUNDSET_UNASSIGNED),
-                    DocCitation::new("utc.md: a soundset.2da row index read as a WORD despite the resref-shaped name, constructing to -1, the same nothing-assigned sentinel PortraitId and FactionID use"),
-                ),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Gold",
-                expected_type: GffType::UInt32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the backing storage is CSWSCreature::gold, proxied through GetGold and SetGold")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Flags ---
-            FieldSchema {
-                label: "Invulnerable",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the Invulnerable and Plot labels both land in one member, with a final fallback of the object's own prior plot value")),
-                children: None,
-                constraint: None,
-                omit_at_default: Some(OmitAtDefault {
-                when: OmitWhen::AuditedConstant,
-                files: 2361,
-            }),
-            },
-            FieldSchema {
-                label: "Plot",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the Invulnerable and Plot labels both land in one member, with a final fallback of the object's own prior plot value")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Min1HP",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "PartyInteract",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "NotReorienting",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the backing storage is CSWSObject::reorienting, which constructs to 1, so the inverted label constructs to 0")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Disarmable",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Combat / experience ---
-            FieldSchema {
-                label: "Experience",
-                expected_type: GffType::UInt32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt32(0), DocCitation::new("utc.md: Experience is absent from every vanilla file; the constructor holds 0 and SetExperience refuses to lower XP, so both sides agree")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Portrait ---
-            FieldSchema {
-                label: "PortraitId",
-                expected_type: GffType::UInt16,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt16(65535), DocCitation::new("utc.md: PortraitId uses a fresh literal sentinel 0xFFFF, which fails the same < 0xFFFE check and routes to the Portrait resref path")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Portrait",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text(""), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Alignment ---
-            FieldSchema {
-                label: "GoodEvil",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: Some(FieldConstraint::RangeInt(0, 100)),
-                omit_at_default: None,
-            },
-            // --- Appearance ---
-            FieldSchema {
-                label: "Color_Skin",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Color_Hair",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Color_Tattoo1",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Color_Tattoo2",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Phenotype",
-                expected_type: GffType::Int32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Int32(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Appearance_Type",
-                expected_type: GffType::UInt16,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt16(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Appearance_Head",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the head constructor default is 0; the engine override of 0 to 1 checks the resolved value rather than presence, so it is resolution and not a read fallback")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "DuplicatingHead",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "UseBackupHead",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Faction ---
-            FieldSchema {
-                label: "FactionID",
-                expected_type: GffType::UInt16,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt16(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- CR / AI ---
-            FieldSchema {
-                label: "ChallengeRating",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "AIState",
-                expected_type: GffType::Int32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Int32(0), DocCitation::new("utc.md: the read fallback is the object's own current value, stamped back unconditionally, so an absent field is a no-op on a freshly constructed load")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "BodyBag",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utc.md: BodyBag and Interruptable are read live via an ordinary carry-over byte read, unlike the identically-named dead field on UTD and UTP")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "PerceptionRange",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(11), DocCitation::new("utc.md: a non-PC PerceptionRange defaults to a hardcoded literal 11, itself the sentinel routing into the appearance.2da lookup, and the field is never read at all for a PC")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Saves (engine reads bonus, NOT SaveWill/SaveFortitude) ---
-            FieldSchema {
-                label: "willbonus",
-                expected_type: GffType::Int16,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Int16(0), DocCitation::new("utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the permanent-bonus bytes construct to 0")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "fortbonus",
-                expected_type: GffType::Int16,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Int16(0), DocCitation::new("utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the permanent-bonus bytes construct to 0")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "refbonus",
-                expected_type: GffType::Int16,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Int16(0), DocCitation::new("utc.md: unconditional carry-over on the stats path, the read's own default being the object's current value; the permanent-bonus bytes construct to 0")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Hit points / force ---
-            FieldSchema {
-                label: "HitPoints",
-                expected_type: GffType::Int16,
-                life: FieldLife::Live(
-                    DocCitation::new("utc.md: read on the stats path, and traced past the carry-over to its origin"),
-                ),
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Int16(1), DocCitation::new("utc.md: the read carries over the object's current hit points, and the object constructor sets that to 1 before any GFF field is read, so a blueprint omitting this leaves the creature on 1 hit point")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ForcePoints",
-                expected_type: GffType::Int16,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Int16(0), DocCitation::new("utc.md: the save-snapshot table gives this field's blueprint-path answer directly: unconditional, carrying over the object's own constructed value of 0")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "CurrentHitPoints",
-                expected_type: GffType::Int16,
-                life: FieldLife::Live(
-                    DocCitation::new("utc.md: read on the stats path, immediately after HitPoints"),
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: derives from whatever HitPoints resolved to, so no literal describes it in general; where HitPoints is also absent the chain bottoms out at the constructor's 1"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "CurrentForce",
-                expected_type: GffType::Int16,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: sibling-derived rather than carried over independently, so no literal describes the absent case; CurrentForce derives from ForcePoints"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Skill points / movement ---
-            FieldSchema {
-                label: "SkillPoints",
-                expected_type: GffType::UInt16,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(
-                    DefaultValue::UInt16(0),
-                    DocCitation::new("utc.md: the flat top-level read is the ordinary idiom, its default being the top-level member's own constructed value; the separate per-entry read inside LvlStatList borrows from this same member and is not modelled here"),
-                ),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "MovementRate",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: MovementRate falls back to the WalkRate label; what the pair resolves to when neither is present is not documented"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "WalkRate",
-                expected_type: GffType::Int32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: WalkRate falls back to the object's current movement_rate, the mirror of the MovementRate-falls-back-to-WalkRate rule"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // ===== LoadCreature scalars (13) =====
-            FieldSchema {
-                label: "CreatureSize",
-                expected_type: GffType::Int32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Int32(3), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 0")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "IsDestroyable",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "IsRaiseable",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 0")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "DeadSelectable",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(1), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 0")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "AmbientAnimState",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Animation",
-                expected_type: GffType::Int32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::Int32(10000), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 10001, which CSWSCreature's constructor reaches through its own SetAnimation call")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "CreatnScrptFird",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "PM_IsDisguised",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "PM_Appearance",
-                expected_type: GffType::UInt16,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt16(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Listening",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "AreaId",
-                expected_type: GffType::UInt32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt32(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 0x7F000000: the read genuinely stamps a plain zero despite the field being an object reference")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "DetectMode",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field, and this one disagrees with the true constructed value of 1, which an internal SetDetectMode call reaches after LoadCreature returns")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "StealthMode",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(DefaultValue::UInt8(0), DocCitation::new("utc.md: LoadCreature's default-if-absent arguments are hardcoded literals baked into each read call site rather than live reads of the object's current field")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // ===== Scripts (14) =====
-            FieldSchema {
-                label: "ScriptHeartbeat",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ScriptOnNotice",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ScriptSpellAt",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ScriptAttacked",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ScriptDamaged",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ScriptDisturbed",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ScriptEndRound",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ScriptDialogue",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ScriptSpawn",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ScriptRested",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ScriptDeath",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ScriptUserDefine",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ScriptOnBlocked",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ScriptEndDialogu",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utc.md: the creature constructor pre-arms all fourteen script slots with the literal `default` before any GFF read happens")),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // ===== Lists (7) =====
-            FieldSchema {
-                label: "ClassList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: Some(CLASS_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "FeatList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: Some(FEAT_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "SkillList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: an absent SkillList skips the block and leaves the eight skill ranks at whatever they held, eight zeroes on a fresh load, which is a structured value rather than one constant"), ReaderSubstitute::NotDerived),
-                children: Some(SKILL_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Equip_ItemList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: Some(EQUIP_ITEM_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "ItemList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: a variable-length list has no fixed slots to reset, so absent and present-but-empty are the same skip; the force-zero-then-refill step exists only for SkillList's eight fixed ranks"), ReaderSubstitute::NotDerived),
-                children: Some(ITEM_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "SpecAbilityList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: a variable-length list has no fixed slots to reset, so absent and present-but-empty are the same skip; the force-zero-then-refill step exists only for SkillList's eight fixed ranks"), ReaderSubstitute::NotDerived),
-                children: Some(SPEC_ABILITY_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "LvlStatList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: a variable-length list has no fixed slots to reset, so absent and present-but-empty are the same skip; the force-zero-then-refill step exists only for SkillList's eight fixed ranks"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // ===== Toolset-only / K2 / computed (17) =====
-            FieldSchema {
-                label: "TemplateResRef",
-                expected_type: GffType::ResRef,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("utc.md: read one level up by the area loader and only on the GIT blueprint-reference branch, where the presence flag is checked explicitly: an absent TemplateResRef destroys the just-allocated creature and drops the entry"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Comment",
-                expected_type: GffType::String,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "PaletteID",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "SaveWill",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "the template's own save-throw fields are ignored; the engine computes saving throws from base plus ability modifier plus active effects and reads these never",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "SaveFortitude",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "the template's own save-throw fields are ignored; the engine computes saving throws from base plus ability modifier plus active effects and reads these never",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this back, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "BodyVariation",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the string exists in the binary but its only cross-references are the item loader and saver, so it is a real field name on a different format and no creature function reads it",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "TextureVar",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the string exists in the binary but its only cross-references are the item loader and saver, so it is a real field name on a different format and no creature function reads it",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Morale",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "MoraleRecovery",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "MoraleBreakpoint",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "BlindSpot",
-                expected_type: GffType::Single,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "MultiplierSet",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "NoPermDeath",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "IgnoreCrePath",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Hologram",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "WillNotRender",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "LawfulChaotic",
-                expected_type: GffType::UInt8,
-                life: FieldLife::ReadOnlyDead(
-                    "utc.md: the field-name string does not exist anywhere in swkotor.exe, so no creature function can look it up; a binary-wide string-existence check settles this as never read rather than read and ignored",
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(
-                    DocCitation::new("utc.md: nothing reads this on the creature path, so there is no absent-value for a reader to hold"), ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-        ];
-        SCHEMA
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rakata_core::StrRef;
+    use rakata_formats::schema::{HasSchema, Shape};
+    use rakata_formats::{gff_label, GffValue};
 
     const TEST_UTC: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -3009,10 +989,10 @@ mod tests {
         assert!(!utc.equipment[1].droppable);
 
         assert_eq!(utc.inventory.len(), 4);
-        assert_eq!(utc.inventory[0].entry_id, 0);
+        // No `entry_id`: the engine walks ItemList by position and never
+        // reads those struct ids, so the model does not carry them.
         assert_eq!(utc.inventory[0].resref, "g_w_thermldet01");
         assert!(utc.inventory[0].droppable);
-        assert_eq!(utc.inventory[1].entry_id, 1);
         assert_eq!(utc.inventory[1].resref, "g_w_thermldet01");
         assert!(!utc.inventory[1].droppable);
         assert_eq!(utc.inventory[3].resref, "g_w_thermldet02");
@@ -3056,7 +1036,6 @@ mod tests {
         utc.equipment[0].droppable = false;
         utc.inventory[0].resref = ResRef::new("g_w_blstrrfl01").expect("valid test resref");
         utc.inventory.push(UtcInventoryItem {
-            entry_id: 4,
             resref: ResRef::new("g_i_progspike01").expect("valid test resref"),
             droppable: true,
             repos_pos_x: Some(4),
@@ -3090,7 +1069,6 @@ mod tests {
         assert!(!reparsed.equipment[0].droppable);
         assert_eq!(reparsed.inventory[0].resref, "g_w_blstrrfl01");
         assert_eq!(reparsed.inventory.len(), 5);
-        assert_eq!(reparsed.inventory[4].entry_id, 4);
         assert_eq!(reparsed.inventory[4].resref, "g_i_progspike01");
         assert!(reparsed.inventory[4].droppable);
     }
@@ -3195,38 +1173,33 @@ mod tests {
 
     #[test]
     fn schema_no_duplicate_labels() {
-        let schema = Utc::schema();
-        let mut labels: Vec<&str> = schema.iter().map(|f| f.label).collect();
-        labels.sort();
+        let mut labels: Vec<&str> = Utc::schema().iter().map(|f| f.label.as_str()).collect();
+        labels.sort_unstable();
         let before = labels.len();
         labels.dedup();
         assert_eq!(before, labels.len(), "duplicate labels in UTC schema");
     }
 
     #[test]
-    fn schema_has_expected_list_children() {
-        let schema = Utc::schema();
-        let expected: &[(&str, usize)] = &[
-            ("ClassList", 4),
-            ("FeatList", 1),
-            ("SkillList", 1),
-            ("SpecAbilityList", 3),
-            ("ItemList", 7),
-            ("Equip_ItemList", 3),
-        ];
-        for (label, child_count) in expected {
-            let field = schema
+    fn schema_lists_carry_their_elements() {
+        let element_count = |label: &str| {
+            let field = Utc::schema()
                 .iter()
-                .find(|f| f.label == *label)
-                .unwrap_or_else(|| panic!("missing list field {label}"));
-            let children = field
-                .children
-                .unwrap_or_else(|| panic!("{label} should have children"));
-            assert_eq!(
-                children.len(),
-                *child_count,
-                "{label} children count mismatch"
-            );
-        }
+                .find(|f| f.label.as_str() == label)
+                .expect("declared");
+            match field.shape {
+                Shape::List { element, .. } => element.len(),
+                other => panic!("{label} is a list, got {other:?}"),
+            }
+        };
+        assert_eq!(element_count("ClassList"), 4);
+        assert_eq!(element_count("SpecAbilityList"), 3);
+        assert_eq!(element_count("Equip_ItemList"), 3);
+        assert_eq!(element_count("ItemList"), 7);
+        // The three whose elements the model unwraps still declare what the
+        // file holds: one label each, and none for the childless one.
+        assert_eq!(element_count("SkillList"), 1);
+        assert_eq!(element_count("FeatList"), 1);
+        assert_eq!(element_count("LvlStatList"), 0);
     }
 }

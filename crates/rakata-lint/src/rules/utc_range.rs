@@ -572,7 +572,6 @@ mod tests {
     fn missing_inventory_item_emits_utc_012_indexed_path() {
         let utc = Utc {
             inventory: vec![rakata_generics::utc::UtcInventoryItem {
-                entry_id: 0,
                 resref: rakata_core::ResRef::new("g_w_blade").expect("valid"),
                 droppable: false,
                 repos_pos_x: None,

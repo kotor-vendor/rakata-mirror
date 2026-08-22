@@ -89,8 +89,10 @@ fn tables() -> Vec<(&'static str, String)> {
             )),+]
         };
     }
-    let mut all = render_all!(Are, Dlg, Git, Utc, Utt);
-    all.extend(render_models!(Fac, Ifo, Utd, Ute, Uti, Utm, Utp, Uts, Utw));
+    let mut all = render_all!(Are, Dlg, Git, Utt);
+    all.extend(render_models!(
+        Fac, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utw
+    ));
     all
 }
 

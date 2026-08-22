@@ -431,7 +431,7 @@ mod tests {
         // against does not compile. Every view still here is one this can
         // reach, and the list shrinks by one per migration until the whole
         // module goes.
-        check!(Are, Dlg, Git, Utc, Utt);
+        check!(Are, Dlg, Git, Utt);
 
         assert!(
             wrong.is_empty(),
@@ -454,8 +454,8 @@ mod tests {
         };
         // Both sides against one view still on this vocabulary: the opt-in
         // reaches an entry that declares it, and does not reach one beside it.
-        assert!(opted(crate::Utc::schema(), "Invulnerable"));
-        assert!(!opted(crate::Utc::schema(), "Tag"));
+        assert!(opted(crate::Utt::schema(), "SetByPlayerParty"));
+        assert!(!opted(crate::Utt::schema(), "Tag"));
     }
 
     #[test]

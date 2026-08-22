@@ -5,16 +5,42 @@ use rakata_formats::{
     gff_schema::{
         AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType, ReaderSubstitute,
     },
-    GffStruct, GffValue,
+    GffStruct, GffValue, GffView,
 };
 
 use super::object_id_or_invalid;
 use crate::shared::ObjectId;
-use crate::uts::UtsSound;
+
 use rakata_formats::gff::{
     get_bool, get_f32, get_resref, get_string, get_u32, get_u8, upsert_field,
 };
 use rakata_formats::gff_label;
+
+/// One entry of a placed sound's `Sounds` list.
+///
+/// A copy of `Uts`'s element while the two vocabularies coexist. The label is
+/// recorded identically on both sides -- same type, same absent-value, same
+/// substitute -- so this collapses back into one type when GIT moves and its
+/// element schema is the new one.
+#[derive(Debug, Clone, PartialEq, Eq, GffView)]
+pub struct UtsSound {
+    /// Sound resref (`Sound`).
+    #[gff("Sound", life = unexamined, absent = unexamined(""))]
+    pub sound: ResRef,
+}
+
+impl UtsSound {
+    pub(crate) fn from_struct(structure: &GffStruct) -> Self {
+        Self::read_declared_fields(structure)
+    }
+
+    pub(crate) fn to_struct(&self, index: usize) -> GffStruct {
+        let mut structure =
+            GffStruct::new(i32::try_from(index).expect("sound entry index fits i32"));
+        self.write_declared_fields(&mut structure);
+        structure
+    }
+}
 
 /// A sound instance placed in the area (struct type 6).
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -312,7 +338,7 @@ pub(crate) static SOUND_LIST_CHILDREN: &[FieldSchema] = &[
         life: FieldLife::Unexamined,
         required: false,
         absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: Some(crate::uts::UtsSound::DECLARED_SCHEMA),
+        children: Some(UtsSound::DECLARED_SCHEMA),
         constraint: None,
         omit_at_default: None,
     },

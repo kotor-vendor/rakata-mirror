@@ -11,35 +11,31 @@ Whether the engine reads these has not been established, which is not the same a
 | `Tag` | CExoString | **NOT EXAMINED**; we substitute `""` |
 | `LocName` | CExoLocString | **NOT EXAMINED**; we substitute `empty` |
 | `Comment` | CExoString | **NOT EXAMINED**; we substitute `""` |
-| `Active` | BYTE | keeps `1` \[1\] |
-| `Continuous` | BYTE | keeps `0` \[1\] |
-| `Looping` | BYTE | keeps `0` \[1\] |
-| `Positional` | BYTE | keeps `1` \[1\] |
-| `RandomPosition` | BYTE | keeps `0` \[1\] |
-| `Random` | BYTE | keeps `0` \[1\] |
+| `Active` | BYTE | keeps `1` |
+| `Continuous` | BYTE | keeps `0` |
+| `Looping` | BYTE | keeps `0` |
+| `Positional` | BYTE | keeps `1` |
+| `RandomPosition` | BYTE | keeps `0` |
+| `Random` | BYTE | keeps `0` |
 | `Elevation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
-| `MaxDistance` | FLOAT | keeps `20.0` \[1\] |
-| `MinDistance` | FLOAT | keeps `10.0` \[1\] |
-| `RandomRangeX` | FLOAT | keeps `0.0` \[1\] |
-| `RandomRangeY` | FLOAT | keeps `0.0` \[1\] |
-| `Interval` | DWORD | keeps `0` \[1\] |
-| `IntervalVrtn` | DWORD | keeps `0` \[1\] |
-| `PitchVariation` | FLOAT | keeps `0.0` \[1\] |
+| `MaxDistance` | FLOAT | keeps `20.0` |
+| `MinDistance` | FLOAT | keeps `10.0` |
+| `RandomRangeX` | FLOAT | keeps `0.0` |
+| `RandomRangeY` | FLOAT | keeps `0.0` |
+| `Interval` | DWORD | keeps `0` |
+| `IntervalVrtn` | DWORD | keeps `0` |
+| `PitchVariation` | FLOAT | keeps `0.0` |
 | `Priority` | BYTE | **NOT EXAMINED**; we substitute `0` |
-| `Volume` | BYTE | keeps `127` \[1\] |
-| `VolumeVrtn` | BYTE | keeps `0` \[1\] |
-| `Hours` | DWORD | keeps `0` \[1\] |
-| `Times` | BYTE | keeps `3` \[1\] |
+| `Volume` | BYTE | keeps `127` |
+| `VolumeVrtn` | BYTE | keeps `0` |
+| `Hours` | DWORD | keeps `0` |
+| `Times` | BYTE | keeps `3` |
 | `PaletteID` | BYTE | **NOT EXAMINED**; we substitute `0` |
-| `FixedVariance` | FLOAT | keeps `1.0` \[1\] |
-| `GeneratedType` | DWORD | keeps `0` \[1\] |
-| `Sounds` | List | **NOT EXAMINED** |
-| `Sounds.Sound` | CResRef | **NOT EXAMINED**; we substitute `""` |
-| `XPosition` | FLOAT | stamps `0.0` \[2\] |
-| `YPosition` | FLOAT | stamps `0.0` \[2\] |
-| `ZPosition` | FLOAT | stamps `0.0` \[2\] |
+| `FixedVariance` | FLOAT | keeps `1.0` |
+| `GeneratedType` | DWORD | keeps `0` |
+| `Sounds` | List | **NOT EXAMINED**; we substitute `container` |
+| `Sounds[].Sound` | CResRef | **NOT EXAMINED**; we substitute `""` |
+| `XPosition` | FLOAT | stamps `0.0` |
+| `YPosition` | FLOAT | stamps `0.0` |
+| `ZPosition` | FLOAT | stamps `0.0` |
 
-**Sources.** Each is an audited finding, quoted rather than cited by line number. A number appearing on many rows means one passage settles all of them.
-
-1. [uts.md](uts.md): the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds
-2. [uts.md](uts.md): XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value

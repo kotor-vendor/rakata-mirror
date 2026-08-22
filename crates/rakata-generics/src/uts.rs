@@ -26,101 +26,102 @@ use std::io::{Cursor, Read, Write};
 
 use rakata_core::ResRef;
 use rakata_formats::gff::get_u32_extended_signed;
-use rakata_formats::gff::upsert_field;
-use rakata_formats::gff_label;
 use rakata_formats::{
-    gff_schema::{FieldSchema, GffSchema},
-    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffStruct,
-    GffValue, GffView,
+    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
+    GffStruct, GffValue,
 };
 use thiserror::Error;
 
 /// Typed UTS model built from/to [`Gff`] data.
-#[derive(Debug, Clone, PartialEq, GffView)]
-#[gff(schema_only("XPosition", shape = Single, life = unexamined, absent = stamped(0.0, why = "uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value")))]
-#[gff(schema_only("YPosition", shape = Single, life = unexamined, absent = stamped(0.0, why = "uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value")))]
-#[gff(schema_only("ZPosition", shape = Single, life = unexamined, absent = stamped(0.0, why = "uts.md: XPosition, YPosition and ZPosition are the one trio in Load that falls back to a fixed literal of 0.0 each rather than the constructor's carried-over value")))]
+///
+/// The three position labels are declared without members. A sound's placement
+/// is carried by the `.git` instance that spawns it, so the blueprint's copy
+/// is read and discarded.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(XPosition, wire = f32, stamped)]
+#[gff_entry(YPosition, wire = f32, stamped)]
+#[gff_entry(ZPosition, wire = f32, stamped)]
 pub struct Uts {
     /// Sound template resref (`TemplateResRef`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
-    #[gff("TemplateResRef", life = unexamined, absent = unexamined(""))]
+    #[gff(TemplateResRef, unexamined)]
     pub template_resref: ResRef,
     /// Sound tag (`Tag`).
-    #[gff("Tag", life = unexamined, absent = unexamined(""))]
+    #[gff(Tag, unexamined)]
     pub tag: String,
     /// Localized sound name (`LocName`).
-    #[gff("LocName", life = unexamined, absent = unexamined())]
+    #[gff(LocName, unexamined)]
     pub name: GffLocalizedString,
     /// Toolset comment (`Comment`).
-    #[gff("Comment", life = unexamined, absent = unexamined(""))]
+    #[gff(Comment, unexamined)]
     pub comment: String,
     /// Active flag (`Active`).
-    #[gff("Active", life = unexamined, absent = constructed(true, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(Active, constructed = true)]
     pub active: bool,
     /// Continuous flag (`Continuous`).
-    #[gff("Continuous", life = unexamined, absent = constructed(false, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(Continuous, constructed)]
     pub continuous: bool,
     /// Looping flag (`Looping`).
-    #[gff("Looping", life = unexamined, absent = constructed(false, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(Looping, constructed)]
     pub looping: bool,
     /// Positional flag (`Positional`).
-    #[gff("Positional", life = unexamined, absent = constructed(true, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(Positional, constructed = true)]
     pub positional: bool,
     /// Random-position flag (`RandomPosition`).
-    #[gff("RandomPosition", life = unexamined, absent = constructed(false, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(RandomPosition, constructed)]
     pub random_position: bool,
     /// Random-pick flag (`Random`).
-    #[gff("Random", life = unexamined, absent = constructed(false, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(Random, constructed)]
     pub random_pick: bool,
     /// Elevation (`Elevation`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
-    #[gff("Elevation", life = unexamined, absent = unexamined(0.0))]
+    #[gff(Elevation, unexamined)]
     pub elevation: f32,
     /// Maximum distance (`MaxDistance`).
-    #[gff("MaxDistance", life = unexamined, absent = constructed(20.0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(MaxDistance, constructed = 20.0)]
     pub max_distance: f32,
     /// Minimum distance (`MinDistance`).
-    #[gff("MinDistance", life = unexamined, absent = constructed(10.0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(MinDistance, constructed = 10.0)]
     pub min_distance: f32,
     /// Random range on X axis (`RandomRangeX`).
-    #[gff("RandomRangeX", life = unexamined, absent = constructed(0.0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(RandomRangeX, constructed)]
     pub random_range_x: f32,
     /// Random range on Y axis (`RandomRangeY`).
-    #[gff("RandomRangeY", life = unexamined, absent = constructed(0.0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(RandomRangeY, constructed)]
     pub random_range_y: f32,
     /// Interval (`Interval`).
-    #[gff("Interval", life = unexamined, absent = constructed(0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(Interval, manual_read, constructed)]
     pub interval: u32,
     /// Interval variation (`IntervalVrtn`).
-    #[gff("IntervalVrtn", life = unexamined, absent = constructed(0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(IntervalVrtn, manual_read, constructed)]
     pub interval_variation: u32,
     /// Pitch variation (`PitchVariation`).
-    #[gff("PitchVariation", life = unexamined, absent = constructed(0.0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(PitchVariation, constructed)]
     pub pitch_variation: f32,
     /// Priority (`Priority`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
-    #[gff("Priority", life = unexamined, absent = unexamined(0))]
+    #[gff(Priority, unexamined)]
     pub priority: u8,
     /// Volume (`Volume`). Values above 127 exceed the engine boundary and may cause severe distortion or clipping.
-    #[gff("Volume", life = unexamined, absent = constructed(127, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(Volume, constructed = 127)]
     pub volume: u8,
     /// Volume variation (`VolumeVrtn`).
-    #[gff("VolumeVrtn", life = unexamined, absent = constructed(0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(VolumeVrtn, constructed)]
     pub volume_variation: u8,
     /// Hour restriction (`Hours`).
-    #[gff("Hours", life = unexamined, absent = constructed(0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(Hours, manual_read, constructed)]
     pub hours: u32,
     /// Time restriction (`Times`, canonical `UInt8`).
-    #[gff("Times", life = unexamined, absent = constructed(3, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"))]
+    #[gff(Times, manual_read, constructed = 3)]
     pub times: u8,
     /// Palette ID (`PaletteID`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
-    #[gff("PaletteID", life = unexamined, absent = unexamined(0))]
+    #[gff(PaletteID, unexamined)]
     pub palette_id: u8,
     /// Fixed variance (`FixedVariance`).
-    #[gff("FixedVariance", life = unexamined, absent = constructed(1.0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"), omit = audited_constant(635))]
+    #[gff(FixedVariance, constructed = 1.0, omit = audited_constant(635))]
     pub fixed_variance: f32,
     /// Generated type (`GeneratedType`). Engine stores this as a single byte; values above 255 are aggressively truncated and corrupt behavior.
-    #[gff("GeneratedType", life = unexamined, absent = constructed(0, why = "uts.md: the sound loader has no literal fallbacks; every playback scalar keeps what a freshly constructed sound holds"), omit = audited_constant(635))]
+    #[gff(GeneratedType, manual_read, constructed, omit = audited_constant(635))]
     pub generated_type: u32,
     /// Sound entries (`Sounds`). If empty, the object is loaded as a completely dead node. Blank resrefs within the list are ignored and not mapped to playable memory.
-    #[gff("Sounds", life = unexamined, absent = unexamined(), manual(List), element = UtsSound, default = Vec::new())]
+    #[gff(Sounds, unexamined, list = UtsSound, positional)]
     pub sounds: Vec<UtsSound>,
 }
 
@@ -131,26 +132,25 @@ impl Uts {
     }
 
     /// Builds typed UTS data from a parsed GFF container.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UtsError::UnsupportedFileType`] for a container that is
+    /// neither `UTS ` nor the generic `GFF ` form, and
+    /// [`UtsError::TypeMismatch`] for a `Times` of another width.
     pub fn from_gff(gff: &Gff) -> Result<Self, UtsError> {
         if gff.file_type != *b"UTS " && gff.file_type != *b"GFF " {
             return Err(UtsError::UnsupportedFileType(gff.file_type));
         }
 
         let root = &gff.root;
-        let mut sound = Self::read_declared_fields(root);
+        let mut sound = Self::read_declared(root);
 
-        sound.sounds = match root.field("Sounds") {
-            Some(GffValue::List(sound_structs)) => sound_structs
-                .iter()
-                .map(UtsSound::from_struct)
-                .collect::<Vec<_>>(),
-            _ => Vec::new(),
-        };
-
-        // The four DWORD fields read through a wider ladder than the
-        // generated reader's, accepting `Int16` and `Int8` as well. No
-        // vanilla file carries either, so nothing measured over the install
-        // would notice the difference; the tolerance is the point.
+        // The four DWORD fields read through a wider ladder than the type's
+        // own, accepting `Int16` and `Int8` as well. That tolerance belongs to
+        // these fields rather than to `u32`, which is why it is here and not
+        // in the impl. No vanilla file carries either width, so nothing
+        // measured over the install would notice; the tolerance is the point.
         sound.hours = get_u32_extended_signed(root, "Hours").unwrap_or(0);
         sound.interval = get_u32_extended_signed(root, "Interval").unwrap_or(0);
         sound.interval_variation = get_u32_extended_signed(root, "IntervalVrtn").unwrap_or(0);
@@ -176,43 +176,17 @@ impl Uts {
     /// Converts this typed UTS value into a GFF container.
     pub fn to_gff(&self) -> Gff {
         let mut root = GffStruct::new(-1);
-        self.write_declared_fields(&mut root);
-
-        let sound_structs = self
-            .sounds
-            .iter()
-            .enumerate()
-            .map(|(index, sound)| sound.to_struct(index))
-            .collect::<Vec<GffStruct>>();
-        upsert_field(
-            &mut root,
-            gff_label!("Sounds"),
-            GffValue::List(sound_structs),
-        );
-
+        self.write_declared(&mut root);
         Gff::new(*b"UTS ", root)
     }
 }
 
-/// One UTS sound entry from the `Sounds` list.
-#[derive(Debug, Clone, PartialEq, GffView)]
+/// One entry of the `Sounds` list.
+#[derive(Debug, Clone, PartialEq, Eq, GffModel)]
 pub struct UtsSound {
     /// Sound resref (`Sound`).
-    #[gff("Sound", life = unexamined, absent = unexamined(""))]
+    #[gff(Sound, unexamined)]
     pub sound: ResRef,
-}
-
-impl UtsSound {
-    pub(crate) fn from_struct(structure: &GffStruct) -> Self {
-        Self::read_declared_fields(structure)
-    }
-
-    pub(crate) fn to_struct(&self, index: usize) -> GffStruct {
-        let mut structure =
-            GffStruct::new(i32::try_from(index).expect("sound entry index fits i32"));
-        self.write_declared_fields(&mut structure);
-        structure
-    }
 }
 
 /// Errors produced while reading or writing typed UTS data.
@@ -221,12 +195,12 @@ pub enum UtsError {
     /// Source file type is not supported by this parser.
     #[error("unsupported UTS file type: {0:?}")]
     UnsupportedFileType([u8; 4]),
-    /// A required container field had an unexpected runtime type.
-    #[error("UTS field `{field}` has incompatible type (expected {expected})")]
+    /// A field is present at a width this parser does not accept.
+    #[error("{field} must be {expected}")]
     TypeMismatch {
-        /// Field label where mismatch occurred.
+        /// The label that was the wrong width.
         field: &'static str,
-        /// Expected runtime value kind.
+        /// The width it has to be.
         expected: &'static str,
     },
     /// Underlying GFF parser/writer error.
@@ -273,16 +247,11 @@ pub fn write_uts_to_vec(uts: &Uts) -> Result<Vec<u8>, UtsError> {
     Ok(cursor.into_inner())
 }
 
-/// UTS `Sounds` list entry child schema.
-impl GffSchema for Uts {
-    fn schema() -> &'static [FieldSchema] {
-        Self::DECLARED_SCHEMA
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rakata_formats::gff_label;
+    use rakata_formats::schema::{HasSchema, Shape};
 
     const TEST_UTS: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -466,7 +435,7 @@ mod tests {
     #[test]
     fn schema_no_duplicate_labels() {
         let schema = Uts::schema();
-        let mut labels: Vec<&str> = schema.iter().map(|f| f.label).collect();
+        let mut labels: Vec<&str> = schema.iter().map(|f| f.label.as_str()).collect();
         labels.sort();
         let before = labels.len();
         labels.dedup();
@@ -474,15 +443,14 @@ mod tests {
     }
 
     #[test]
-    fn schema_sounds_has_children() {
+    fn schema_sounds_carries_its_element() {
         let sounds = Uts::schema()
             .iter()
-            .find(|f| f.label == "Sounds")
-            .expect("test fixture must be valid");
-        assert!(sounds.children.is_some());
-        assert_eq!(
-            sounds.children.expect("test fixture must be valid").len(),
-            1
-        );
+            .find(|f| f.label.as_str() == "Sounds")
+            .expect("Sounds is declared");
+        let Shape::List { element, .. } = sounds.shape else {
+            panic!("Sounds is a list");
+        };
+        assert_eq!(element.len(), 1);
     }
 }

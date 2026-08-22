@@ -67,7 +67,6 @@ fn schema_for(file_type: &[u8; 4]) -> Option<&'static [FieldSchema]> {
         b"UTE " => Some(Ute::schema()),
         b"UTI " => Some(Uti::schema()),
         b"UTP " => Some(Utp::schema()),
-        b"UTS " => Some(Uts::schema()),
         b"UTT " => Some(Utt::schema()),
         // A view that has moved to `rakata_formats::schema::Field` is not
         // here, because this validator cannot walk that slice. Its per-format

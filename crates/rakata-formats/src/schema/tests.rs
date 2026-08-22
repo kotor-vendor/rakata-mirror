@@ -84,7 +84,7 @@ const SCHEMA: [Field; 4] = [
         label: gff_label!("Creature List"),
         shape: Shape::List {
             element: &CHILD,
-            element_id: ElementId(4),
+            element_id: ElementId::Fixed(4),
             split: Some(Split {
                 selector: gff_label!("UseTemplates"),
                 when_set: &CHILD,

@@ -55,13 +55,18 @@ struct Probe {
     #[gff(TemplateResRef, live, required, unexamined)]
     template_resref: ResRef,
 
+    /// A `bool` the file holds as a `UInt16`, which is the one category the
+    /// field's own Rust type cannot settle.
+    #[gff(FactionGlobal, live, stamped = true, wire = u16)]
+    faction_global: bool,
+
     /// The engine clamps a read value into these bounds.
     #[gff(Reflex, live, stamped = 0, range_int = (0, 100))]
     reflex: u8,
 
     /// The engine's own writer leaves this out at the value it stamps, and
     /// the row carries the population that was searched.
-    #[gff(XPosition, live, stamped = 0.0, omit_at_default = 2058)]
+    #[gff(XPosition, live, stamped = 0.0, omit = audited_constant(2058))]
     x_position: f32,
 
     /// Declares no omission, so it is written whatever it holds. Same type and
@@ -87,8 +92,8 @@ struct Probe {
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 11, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 11);
+    assert_eq!(Probe::SCHEMA.len(), 12, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 12);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -99,6 +104,7 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "Comment",
             "Repos_Posy",
             "TemplateResRef",
+            "FactionGlobal",
             "Reflex",
             "XPosition",
             "YPosition",
@@ -295,4 +301,23 @@ fn a_hand_written_read_still_gets_an_entry_a_write_and_a_default() {
     let mut root = GffStruct::new(-1);
     Probe::default().write_declared(&mut root);
     assert_eq!(root.field("TransitionDestin"), Some(&GffValue::UInt16(7)));
+}
+
+#[test]
+fn a_declared_wire_type_moves_the_entry_and_the_write() {
+    assert_eq!(
+        entry("FactionGlobal").shape,
+        rakata_formats::schema::Shape::Scalar(rakata_formats::schema::GffType::UInt16),
+        "the file holds it wide"
+    );
+
+    let mut root = GffStruct::new(-1);
+    Probe::default().write_declared(&mut root);
+    assert_eq!(root.field("FactionGlobal"), Some(&GffValue::UInt16(1)));
+
+    // The read is unchanged: tolerating the wider encoding is what the type
+    // already states, so only the emitted one was a choice.
+    let mut source = GffStruct::new(-1);
+    source.push_field(gff_label!("FactionGlobal"), GffValue::UInt16(0));
+    assert!(!Probe::read_declared(&source).faction_global);
 }

@@ -67,13 +67,13 @@ pub struct Utw {
     #[gff(Description)]
     pub description: GffLocalizedString,
     /// World X position (`XPosition`).
-    #[gff(XPosition, stamped = 0.0, omit_at_default = 2058)]
+    #[gff(XPosition, stamped = 0.0, omit = audited_constant(2058))]
     pub x_position: f32,
     /// World Y position (`YPosition`).
-    #[gff(YPosition, stamped = 0.0, omit_at_default = 2058)]
+    #[gff(YPosition, stamped = 0.0, omit = audited_constant(2058))]
     pub y_position: f32,
     /// World Z position (`ZPosition`).
-    #[gff(ZPosition, stamped = 0.0, omit_at_default = 2058)]
+    #[gff(ZPosition, stamped = 0.0, omit = audited_constant(2058))]
     pub z_position: f32,
     /// Facing X component (`XOrientation`).
     ///

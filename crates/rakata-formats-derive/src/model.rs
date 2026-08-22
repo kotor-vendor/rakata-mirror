@@ -137,21 +137,34 @@ fn entry(field: &Declared) -> syn::Result<TokenStream> {
     let life = life_tokens(&field.life);
     let absent = absent_tokens(field);
     let required = field.required;
-    let omission = match &field.omit_at_default {
+    let omission = match &field.omit {
         None => quote!(::std::option::Option::None),
-        Some(files) => {
-            // The test is equality with the engine's own absent-value, so a
-            // field the engine has no value for has nothing to compare
-            // against and could never omit.
-            if !matches!(field.absent, Absent::Resolves { .. }) {
-                return Err(syn::Error::new_spanned(
-                    files,
-                    "omit_at_default needs an engine absent-value to compare against",
-                ));
-            }
+        Some((test, files)) => {
+            let when = match test.as_str() {
+                "audited_constant" => {
+                    // The test is equality with the engine's own absent-value,
+                    // so a field the engine has no value for has nothing to
+                    // compare against and could never omit.
+                    if !matches!(field.absent, Absent::Resolves { .. }) {
+                        return Err(syn::Error::new_spanned(
+                            files,
+                            "audited_constant needs an engine absent-value to compare against",
+                        ));
+                    }
+                    quote!(::rakata_formats::schema::OmitWhen::AuditedConstant)
+                }
+                "empty" => quote!(::rakata_formats::schema::OmitWhen::Empty),
+                _ => {
+                    return Err(syn::Error::new_spanned(
+                        files,
+                        "unrecognised omission test; matches(sibling) arrives with the view \
+                         that declares one",
+                    ))
+                }
+            };
             quote! {
                 ::std::option::Option::Some(::rakata_formats::schema::Omission {
-                    when: ::rakata_formats::schema::OmitWhen::AuditedConstant,
+                    when: #when,
                     files: #files,
                 })
             }
@@ -165,11 +178,14 @@ fn entry(field: &Declared) -> syn::Result<TokenStream> {
             )
         },
     };
+    // A field the file holds as some other type says so, and the entry takes
+    // that type's mapping rather than its own.
+    let wire = field.wire.as_ref().unwrap_or(ty);
     Ok(quote! {
         ::rakata_formats::schema::Field {
             label: ::rakata_formats::gff_label!(#label),
             shape: ::rakata_formats::schema::Shape::Scalar(
-                <#ty as ::rakata_formats::schema::GffScalar>::GFF_TYPE,
+                <#wire as ::rakata_formats::schema::GffScalar>::GFF_TYPE,
             ),
             life: #life,
             absent: #absent,
@@ -284,11 +300,25 @@ fn write_field(index: usize, field: &Declared) -> TokenStream {
     let ident = &field.ident;
     let label = &field.label;
     let ty = &field.ty;
+    // The read needs no equivalent: a type tolerating the wider encoding is
+    // what `GffScalar` already states, so only the emitted one is a choice.
+    let value = match &field.wire {
+        None => quote! {
+            <#ty as ::rakata_formats::schema::GffScalar>::to_gff_value(
+                ::std::clone::Clone::clone(&self.#ident),
+            )
+        },
+        Some(wire) => quote! {
+            <#wire as ::rakata_formats::schema::GffScalar>::to_gff_value(
+                <#wire as ::std::convert::From<#ty>>::from(
+                    ::std::clone::Clone::clone(&self.#ident),
+                ),
+            )
+        },
+    };
     quote! {
         {
-            let value = <#ty as ::rakata_formats::schema::GffScalar>::to_gff_value(
-                ::std::clone::Clone::clone(&self.#ident),
-            );
+            let value = #value;
             if !Self::SCHEMA[#index].may_omit(&value) {
                 ::rakata_formats::gff::upsert_field(
                     root,

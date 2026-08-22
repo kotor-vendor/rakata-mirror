@@ -159,10 +159,18 @@ pub struct Split {
 
 /// The struct id the engine's own writer puts on a list's elements.
 ///
-/// A newtype because it is an id rather than a number: nothing adds two of
-/// them, and passing one where a count belongs should not compile.
+/// An enum rather than an optional number, because a positional id is a rule
+/// the engine follows rather than the absence of one. Spelling it as `None`
+/// would make absence carry an answer, which is the shape a whole liveness
+/// axis was rebuilt to stop, and it would leave a list whose id nobody
+/// established with no spelling of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ElementId(pub i32);
+pub enum ElementId {
+    /// Every element carries this id.
+    Fixed(i32),
+    /// Each element carries its own index in the list.
+    Positional,
+}
 
 /// Whether the engine reads a label at a path, and if not, why saying so helps.
 ///

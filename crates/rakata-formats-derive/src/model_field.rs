@@ -34,10 +34,12 @@ pub struct Declared {
     pub life: Life,
     pub absent: Absent,
     pub required: bool,
-    /// How many files the omission was measured across, where one is declared.
-    pub omit_at_default: Option<LitInt>,
+    /// The omission test and the population it was measured across.
+    pub omit: Option<(String, LitInt)>,
     /// Inclusive integer bounds the engine clamps a read value into.
     pub range_int: Option<(Expr, Expr)>,
+    /// The type the file holds this field as, where it is not the field's own.
+    pub wire: Option<Type>,
     /// The read is hand-written on the view, so generate everything but it.
     pub manual_read: bool,
     /// The write is hand-written on the view, so generate everything but it.
@@ -68,8 +70,9 @@ impl Declared {
                 substitute: None,
             }),
             required: parsed.required,
-            omit_at_default: parsed.omit_at_default,
+            omit: parsed.omit,
             range_int: parsed.range_int,
+            wire: parsed.wire,
             manual_read: parsed.manual_read,
             manual_write: parsed.manual_write,
         }))
@@ -87,8 +90,9 @@ struct Parsed {
     life: Life,
     absent: Option<Absent>,
     required: bool,
-    omit_at_default: Option<LitInt>,
+    omit: Option<(String, LitInt)>,
     range_int: Option<(Expr, Expr)>,
+    wire: Option<Type>,
     manual_read: bool,
     manual_write: bool,
 }
@@ -109,8 +113,9 @@ impl Parsed {
             life: Life::Unexamined,
             absent: None,
             required: false,
-            omit_at_default: None,
+            omit: None,
             range_int: None,
+            wire: None,
             manual_read: false,
             manual_write: false,
         };
@@ -150,6 +155,15 @@ impl Parsed {
         };
         // The denominator, not the value omitted at: a row means the label was
         // looked for across this many files and appeared in none of them.
+        let named_type = |value: Option<Expr>| -> syn::Result<Type> {
+            match value {
+                Some(Expr::Path(path)) => Ok(Type::Path(syn::TypePath {
+                    qself: path.qself,
+                    path: path.path,
+                })),
+                _ => Err(syn::Error::new_spanned(key, "this key takes a type")),
+            }
+        };
         let bounds = |value: Option<Expr>| -> syn::Result<(Expr, Expr)> {
             match value {
                 Some(Expr::Tuple(tuple)) if tuple.elems.len() == 2 => {
@@ -164,17 +178,27 @@ impl Parsed {
                 )),
             }
         };
-        let population = |value: Option<Expr>| -> syn::Result<LitInt> {
-            match value {
-                Some(Expr::Lit(syn::ExprLit {
-                    lit: syn::Lit::Int(found),
-                    ..
-                })) => Ok(found),
-                _ => Err(syn::Error::new_spanned(
-                    key,
-                    "this key takes the number of files the omission was measured across",
-                )),
+        // One key with a form per omission test, rather than a key each: the
+        // number is the population the test was measured across, never the
+        // value the label is left out at.
+        let omission = |value: Option<Expr>| -> syn::Result<(String, LitInt)> {
+            if let Some(Expr::Call(call)) = value {
+                if let Expr::Path(path) = call.func.as_ref() {
+                    if let (Some(name), 1) = (path.path.get_ident(), call.args.len()) {
+                        if let Some(Expr::Lit(syn::ExprLit {
+                            lit: syn::Lit::Int(files),
+                            ..
+                        })) = call.args.first()
+                        {
+                            return Ok((name.to_string(), files.clone()));
+                        }
+                    }
+                }
             }
+            Err(syn::Error::new_spanned(
+                key,
+                "this key takes a test and its population, as audited_constant(2058)",
+            ))
         };
 
         match name {
@@ -184,10 +208,14 @@ impl Parsed {
             // than taking both by hand.
             "manual_read" => self.manual_read = true,
             "manual_write" => self.manual_write = true,
-            "omit_at_default" => self.omit_at_default = Some(population(value)?),
+            "omit" => self.omit = Some(omission(value)?),
             // No float bounds key: nothing in the audit declares one, and a
             // key nothing reaches looks exactly like a key nothing needs.
             "range_int" => self.range_int = Some(bounds(value)?),
+            // One Rust type, two wire encodings. A `bool` is a `UInt8` almost
+            // everywhere and a `UInt16` once, so which one the file holds is a
+            // fact about the field rather than about `bool`.
+            "wire" => self.wire = Some(named_type(value)?),
             "live" => self.life = Life::Live,
             "read_only_dead" => self.life = Life::ReadOnlyDead(text(value)?),
             "write_only_dead" => self.life = Life::WriteOnlyDead(text(value)?),

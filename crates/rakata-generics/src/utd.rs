@@ -73,13 +73,13 @@ pub struct Utd {
     #[gff(Appearance, unexamined, range_int = (0, 255))]
     pub unused_appearance_id: u32,
     /// Open state (`OpenState`).
-    #[gff(OpenState, constructed = 0, omit_at_default = 575)]
+    #[gff(OpenState, constructed = 0, omit = audited_constant(575))]
     pub open_state: u8,
     /// Animation state (`AnimationState`). Legacy Odyssey Engine artifact never natively evaluated by the KOTOR engine.
     #[gff(AnimationState, unexamined)]
     pub animation_state: u8,
     /// Door bearing in radians (`Bearing`).
-    #[gff(Bearing, constructed = 0.0, omit_at_default = 575)]
+    #[gff(Bearing, constructed = 0.0, omit = audited_constant(575))]
     pub bearing: f32,
     /// Whether the object can be locked at all (`Lockable`).
     #[gff(Lockable, unexamined)]
@@ -103,7 +103,7 @@ pub struct Utd {
     #[gff(CloseLockDC, constructed = 0)]
     pub close_lock_dc: u8,
     /// Secret door detect DC (`SecretDoorDC`).
-    #[gff(SecretDoorDC, constructed = 0, omit_at_default = 575)]
+    #[gff(SecretDoorDC, constructed = 0, omit = audited_constant(575))]
     pub secret_door_dc: u8,
     /// Open lock difficulty (`OpenLockDiff`, K2-oriented field).
     #[gff(
@@ -141,7 +141,7 @@ pub struct Utd {
     #[gff(Plot, constructed = false)]
     pub plot: bool,
     /// Invulnerable flag (`Invulnerable`).
-    #[gff(Invulnerable, constructed = false, omit_at_default = 575)]
+    #[gff(Invulnerable, constructed = false, omit = audited_constant(575))]
     pub invulnerable: bool,
     /// Min-1HP flag (`Min1HP`).
     #[gff(Min1HP, constructed = false)]
@@ -232,7 +232,7 @@ pub struct Utd {
     #[gff(OnFailToOpen, constructed = SCRIPT_SLOT_SEED)]
     pub on_fail_to_open: ResRef,
     /// On-dialog script (`OnDialog`, K2-oriented field).
-    #[gff(OnDialog, constructed = SCRIPT_SLOT_SEED, omit_at_default = 575)]
+    #[gff(OnDialog, constructed = SCRIPT_SLOT_SEED, omit = audited_constant(575))]
     pub on_dialog: ResRef,
     /// Linked target flags (`LinkedToFlags`).
     #[gff(

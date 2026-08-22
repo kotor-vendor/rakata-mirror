@@ -288,19 +288,22 @@ fn life_tokens(life: &Life) -> TokenStream {
 fn absent_tokens(field: &Declared) -> TokenStream {
     // The recorded value takes the wire type where one is declared, so a
     // field the file holds wide does not record its absent-value narrow.
-    let ty = field.wire.as_ref().unwrap_or(&field.ty);
-    let own = &field.ty;
+    // An optional field's value is at the type inside the `Option`: the
+    // engine resolves a label to a value, never to an absence.
+    let held = field.optional.as_ref().unwrap_or(&field.ty);
+    let ty = field.wire.as_ref().unwrap_or(held);
+    let own = held;
     let hatched = field.manual_read && field.manual_write;
     // A container carries no absent value and no chosen substitute: none of
     // the audit's list or struct entries declares either. What it does hand
     // back is an empty one, and saying so is what keeps a consumer from
     // meeting a finding with nothing beside it.
-    if let Some(inner) = &field.optional {
-        let _ = inner;
-        let why = match &field.absent {
-            Absent::Resolves { .. } => quote!(::rakata_formats::schema::Silence::NotAConstant),
-            Absent::Silent { why, .. } => silence_tokens(why),
-        };
+    // An optional field's model holds the absence, so it has no substitute.
+    // The engine's finding is untouched: where the engine resolves a missing
+    // label to a value, that is still what it does, and `Resolves` has no
+    // substitute slot to contradict.
+    if let (Some(_), Absent::Silent { why, .. }) = (&field.optional, &field.absent) {
+        let why = silence_tokens(why);
         return quote! {
             ::rakata_formats::schema::Absent::Silent(
                 #why,
@@ -338,9 +341,12 @@ fn absent_tokens(field: &Declared) -> TokenStream {
         Absent::Silent { why, substitute } => {
             let why = silence_tokens(why);
             let produced = produced_value(ty, own, substitute.as_ref(), hatched);
-            let substitute = match substitute {
-                None => quote!(::rakata_formats::schema::Substitute::TypeDefault(#produced)),
-                Some(_) => quote!(::rakata_formats::schema::Substitute::Ours(#produced)),
+            let substitute = match (field.from_siblings, substitute) {
+                (true, _) => quote!(::rakata_formats::schema::Substitute::FromSiblings),
+                (false, None) => {
+                    quote!(::rakata_formats::schema::Substitute::TypeDefault(#produced))
+                }
+                (false, Some(_)) => quote!(::rakata_formats::schema::Substitute::Ours(#produced)),
             };
             quote! { ::rakata_formats::schema::Absent::Silent(#why, #substitute) }
         }

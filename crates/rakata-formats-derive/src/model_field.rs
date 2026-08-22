@@ -62,6 +62,8 @@ pub struct Declared {
     pub optional: Option<Type>,
     /// The struct id the engine's writer puts on each element.
     pub element_id: Option<ElementId>,
+    /// Our reader works the value out from sibling fields.
+    pub from_siblings: bool,
     /// The read is hand-written on the view, so generate everything but it.
     pub manual_read: bool,
     /// The write is hand-written on the view, so generate everything but it.
@@ -102,6 +104,7 @@ impl Declared {
             list: parsed.list,
             optional: parsed.optional,
             element_id: parsed.element_id,
+            from_siblings: parsed.from_siblings,
             manual_read: true,
             manual_write: true,
         })
@@ -136,6 +139,7 @@ impl Declared {
             list: parsed.list,
             optional: parsed.optional,
             element_id: parsed.element_id,
+            from_siblings: parsed.from_siblings,
             manual_read: parsed.manual_read,
             manual_write: parsed.manual_write,
         }))
@@ -159,6 +163,7 @@ struct Parsed {
     list: Option<Type>,
     optional: Option<Type>,
     element_id: Option<ElementId>,
+    from_siblings: bool,
     manual_read: bool,
     manual_write: bool,
 }
@@ -185,6 +190,7 @@ impl Parsed {
             list: None,
             optional: None,
             element_id: None,
+            from_siblings: false,
             manual_read: false,
             manual_write: false,
         };
@@ -311,6 +317,9 @@ impl Parsed {
             // Separately overridable, because a field whose read is unusual
             // and whose write is an ordinary upsert should say that rather
             // than taking both by hand.
+            // Says that a value is produced and deliberately not modelled
+            // here, which is the one thing `not_a_constant` alone cannot say.
+            "from_siblings" => self.from_siblings = true,
             "manual_read" => self.manual_read = true,
             "manual_write" => self.manual_write = true,
             "omit" => self.omit = Some(omission(value)?),

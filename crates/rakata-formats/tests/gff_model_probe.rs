@@ -119,6 +119,16 @@ struct Probe {
     #[gff(Useable, live, not_a_constant, optional = bool)]
     useable: Option<bool>,
 
+    /// Optional in the model, and the engine still stamps a value: the two
+    /// are facts about different actors and neither displaces the other.
+    #[gff(UsesPerDay, live, stamped, optional = u8)]
+    uses_per_day: Option<u8>,
+
+    /// Our reader works this out from a sibling, which the schema records
+    /// without modelling how.
+    #[gff(ModelVariation, live, not_a_constant, from_siblings, manual_read)]
+    model_variation: u8,
+
     /// The engine clamps a read value into these bounds.
     #[gff(Reflex, live, stamped = 0, range_int = (0, 100))]
     reflex: u8,
@@ -164,8 +174,8 @@ struct Probe {
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 20, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 20);
+    assert_eq!(Probe::SCHEMA.len(), 22, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 22);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -180,6 +190,8 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "Bearing",
             "MaxCharges",
             "Useable",
+            "UsesPerDay",
+            "ModelVariation",
             "Reflex",
             "XPosition",
             "YPosition",
@@ -595,4 +607,21 @@ fn an_optional_field_holds_the_absence_rather_than_standing_in_for_it() {
     .write_declared(&mut root);
     assert_eq!(root.field("Useable"), Some(&GffValue::UInt8(1)));
     assert_eq!(Probe::read_declared(&root).useable, Some(true));
+}
+
+#[test]
+fn an_optional_field_keeps_the_engines_own_finding() {
+    let Absent::Resolves(Resolution::Stamped, value) = entry("UsesPerDay").absent else {
+        panic!("the engine stamps a value whether or not our model holds one");
+    };
+    assert_eq!(value.get(), GffValue::UInt8(0));
+    assert_eq!(Probe::default().uses_per_day, None);
+}
+
+#[test]
+fn a_derived_substitute_says_so_rather_than_naming_a_value() {
+    assert_eq!(
+        entry("ModelVariation").absent,
+        Absent::Silent(Silence::NotAConstant, Substitute::FromSiblings)
+    );
 }

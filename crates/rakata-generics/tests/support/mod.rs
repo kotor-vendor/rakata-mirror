@@ -6,8 +6,8 @@
 //! to actually have elements, which a default-constructed value cannot give
 //! them.
 
-use rakata_formats::gff_schema::{FieldConstraint, GffType};
-use rakata_formats::schema::{Constraint as ModelConstraint, Field as ModelField, Shape};
+use rakata_formats::gff_schema::GffType;
+use rakata_formats::schema::{Constraint, Field as ModelField, Shape};
 use rakata_formats::{Gff, GffLocalizedString, GffLocalizedSubstring, GffStruct, GffValue};
 
 use rakata_core::{ResRef, StrRef};
@@ -25,9 +25,9 @@ impl Distinct {
 
     /// A value inside the field's declared range, since a view is entitled to
     /// clamp out-of-range input and that would not be a symmetry defect.
-    fn int_within(&mut self, constraint: Option<&FieldConstraint>, lo: i64, hi: i64) -> i64 {
+    fn int_within(&mut self, constraint: Option<&Constraint>, lo: i64, hi: i64) -> i64 {
         let (lo, hi) = match constraint {
-            Some(FieldConstraint::RangeInt(min, max)) => ((*min).max(lo), (*max).min(hi)),
+            Some(Constraint::RangeInt(min, max)) => ((*min).max(lo), (*max).min(hi)),
             _ => (lo, hi),
         };
         if lo >= hi {
@@ -40,10 +40,10 @@ impl Distinct {
         lo + 1 + i64::from(self.next() % u32::try_from(span).unwrap_or(u32::MAX)) % span.max(1)
     }
 
-    fn float_within(&mut self, constraint: Option<&FieldConstraint>) -> f64 {
+    fn float_within(&mut self, constraint: Option<&Constraint>) -> f64 {
         let n = f64::from(self.next() % 500);
         match constraint {
-            Some(FieldConstraint::RangeFloat(min, max)) => {
+            Some(Constraint::RangeFloat(min, max)) => {
                 let span = max - min;
                 if span <= 0.0 {
                     *min
@@ -51,7 +51,7 @@ impl Distinct {
                     min + (n % span) + span / 8.0
                 }
             }
-            Some(FieldConstraint::RangeInt(min, max)) => {
+            Some(Constraint::RangeInt(min, max)) => {
                 let span = (max - min).max(1);
                 #[allow(clippy::as_conversions)]
                 // CLIPPY: a schema range wider than f64 cannot occur; these
@@ -82,7 +82,7 @@ pub fn populate(schema: &[Described], values: &mut Distinct) -> GffStruct {
 pub struct Described {
     label: &'static str,
     expected_type: GffType,
-    constraint: Option<FieldConstraint>,
+    constraint: Option<Constraint>,
     children: Vec<Described>,
 }
 
@@ -120,10 +120,7 @@ pub fn describe_model(schema: &'static [ModelField]) -> Vec<Described> {
             Described {
                 label: field.label.as_str(),
                 expected_type,
-                constraint: field.constraint.map(|c| match c {
-                    ModelConstraint::RangeInt(min, max) => FieldConstraint::RangeInt(min, max),
-                    ModelConstraint::RangeFloat(min, max) => FieldConstraint::RangeFloat(min, max),
-                }),
+                constraint: field.constraint,
                 children,
             }
         })

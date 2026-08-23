@@ -56,10 +56,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
 
-use rakata_formats::gff_schema::{
-    walk, AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffType, ReaderSubstitute,
-    SchemaEntry,
-};
+use rakata_formats::gff_schema::GffType;
 use rakata_formats::schema::{
     Absent, Field, HasSchema, Life, Produced, Resolution, Shape, Silence, Substitute, Taken,
 };
@@ -289,169 +286,6 @@ fn produced(value: Produced) -> String {
     }
 }
 
-/// Renders one schema as a Markdown table.
-///
-/// # Panics
-///
-/// Panics when the walk yields no entries. A view reaching this with an empty
-/// schema is a defect in the view, and rendering an empty table would hide it
-/// behind a page that reads as complete.
-fn render(view: &str, schema: &'static [FieldSchema]) -> String {
-    let entries = walk(schema);
-    assert!(
-        !entries.is_empty(),
-        "{view}: the schema walk produced no entries, so there is no table to write"
-    );
-
-    // Citations are numbered rather than repeated. One passage routinely
-    // settles a whole family, and printing it once per member buried that: a
-    // reader could not see that fifteen door script slots rest on one
-    // sentence, which is exactly the claim worth questioning. A repeated `[3]`
-    // makes the sharing the visible thing.
-    let mut sources: Vec<&'static str> = Vec::new();
-    let mut number_for = |citation: &'static str| -> usize {
-        if let Some(i) = sources.iter().position(|s| *s == citation) {
-            i + 1
-        } else {
-            sources.push(citation);
-            sources.len()
-        }
-    };
-
-    // Split by liveness. Across the fourteen views, nine rows in ten carry an
-    // unexamined liveness, so a single table spends its widest column saying
-    // NOT EXAMINED over and over and the handful of established answers get
-    // lost in it. Both groups still list every field by name -- the gap is a
-    // section rather than a repeated cell.
-    let (examined, unexamined): (Vec<_>, Vec<_>) = entries
-        .iter()
-        .partition(|entry| !matches!(entry.field.life, FieldLife::Unexamined));
-
-    let mut out = String::new();
-    out.push_str("<!-- Generated from the schema. Edit the schema, then run\n");
-    out.push_str("     cargo test --test gen_field_tables -- --ignored -->\n\n");
-
-    let mut rows = 0usize;
-
-    if !examined.is_empty() {
-        out.push_str("#### What the engine does with each field\n\n");
-        out.push_str("| Field | Type | Engine | When absent |\n");
-        out.push_str("|---|---|---|---|\n");
-        for entry in &examined {
-            let field = entry.field;
-            let _ = writeln!(
-                out,
-                "| {} | {} | {} | {} |",
-                name(entry),
-                type_name(field.expected_type),
-                life(field, &mut number_for),
-                absent(&field.absent, &mut number_for),
-            );
-            rows += 1;
-        }
-        out.push('\n');
-    }
-
-    if !unexamined.is_empty() {
-        out.push_str("#### Fields nobody has examined\n\n");
-        out.push_str(
-            "Whether the engine reads these has not been established, which is not the \
-             same as establishing that it does not. Where **When absent** carries an \
-             answer, that half is settled.\n\n",
-        );
-        out.push_str("| Field | Type | When absent |\n");
-        out.push_str("|---|---|---|\n");
-        for entry in &unexamined {
-            let field = entry.field;
-            let _ = writeln!(
-                out,
-                "| {} | {} | {} |",
-                name(entry),
-                type_name(field.expected_type),
-                absent(&field.absent, &mut number_for),
-            );
-            rows += 1;
-        }
-        out.push('\n');
-    }
-
-    assert!(rows > 0, "{view}: rendered a table with no rows");
-
-    if !sources.is_empty() {
-        out.push_str(
-            "**Sources.** Each is an audited finding, quoted rather than \
-                      cited by line number. A number appearing on many rows means one \
-                      passage settles all of them.\n\n",
-        );
-        for (i, citation) in sources.iter().enumerate() {
-            let _ = writeln!(out, "{}. {}", i + 1, cell(&link_page(citation)));
-        }
-    }
-
-    out
-}
-
-/// The field's path, carrying the required marker.
-///
-/// Required belongs to the field rather than to what the engine does with it,
-/// and it has to survive into the table that has no engine column: 55 of the
-/// 60 required labels across all views are unexamined on the liveness axis.
-fn name(entry: &SchemaEntry) -> String {
-    if entry.field.required {
-        format!("`{}` **(required)**", entry.path_string())
-    } else {
-        format!("`{}`", entry.path_string())
-    }
-}
-
-/// A cell's answer with its citation number appended, if it carries one.
-///
-/// The brackets are escaped because mdbook parses `[1]` as a shortcut reference
-/// link and warns once per occurrence that nobody defined it. Escaped, the
-/// marker renders identically and the build stays quiet enough for a real
-/// broken link to be visible in it.
-fn cited(
-    answer: &str,
-    citation: Option<&'static str>,
-    n: &mut impl FnMut(&'static str) -> usize,
-) -> String {
-    match citation {
-        Some(c) => format!("{answer} \\[{}\\]", n(c)),
-        None => answer.to_owned(),
-    }
-}
-
-/// Turns a citation's leading page reference into a link.
-///
-/// Every citation opens `<page>.md: `, and all but one name a page sitting
-/// beside the one this table is included into, so a bare filename resolves.
-/// The exception is spelled out rather than guessed at from the stem.
-fn link_page(citation: &str) -> String {
-    let Some((target, rest)) = citation.split_once(": ") else {
-        return citation.to_owned();
-    };
-    // A citation may name a section as `page.md#anchor`. The anchor rides into
-    // the href so the docs build validates it: a heading renamed out from under
-    // a citation then fails the fragment check by name, which is the only part
-    // of "somebody read that section" a machine can confirm.
-    let (page, anchor) = match target.split_once('#') {
-        Some((page, anchor)) => (page, Some(anchor)),
-        None => (target, None),
-    };
-    if !page.ends_with(".md") || target.contains(' ') {
-        return citation.to_owned();
-    }
-    let path = match page {
-        "minigame_deep_dive.md" => "../../internals/minigame_deep_dive.md",
-        sibling => sibling,
-    };
-    let href = match anchor {
-        Some(anchor) => format!("{path}#{anchor}"),
-        None => path.to_owned(),
-    };
-    format!("[{page}]({href}): {rest}")
-}
-
 /// The type name the container page uses, which is not always the wire name.
 ///
 /// [`GffType::name`] returns the KotOR wire-format names, where codes 16 and 17
@@ -463,84 +297,6 @@ fn type_name(ty: GffType) -> &'static str {
         GffType::Vector4 => "Vector4",
         GffType::Vector3 => "Vector3",
         other => other.name(),
-    }
-}
-
-/// What the engine does with the label.
-///
-/// `Unexamined` never reaches here: those entries render in their own table,
-/// which has no engine column to fill.
-fn life(field: &FieldSchema, n: &mut impl FnMut(&'static str) -> usize) -> String {
-    match field.life {
-        FieldLife::Live(why) => cited("reads it", Some(why.as_str()), n),
-        FieldLife::Unexamined => "**NOT EXAMINED**".to_owned(),
-        FieldLife::ReadOnlyDead(why) => cited("never reads it", Some(why), n),
-        FieldLife::WriteOnlyDead(why) => cited("writes it, never reads it back", Some(why), n),
-    }
-}
-
-/// What the engine holds when a file omits the label.
-///
-/// `Unexamined` is the one state that is not an answer, so it is the one that
-/// reads as a marker rather than as prose. Everything else on this axis has
-/// been looked at, and a reader skimming the column should be able to find the
-/// entries that have not without counting anything.
-fn absent(default: &AbsentDefault, n: &mut impl FnMut(&'static str) -> usize) -> String {
-    let c = default.citation().map(|doc| doc.as_str());
-    match default {
-        AbsentDefault::Stamped(value, _) => cited(&format!("stamps `{}`", literal(value)), c, n),
-        AbsentDefault::Constructed(value, _) => cited(&format!("keeps `{}`", literal(value)), c, n),
-        AbsentDefault::NotAConstant(_, sub) => {
-            cited(&with_substitute("not one constant", sub), c, n)
-        }
-        AbsentDefault::Undefined(_, sub) => {
-            cited(&with_substitute("whatever the memory held", sub), c, n)
-        }
-        AbsentDefault::Unanswered(_, sub) => {
-            cited(&with_substitute("the page does not say", sub), c, n)
-        }
-        // Goes through `with_substitute` like every other finding. It used to
-        // return the bare marker, which hid an invented substitute behind the
-        // one state that means nobody looked: the cell said the engine had not
-        // been examined and said nothing about the value our reader hands back.
-        AbsentDefault::Unexamined(sub) => with_substitute("**NOT EXAMINED**", sub),
-    }
-}
-
-/// Appends what our own reader substitutes, where the entry records one.
-///
-/// The finding and the substitute are facts about different actors, so the
-/// cell says both rather than letting one stand in for the other.
-fn with_substitute(finding: &str, substitute: &ReaderSubstitute) -> String {
-    match substitute {
-        ReaderSubstitute::NotDerived => finding.to_owned(),
-        ReaderSubstitute::Invented(value) => {
-            format!("{finding}; we substitute `{}`", literal(value))
-        }
-    }
-}
-
-/// A default value as it should read in a table cell.
-fn literal(value: &DefaultValue) -> String {
-    match value {
-        DefaultValue::UInt8(v) => v.to_string(),
-        DefaultValue::Int8(v) => v.to_string(),
-        DefaultValue::UInt16(v) => v.to_string(),
-        DefaultValue::Int16(v) => v.to_string(),
-        DefaultValue::UInt32(v) => v.to_string(),
-        DefaultValue::Int32(v) => v.to_string(),
-        DefaultValue::UInt64(v) => v.to_string(),
-        DefaultValue::Single(v) => format!("{v:?}"),
-        DefaultValue::Text(v) => format!("\"{v}\""),
-        DefaultValue::EmptyLocalizedString => "empty".to_owned(),
-        DefaultValue::Binary(v) => {
-            let hex: String = v.iter().map(|byte| format!("{byte:02x}")).collect();
-            format!("`{hex}`")
-        }
-        DefaultValue::Vector3(v) => format!("({:?}, {:?}, {:?})", v[0], v[1], v[2]),
-        DefaultValue::Vector4(v) => {
-            format!("({:?}, {:?}, {:?}, {:?})", v[0], v[1], v[2], v[3])
-        }
     }
 }
 
@@ -557,10 +313,14 @@ fn cell(text: &str) -> String {
 ///
 /// An empty schema is the input that would otherwise write a page describing a
 /// format with no fields, so this is the one case worth constructing by hand.
+///
+/// Pointed at `render_model`, which is the renderer that writes the committed
+/// tables. It used to name a second renderer that no longer had callers, so
+/// the guard it exercised was not the guard that runs.
 #[test]
 #[should_panic(expected = "produced no entries")]
 fn an_empty_schema_is_a_failure_rather_than_an_empty_table() {
-    let _ = render("Empty", &[]);
+    let _ = render_model("Empty", &[]);
 }
 
 #[test]

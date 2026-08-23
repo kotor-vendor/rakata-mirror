@@ -46,22 +46,43 @@ mod schema;
 
 pub use context::LintContext;
 pub use diagnostic::{LintDiagnostic, Severity};
-pub use rakata_formats::gff_schema::{FieldSchema, GffType};
+pub use rakata_formats::gff_schema::GffType;
+pub use rakata_formats::schema::Field;
 
 use rakata_formats::gff::Gff;
+use rakata_formats::schema::HasSchema;
 use rakata_generics::{
-    are::Are, dlg::Dlg, git::Git, ifo::Ifo, utc::Utc, utd::Utd, ute::Ute, uti::Uti, utm::Utm,
-    utp::Utp, uts::Uts, utt::Utt, utw::Utw,
+    are::Are, dlg::Dlg, fac::Fac, git::Git, ifo::Ifo, utc::Utc, utd::Utd, ute::Ute, uti::Uti,
+    utm::Utm, utp::Utp, uts::Uts, utt::Utt, utw::Utw,
 };
 use schema::validate_schema;
 
 /// The field schema for a GFF file type, or `None` where this crate has none.
 ///
-/// Empty now that every view is on the rebuilt vocabulary. The field checks
-/// come back when this validator moves over; until then every type reports
-/// LINT-001 and its own per-format rules still run.
-fn schema_for(_file_type: &[u8; 4]) -> Option<&'static [FieldSchema]> {
-    None
+/// The four-byte type is the only thing a raw GFF carries saying what it is,
+/// so this is where a resource meets its schema. A type absent from this match
+/// is one no view models, which is a different answer from a type that passed:
+/// see [`lint`].
+fn schema_for(file_type: &[u8; 4]) -> Option<&'static [Field]> {
+    match file_type {
+        b"ARE " => Some(Are::schema()),
+        b"DLG " => Some(Dlg::schema()),
+        b"FAC " => Some(Fac::schema()),
+        b"GIT " => Some(Git::schema()),
+        b"IFO " => Some(Ifo::schema()),
+        b"UTC " => Some(Utc::schema()),
+        b"UTD " => Some(Utd::schema()),
+        b"UTE " => Some(Ute::schema()),
+        b"UTI " => Some(Uti::schema()),
+        b"UTM " => Some(Utm::schema()),
+        b"UTP " => Some(Utp::schema()),
+        b"UTS " => Some(Uts::schema()),
+        b"UTT " => Some(Utt::schema()),
+        b"UTW " => Some(Utw::schema()),
+        // Every GFF type a view models is above. A GFF this crate has no view
+        // for reaches here: a `.bic`, a `.pth`, a save's `.res` sidecars.
+        _ => None,
+    }
 }
 
 /// Lint a parsed GFF resource, returning all diagnostics.
@@ -253,27 +274,42 @@ mod tests {
         );
     }
 
-    // The counterpart that made the test above mean something is gone with
-    // its subject. It asserted that a type the validator has a schema for
-    // does not report as unchecked, and `schema_for` now answers `None` for
-    // every type: the last view left this vocabulary. Retargeting it once
-    // more would have meant asserting nothing, and leaving it would have
-    // meant a test that cannot fail. What it protected -- that LINT-001 is
-    // not emitted indiscriminately -- comes back when the validator moves to
-    // `rakata_formats::schema::Field`, which is the same step that gives it
-    // types to cover again.
-
+    /// The counterpart, and the one that makes the test above mean something.
+    ///
+    /// Without it, `lint` could emit `LINT-001` for every file and the
+    /// assertion above would still pass.
+    ///
+    /// Every type at once rather than a representative, because the failure
+    /// this guards against is one view quietly dropping out of the dispatch.
+    /// A single-type version passed for the whole period when the dispatch
+    /// covered nothing, since the one type it named was the last one left.
     #[test]
-    fn a_migrated_view_says_its_fields_were_not_checked() {
+    fn every_view_this_crate_models_has_a_schema_to_check_against() {
+        for file_type in [
+            b"ARE ", b"DLG ", b"FAC ", b"GIT ", b"IFO ", b"UTC ", b"UTD ", b"UTE ", b"UTI ",
+            b"UTM ", b"UTP ", b"UTS ", b"UTT ", b"UTW ",
+        ] {
+            assert!(
+                schema_for(file_type).is_some_and(|schema| !schema.is_empty()),
+                "{} has a view, so it has a schema to check against",
+                String::from_utf8_lossy(file_type).trim_end()
+            );
+        }
+    }
+
+    /// And the dispatch reaching a schema has to mean the fields get walked.
+    ///
+    /// `schema_for` answering `Some` is necessary and not sufficient: the
+    /// walk could still be handed an empty slice, or `lint` could report
+    /// LINT-001 beside it. This checks the outcome on a real file.
+    #[test]
+    fn a_modelled_type_is_checked_rather_than_reported_unchecked() {
         let gff = read_gff_from_bytes(TEST_UTW).expect("fixture parses");
         let diagnostics = lint(&gff);
+
         assert!(
-            diagnostics.iter().any(|d| d.rule_id == "LINT-001"),
-            "UTW has no field schema this validator can walk yet"
-        );
-        assert!(
-            !diagnostics.iter().any(|d| d.rule_id.starts_with("SCHEMA-")),
-            "and nothing pretends it does"
+            !diagnostics.iter().any(|d| d.rule_id == "LINT-001"),
+            "UTW has a schema, so nothing should say its fields went unchecked: {diagnostics:?}"
         );
     }
 

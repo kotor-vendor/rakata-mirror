@@ -1,15 +1,15 @@
 //! Generic validation engine for GFF field schemas.
 //!
-//! The [`validate_schema`] function walks a parsed [`GffStruct`] against a
-//! [`FieldSchema`] slice, producing diagnostics for type mismatches, missing
-//! required fields, and unrecognized fields. When a schema entry has
-//! [`children`](FieldSchema::children), validation recurses into List elements
-//! or Struct children.
+//! [`validate_schema`] walks a parsed [`GffStruct`] against a [`Field`] slice,
+//! producing diagnostics for type mismatches, missing required fields,
+//! unrecognized fields, out-of-bounds values and fields the engine never
+//! reads. Where a field's shape names children the walk recurses into them.
 
 use std::collections::BTreeMap;
 
 use rakata_formats::gff::{GffStruct, GffValue};
-use rakata_formats::gff_schema::{gff_value_type, FieldLife, FieldSchema};
+use rakata_formats::gff_schema::{gff_value_type, GffType};
+use rakata_formats::schema::{Constraint, Field, GffScalar, Life, Shape};
 
 use crate::diagnostic::{LintDiagnostic, Severity};
 
@@ -25,18 +25,87 @@ use crate::diagnostic::{LintDiagnostic, Severity};
 /// - **Dead fields** (`SCHEMA-005`): field is declared but the engine never
 ///   reads it, so setting it has no effect. See [`dead_field_note`].
 ///
-/// When a schema entry has `children`, validation recurses:
-/// - **List** fields: each element struct is validated against the child schema.
-/// - **Struct** fields: the inner struct is validated against the child schema.
+/// Where a field's shape names children, validation recurses: a list validates
+/// each element against the element schema, a struct validates the inner
+/// struct against the child schema.
 ///
 /// The `path` parameter builds dot-notation paths for nested diagnostics
 /// (e.g., `"ClassList[0].Class"`). Pass `""` for the root struct.
-pub fn validate_schema(
-    root: &GffStruct,
-    schema: &[FieldSchema],
-    path: &str,
-) -> Vec<LintDiagnostic> {
-    collapse_dead_fields(walk(root, schema, path))
+pub fn validate_schema(root: &GffStruct, schema: &[Field], path: &str) -> Vec<LintDiagnostic> {
+    collapse_dead_fields(walk(root, &[schema], &[], path))
+}
+
+/// The GFF type a shape says the field holds.
+fn expected_type(shape: &Shape) -> GffType {
+    match shape {
+        Shape::Scalar(ty) => *ty,
+        Shape::Struct { .. } => GffType::Struct,
+        Shape::List { .. } => GffType::List,
+    }
+}
+
+/// The element schema for a list found on `owner`, arm resolved where it splits.
+///
+/// A split list's elements carry the shared block plus whichever arm the
+/// selector picks, and the selector is a sibling of the list rather than a
+/// field of an element. Reading it off `owner` is what lets a GIT saved-form
+/// element avoid being reported unrecognized field by field.
+///
+/// The selector is read exactly as the view reads it: any value a `bool`
+/// accepts, absent meaning clear. Diverging here would make the lint disagree
+/// with the reader about which arm a file is in, which is worse than not
+/// resolving it at all.
+fn element_parts<'a>(
+    owner: &GffStruct,
+    element: &'a [&'static [Field]],
+    split: Option<&'a rakata_formats::schema::Split>,
+) -> (Vec<&'a [Field]>, Vec<&'a [Field]>) {
+    let mut parts: Vec<&[Field]> = element.to_vec();
+    let Some(split) = split else {
+        return (parts, Vec::new());
+    };
+    let set = owner
+        .field(split.selector.as_str())
+        .and_then(<bool as GffScalar>::from_gff_value)
+        .unwrap_or(false);
+    let (chosen, other) = if set {
+        (split.when_set, split.when_clear)
+    } else {
+        (split.when_clear, split.when_set)
+    };
+    parts.extend(chosen);
+    (parts, other.to_vec())
+}
+
+/// Whether a value falls outside the bounds its entry declares.
+///
+/// Only the widths the schema's own constraints use. A 64-bit value has no
+/// declared constraint anywhere, so widening it here would add a comparison
+/// nothing reaches rather than coverage.
+fn out_of_bounds(constraint: &Constraint, value: &GffValue) -> Option<String> {
+    let int = |v: i64| match constraint {
+        Constraint::RangeInt(min, max) if v < *min || v > *max => {
+            Some(format!("value {v} out of bounds [{min}, {max}]"))
+        }
+        _ => None,
+    };
+    let float = |v: f64| match constraint {
+        Constraint::RangeFloat(min, max) if v < *min || v > *max => {
+            Some(format!("value {v} out of bounds [{min}, {max}]"))
+        }
+        _ => None,
+    };
+    match value {
+        GffValue::UInt8(v) => int(i64::from(*v)),
+        GffValue::Int8(v) => int(i64::from(*v)),
+        GffValue::UInt16(v) => int(i64::from(*v)),
+        GffValue::Int16(v) => int(i64::from(*v)),
+        GffValue::UInt32(v) => int(i64::from(*v)),
+        GffValue::Int32(v) => int(i64::from(*v)),
+        GffValue::Single(v) => float(f64::from(*v)),
+        GffValue::Double(v) => float(*v),
+        _ => None,
+    }
 }
 
 /// The walk itself, emitting one diagnostic per occurrence.
@@ -44,10 +113,29 @@ pub fn validate_schema(
 /// Recurses into itself rather than into [`validate_schema`], so the
 /// aggregation runs exactly once over the whole tree instead of once per
 /// nesting level.
-fn walk(root: &GffStruct, schema: &[FieldSchema], path: &str) -> Vec<LintDiagnostic> {
+///
+/// Takes the schema in parts, because a type's own fields and a flattened
+/// child's are separate slices and a label may sit in either.
+fn walk(
+    root: &GffStruct,
+    parts: &[&[Field]],
+    other_arm: &[&[Field]],
+    path: &str,
+) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
+    let declared = |label: &str| {
+        parts
+            .iter()
+            .flat_map(|p| p.iter())
+            .find(|f| f.label == label)
+    };
+    let in_other_arm = |label: &str| {
+        other_arm
+            .iter()
+            .flat_map(|p| p.iter())
+            .any(|f| f.label == label)
+    };
 
-    // Check each field present in the GFF against the schema.
     for field in &root.fields {
         let field_path = if path.is_empty() {
             field.label.to_string()
@@ -55,146 +143,29 @@ fn walk(root: &GffStruct, schema: &[FieldSchema], path: &str) -> Vec<LintDiagnos
             format!("{path}.{}", field.label.as_str())
         };
 
-        if let Some(expected) = schema.iter().find(|s| s.label == field.label.as_str()) {
-            // Recognized, which is not the same as consumed. A field the
-            // engine never reads is the one an author is most likely to set
-            // and least likely to learn anything from, since the result is
-            // silence rather than an error.
-            if let Some(reason) = dead_field_note(expected.life) {
+        let Some(expected) = declared(field.label.as_str()) else {
+            // A label the other arm declares is recognized, so SCHEMA-003 is
+            // the wrong answer for it: that rule means "not in the schema at
+            // all". A templated door placement carrying `Tag` is the standing
+            // example. The engine's door loader reads a tag off the blueprint
+            // and never off the placement, and calling the label unrecognized
+            // would tell an author it is a typo when it is a field that will
+            // be ignored.
+            //
+            // The reason is written from what is known here rather than taken
+            // from the other arm's `Life`. That declaration is a measurement
+            // at the other arm's path, and this is a different path.
+            if in_other_arm(field.label.as_str()) {
                 diagnostics.push(LintDiagnostic {
                     rule_id: "SCHEMA-005",
-                    fields: vec![field_path.clone()],
+                    fields: vec![field_path],
                     severity: Severity::Info,
-                    message: reason,
+                    message: "field belongs to the other form of this list, which the file's \
+                              selector did not choose, so nothing reads it here"
+                        .into(),
                 });
+                continue;
             }
-
-            // Field is recognized - check type.
-            let actual_type = gff_value_type(&field.value);
-            if actual_type != expected.expected_type {
-                diagnostics.push(LintDiagnostic {
-                    rule_id: "SCHEMA-001",
-                    fields: vec![field_path.clone()],
-                    severity: Severity::Warning,
-                    message: format!(
-                        "expected {} but found {}",
-                        expected.expected_type.name(),
-                        actual_type.name(),
-                    ),
-                });
-            } else {
-                // Type matches. Evaluate constraints if any.
-                if let Some(constraint) = &expected.constraint {
-                    match (constraint, &field.value) {
-                        (
-                            rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
-                            GffValue::UInt8(v),
-                        ) if i64::from(*v) < *min || i64::from(*v) > *max => {
-                            diagnostics.push(LintDiagnostic {
-                                rule_id: "SCHEMA-004",
-                                fields: vec![field_path.clone()],
-                                severity: Severity::Warning,
-                                message: format!("value {v} out of bounds [{min}, {max}]"),
-                            });
-                        }
-                        (
-                            rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
-                            GffValue::Int8(v),
-                        ) if i64::from(*v) < *min || i64::from(*v) > *max => {
-                            diagnostics.push(LintDiagnostic {
-                                rule_id: "SCHEMA-004",
-                                fields: vec![field_path.clone()],
-                                severity: Severity::Warning,
-                                message: format!("value {v} out of bounds [{min}, {max}]"),
-                            });
-                        }
-                        (
-                            rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
-                            GffValue::UInt16(v),
-                        ) if i64::from(*v) < *min || i64::from(*v) > *max => {
-                            diagnostics.push(LintDiagnostic {
-                                rule_id: "SCHEMA-004",
-                                fields: vec![field_path.clone()],
-                                severity: Severity::Warning,
-                                message: format!("value {v} out of bounds [{min}, {max}]"),
-                            });
-                        }
-                        (
-                            rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
-                            GffValue::Int16(v),
-                        ) if i64::from(*v) < *min || i64::from(*v) > *max => {
-                            diagnostics.push(LintDiagnostic {
-                                rule_id: "SCHEMA-004",
-                                fields: vec![field_path.clone()],
-                                severity: Severity::Warning,
-                                message: format!("value {v} out of bounds [{min}, {max}]"),
-                            });
-                        }
-                        (
-                            rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
-                            GffValue::UInt32(v),
-                        ) if i64::from(*v) < *min || i64::from(*v) > *max => {
-                            diagnostics.push(LintDiagnostic {
-                                rule_id: "SCHEMA-004",
-                                fields: vec![field_path.clone()],
-                                severity: Severity::Warning,
-                                message: format!("value {v} out of bounds [{min}, {max}]"),
-                            });
-                        }
-                        (
-                            rakata_formats::gff_schema::FieldConstraint::RangeInt(min, max),
-                            GffValue::Int32(v),
-                        ) if i64::from(*v) < *min || i64::from(*v) > *max => {
-                            diagnostics.push(LintDiagnostic {
-                                rule_id: "SCHEMA-004",
-                                fields: vec![field_path.clone()],
-                                severity: Severity::Warning,
-                                message: format!("value {v} out of bounds [{min}, {max}]"),
-                            });
-                        }
-                        (
-                            rakata_formats::gff_schema::FieldConstraint::RangeFloat(min, max),
-                            GffValue::Single(v),
-                        ) if f64::from(*v) < *min || f64::from(*v) > *max => {
-                            diagnostics.push(LintDiagnostic {
-                                rule_id: "SCHEMA-004",
-                                fields: vec![field_path.clone()],
-                                severity: Severity::Warning,
-                                message: format!("value {v} out of bounds [{min}, {max}]"),
-                            });
-                        }
-                        (
-                            rakata_formats::gff_schema::FieldConstraint::RangeFloat(min, max),
-                            GffValue::Double(v),
-                        ) if *v < *min || *v > *max => {
-                            diagnostics.push(LintDiagnostic {
-                                rule_id: "SCHEMA-004",
-                                fields: vec![field_path.clone()],
-                                severity: Severity::Warning,
-                                message: format!("value {v} out of bounds [{min}, {max}]"),
-                            });
-                        }
-                        _ => {}
-                    }
-                }
-
-                if let Some(children) = expected.children {
-                    // Type matches and has children - recurse.
-                    match &field.value {
-                        GffValue::List(elements) => {
-                            for (i, element) in elements.iter().enumerate() {
-                                let elem_path = format!("{field_path}[{i}]");
-                                diagnostics.extend(walk(element, children, &elem_path));
-                            }
-                        }
-                        GffValue::Struct(inner) => {
-                            diagnostics.extend(walk(inner, children, &field_path));
-                        }
-                        _ => {} // type already checked above
-                    }
-                }
-            }
-        } else {
             // Field not in schema - may be toolset-only, K2, or a typo.
             diagnostics.push(LintDiagnostic {
                 rule_id: "SCHEMA-003",
@@ -202,22 +173,82 @@ fn walk(root: &GffStruct, schema: &[FieldSchema], path: &str) -> Vec<LintDiagnos
                 severity: Severity::Info,
                 message: "field not recognized by K1 engine".into(),
             });
+            continue;
+        };
+
+        // Recognized, which is not the same as consumed. A field the engine
+        // never reads is the one an author is most likely to set and least
+        // likely to learn anything from, since the result is silence rather
+        // than an error.
+        if let Some(reason) = dead_field_note(expected.life) {
+            diagnostics.push(LintDiagnostic {
+                rule_id: "SCHEMA-005",
+                fields: vec![field_path.clone()],
+                severity: Severity::Info,
+                message: reason,
+            });
+        }
+
+        let actual_type = gff_value_type(&field.value);
+        let wanted = expected_type(&expected.shape);
+        if actual_type != wanted {
+            diagnostics.push(LintDiagnostic {
+                rule_id: "SCHEMA-001",
+                fields: vec![field_path.clone()],
+                severity: Severity::Warning,
+                message: format!(
+                    "expected {} but found {}",
+                    wanted.name(),
+                    actual_type.name()
+                ),
+            });
+            continue;
+        }
+
+        if let Some(constraint) = &expected.constraint {
+            if let Some(message) = out_of_bounds(constraint, &field.value) {
+                diagnostics.push(LintDiagnostic {
+                    rule_id: "SCHEMA-004",
+                    fields: vec![field_path.clone()],
+                    severity: Severity::Warning,
+                    message,
+                });
+            }
+        }
+
+        match (&expected.shape, &field.value) {
+            (Shape::Struct { fields }, GffValue::Struct(inner)) => {
+                let child: Vec<&[Field]> = fields.to_vec();
+                diagnostics.extend(walk(inner, &child, &[], &field_path));
+            }
+            (Shape::List { element, split, .. }, GffValue::List(elements)) => {
+                let (child, other) = element_parts(root, element, split.as_ref());
+                for (i, element) in elements.iter().enumerate() {
+                    let elem_path = format!("{field_path}[{i}]");
+                    diagnostics.extend(walk(element, &child, &other, &elem_path));
+                }
+            }
+            // A scalar has no children, and the mismatched pairings were
+            // already reported above and skipped.
+            _ => {}
         }
     }
 
-    // Check for missing required fields.
-    for entry in schema {
-        if entry.required && root.field(entry.label).is_none() {
+    for entry in parts.iter().flat_map(|p| p.iter()) {
+        if entry.required && root.field(entry.label.as_str()).is_none() {
             let field_path = if path.is_empty() {
                 entry.label.to_string()
             } else {
-                format!("{path}.{}", entry.label)
+                format!("{path}.{}", entry.label.as_str())
             };
             diagnostics.push(LintDiagnostic {
                 rule_id: "SCHEMA-002",
                 fields: vec![field_path],
                 severity: Severity::Warning,
-                message: format!("required {} field missing", entry.expected_type.name()),
+                message: format!(
+                    "required {} field missing",
+                    expected_type(&entry.shape).name()
+                ),
             });
         }
     }
@@ -306,13 +337,13 @@ fn leaf_label(path: &str) -> &str {
 /// Both are `Info`. Nothing is broken: the file is valid, the engine loads it,
 /// and the only cost is a change that does not take. That is worth surfacing
 /// and not worth interrupting anyone over.
-fn dead_field_note(life: FieldLife) -> Option<String> {
+fn dead_field_note(life: Life) -> Option<String> {
     match life {
-        FieldLife::Live(_) | FieldLife::Unexamined => None,
-        FieldLife::ReadOnlyDead(reason) => Some(format!(
+        Life::Live | Life::Unexamined => None,
+        Life::ReadOnlyDead(reason) => Some(format!(
             "field is never read by the K1 engine, so setting it has no effect: {reason}"
         )),
-        FieldLife::WriteOnlyDead(reason) => Some(format!(
+        Life::WriteOnlyDead(reason) => Some(format!(
             "field is written by the K1 engine and never read back, so editing it has no effect: \
              {reason}"
         )),
@@ -329,9 +360,29 @@ mod tests {
     //! nothing here can be read as an example of when to.
 
     use super::*;
+    use rakata_formats::gff::GffLabel;
     use rakata_formats::gff::{GffField, GffLocalizedString};
     use rakata_formats::gff_label;
-    use rakata_formats::gff_schema::{AbsentDefault, GffType, ReaderSubstitute};
+    use rakata_formats::schema::{Absent, ElementId, Silence, Split, Substitute};
+
+    /// One synthetic entry, with the axes no rule here reads already filled.
+    ///
+    /// Only five of the eight say anything to this validator: the label, the
+    /// shape, `life`, `required` and `constraint`. The absent-value axes are
+    /// set to the state meaning nobody looked, which is the honest filler for
+    /// a fixture making no claim about K1, and callers override the rest with
+    /// `..entry(..)`.
+    const fn entry(label: GffLabel, shape: Shape) -> Field {
+        Field {
+            label,
+            shape,
+            life: Life::Unexamined,
+            absent: Absent::Silent(Silence::Unexamined, Substitute::NoValue),
+            required: false,
+            constraint: None,
+            omission: None,
+        }
+    }
 
     fn make_struct(fields: Vec<(&str, GffValue)>) -> GffStruct {
         GffStruct {
@@ -350,15 +401,8 @@ mod tests {
 
     #[test]
     fn type_mismatch_detected() {
-        let schema = &[FieldSchema {
-            label: "Tag",
-            expected_type: GffType::String,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
+        let schema = &[Field {
+            ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
         }];
         // Put a DWORD where CExoString is expected.
         let root = make_struct(vec![("Tag", GffValue::UInt32(42))]);
@@ -372,15 +416,8 @@ mod tests {
 
     #[test]
     fn correct_type_produces_no_diagnostic() {
-        let schema = &[FieldSchema {
-            label: "Tag",
-            expected_type: GffType::String,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
+        let schema = &[Field {
+            ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
         }];
         let root = make_struct(vec![("Tag", GffValue::String("hello".into()))]);
         let diags = validate_schema(&root, schema, "");
@@ -390,15 +427,9 @@ mod tests {
 
     #[test]
     fn missing_required_field_detected() {
-        let schema = &[FieldSchema {
-            label: "Tag",
-            expected_type: GffType::String,
-            life: FieldLife::Unexamined,
+        let schema = &[Field {
             required: true,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
+            ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
         }];
         let root = make_struct(vec![]);
         let diags = validate_schema(&root, schema, "");
@@ -410,15 +441,8 @@ mod tests {
 
     #[test]
     fn missing_optional_field_ok() {
-        let schema = &[FieldSchema {
-            label: "Tag",
-            expected_type: GffType::String,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
+        let schema = &[Field {
+            ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
         }];
         let root = make_struct(vec![]);
         let diags = validate_schema(&root, schema, "");
@@ -433,25 +457,13 @@ mod tests {
         // moves it here, where the message can say what the engine does
         // instead of implying the label is unknown.
         let schema = &[
-            FieldSchema {
-                label: "Tag",
-                expected_type: GffType::String,
-                life: FieldLife::ReadOnlyDead("test reason"),
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
+            Field {
+                life: Life::ReadOnlyDead("test reason"),
+                ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
             },
-            FieldSchema {
-                label: "ObjectId",
-                expected_type: GffType::UInt32,
-                life: FieldLife::WriteOnlyDead("the engine assigns it at load"),
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
+            Field {
+                life: Life::WriteOnlyDead("the engine assigns it at load"),
+                ..entry(gff_label!("ObjectId"), Shape::Scalar(GffType::UInt32))
             },
         ];
         let root = make_struct(vec![
@@ -481,71 +493,30 @@ mod tests {
         const SHARED: &str = "the label string is not in the engine binary";
         const OTHER: &str = "a waypoint resolves no template, so it has no source at all";
 
-        let leaf = |life| FieldSchema {
-            label: "Description",
-            expected_type: GffType::String,
-            life,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
-        };
-        static DOORS: &[FieldSchema] = &[FieldSchema {
-            label: "Description",
-            expected_type: GffType::String,
-            life: FieldLife::ReadOnlyDead(SHARED),
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
-        }];
-        static WAYPOINTS: &[FieldSchema] = &[FieldSchema {
-            label: "Description",
-            expected_type: GffType::String,
-            life: FieldLife::ReadOnlyDead(OTHER),
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
-        }];
-        static TRIGGERS: &[FieldSchema] = &[FieldSchema {
-            label: "Description",
-            expected_type: GffType::String,
-            life: FieldLife::ReadOnlyDead(SHARED),
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
-        }];
-        let _ = leaf(FieldLife::Unexamined);
+        const fn dead(reason: &'static str) -> Field {
+            Field {
+                life: Life::ReadOnlyDead(reason),
+                ..entry(gff_label!("Description"), Shape::Scalar(GffType::String))
+            }
+        }
+        const DOORS: &[Field] = &[dead(SHARED)];
+        const TRIGGERS: &[Field] = &[dead(SHARED)];
+        const WAYPOINTS: &[Field] = &[dead(OTHER)];
 
-        let list = |children| FieldSchema {
-            label: "x",
-            expected_type: GffType::List,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: Some(children),
-            constraint: None,
-            omit_at_default: None,
-        };
+        const fn list(label: GffLabel, element: &'static [&'static [Field]]) -> Field {
+            entry(
+                label,
+                Shape::List {
+                    element,
+                    element_id: ElementId::Positional,
+                    split: None,
+                },
+            )
+        }
         let schema = &[
-            FieldSchema {
-                label: "DoorList",
-                ..list(DOORS)
-            },
-            FieldSchema {
-                label: "TriggerList",
-                ..list(TRIGGERS)
-            },
-            FieldSchema {
-                label: "WaypointList",
-                ..list(WAYPOINTS)
-            },
+            list(gff_label!("DoorList"), &[DOORS]),
+            list(gff_label!("TriggerList"), &[TRIGGERS]),
+            list(gff_label!("WaypointList"), &[WAYPOINTS]),
         ];
 
         let element = || make_struct(vec![("Description", GffValue::String("x".into()))]);
@@ -589,17 +560,118 @@ mod tests {
         );
     }
 
+    /// A label from the arm the selector did not pick is recognized.
+    ///
+    /// The standing example is a templated door placement carrying `Tag`: the
+    /// engine's templated loader takes the tag off the blueprint and never off
+    /// the placement, so the label is real, ignored, and not a typo.
+    /// SCHEMA-003 means "not in the schema at all", so answering with it here
+    /// would tell an author to go looking for a misspelling.
+    #[test]
+    fn a_label_from_the_unselected_arm_is_dead_rather_than_unrecognized() {
+        const SHARED: &[Field] = &[entry(
+            gff_label!("XPosition"),
+            Shape::Scalar(GffType::Single),
+        )];
+        const TEMPLATED: &[Field] = &[entry(
+            gff_label!("TemplateResRef"),
+            Shape::Scalar(GffType::ResRef),
+        )];
+        const SAVED: &[Field] = &[entry(gff_label!("Tag"), Shape::Scalar(GffType::String))];
+
+        let schema = &[
+            entry(gff_label!("UseTemplates"), Shape::Scalar(GffType::UInt8)),
+            entry(
+                gff_label!("Door List"),
+                Shape::List {
+                    element: &[SHARED],
+                    element_id: ElementId::Fixed(8),
+                    split: Some(Split {
+                        selector: gff_label!("UseTemplates"),
+                        when_set: &[TEMPLATED],
+                        when_clear: &[SAVED],
+                    }),
+                },
+            ),
+        ];
+
+        // A templated placement, so `Tag` sits in the arm not chosen.
+        let mut root = GffStruct::new(0);
+        root.push_field(gff_label!("UseTemplates"), GffValue::UInt8(1));
+        root.push_field(
+            gff_label!("Door List"),
+            GffValue::List(vec![make_struct(vec![
+                ("XPosition", GffValue::Single(1.0)),
+                ("Tag", GffValue::String("door01".into())),
+            ])]),
+        );
+
+        let diags = validate_schema(&root, schema, "");
+
+        assert_eq!(diags.len(), 1, "got {diags:?}");
+        assert_eq!(diags[0].rule_id, "SCHEMA-005");
+        assert_eq!(diags[0].fields, vec!["Door List[0].Tag".to_string()]);
+        assert!(
+            diags[0].message.contains("other form of this list"),
+            "the message has to say why: {}",
+            diags[0].message
+        );
+    }
+
+    /// And the same label in the arm the selector did pick is just checked.
+    ///
+    /// Without this, routing every miss to SCHEMA-005 would pass the test
+    /// above while making the arm resolution decorative.
+    #[test]
+    fn the_selected_arm_is_the_one_that_resolves() {
+        const SHARED: &[Field] = &[entry(
+            gff_label!("XPosition"),
+            Shape::Scalar(GffType::Single),
+        )];
+        const TEMPLATED: &[Field] = &[entry(
+            gff_label!("TemplateResRef"),
+            Shape::Scalar(GffType::ResRef),
+        )];
+        const SAVED: &[Field] = &[entry(gff_label!("Tag"), Shape::Scalar(GffType::String))];
+
+        let schema = &[
+            entry(gff_label!("UseTemplates"), Shape::Scalar(GffType::UInt8)),
+            entry(
+                gff_label!("Door List"),
+                Shape::List {
+                    element: &[SHARED],
+                    element_id: ElementId::Fixed(8),
+                    split: Some(Split {
+                        selector: gff_label!("UseTemplates"),
+                        when_set: &[TEMPLATED],
+                        when_clear: &[SAVED],
+                    }),
+                },
+            ),
+        ];
+
+        // A saved placement, so `Tag` is in the chosen arm and says nothing.
+        let mut root = GffStruct::new(0);
+        root.push_field(gff_label!("UseTemplates"), GffValue::UInt8(0));
+        root.push_field(
+            gff_label!("Door List"),
+            GffValue::List(vec![make_struct(vec![(
+                "Tag",
+                GffValue::String("door01".into()),
+            )])]),
+        );
+
+        assert!(
+            validate_schema(&root, schema, "").is_empty(),
+            "the chosen arm declares Tag, so there is nothing to report"
+        );
+    }
+
     #[test]
     fn a_single_dead_occurrence_carries_no_count_suffix() {
-        let schema = &[FieldSchema {
-            label: "Tag",
-            expected_type: GffType::String,
-            life: FieldLife::ReadOnlyDead("test reason"),
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
+        let schema = &[Field {
+            life: Life::ReadOnlyDead("test reason"),
+            ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
         }];
         let root = make_struct(vec![("Tag", GffValue::String("x".into()))]);
         let diags = validate_schema(&root, schema, "");
@@ -610,15 +682,8 @@ mod tests {
 
     #[test]
     fn a_live_field_produces_no_dead_diagnostic() {
-        let schema = &[FieldSchema {
-            label: "Tag",
-            expected_type: GffType::String,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
+        let schema = &[Field {
+            ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
         }];
         let root = make_struct(vec![("Tag", GffValue::String("ok".into()))]);
         assert!(validate_schema(&root, schema, "").is_empty());
@@ -626,15 +691,8 @@ mod tests {
 
     #[test]
     fn unrecognized_field_reported() {
-        let schema = &[FieldSchema {
-            label: "Tag",
-            expected_type: GffType::String,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
+        let schema = &[Field {
+            ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
         }];
         let root = make_struct(vec![
             ("Tag", GffValue::String("ok".into())),
@@ -650,15 +708,11 @@ mod tests {
 
     #[test]
     fn localized_string_type_check() {
-        let schema = &[FieldSchema {
-            label: "LocalizedName",
-            expected_type: GffType::LocalizedString,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
+        let schema = &[Field {
+            ..entry(
+                gff_label!("LocalizedName"),
+                Shape::Scalar(GffType::LocalizedString),
+            )
         }];
         let root = make_struct(vec![(
             "LocalizedName",
@@ -675,25 +729,12 @@ mod tests {
     #[test]
     fn multiple_issues_collected() {
         let schema = &[
-            FieldSchema {
-                label: "Tag",
-                expected_type: GffType::String,
-                life: FieldLife::Unexamined,
+            Field {
                 required: true,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
+                ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
             },
-            FieldSchema {
-                label: "Appearance",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
+            Field {
+                ..entry(gff_label!("Appearance"), Shape::Scalar(GffType::UInt8))
             },
         ];
         // Tag missing (required), Appearance wrong type, Bonus unrecognized.
@@ -712,25 +753,18 @@ mod tests {
 
     #[test]
     fn recurses_into_list_children() {
-        let child_schema: &[FieldSchema] = &[FieldSchema {
-            label: "Sound",
-            expected_type: GffType::ResRef,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
+        const CHILD_SCHEMA: &[Field] = &[Field {
+            ..entry(gff_label!("Sound"), Shape::Scalar(GffType::ResRef))
         }];
-        let schema = &[FieldSchema {
-            label: "Sounds",
-            expected_type: GffType::List,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: Some(child_schema),
-            constraint: None,
-            omit_at_default: None,
+        let schema = &[Field {
+            ..entry(
+                gff_label!("Sounds"),
+                Shape::List {
+                    element: &[CHILD_SCHEMA],
+                    element_id: ElementId::Positional,
+                    split: None,
+                },
+            )
         }];
 
         // Good element and bad element.
@@ -762,25 +796,16 @@ mod tests {
 
     #[test]
     fn recurses_into_struct_children() {
-        let child_schema: &[FieldSchema] = &[FieldSchema {
-            label: "MapResX",
-            expected_type: GffType::Int32,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
+        const CHILD_SCHEMA: &[Field] = &[Field {
+            ..entry(gff_label!("MapResX"), Shape::Scalar(GffType::Int32))
         }];
-        let schema = &[FieldSchema {
-            label: "Map",
-            expected_type: GffType::Struct,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: Some(child_schema),
-            constraint: None,
-            omit_at_default: None,
+        let schema = &[Field {
+            ..entry(
+                gff_label!("Map"),
+                Shape::Struct {
+                    fields: &[CHILD_SCHEMA],
+                },
+            )
         }];
 
         let inner = GffStruct {
@@ -802,25 +827,18 @@ mod tests {
 
     #[test]
     fn nested_path_includes_prefix() {
-        let child_schema: &[FieldSchema] = &[FieldSchema {
-            label: "X",
-            expected_type: GffType::Single,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: None,
-            constraint: None,
-            omit_at_default: None,
+        const CHILD_SCHEMA: &[Field] = &[Field {
+            ..entry(gff_label!("X"), Shape::Scalar(GffType::Single))
         }];
-        let schema = &[FieldSchema {
-            label: "Geometry",
-            expected_type: GffType::List,
-            life: FieldLife::Unexamined,
-            required: false,
-            absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-            children: Some(child_schema),
-            constraint: None,
-            omit_at_default: None,
+        let schema = &[Field {
+            ..entry(
+                gff_label!("Geometry"),
+                Shape::List {
+                    element: &[CHILD_SCHEMA],
+                    element_id: ElementId::Positional,
+                    split: None,
+                },
+            )
         }];
 
         let elem = GffStruct {
@@ -845,48 +863,22 @@ mod tests {
 
     #[test]
     fn constraint_bounds_validation() {
-        use rakata_formats::gff_schema::FieldConstraint;
-
         let schema = &[
-            FieldSchema {
-                label: "ValidInt",
-                expected_type: GffType::Int32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: Some(FieldConstraint::RangeInt(0, 100)),
-                omit_at_default: None,
+            Field {
+                constraint: Some(Constraint::RangeInt(0, 100)),
+                ..entry(gff_label!("ValidInt"), Shape::Scalar(GffType::Int32))
             },
-            FieldSchema {
-                label: "InvalidInt",
-                expected_type: GffType::Int32,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: Some(FieldConstraint::RangeInt(0, 100)),
-                omit_at_default: None,
+            Field {
+                constraint: Some(Constraint::RangeInt(0, 100)),
+                ..entry(gff_label!("InvalidInt"), Shape::Scalar(GffType::Int32))
             },
-            FieldSchema {
-                label: "ValidFloat",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: Some(FieldConstraint::RangeFloat(-1.0, 1.0)),
-                omit_at_default: None,
+            Field {
+                constraint: Some(Constraint::RangeFloat(-1.0, 1.0)),
+                ..entry(gff_label!("ValidFloat"), Shape::Scalar(GffType::Single))
             },
-            FieldSchema {
-                label: "InvalidFloat",
-                expected_type: GffType::Single,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: Some(FieldConstraint::RangeFloat(-1.0, 1.0)),
-                omit_at_default: None,
+            Field {
+                constraint: Some(Constraint::RangeFloat(-1.0, 1.0)),
+                ..entry(gff_label!("InvalidFloat"), Shape::Scalar(GffType::Single))
             },
         ];
 

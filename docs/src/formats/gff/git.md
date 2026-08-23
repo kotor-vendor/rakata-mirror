@@ -171,9 +171,9 @@ The field-level default documented for `AreaEffectList` below isn't a special ca
 
 #### Which function writes it
 
-The write side splits the same way. `CSWSArea::SaveEncounters` adds the list element, writes `ObjectId` straight off the live object's own id, and only then calls `CSWSEncounter::SaveEncounter` for everything else in the element. The per-type save function never touches the label, just as the per-type loader never reads it, so the field belongs to the area-level dispatcher on both sides of the round trip.
+The write side splits the same way, and it does so without exception. Every area-level list writer (`CSWSArea::SaveCreatures`, `SaveDoors`, `SavePlaceables`, `SaveTriggers`, `SaveSounds`, `SaveStores`, `SaveItems`, `SaveWaypoints`, `SaveEncounters`, `SaveAreaEffects`) adds the list element, writes `ObjectId` straight off the live object's own id, and only then delegates the rest of the element to the per-type save function. The per-type function never touches the label, just as the per-type loader never reads it, so the field belongs to the area-level dispatcher on both sides of the round trip, across all ten lists.
 
-Only the encounter writer has been read. Whether the other list writers place `ObjectId` the same way is open.
+**Creatures are the one list whose two sides disagree with each other.** `SaveCreatures` writes `ObjectId` like every other writer, with no branch around it, while the static-placement branch of `LoadCreatures` never looks for it. Nothing the engine writes meets both, since a save carries no `UseTemplates` and so always takes the branch that does read. The mismatch is there for a hand-authored static `.git`, which is what the exception above is about.
 
 ### `Appearance` Is a Real Instance Override on Doors and Placeables
 

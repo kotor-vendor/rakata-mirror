@@ -624,12 +624,26 @@ fn default_field(field: &Declared) -> TokenStream {
 /// What an absent label resolves to, in the field's own type.
 fn fallback(field: &Declared) -> TokenStream {
     let ty = &field.ty;
+    // A container whose declaration names no substitute falls to its own
+    // empty value. One that names a substitute uses it, because `Default` is
+    // documented as what a file omitting every label loads to and a fixed
+    // length list does not load to an empty list: an absent `PT_AVAIL_NPCS`
+    // leaves nine slots at the loader's baseline. Reaching for the type's
+    // default there would make that doc false at the one path that disproves
+    // it. The schema is not affected; a container's recorded substitute stays
+    // the empty one, which is what the engine hands back.
     if field.list.is_some()
         || field.optional.is_some()
         || field.nested.is_some()
         || field.flatten.is_some()
     {
-        return quote!(<#ty as ::std::default::Default>::default());
+        return match &field.absent {
+            Absent::Silent {
+                substitute: Some(value),
+                ..
+            } => quote!(#value),
+            _ => quote!(<#ty as ::std::default::Default>::default()),
+        };
     }
     match &field.absent {
         Absent::Resolves {

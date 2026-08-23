@@ -40,6 +40,7 @@ use rakata_formats::schema::{
 };
 use rakata_formats::GffValue;
 use rakata_save::nfo::Nfo;
+use rakata_save::partytable::PartyTable;
 
 fn main() {
     let mut out = String::new();
@@ -55,6 +56,7 @@ fn main() {
     };
 
     emit("Nfo", Nfo::schema());
+    emit("PartyTable", PartyTable::schema());
 
     print!("{out}");
     eprintln!("positions: {positions}");

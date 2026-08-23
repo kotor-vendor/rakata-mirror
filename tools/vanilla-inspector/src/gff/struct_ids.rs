@@ -13,7 +13,7 @@ use rakata_core::ResourceType;
 use rakata_formats::gff::read_gff_from_bytes;
 use rakata_formats::schema::{ElementId, Field, HasSchema, Shape};
 use rakata_formats::{GffStruct, GffValue};
-use rakata_generics::{Are, Dlg, Fac, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
+use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 
 use crate::common::open_game;
 
@@ -31,10 +31,17 @@ fn declared(parts: &[&'static [Field]], prefix: &str, out: &mut BTreeMap<String,
             Shape::List {
                 element,
                 element_id,
-                ..
+                split,
             } => {
                 out.insert(path.clone(), element_id);
                 declared(element, &path, out);
+                // A split's arms are where GIT's saved forms keep their own
+                // lists, so skipping them would leave every list under a
+                // saved object looking undeclared.
+                if let Some(split) = split {
+                    declared(split.when_set, &path, out);
+                    declared(split.when_clear, &path, out);
+                }
             }
         }
     }
@@ -153,9 +160,7 @@ pub fn run(game_dir: &Path) {
     plan!("Uts", ResourceType::Uts, Uts);
     plan!("Utt", ResourceType::Utt, Utt);
     plan!("Utw", ResourceType::Utw, Utw);
-    // Not yet migrated, so nothing is declared and the walk reports what the
-    // files hold. This is the view the ids are traced to matter in.
-    plans.push(("Git", ResourceType::Git, BTreeMap::new()));
+    plan!("Git", ResourceType::Git, Git);
 
     let mut lists = 0usize;
     let mut disagreements = 0usize;

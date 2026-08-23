@@ -1,49 +1,22 @@
 //! Schema types for GFF field validation.
 //!
-//! Defines [`GffType`], [`FieldSchema`], and the [`GffSchema`] trait used to
-//! associate engine-derived field schemas with typed GFF resource wrappers.
+//! Defines [`FieldSchema`] and the [`GffSchema`] trait used to associate
+//! engine-derived field schemas with typed GFF resource wrappers. [`GffType`]
+//! is declared in [`schema`](crate::schema) and re-exported here.
 //!
 //! These types live in `rakata-formats` (next to [`GffValue`](crate::gff::GffValue))
 //! so both `rakata-generics` (schema provider) and `rakata-lint` (schema consumer)
 //! can depend on them without circular imports.
 
-use crate::gff::{gff_field_types, GffValue};
+use crate::gff::GffValue;
 
-macro_rules! emit_gff_type {
-    ($($variant:ident = $id:literal, $wire:literal, $description:literal, $value:ty,
-        $(#[$dto_attr:meta])* $dto:ty;)*) => {
-        /// Expected GFF field type, one variant per [`GffValue`] variant.
-        ///
-        /// Both come from the same declaration, so every value has a type and
-        /// no value has to be filed under a near-miss.
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-        pub enum GffType {
-            $(
-                #[doc = concat!("`", $wire, "`: ", $description, ".")]
-                $variant,
-            )*
-        }
-
-        impl GffType {
-            /// The name the GFF wire format gives this type, such as `BYTE` or
-            /// `CExoLocString`.
-            pub fn name(self) -> &'static str {
-                match self {
-                    $(GffType::$variant => $wire,)*
-                }
-            }
-        }
-
-        /// Returns the [`GffType`] that a [`GffValue`] carries.
-        pub fn gff_value_type(value: &GffValue) -> GffType {
-            match value {
-                $(GffValue::$variant(_) => GffType::$variant,)*
-            }
-        }
-    };
-}
-
-gff_field_types!(emit_gff_type);
+/// The wire type set and its `GffValue` mapping, now declared in
+/// [`schema`](crate::schema).
+///
+/// Re-exported rather than moved outright so a consumer repoints when it is
+/// touched for another reason. Nothing here uses `gff_value_type`; the
+/// re-export exists for the callers that still name this module.
+pub use crate::schema::{gff_value_type, GffType};
 
 /// What the engine does with a label, in each direction.
 ///

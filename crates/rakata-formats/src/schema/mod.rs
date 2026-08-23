@@ -403,11 +403,13 @@ pub trait HasSchema {
     fn schema() -> &'static [Field];
 }
 
+mod wire;
+
 /// The GFF wire types a scalar can be.
 ///
 /// Emitted from the one declaration in [`gff`](crate::gff) that also produces
 /// the wire enum, the runtime value and the serde DTO.
-pub use crate::gff_schema::GffType;
+pub use wire::{gff_value_type, GffType};
 
 #[cfg(test)]
 mod tests;

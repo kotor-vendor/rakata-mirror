@@ -9,6 +9,43 @@
 | `WaypointList[].Description` | CExoLocString | never reads it: a waypoint resolves no template, so this value has no source anywhere rather than one that goes unread | **NOT EXAMINED**; we substitute `empty` |
 | `WaypointList[].LinkedTo` | CExoString | never reads it: a waypoint has no transition capability, so there is nothing for a destination tag to name | **NOT EXAMINED**; we substitute `""` |
 | `WaypointList[].TemplateResRef` | CResRef | never reads it: no waypoint load path reads it, including the script-spawn fallback, where the resref comes from the script call | **NOT EXAMINED**; we substitute `""` |
+| `Encounter List[].Active` | BYTE | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].AreaListMaxSize` | INT | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].AreaPoints` | FLOAT | reads it | **NOT EXAMINED**; we substitute `0.0` |
+| `Encounter List[].CurrentSpawns` | INT | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].CustomScriptId` | INT | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].Difficulty` | INT | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].DifficultyIndex` | INT | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].Exhausted` | BYTE | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].Faction` | DWORD | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].HeartbeatDay` | DWORD | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].HeartbeatTime` | DWORD | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].LastEntered` | DWORD | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].LastLeft` | DWORD | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].LastSpawnDay` | DWORD | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].LastSpawnTime` | DWORD | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].LocalizedName` | CExoLocString | reads it | **NOT EXAMINED**; we substitute `empty` |
+| `Encounter List[].MaxCreatures` | INT | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].NumberSpawned` | INT | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].OnEntered` | CResRef | reads it | **NOT EXAMINED**; we substitute `""` |
+| `Encounter List[].OnExhausted` | CResRef | reads it | **NOT EXAMINED**; we substitute `""` |
+| `Encounter List[].OnExit` | CResRef | reads it | **NOT EXAMINED**; we substitute `""` |
+| `Encounter List[].OnHeartbeat` | CResRef | reads it | **NOT EXAMINED**; we substitute `""` |
+| `Encounter List[].OnUserDefined` | CResRef | reads it | **NOT EXAMINED**; we substitute `""` |
+| `Encounter List[].PlayerOnly` | BYTE | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].RecCreatures` | INT | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].Reset` | BYTE | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].ResetTime` | INT | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].Respawns` | INT | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].SpawnOption` | INT | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].SpawnPoolActive` | FLOAT | reads it | **NOT EXAMINED**; we substitute `0.0` |
+| `Encounter List[].Started` | BYTE | reads it | **NOT EXAMINED**; we substitute `0` |
+| `Encounter List[].Tag` | CExoString | reads it | **NOT EXAMINED**; we substitute `""` |
+| `Encounter List[].AreaList` | List | reads it | **NOT EXAMINED**; we substitute `container` |
+| `Encounter List[].CreatureList` | List | reads it | **NOT EXAMINED**; we substitute `container` |
+| `Encounter List[].SpawnList` | List | reads it | **NOT EXAMINED**; we substitute `container` |
+| `Encounter List[].SpawnList[].SpawnResRef` | CResRef | reads it | **NOT EXAMINED**; we substitute `""` |
+| `Encounter List[].SpawnList[].SpawnCR` | FLOAT | reads it | **NOT EXAMINED**; we substitute `0.0` |
 | `AreaEffectList[].OnHeartbeat` | CResRef | writes it, never reads it back: the save writer emits it and no loader reads it back, so a restored effect never fires this hook again; the 2DA-driven re-derivation exists only on the fresh spell-cast path | not one constant; we substitute `""` |
 | `AreaEffectList[].OnUserDefined` | CResRef | writes it, never reads it back: no path populates it, fresh creation included, so it is dead in this build regardless of load versus save | not one constant; we substitute `""` |
 | `AreaEffectList[].OnObjEnter` | CResRef | writes it, never reads it back: the save writer emits it and no loader reads it back, so a restored effect never fires this hook again; the 2DA-driven re-derivation exists only on the fresh spell-cast path | not one constant; we substitute `""` |
@@ -68,43 +105,9 @@ Whether the engine reads these has not been established, which is not the same a
 | `Encounter List[].XPosition` | FLOAT | keeps `0.0` |
 | `Encounter List[].YPosition` | FLOAT | keeps `0.0` |
 | `Encounter List[].ZPosition` | FLOAT | keeps `0.0` |
-| `Encounter List[].Active` | BYTE | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].AreaListMaxSize` | INT | **NOT EXAMINED**; we substitute `0` |
 | `Encounter List[].AreaListSize` | INT | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].AreaPoints` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Encounter List[].Commandable` | BYTE | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].CurrentSpawns` | INT | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].CustomScriptId` | INT | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].Difficulty` | INT | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].DifficultyIndex` | INT | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].Exhausted` | BYTE | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].Faction` | DWORD | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].HeartbeatDay` | DWORD | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].HeartbeatTime` | DWORD | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].LastEntered` | DWORD | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].LastLeft` | DWORD | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].LastSpawnDay` | DWORD | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].LastSpawnTime` | DWORD | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].LocalizedName` | CExoLocString | **NOT EXAMINED**; we substitute `empty` |
-| `Encounter List[].MaxCreatures` | INT | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].NumberSpawned` | INT | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].OnEntered` | CResRef | **NOT EXAMINED**; we substitute `""` |
-| `Encounter List[].OnExhausted` | CResRef | **NOT EXAMINED**; we substitute `""` |
-| `Encounter List[].OnExit` | CResRef | **NOT EXAMINED**; we substitute `""` |
-| `Encounter List[].OnHeartbeat` | CResRef | **NOT EXAMINED**; we substitute `""` |
-| `Encounter List[].OnUserDefined` | CResRef | **NOT EXAMINED**; we substitute `""` |
-| `Encounter List[].PlayerOnly` | BYTE | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].RecCreatures` | INT | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].Reset` | BYTE | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].ResetTime` | INT | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].Respawns` | INT | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].SpawnOption` | INT | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].SpawnPoolActive` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
-| `Encounter List[].Started` | BYTE | **NOT EXAMINED**; we substitute `0` |
-| `Encounter List[].Tag` | CExoString | **NOT EXAMINED**; we substitute `""` |
 | `Encounter List[].ActionList` | List | **NOT EXAMINED**; we substitute `container` |
-| `Encounter List[].AreaList` | List | **NOT EXAMINED**; we substitute `container` |
-| `Encounter List[].CreatureList` | List | **NOT EXAMINED**; we substitute `container` |
 | `Encounter List[].VarTable` | List | **NOT EXAMINED**; we substitute `container` |
 | `Encounter List[].SWVarTable` | Struct | **NOT EXAMINED**; we substitute `container` |
 | `AreaEffectList` | List | not one constant; we substitute `container` |

@@ -4,6 +4,7 @@ use rakata_core::ResRef;
 use rakata_formats::{GffLocalizedString, GffModel};
 
 use crate::shared::ObjectId;
+
 /// A vertex in an encounter geometry polygon (`X`/`Y`/`Z`).
 #[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct GitEncounterPoint {
@@ -17,6 +18,16 @@ pub struct GitEncounterPoint {
     #[gff(Z, unexamined)]
     pub z: f32,
 }
+
+/// One entry in an encounter's spawn table (`SpawnList[]`).
+///
+/// Declared and not modelled, like the rest of an encounter's own state. The
+/// element labels are named here because the engine's read names them; a list
+/// declared with no element schema would leave them reading as unrecognised.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(SpawnResRef, wire = ResRef, live)]
+#[gff_entry(SpawnCR, wire = f32, live)]
+pub struct GitEncounterSpawn {}
 
 /// A spawn point within an encounter (`X`/`Y`/`Z`/`Orientation`).
 #[derive(Debug, Clone, PartialEq, GffModel)]
@@ -37,54 +48,62 @@ pub struct GitSpawnPoint {
 
 /// An encounter instance placed in the area (struct type 7).
 #[derive(Debug, Clone, PartialEq, GffModel)]
-// A saved encounter's own field set. The view models the static placement
-// and nothing else, and these are the labels a saved GIT carries beside it:
-// declared so a legitimate file does not read as carrying unrecognised
-// fields, `Unexamined` because `git.md` says what the loader does read and
-// does not enumerate, per label, what it does not.
+// A saved encounter's own field set, declared and not modelled.
 //
-// Enumerated from 260 encounter elements in the local save corpus, which is
-// modded. The committed fixtures carry none, so nothing here is attested
-// against vanilla content.
-#[gff_entry(Active, wire = u8, unexamined)]
-#[gff_entry(AreaListMaxSize, wire = i32, unexamined)]
+// `ReadEncounterFromGff` reads all of these unconditionally, from both its
+// callers, and there is no branch that skips session state for a templated
+// GIT. A static module GIT simply never has the labels written, so they take
+// their defaults like any other absent field. That is why they are `Live`
+// here rather than being filed under the placement's own flag.
+//
+// Five are not: `ActionList`, `AreaListSize`, `Commandable`, `SWVarTable` and
+// `VarTable`. The read list does not mention them, and a list of what is read
+// is not a claim about what is not. They keep the state meaning nobody has
+// looked.
+//
+// The label set was enumerated from the local save backup, which is modded:
+// 645 encounter elements spread over the 260 save GITs that carry any. The
+// committed fixtures carry none. The liveness is not from that corpus.
+#[gff_entry(Active, wire = u8, live)]
+#[gff_entry(AreaListMaxSize, wire = i32, live)]
 #[gff_entry(AreaListSize, wire = i32, unexamined)]
-#[gff_entry(AreaPoints, wire = f32, unexamined)]
+#[gff_entry(AreaPoints, wire = f32, live)]
 #[gff_entry(Commandable, wire = u8, unexamined)]
-#[gff_entry(CurrentSpawns, wire = i32, unexamined)]
-#[gff_entry(CustomScriptId, wire = i32, unexamined)]
-#[gff_entry(Difficulty, wire = i32, unexamined)]
-#[gff_entry(DifficultyIndex, wire = i32, unexamined)]
-#[gff_entry(Exhausted, wire = u8, unexamined)]
-#[gff_entry(Faction, wire = u32, unexamined)]
-#[gff_entry(HeartbeatDay, wire = u32, unexamined)]
-#[gff_entry(HeartbeatTime, wire = u32, unexamined)]
-#[gff_entry(LastEntered, wire = u32, unexamined)]
-#[gff_entry(LastLeft, wire = u32, unexamined)]
-#[gff_entry(LastSpawnDay, wire = u32, unexamined)]
-#[gff_entry(LastSpawnTime, wire = u32, unexamined)]
-#[gff_entry(LocalizedName, wire = GffLocalizedString, unexamined)]
-#[gff_entry(MaxCreatures, wire = i32, unexamined)]
-#[gff_entry(NumberSpawned, wire = i32, unexamined)]
-#[gff_entry(OnEntered, wire = ResRef, unexamined)]
-#[gff_entry(OnExhausted, wire = ResRef, unexamined)]
-#[gff_entry(OnExit, wire = ResRef, unexamined)]
-#[gff_entry(OnHeartbeat, wire = ResRef, unexamined)]
-#[gff_entry(OnUserDefined, wire = ResRef, unexamined)]
-#[gff_entry(PlayerOnly, wire = u8, unexamined)]
-#[gff_entry(RecCreatures, wire = i32, unexamined)]
-#[gff_entry(Reset, wire = u8, unexamined)]
-#[gff_entry(ResetTime, wire = i32, unexamined)]
-#[gff_entry(Respawns, wire = i32, unexamined)]
-#[gff_entry(SpawnOption, wire = i32, unexamined)]
-#[gff_entry(SpawnPoolActive, wire = f32, unexamined)]
-#[gff_entry(Started, wire = u8, unexamined)]
-#[gff_entry(Tag, wire = String, unexamined)]
+#[gff_entry(CurrentSpawns, wire = i32, live)]
+#[gff_entry(CustomScriptId, wire = i32, live)]
+#[gff_entry(Difficulty, wire = i32, live)]
+#[gff_entry(DifficultyIndex, wire = i32, live)]
+#[gff_entry(Exhausted, wire = u8, live)]
+#[gff_entry(Faction, wire = u32, live)]
+#[gff_entry(HeartbeatDay, wire = u32, live)]
+#[gff_entry(HeartbeatTime, wire = u32, live)]
+#[gff_entry(LastEntered, wire = u32, live)]
+#[gff_entry(LastLeft, wire = u32, live)]
+#[gff_entry(LastSpawnDay, wire = u32, live)]
+#[gff_entry(LastSpawnTime, wire = u32, live)]
+#[gff_entry(LocalizedName, wire = GffLocalizedString, live)]
+#[gff_entry(MaxCreatures, wire = i32, live)]
+#[gff_entry(NumberSpawned, wire = i32, live)]
+#[gff_entry(OnEntered, wire = ResRef, live)]
+#[gff_entry(OnExhausted, wire = ResRef, live)]
+#[gff_entry(OnExit, wire = ResRef, live)]
+#[gff_entry(OnHeartbeat, wire = ResRef, live)]
+#[gff_entry(OnUserDefined, wire = ResRef, live)]
+#[gff_entry(PlayerOnly, wire = u8, live)]
+#[gff_entry(RecCreatures, wire = i32, live)]
+#[gff_entry(Reset, wire = u8, live)]
+#[gff_entry(ResetTime, wire = i32, live)]
+#[gff_entry(Respawns, wire = i32, live)]
+#[gff_entry(SpawnOption, wire = i32, live)]
+#[gff_entry(SpawnPoolActive, wire = f32, live)]
+#[gff_entry(Started, wire = u8, live)]
+#[gff_entry(Tag, wire = String, live)]
 #[gff_entry(ActionList, container = list, unexamined)]
-#[gff_entry(AreaList, container = list, unexamined)]
-#[gff_entry(CreatureList, container = list, unexamined)]
+#[gff_entry(AreaList, container = list, live)]
+#[gff_entry(CreatureList, container = list, live)]
 #[gff_entry(VarTable, container = list, unexamined)]
 #[gff_entry(SWVarTable, container = nested, unexamined)]
+#[gff_entry(SpawnList, list = GitEncounterSpawn, element_id = positional, live)]
 pub struct GitEncounter {
     /// The encounter's boundary (`Geometry`).
     #[gff(Geometry, not_a_constant, list = GitEncounterPoint, element_id = 1)]
@@ -93,6 +112,15 @@ pub struct GitEncounter {
     #[gff(SpawnPointList, not_a_constant, list = GitSpawnPoint, element_id = 2)]
     pub spawn_points: Vec<GitSpawnPoint>,
     /// Runtime object ID (`ObjectId`). Save-game only.
+    ///
+    /// Kept against a ruling to drop it. The engine-side half of that ruling
+    /// is that `SaveEncounter` never writes the label and the reader takes the
+    /// id off the live object before it touches the GFF, which this layer
+    /// cannot check. The corpus half was that no saved encounter carries it,
+    /// and that is checkable and wrong: every encounter element in the local
+    /// save backup carries it with a non-zero value. Dropping the field would
+    /// lose a value present in every observed element, so it stays until the
+    /// two halves agree.
     #[gff(ObjectId, stamped = ObjectId::INVALID)]
     pub object_id: ObjectId,
     /// Template resref (`TemplateResRef`).

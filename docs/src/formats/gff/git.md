@@ -92,7 +92,7 @@ Three lists sit outside that shape:
 
 *   **`WaypointList`** is a plain `Vec<GitWaypoint>`, because `LoadWaypoints` ignores the flag entirely and there is only ever one form to read.
 *   **`AreaEffectList`** is a plain `Vec<GitAreaEffect>`, because these objects have no blueprint at all, so the saved form is the only form.
-*   **`Encounter List`** is still read as static placements whatever the flag says, which is wrong for a savegame GIT. It is the one list whose saved field set is not modelled: no save in the fixture corpus carries an encounter, and unlike area effects its saved layout is not written down here either, so there would be nothing to check a model against.
+*   **`Encounter List`** is a plain `Vec<GitEncounter>`, because the loader reads the same field set on both sides of the flag ([below](#an-encounter-reads-its-whole-field-set-either-way)), so there are not two forms to tell apart. Its session state is declared and not modelled. The schema names those labels, so a file carrying them does not read as unrecognised, and stops there: the committed fixture saves hold no encounter, so a model of the fields would have nothing to check against.
 
 Saved snapshots are checked against the fixture save corpus rather than synthetic fixtures: every object of every modelled type is parsed, written back, and compared field by field against what the engine originally wrote. `AreaEffectList` is the exception, since no fixture save has one; its field set comes from the load and save behaviour documented below, and a test asserts the list is still empty so a corpus that grows one does not go unchecked.
 
@@ -221,6 +221,14 @@ So there's no engine-side protection anywhere against two placements that share 
 | `LoadEncounters` (`0x00505060`) | Highly nested structural array reusing both `Geometry` and `SpawnPointList` formats natively built for UTE boundaries. |
 | `LoadPlaceableCameras` (`0x00505eb0`) | Client-side only struct that reads composite GFF spatial types correctly natively! **Camera Limit**: If it hits `51` camera entries, the loader formally rejects it. |
 | **"List"** (Items) (`0x00504de0`) | Bizarrely, the generic parent entity list `List` is used specifically to orchestrate Item instances! |
+
+### An Encounter Reads Its Whole Field Set Either Way
+
+`CSWSArea::LoadEncounters` branches on `UseTemplates` the way the other dispatchers do, into either `CSWSEncounter::LoadEncounter` or `LoadFromTemplate`. Both arms then call `ReadEncounterFromGff`, the function that actually reads an element, and it reads the same fields whichever one called it. Those are its only two callers, neither narrows the field list, and no branch inside it skips anything.
+
+That field list runs well past the placement set. Alongside `TemplateResRef`, position, orientation, `Geometry` and `SpawnPointList`, one pass also reads the activation and difficulty scalars, `LocalizedName` and `Tag`, a `CreatureList` whose elements carry a resref, a CR and a single-spawn flag, and a long run of session state: spawn counts, heartbeat and last-spawn timestamps, entered and left markers, started and exhausted flags, an `AreaList`, and a `SpawnList`. [The generated table](#every-label-the-schema-declares) names each one.
+
+So the difference between a module's encounter and a save's is not which code runs over it. It is which labels the file carries. A static `.git` never has the session-state labels written into it, so each takes its absent-field default silently, exactly like any other missing field. A save's GIT has them because the engine's own writer put them there, and they load back as live state.
 
 ### Area-of-Effect Objects (Save-Only)
 

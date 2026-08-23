@@ -285,7 +285,7 @@ pub struct Utp {
     #[gff(OnTrapTriggered, stamped)]
     pub on_trap_triggered: ResRef,
     /// Inventory entries (`ItemList`).
-    #[gff(ItemList, not_a_constant, list = UtpInventoryItem, element_id = 0)]
+    #[gff(ItemList, not_a_constant, list = UtpInventoryItem, element_id = positional)]
     pub inventory: Vec<UtpInventoryItem>,
 }
 

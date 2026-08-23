@@ -113,14 +113,13 @@ pub struct GitEncounter {
     pub spawn_points: Vec<GitSpawnPoint>,
     /// Runtime object ID (`ObjectId`). Save-game only.
     ///
-    /// Kept against a ruling to drop it. The engine-side half of that ruling
-    /// is that `SaveEncounter` never writes the label and the reader takes the
-    /// id off the live object before it touches the GFF, which this layer
-    /// cannot check. The corpus half was that no saved encounter carries it,
-    /// and that is checkable and wrong: every encounter element in the local
-    /// save backup carries it with a non-zero value. Dropping the field would
-    /// lose a value present in every observed element, so it stays until the
-    /// two halves agree.
+    /// The label belongs to the area-level list dispatcher on both sides, not
+    /// to the per-type encounter functions. `SaveEncounters` writes it off the
+    /// live object's id before handing the rest of the element to
+    /// `SaveEncounter`, which never touches it, mirroring the read. That is
+    /// why it is here despite the per-type save function not writing it, and
+    /// why every encounter element in the local save backup carries it with a
+    /// non-zero value.
     #[gff(ObjectId, stamped = ObjectId::INVALID)]
     pub object_id: ObjectId,
     /// Template resref (`TemplateResRef`).

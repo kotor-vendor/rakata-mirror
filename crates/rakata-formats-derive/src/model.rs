@@ -192,6 +192,16 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
             "an element extra adds to a list's element type, so it needs one",
         ));
     }
+    if let Some(field) = declared
+        .iter()
+        .find(|field| field.split.is_some() && field.list.is_none())
+    {
+        return Err(syn::Error::new(
+            field.ident.span(),
+            "a split says what a list's elements carry beyond the common set, \
+             so it needs a list and an element type to be the common set",
+        ));
+    }
 
     // A list's read and write go through these rather than through
     // `read_declared` and `write_declared` directly, so an element type with
@@ -393,11 +403,24 @@ fn entry(field: &Declared, label: &syn::LitStr) -> syn::Result<TokenStream> {
                 None => quote!(<#element>::PARTS),
                 Some(extra) => quote!(&[&<#element>::SCHEMA, &<#extra>::SCHEMA]),
             };
+            // The arms take each type's own `SCHEMA` rather than its parts,
+            // because the common block is what both flatten and the element
+            // already carries it. Reading parts here would declare it twice.
+            let split = match &field.split {
+                None => quote!(::std::option::Option::None),
+                Some((selector, when_set, when_clear)) => quote! {
+                    ::std::option::Option::Some(::rakata_formats::schema::Split {
+                        selector: ::rakata_formats::gff_label!(#selector),
+                        when_set: &<#when_set>::SCHEMA,
+                        when_clear: &<#when_clear>::SCHEMA,
+                    })
+                },
+            };
             quote! {
                 ::rakata_formats::schema::Shape::List {
                     element: #element,
                     element_id: #id,
-                    split: ::std::option::Option::None,
+                    split: #split,
                 }
             }
         }

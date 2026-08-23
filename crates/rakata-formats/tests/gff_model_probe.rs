@@ -145,6 +145,39 @@ impl Vehicle {
     }
 }
 
+/// What every element of a split list carries, whichever form it takes.
+///
+/// The measured shape: a GIT object entry is a placement, plus either a
+/// pointer to a blueprint or the object serialized whole. The placement is
+/// the element; the two arms are what fills in the rest.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+struct Placement {
+    #[gff(XPosition, live, stamped = 0.0)]
+    x: f32,
+    #[gff(YPosition, live, stamped = 0.0)]
+    y: f32,
+}
+
+/// The templated arm, which is one label in every list that has one.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+struct Templated {
+    #[gff(flatten = Placement)]
+    placement: Placement,
+    #[gff(TemplateResRef, live, required, unexamined)]
+    template_resref: ResRef,
+}
+
+/// The saved arm, which is the object written out whole.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+struct Saved {
+    #[gff(flatten = Placement)]
+    placement: Placement,
+    #[gff(Tag, live, unexamined)]
+    tag: String,
+    #[gff(ObjectId, live, stamped = ObjectId(0x7F00_0000))]
+    object_id: ObjectId,
+}
+
 /// What one list's elements carry beyond the element type's own declarations.
 /// Referenced for its schema; nothing here reads or writes it.
 #[derive(Debug, Clone, PartialEq, GffModel)]
@@ -276,6 +309,20 @@ struct Probe {
     )]
     replies: Vec<Entry>,
 
+    /// A list whose elements take one of two forms, chosen at run time from
+    /// a sibling of the list rather than from anything on an element.
+    #[gff(
+        "Creature List",
+        live,
+        unexamined,
+        list = Placement,
+        split = UseTemplates(Templated, Saved),
+        element_id = 4,
+        manual_read,
+        manual_write
+    )]
+    creatures: Vec<Placement>,
+
     /// A modelled child struct.
     #[gff(Player, nested = Vehicle, unexamined)]
     player: Vehicle,
@@ -291,8 +338,8 @@ struct Probe {
 
 #[test]
 fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
-    assert_eq!(Probe::SCHEMA.len(), 28, "the undeclared member stays out");
-    assert_eq!(Probe::schema().len(), 28);
+    assert_eq!(Probe::SCHEMA.len(), 29, "the undeclared member stays out");
+    assert_eq!(Probe::schema().len(), 29);
     let labels: Vec<&str> = Probe::SCHEMA.iter().map(|f| f.label.as_str()).collect();
     assert_eq!(
         labels,
@@ -319,6 +366,7 @@ fn every_declared_field_reaches_the_schema_and_nothing_else_does() {
             "FactionList",
             "RepList",
             "RepliesList",
+            "Creature List",
             "Player",
             "Mouse",
             "Repos_PosY",
@@ -1014,4 +1062,48 @@ fn a_hatched_flatten_declares_its_labels_and_generates_no_codec() {
         GffValue::Single(30.0),
     );
     assert_eq!(Vehicle::read_element(&partial).targeting, None);
+}
+
+/// A split is an addition to a list, not a kind of list: the common fields are
+/// the element, declared once, and the arms say what fills in the rest.
+#[test]
+fn a_split_leaves_the_common_fields_in_the_element() {
+    let Shape::List {
+        element,
+        element_id,
+        split,
+    } = entry("Creature List").shape
+    else {
+        panic!("Creature List is a list");
+    };
+    assert_eq!(part_labels(element), ["XPosition", "YPosition"]);
+    assert_eq!(element_id, rakata_formats::schema::ElementId::Fixed(4));
+
+    let split = split.expect("the list declares a split");
+    assert_eq!(split.selector.as_str(), "UseTemplates");
+
+    // Neither arm repeats the common block, which both flatten and the
+    // element already carries. An arm reading its parts rather than its own
+    // schema would declare the placement three times.
+    let labels = |arm: &'static [rakata_formats::schema::Field]| {
+        arm.iter().map(|f| f.label.as_str()).collect::<Vec<_>>()
+    };
+    assert_eq!(labels(split.when_set), ["TemplateResRef"]);
+    assert_eq!(labels(split.when_clear), ["Tag", "ObjectId"]);
+}
+
+/// The templated arm is one label, which is the property that makes the common
+/// block carry almost everything and the saved arm carry the object.
+#[test]
+fn the_templated_arm_is_a_single_label() {
+    let Shape::List { split, .. } = entry("Creature List").shape else {
+        panic!("Creature List is a list");
+    };
+    let split = split.expect("the list declares a split");
+    assert_eq!(
+        split.when_set.len(),
+        1,
+        "every measured GIT list's templated arm is one label"
+    );
+    assert!(split.when_clear.len() > split.when_set.len());
 }

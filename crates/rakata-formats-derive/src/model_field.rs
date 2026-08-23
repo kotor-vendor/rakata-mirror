@@ -78,6 +78,9 @@ pub struct Declared {
     /// type's own, which is how two lists of one element type differ by a
     /// label without either copying the rest.
     pub element_extra: Option<Type>,
+    /// The selector label and the two arm types, for a list whose elements
+    /// take one form or the other.
+    pub split: Option<(LitStr, Type, Type)>,
     /// The child type, for a field holding a struct this view models.
     pub nested: Option<Type>,
     /// The child type, for a member whose labels sit at this struct's level
@@ -146,6 +149,7 @@ impl Declared {
             wire: parsed.wire,
             list: parsed.list,
             element_extra: parsed.element_extra,
+            split: parsed.split,
             nested: parsed.nested,
             flatten: parsed.flatten,
             optional: parsed.optional,
@@ -185,6 +189,7 @@ impl Declared {
             wire: parsed.wire,
             list: parsed.list,
             element_extra: parsed.element_extra,
+            split: parsed.split,
             nested: parsed.nested,
             flatten: parsed.flatten,
             optional: parsed.optional,
@@ -216,6 +221,7 @@ struct Parsed {
     wire: Option<Type>,
     list: Option<Type>,
     element_extra: Option<Type>,
+    split: Option<(LitStr, Type, Type)>,
     nested: Option<Type>,
     flatten: Option<Type>,
     /// Whether the member holds the label's absence itself. The inner type is
@@ -255,6 +261,7 @@ impl Parsed {
             wire: None,
             list: None,
             element_extra: None,
+            split: None,
             nested: None,
             flatten: None,
             is_optional: false,
@@ -341,6 +348,35 @@ impl Parsed {
                     "this key takes the id every element carries, or `positional`, or `meaningful`",
                 )),
             }
+        };
+        // `UseTemplates(GitCreature, SavedCreature)`: the selector, then the
+        // arm whose extras apply where it is set and the arm where it is not.
+        let split = |value: Option<Expr>| -> syn::Result<(LitStr, Type, Type)> {
+            if let Some(Expr::Call(call)) = value {
+                if let (Expr::Path(selector), 2) = (call.func.as_ref(), call.args.len()) {
+                    if let Some(name) = selector.path.get_ident() {
+                        let mut arms = call.args.iter().map(|arm| match arm {
+                            Expr::Path(path) => Ok(Type::Path(syn::TypePath {
+                                qself: path.qself.clone(),
+                                path: path.path.clone(),
+                            })),
+                            other => Err(syn::Error::new_spanned(other, "an arm is a type")),
+                        });
+                        let when_set = arms.next().expect("the call has two arguments")?;
+                        let when_clear = arms.next().expect("the call has two arguments")?;
+                        return Ok((
+                            LitStr::new(&name.to_string(), name.span()),
+                            when_set,
+                            when_clear,
+                        ));
+                    }
+                }
+            }
+            Err(syn::Error::new_spanned(
+                key,
+                "this key takes the selector and its two arms, as \
+                 UseTemplates(GitCreature, SavedCreature)",
+            ))
         };
         let named_type = |value: Option<Expr>| -> syn::Result<Type> {
             match value {
@@ -434,6 +470,10 @@ impl Parsed {
             // label, and copying the rest would make each shared field two
             // declarations where the audit records one.
             "element_extra" => self.element_extra = Some(named_type(value)?),
+            // The selector names a sibling of the list rather than a field of
+            // an element, so the reader resolves it once from the struct the
+            // list sits on and no element reader's signature changes.
+            "split" => self.split = Some(split(value)?),
             "nested" => self.nested = Some(named_type(value)?),
             // The child's labels sit at this struct's level. The engine's own
             // loaders do this: a vehicle's fields are read by one function

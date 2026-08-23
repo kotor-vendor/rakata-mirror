@@ -64,22 +64,22 @@ pub struct Nfo {
     #[gff(LIVECONTENT, live, stamped)]
     pub live_content: u8,
     /// `LIVE1`, a downloadable-content slot name.
-    #[gff(LIVE1, live, unanswered)]
+    #[gff(LIVE1, live, unanswered = String::new())]
     pub live1: String,
     /// `LIVE2`, a downloadable-content slot name.
-    #[gff(LIVE2, live, unanswered)]
+    #[gff(LIVE2, live, unanswered = String::new())]
     pub live2: String,
     /// `LIVE3`, a downloadable-content slot name.
-    #[gff(LIVE3, live, unanswered)]
+    #[gff(LIVE3, live, unanswered = String::new())]
     pub live3: String,
     /// `LIVE4`, a downloadable-content slot name.
-    #[gff(LIVE4, live, unanswered)]
+    #[gff(LIVE4, live, unanswered = String::new())]
     pub live4: String,
     /// `LIVE5`, a downloadable-content slot name.
-    #[gff(LIVE5, live, unanswered)]
+    #[gff(LIVE5, live, unanswered = String::new())]
     pub live5: String,
     /// `LIVE6`, a downloadable-content slot name.
-    #[gff(LIVE6, live, unanswered)]
+    #[gff(LIVE6, live, unanswered = String::new())]
     pub live6: String,
     /// `PCAUTOSAVE`. Present and `1` marks the file as an autosave.
     #[gff(PCAUTOSAVE, live, stamped)]

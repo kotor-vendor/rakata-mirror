@@ -153,6 +153,14 @@ pub use fac::FacFaction;
 pub use fac::FacReaction;
 /// One stored standing from a FAC `RepList`.
 pub use fac::FacReputation;
+/// Shared lock state for doors and placeables.
+pub use git::blocks::LockState;
+/// Shared position and facing block for door and placeable placements.
+pub use git::blocks::Placement;
+/// Shared saving throws for doors and placeables.
+pub use git::blocks::SavingThrows;
+/// How a saved object names its portrait.
+pub use git::blocks::{DoorPortraitLabels, SavedPortrait, SavedPortraitLabels};
 /// One class entry from a saved creature's ClassList.
 pub use git::creature::SavedClass;
 /// A creature as stored inside a save game's module GIT.
@@ -239,18 +247,8 @@ pub use ifo::IfoExpansion;
 pub use ifo::IfoPlayer;
 /// Typed IFO token entry model.
 pub use ifo::IfoToken;
-/// Typed nested map model for ARE resources.
-/// Shared lock state for doors and placeables.
-pub use shared::LockState;
 /// A runtime object handle, defaulting to the engine's invalid placeholder.
 pub use shared::ObjectId;
-/// Shared position and facing block for door and placeable placements.
-pub use shared::Placement;
-/// Shared saving throws for doors and placeables.
-pub use shared::SavingThrows;
-/// How a saved object names its portrait.
-pub use shared::{DoorPortraitLabels, SavedPortrait, SavedPortraitLabels};
-/// Shared trap settings block used by multiple generic wrappers.
 /// Reads typed UTC data from a reader.
 pub use utc::read_utc;
 /// Reads typed UTC data from bytes.

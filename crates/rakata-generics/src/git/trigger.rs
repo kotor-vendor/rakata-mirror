@@ -3,7 +3,8 @@
 use rakata_core::ResRef;
 use rakata_formats::{GffLocalizedString, GffModel, GffStruct};
 
-use crate::shared::{ObjectId, SavedPortrait, SavedPortraitLabels};
+use crate::git::blocks::{SavedPortrait, SavedPortraitLabels};
+use crate::shared::ObjectId;
 use crate::utt::UttGeometryPoint;
 
 /// The part of a `trigger` entry that is what every trigger entry carries, whichever form it takes.

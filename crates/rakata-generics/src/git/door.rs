@@ -3,9 +3,8 @@
 use rakata_core::ResRef;
 use rakata_formats::{GffLocalizedString, GffModel, GffStruct};
 
-use crate::shared::{
-    DoorPortraitLabels, LockState, ObjectId, Placement, SavedPortrait, SavingThrows,
-};
+use crate::git::blocks::{DoorPortraitLabels, LockState, Placement, SavedPortrait, SavingThrows};
+use crate::shared::ObjectId;
 /// A door instance placed in the area (struct type 8).
 ///
 /// Doors use `Bearing` for orientation and `X`/`Y`/`Z` for position (not

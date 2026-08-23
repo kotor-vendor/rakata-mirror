@@ -33,6 +33,7 @@ use crate::git::store::SavedStore;
 use crate::git::trigger::SavedTrigger;
 pub mod area_effect;
 pub mod area_properties;
+pub mod blocks;
 pub mod camera;
 pub mod creature;
 pub mod door;

@@ -5,9 +5,8 @@ use rakata_formats::{GffLocalizedString, GffModel, GffStruct};
 
 use super::item::SavedItem;
 use super::GitObjectPlacement;
-use crate::shared::{
-    LockState, ObjectId, Placement, SavedPortrait, SavedPortraitLabels, SavingThrows,
-};
+use crate::git::blocks::{LockState, Placement, SavedPortrait, SavedPortraitLabels, SavingThrows};
+use crate::shared::ObjectId;
 /// The part of a `placeable` entry that is what every placeable entry carries, whichever form it takes.
 ///
 /// Both arms flatten it and the list's element is it, so the labels here

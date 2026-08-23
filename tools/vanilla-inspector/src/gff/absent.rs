@@ -25,7 +25,8 @@ use std::path::Path;
 /// Reports that the sweep has no subject on the vocabulary it was built for.
 ///
 /// Every view now declares its schema as `rakata_formats::schema::Field`, and
-/// the classifier walked `FieldSchema`. Printing an empty table instead would
+/// the classifier walked the vocabulary they left, which is deleted. Printing
+/// an empty table instead would
 /// be the one thing this command must not do: a sweep that covered nothing and
 /// a sweep that found nothing read identically as a blank table, and the
 /// second is the reading a blank invites.

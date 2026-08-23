@@ -1,7 +1,7 @@
 //! What we know about one GFF field, and the vocabulary for saying it.
 //!
-//! Replaces [`gff_schema`](crate::gff_schema), which grew a slot per defect as
-//! each was found. This is shaped by what a field *is*.
+//! Replaces an earlier vocabulary that grew a slot per defect as each was
+//! found, and which is deleted. This one is shaped by what a field *is*.
 //!
 //! # Eight facts
 //!

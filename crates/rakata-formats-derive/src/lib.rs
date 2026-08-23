@@ -1,8 +1,8 @@
 //! The derive behind `rakata-formats`' typed GFF views.
 //!
 //! Consumers never name this crate. `rakata-formats` re-exports
-//! [`GffView`](macro@GffView) unconditionally, so a view writes
-//! `#[derive(GffView)]` and nothing else.
+//! [`GffModel`](macro@GffModel) unconditionally, so a view writes
+//! `#[derive(GffModel)]` and nothing else.
 //!
 //! # The seven facts a field carries
 //!
@@ -31,38 +31,19 @@
 //!
 //! # Why the shape is one fact and not three
 //!
-//! `FieldSchema` spells the shape across `expected_type` and `children`, and
-//! has no room at all for a list's element struct id or for a field whose
-//! element schema is chosen at run time. Both are known gaps. Treating the
-//! shape as one fact is what stops each new one costing another struct field:
-//! it is a variant, not a column.
+//! The vocabulary this replaced spelled the shape across a type column and a
+//! children column, with no room at all for a list's element struct id or for
+//! a field whose element schema is chosen at run time. Treating the shape as
+//! one fact is what stops each of those costing another struct field: it is a
+//! variant, not a column.
 
-mod emit;
-mod field;
 mod model;
 mod model_field;
 
-use proc_macro::TokenStream;
-use syn::{parse_macro_input, DeriveInput};
-
-/// Generates a typed view's reader, writer, schema and `Default`.
+/// Derives `Default`, the reader, the writer and the schema for a GFF struct.
 ///
 /// See the [crate docs](self) for the vocabulary. Errors are reported at the
 /// span of the offending field or attribute rather than at the derive.
-#[proc_macro_derive(GffView, attributes(gff))]
-pub fn derive_gff_view(input: TokenStream) -> TokenStream {
-    let input = parse_macro_input!(input as DeriveInput);
-    match emit::expand(&input) {
-        Ok(tokens) => tokens.into(),
-        Err(error) => error.to_compile_error().into(),
-    }
-}
-
-/// Derives `Default`, the reader, the writer and the schema for a GFF struct.
-///
-/// The replacement for [`GffView`](macro@GffView), against
-/// `rakata_formats::schema`. Views move onto it one at a time; both exist until
-/// the last one has.
 #[proc_macro_derive(GffModel, attributes(gff, gff_entry, gff_manual_element))]
 pub fn derive_gff_model(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = syn::parse_macro_input!(input as syn::DeriveInput);

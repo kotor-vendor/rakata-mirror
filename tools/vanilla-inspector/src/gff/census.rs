@@ -36,7 +36,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use rakata_core::{ResRef, ResourceType, StrRef};
-use rakata_formats::gff_schema::gff_value_type;
+use rakata_formats::schema::gff_value_type;
 use rakata_formats::{read_gff_from_bytes, GffStruct, GffValue};
 
 use crate::common::open_game;

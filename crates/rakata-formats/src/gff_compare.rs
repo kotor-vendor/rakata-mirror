@@ -26,7 +26,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::gff::{GffStruct, GffValue};
-use crate::gff_schema::{gff_value_type, GffType};
+use crate::schema::{gff_value_type, GffType};
 use rakata_core::StrRef;
 
 /// One field whose value changed between the original and the rewrite.
@@ -577,11 +577,10 @@ pub enum SchemaShape {
 /// parent: the number of times the reader ran at all. A field on a list
 /// element gets one occasion per element.
 ///
-/// Paths are label sequences with no list marker, matching
-/// [`SchemaEntry::path`](crate::gff_schema::SchemaEntry::path), so a schema
-/// entry looks up directly. A list and a struct both become the parent path of
-/// whatever hangs beneath them, which is the same nesting the schema's
-/// `children` tables use.
+/// Paths are label sequences with no list marker, so a schema entry looks up
+/// directly by the path a walk builds for it. A list and a struct both become
+/// the parent path of whatever hangs beneath them, which is the same nesting
+/// [`Shape`](crate::schema::Shape) uses for a container's children.
 #[derive(Debug, Clone, Default)]
 pub struct AbsenceCensus {
     containers: BTreeMap<String, usize>,

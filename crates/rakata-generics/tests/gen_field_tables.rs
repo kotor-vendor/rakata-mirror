@@ -40,9 +40,9 @@
 //! pages it ships beside.
 //!
 //! The rule that falls out: **an axis needs a state that is not an answer, and
-//! the answer states need to cost something.** `FieldLife::Live` now carries a
-//! citation for the same reason the dead variants carry a reason, so asserting
-//! a field is read requires saying where that was established.
+//! the answer states need to cost something.** The rebuilt axis has
+//! `Unexamined` as its default, so asserting a field is read is a positive
+//! declaration rather than what a field falls to when nobody looked.
 //!
 //! # Why the row assertion is not paranoia
 //!
@@ -56,9 +56,9 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
 
-use rakata_formats::gff_schema::GffType;
 use rakata_formats::schema::{
-    Absent, Field, HasSchema, Life, Produced, Resolution, Shape, Silence, Substitute, Taken,
+    Absent, Field, GffType, HasSchema, Life, Produced, Resolution, Shape, Silence, Substitute,
+    Taken,
 };
 use rakata_formats::GffValue;
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};

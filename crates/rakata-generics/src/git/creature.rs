@@ -64,9 +64,9 @@ pub struct GitCreature {
 //
 // The label stays declared in the schema, so a static creature carrying one
 // is legitimate content rather than an unrecognized field. Saying it is dead
-// *here* and live on the saved form is not something `FieldLife` can express,
-// since it is one path with two lives, and that gap is recorded with the
-// wider schema question rather than worked around.
+// *here* and live on the saved form is not something the liveness axis can
+// express, since it is one path with two lives, and that gap is recorded with
+// the wider schema question rather than worked around.
 
 // =========================================================================
 // The saved form

@@ -1,4 +1,4 @@
-//! What the `GffView` derive's generated code calls.
+//! What the `GffModel` derive's generated code calls.
 //!
 //! A proc macro has no `$crate`, so its output names paths in full and they
 //! have to resolve somewhere. Nothing here is meant to be written by hand.

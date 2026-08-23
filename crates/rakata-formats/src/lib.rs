@@ -47,7 +47,7 @@ pub mod content_source;
 /// DDS texture-container support.
 pub mod dds;
 /// One declaration per field, emitting reader, writer and schema entry.
-/// Items the `GffView` derive's generated code names.
+/// Items the `GffModel` derive's generated code names.
 pub mod derive_support;
 /// ERF-family archive support.
 pub mod erf;
@@ -55,8 +55,6 @@ pub mod erf;
 pub mod gff;
 /// Comparing a rewritten GFF tree against its original.
 pub mod gff_compare;
-/// GFF schema types for field validation.
-pub mod gff_schema;
 
 pub mod schema;
 
@@ -66,8 +64,6 @@ pub mod schema;
 /// Re-exported unconditionally so a consumer never names the proc-macro
 /// crate. Generated code refers to `::rakata_formats::` paths, so anything
 /// deriving this needs `rakata-formats` in scope under its own name.
-pub use rakata_formats_derive::GffView;
-
 pub use rakata_formats_derive::GffModel;
 /// KEY index support.
 pub mod key;
@@ -250,14 +246,6 @@ pub use gff::GffPathSegment;
 pub use gff::GffStruct;
 /// In-memory GFF value type.
 pub use gff::GffValue;
-/// Map a [`GffValue`] variant to its corresponding [`GffType`].
-pub use gff_schema::gff_value_type;
-/// Schema definition for a single GFF field.
-pub use gff_schema::FieldSchema;
-/// Trait providing the engine-derived field schema for a GFF resource type.
-pub use gff_schema::GffSchema;
-/// Expected GFF field type, mirroring [`GffValue`] variants.
-pub use gff_schema::GffType;
 /// Packs KEY `(bif_index, resource_index)` parts into `resource_id`.
 pub use key::pack_resource_id;
 /// Reads KEY binary data from a reader at the current stream position.
@@ -416,6 +404,10 @@ pub use rim::Rim;
 pub use rim::RimBinaryError;
 /// In-memory RIM resource entry type.
 pub use rim::RimResource;
+/// Map a [`GffValue`] variant to its corresponding [`GffType`].
+pub use schema::gff_value_type;
+/// Expected GFF field type, mirroring [`GffValue`] variants.
+pub use schema::GffType;
 /// Reads SSF binary data from a reader at the current stream position.
 pub use ssf::read_ssf;
 /// Reads SSF binary data directly from bytes.

@@ -8,8 +8,7 @@
 use std::collections::BTreeMap;
 
 use rakata_formats::gff::{GffStruct, GffValue};
-use rakata_formats::gff_schema::{gff_value_type, GffType};
-use rakata_formats::schema::{Constraint, Field, GffScalar, Life, Shape};
+use rakata_formats::schema::{gff_value_type, Constraint, Field, GffScalar, GffType, Life, Shape};
 
 use crate::diagnostic::{LintDiagnostic, Severity};
 

@@ -46,8 +46,8 @@ mod schema;
 
 pub use context::LintContext;
 pub use diagnostic::{LintDiagnostic, Severity};
-pub use rakata_formats::gff_schema::GffType;
 pub use rakata_formats::schema::Field;
+pub use rakata_formats::schema::GffType;
 
 use rakata_formats::gff::Gff;
 use rakata_formats::schema::HasSchema;

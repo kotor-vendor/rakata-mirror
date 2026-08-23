@@ -6,8 +6,7 @@
 //! to actually have elements, which a default-constructed value cannot give
 //! them.
 
-use rakata_formats::gff_schema::GffType;
-use rakata_formats::schema::{Constraint, Field as ModelField, Shape};
+use rakata_formats::schema::{Constraint, Field as ModelField, GffType, Shape};
 use rakata_formats::{Gff, GffLocalizedString, GffLocalizedSubstring, GffStruct, GffValue};
 
 use rakata_core::{ResRef, StrRef};

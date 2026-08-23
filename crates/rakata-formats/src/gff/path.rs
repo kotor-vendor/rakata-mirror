@@ -64,7 +64,7 @@ use thiserror::Error;
 
 use super::label::{GffLabel, GffLabelError};
 use super::{GffField, GffStruct, GffValue};
-use crate::gff_schema::gff_value_type;
+use crate::schema::gff_value_type;
 
 /// One step of a [`GffPath`].
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -194,8 +194,8 @@ fn report_element_counts(statics: &CorpusSweep, saved: &CorpusSweep) {
 ///
 /// Presence is the only signal available for that split. The schema cannot
 /// supply it: one table declares both forms because `UseTemplates` picks
-/// between them at read time, and a `FieldLife` cannot say "live under this
-/// condition".
+/// between them at read time, and the liveness axis cannot say "live under
+/// this condition".
 fn form_marker(statics: Option<AbsenceRate>, saved: Option<AbsenceRate>) -> &'static str {
     // Presence is what `AbsenceCensus::firing_rate` filters a union on, and
     // this reads it for the same reason through the same predicate rather

@@ -9,8 +9,8 @@
 //! With the mapping delegated, the derive names no type at all. Adding a
 //! domain newtype is one impl beside that newtype and no edit here.
 
+use super::GffType;
 use crate::gff::{GffLocalizedString, GffValue};
-use crate::gff_schema::GffType;
 use rakata_core::ResRef;
 
 /// How one Rust type maps onto a GFF value.

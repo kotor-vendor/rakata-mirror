@@ -9,11 +9,12 @@
 //! an extra where either side flattens. Both are `const` assertions in the
 //! generated output, so a case reaching one never links.
 
-use rakata_core::ResRef;
+use rakata_core::{ResRef, StrRef};
 use rakata_formats::schema::{
-    Absent, GffScalar, GffType, HasSchema, Life, OmitWhen, Resolution, Shape, Silence, Substitute,
-    Taken,
+    gff_value_type, Absent, Field, GffScalar, GffType, HasSchema, Life, OmitWhen, Resolution,
+    Shape, Silence, Substitute, Taken,
 };
+use rakata_formats::GffLocalizedString;
 use rakata_formats::{gff_label, GffModel, GffStruct, GffValue};
 
 /// A newtype the derive has never heard of, declared here rather than beside
@@ -1105,4 +1106,434 @@ fn the_templated_arm_is_a_single_label() {
         "every measured GIT list's templated arm is one label"
     );
     assert!(part_labels(split.when_clear).len() > part_labels(split.when_set).len());
+}
+
+// =========================================================================
+// The type-by-kind matrix
+// =========================================================================
+//
+// Every GFF type a scalar can be, declared at every absent-kind. Ported from
+// the old derive's probe, which could not outlive the derive it tested, so
+// there was no after in which to port it.
+//
+// The coverage test elsewhere in this file walks a fixed label list on one
+// struct, which answers a narrower question: that the labels it names are
+// declared. This answers whether the derive can express every type at every
+// kind at all, which is the question a new kind or a new type would break.
+
+/// Every type at `stamped`.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+pub struct ProbeStamped {
+    /// `at_text` at `stamped`.
+    #[gff(at_text, unexamined, stamped = "d".to_owned())]
+    pub at_text: String,
+    /// `at_resref` at `stamped`.
+    #[gff(at_resref, unexamined, stamped = ResRef::new("d").expect("valid"))]
+    pub at_resref: ResRef,
+    /// `at_u8` at `stamped`.
+    #[gff(at_u8, unexamined, stamped = 7)]
+    pub at_u8: u8,
+    /// `at_u16` at `stamped`.
+    #[gff(at_u16, unexamined, stamped = 7)]
+    pub at_u16: u16,
+    /// `at_u32` at `stamped`.
+    #[gff(at_u32, unexamined, stamped = 7)]
+    pub at_u32: u32,
+    /// `at_u64` at `stamped`.
+    #[gff(at_u64, unexamined, stamped = 7)]
+    pub at_u64: u64,
+    /// `at_i8` at `stamped`.
+    #[gff(at_i8, unexamined, stamped = -7)]
+    pub at_i8: i8,
+    /// `at_i16` at `stamped`.
+    #[gff(at_i16, unexamined, stamped = -7)]
+    pub at_i16: i16,
+    /// `at_i32` at `stamped`.
+    #[gff(at_i32, unexamined, stamped = -7)]
+    pub at_i32: i32,
+    /// `at_f32` at `stamped`.
+    #[gff(at_f32, unexamined, stamped = 0.5)]
+    pub at_f32: f32,
+    /// `at_bool` at `stamped`.
+    #[gff(at_bool, unexamined, stamped = true)]
+    pub at_bool: bool,
+    /// `at_locstring` at `stamped`.
+    #[gff(at_locstring, unexamined, stamped)]
+    pub at_locstring: GffLocalizedString,
+    /// `at_binary` at `stamped`.
+    #[gff(at_binary, unexamined, stamped = vec![1u8, 2])]
+    pub at_binary: Vec<u8>,
+    /// `at_vector3` at `stamped`.
+    #[gff(at_vector3, unexamined, stamped = [1.0, 2.0, 3.0])]
+    pub at_vector3: [f32; 3],
+    /// `at_vector4` at `stamped`.
+    #[gff(at_vector4, unexamined, stamped = [1.0, 2.0, 3.0, 4.0])]
+    pub at_vector4: [f32; 4],
+}
+
+/// Every type at `constructed`.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+pub struct ProbeConstructed {
+    /// `at_text` at `constructed`.
+    #[gff(at_text, unexamined, constructed = "d".to_owned())]
+    pub at_text: String,
+    /// `at_resref` at `constructed`.
+    #[gff(at_resref, unexamined, constructed = ResRef::new("d").expect("valid"))]
+    pub at_resref: ResRef,
+    /// `at_u8` at `constructed`.
+    #[gff(at_u8, unexamined, constructed = 7)]
+    pub at_u8: u8,
+    /// `at_u16` at `constructed`.
+    #[gff(at_u16, unexamined, constructed = 7)]
+    pub at_u16: u16,
+    /// `at_u32` at `constructed`.
+    #[gff(at_u32, unexamined, constructed = 7)]
+    pub at_u32: u32,
+    /// `at_u64` at `constructed`.
+    #[gff(at_u64, unexamined, constructed = 7)]
+    pub at_u64: u64,
+    /// `at_i8` at `constructed`.
+    #[gff(at_i8, unexamined, constructed = -7)]
+    pub at_i8: i8,
+    /// `at_i16` at `constructed`.
+    #[gff(at_i16, unexamined, constructed = -7)]
+    pub at_i16: i16,
+    /// `at_i32` at `constructed`.
+    #[gff(at_i32, unexamined, constructed = -7)]
+    pub at_i32: i32,
+    /// `at_f32` at `constructed`.
+    #[gff(at_f32, unexamined, constructed = 0.5)]
+    pub at_f32: f32,
+    /// `at_bool` at `constructed`.
+    #[gff(at_bool, unexamined, constructed = true)]
+    pub at_bool: bool,
+    /// `at_locstring` at `constructed`.
+    #[gff(at_locstring, unexamined, constructed)]
+    pub at_locstring: GffLocalizedString,
+    /// `at_binary` at `constructed`.
+    #[gff(at_binary, unexamined, constructed = vec![1u8, 2])]
+    pub at_binary: Vec<u8>,
+    /// `at_vector3` at `constructed`.
+    #[gff(at_vector3, unexamined, constructed = [1.0, 2.0, 3.0])]
+    pub at_vector3: [f32; 3],
+    /// `at_vector4` at `constructed`.
+    #[gff(at_vector4, unexamined, constructed = [1.0, 2.0, 3.0, 4.0])]
+    pub at_vector4: [f32; 4],
+}
+
+/// Every type at `not_a_constant`.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+pub struct ProbeNotAConstant {
+    /// `at_text` at `not_a_constant`.
+    #[gff(at_text, unexamined, not_a_constant = "d".to_owned())]
+    pub at_text: String,
+    /// `at_resref` at `not_a_constant`.
+    #[gff(at_resref, unexamined, not_a_constant = ResRef::new("d").expect("valid"))]
+    pub at_resref: ResRef,
+    /// `at_u8` at `not_a_constant`.
+    #[gff(at_u8, unexamined, not_a_constant = 7)]
+    pub at_u8: u8,
+    /// `at_u16` at `not_a_constant`.
+    #[gff(at_u16, unexamined, not_a_constant = 7)]
+    pub at_u16: u16,
+    /// `at_u32` at `not_a_constant`.
+    #[gff(at_u32, unexamined, not_a_constant = 7)]
+    pub at_u32: u32,
+    /// `at_u64` at `not_a_constant`.
+    #[gff(at_u64, unexamined, not_a_constant = 7)]
+    pub at_u64: u64,
+    /// `at_i8` at `not_a_constant`.
+    #[gff(at_i8, unexamined, not_a_constant = -7)]
+    pub at_i8: i8,
+    /// `at_i16` at `not_a_constant`.
+    #[gff(at_i16, unexamined, not_a_constant = -7)]
+    pub at_i16: i16,
+    /// `at_i32` at `not_a_constant`.
+    #[gff(at_i32, unexamined, not_a_constant = -7)]
+    pub at_i32: i32,
+    /// `at_f32` at `not_a_constant`.
+    #[gff(at_f32, unexamined, not_a_constant = 0.5)]
+    pub at_f32: f32,
+    /// `at_bool` at `not_a_constant`.
+    #[gff(at_bool, unexamined, not_a_constant = true)]
+    pub at_bool: bool,
+    /// `at_locstring` at `not_a_constant`.
+    #[gff(at_locstring, unexamined, not_a_constant)]
+    pub at_locstring: GffLocalizedString,
+    /// `at_binary` at `not_a_constant`.
+    #[gff(at_binary, unexamined, not_a_constant = vec![1u8, 2])]
+    pub at_binary: Vec<u8>,
+    /// `at_vector3` at `not_a_constant`.
+    #[gff(at_vector3, unexamined, not_a_constant = [1.0, 2.0, 3.0])]
+    pub at_vector3: [f32; 3],
+    /// `at_vector4` at `not_a_constant`.
+    #[gff(at_vector4, unexamined, not_a_constant = [1.0, 2.0, 3.0, 4.0])]
+    pub at_vector4: [f32; 4],
+}
+
+/// Every type at `undefined`.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+pub struct ProbeUndefined {
+    /// `at_text` at `undefined`.
+    #[gff(at_text, unexamined, undefined = "d".to_owned())]
+    pub at_text: String,
+    /// `at_resref` at `undefined`.
+    #[gff(at_resref, unexamined, undefined = ResRef::new("d").expect("valid"))]
+    pub at_resref: ResRef,
+    /// `at_u8` at `undefined`.
+    #[gff(at_u8, unexamined, undefined = 7)]
+    pub at_u8: u8,
+    /// `at_u16` at `undefined`.
+    #[gff(at_u16, unexamined, undefined = 7)]
+    pub at_u16: u16,
+    /// `at_u32` at `undefined`.
+    #[gff(at_u32, unexamined, undefined = 7)]
+    pub at_u32: u32,
+    /// `at_u64` at `undefined`.
+    #[gff(at_u64, unexamined, undefined = 7)]
+    pub at_u64: u64,
+    /// `at_i8` at `undefined`.
+    #[gff(at_i8, unexamined, undefined = -7)]
+    pub at_i8: i8,
+    /// `at_i16` at `undefined`.
+    #[gff(at_i16, unexamined, undefined = -7)]
+    pub at_i16: i16,
+    /// `at_i32` at `undefined`.
+    #[gff(at_i32, unexamined, undefined = -7)]
+    pub at_i32: i32,
+    /// `at_f32` at `undefined`.
+    #[gff(at_f32, unexamined, undefined = 0.5)]
+    pub at_f32: f32,
+    /// `at_bool` at `undefined`.
+    #[gff(at_bool, unexamined, undefined = true)]
+    pub at_bool: bool,
+    /// `at_locstring` at `undefined`.
+    #[gff(at_locstring, unexamined, undefined)]
+    pub at_locstring: GffLocalizedString,
+    /// `at_binary` at `undefined`.
+    #[gff(at_binary, unexamined, undefined = vec![1u8, 2])]
+    pub at_binary: Vec<u8>,
+    /// `at_vector3` at `undefined`.
+    #[gff(at_vector3, unexamined, undefined = [1.0, 2.0, 3.0])]
+    pub at_vector3: [f32; 3],
+    /// `at_vector4` at `undefined`.
+    #[gff(at_vector4, unexamined, undefined = [1.0, 2.0, 3.0, 4.0])]
+    pub at_vector4: [f32; 4],
+}
+
+/// Every type at `unanswered`.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+pub struct ProbeUnanswered {
+    /// `at_text` at `unanswered`.
+    #[gff(at_text, unexamined, unanswered = "d".to_owned())]
+    pub at_text: String,
+    /// `at_resref` at `unanswered`.
+    #[gff(at_resref, unexamined, unanswered = ResRef::new("d").expect("valid"))]
+    pub at_resref: ResRef,
+    /// `at_u8` at `unanswered`.
+    #[gff(at_u8, unexamined, unanswered = 7)]
+    pub at_u8: u8,
+    /// `at_u16` at `unanswered`.
+    #[gff(at_u16, unexamined, unanswered = 7)]
+    pub at_u16: u16,
+    /// `at_u32` at `unanswered`.
+    #[gff(at_u32, unexamined, unanswered = 7)]
+    pub at_u32: u32,
+    /// `at_u64` at `unanswered`.
+    #[gff(at_u64, unexamined, unanswered = 7)]
+    pub at_u64: u64,
+    /// `at_i8` at `unanswered`.
+    #[gff(at_i8, unexamined, unanswered = -7)]
+    pub at_i8: i8,
+    /// `at_i16` at `unanswered`.
+    #[gff(at_i16, unexamined, unanswered = -7)]
+    pub at_i16: i16,
+    /// `at_i32` at `unanswered`.
+    #[gff(at_i32, unexamined, unanswered = -7)]
+    pub at_i32: i32,
+    /// `at_f32` at `unanswered`.
+    #[gff(at_f32, unexamined, unanswered = 0.5)]
+    pub at_f32: f32,
+    /// `at_bool` at `unanswered`.
+    #[gff(at_bool, unexamined, unanswered = true)]
+    pub at_bool: bool,
+    /// `at_locstring` at `unanswered`.
+    #[gff(at_locstring, unexamined, unanswered)]
+    pub at_locstring: GffLocalizedString,
+    /// `at_binary` at `unanswered`.
+    #[gff(at_binary, unexamined, unanswered = vec![1u8, 2])]
+    pub at_binary: Vec<u8>,
+    /// `at_vector3` at `unanswered`.
+    #[gff(at_vector3, unexamined, unanswered = [1.0, 2.0, 3.0])]
+    pub at_vector3: [f32; 3],
+    /// `at_vector4` at `unanswered`.
+    #[gff(at_vector4, unexamined, unanswered = [1.0, 2.0, 3.0, 4.0])]
+    pub at_vector4: [f32; 4],
+}
+
+/// Every type at `unexamined`.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+pub struct ProbeUnexamined {
+    /// `at_text` at `unexamined`.
+    #[gff(at_text, unexamined, unexamined = "d".to_owned())]
+    pub at_text: String,
+    /// `at_resref` at `unexamined`.
+    #[gff(at_resref, unexamined, unexamined = ResRef::new("d").expect("valid"))]
+    pub at_resref: ResRef,
+    /// `at_u8` at `unexamined`.
+    #[gff(at_u8, unexamined, unexamined = 7)]
+    pub at_u8: u8,
+    /// `at_u16` at `unexamined`.
+    #[gff(at_u16, unexamined, unexamined = 7)]
+    pub at_u16: u16,
+    /// `at_u32` at `unexamined`.
+    #[gff(at_u32, unexamined, unexamined = 7)]
+    pub at_u32: u32,
+    /// `at_u64` at `unexamined`.
+    #[gff(at_u64, unexamined, unexamined = 7)]
+    pub at_u64: u64,
+    /// `at_i8` at `unexamined`.
+    #[gff(at_i8, unexamined, unexamined = -7)]
+    pub at_i8: i8,
+    /// `at_i16` at `unexamined`.
+    #[gff(at_i16, unexamined, unexamined = -7)]
+    pub at_i16: i16,
+    /// `at_i32` at `unexamined`.
+    #[gff(at_i32, unexamined, unexamined = -7)]
+    pub at_i32: i32,
+    /// `at_f32` at `unexamined`.
+    #[gff(at_f32, unexamined, unexamined = 0.5)]
+    pub at_f32: f32,
+    /// `at_bool` at `unexamined`.
+    #[gff(at_bool, unexamined, unexamined = true)]
+    pub at_bool: bool,
+    /// `at_locstring` at `unexamined`.
+    #[gff(at_locstring, unexamined, unexamined)]
+    pub at_locstring: GffLocalizedString,
+    /// `at_binary` at `unexamined`.
+    #[gff(at_binary, unexamined, unexamined = vec![1u8, 2])]
+    pub at_binary: Vec<u8>,
+    /// `at_vector3` at `unexamined`.
+    #[gff(at_vector3, unexamined, unexamined = [1.0, 2.0, 3.0])]
+    pub at_vector3: [f32; 3],
+    /// `at_vector4` at `unexamined`.
+    #[gff(at_vector4, unexamined, unexamined = [1.0, 2.0, 3.0, 4.0])]
+    pub at_vector4: [f32; 4],
+}
+
+/// Every type the matrix declares, with the wire type it must record.
+const TYPES: &[(&str, GffType)] = &[
+    ("at_text", GffType::String),
+    ("at_resref", GffType::ResRef),
+    ("at_u8", GffType::UInt8),
+    ("at_u16", GffType::UInt16),
+    ("at_u32", GffType::UInt32),
+    ("at_u64", GffType::UInt64),
+    ("at_i8", GffType::Int8),
+    ("at_i16", GffType::Int16),
+    ("at_i32", GffType::Int32),
+    ("at_f32", GffType::Single),
+    ("at_bool", GffType::UInt8),
+    ("at_locstring", GffType::LocalizedString),
+    ("at_binary", GffType::Binary),
+    ("at_vector3", GffType::Vector3),
+    ("at_vector4", GffType::Vector4),
+];
+
+/// Every struct the matrix declares, by the kind it carries.
+const KIND_SCHEMAS: &[(&str, &[Field])] = &[
+    ("stamped", &ProbeStamped::SCHEMA),
+    ("constructed", &ProbeConstructed::SCHEMA),
+    ("not_a_constant", &ProbeNotAConstant::SCHEMA),
+    ("undefined", &ProbeUndefined::SCHEMA),
+    ("unanswered", &ProbeUnanswered::SCHEMA),
+    ("unexamined", &ProbeUnexamined::SCHEMA),
+];
+
+/// One populated value per type, for the round trip.
+fn populated_stamped() -> ProbeStamped {
+    ProbeStamped {
+        at_text: "live".to_owned(),
+        at_resref: ResRef::new("live").expect("valid"),
+        at_u8: 11,
+        at_u16: 11,
+        at_u32: 11,
+        at_u64: 11,
+        at_i8: -11,
+        at_i16: -11,
+        at_i32: -11,
+        at_f32: 1.5,
+        at_bool: false,
+        at_locstring: GffLocalizedString::new(StrRef::from_raw(9)),
+        at_binary: vec![9, 9],
+        at_vector3: [4.0, 5.0, 6.0],
+        at_vector4: [4.0, 5.0, 6.0, 7.0],
+    }
+}
+
+#[test]
+fn the_matrix_reaches_every_type_at_every_kind() {
+    // Arrival first. Every assertion below is over this set, and a green
+    // result over an empty one is the failure this catches.
+    let mut reached = 0;
+    for (kind, schema) in KIND_SCHEMAS {
+        let labels: Vec<&str> = schema.iter().map(|entry| entry.label.as_str()).collect();
+        reached += labels.len();
+        assert_eq!(
+            labels.len(),
+            TYPES.len(),
+            "{kind} declares {} entries for {} types",
+            labels.len(),
+            TYPES.len()
+        );
+        for (label, _) in TYPES {
+            assert!(labels.contains(label), "{kind} never carries {label}");
+        }
+    }
+    assert_eq!(
+        reached, KINDS_TIMES_TYPES,
+        "the walk did not reach the whole matrix"
+    );
+}
+
+/// Every kind crossed with every type, which is what the matrix is.
+const KINDS_TIMES_TYPES: usize = KIND_SCHEMAS.len() * TYPES.len();
+
+#[test]
+fn every_entry_records_the_type_the_writer_emits() {
+    // The check the round trip cannot make. `get_i16` accepts an `Int32`, so
+    // a writer emitting the wrong encoding round-trips green; only the
+    // declared type catches it.
+    let mut written = GffStruct::new(-1);
+    populated_stamped().write_declared(&mut written);
+    for entry in &ProbeStamped::SCHEMA {
+        let field = written
+            .field(entry.label.as_str())
+            .unwrap_or_else(|| panic!("{} was not written at all", entry.label));
+        let Shape::Scalar(declared) = entry.shape else {
+            panic!("{} is a scalar in the matrix", entry.label);
+        };
+        assert_eq!(
+            gff_value_type(field),
+            declared,
+            "{} is written as {:?} but its entry declares {declared:?}",
+            entry.label,
+            gff_value_type(field),
+        );
+    }
+    for (label, expected) in TYPES {
+        let entry = ProbeStamped::SCHEMA
+            .iter()
+            .find(|e| e.label == *label)
+            .expect("the matrix declares it");
+        assert_eq!(entry.shape, Shape::Scalar(*expected), "{label}");
+    }
+}
+
+#[test]
+fn every_type_survives_a_round_trip() {
+    let original = populated_stamped();
+    let mut written = GffStruct::new(-1);
+    original.write_declared(&mut written);
+    assert_eq!(ProbeStamped::read_declared(&written), original);
 }

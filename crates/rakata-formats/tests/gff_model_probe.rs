@@ -160,8 +160,10 @@ struct Placement {
 
 /// The templated arm, which is one label in every list that has one.
 #[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_manual_element]
 struct Templated {
-    #[gff(flatten = Placement)]
+    /// The element the list declares, held rather than flattened so it is one
+    /// declaration reached from the element rather than one per arm.
     placement: Placement,
     #[gff(TemplateResRef, live, required, unexamined)]
     template_resref: ResRef,
@@ -169,8 +171,8 @@ struct Templated {
 
 /// The saved arm, which is the object written out whole.
 #[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_manual_element]
 struct Saved {
-    #[gff(flatten = Placement)]
     placement: Placement,
     #[gff(Tag, live, unexamined)]
     tag: String,
@@ -1082,14 +1084,11 @@ fn a_split_leaves_the_common_fields_in_the_element() {
     let split = split.expect("the list declares a split");
     assert_eq!(split.selector.as_str(), "UseTemplates");
 
-    // Neither arm repeats the common block, which both flatten and the
-    // element already carries. An arm reading its parts rather than its own
-    // schema would declare the placement three times.
-    let labels = |arm: &'static [rakata_formats::schema::Field]| {
-        arm.iter().map(|f| f.label.as_str()).collect::<Vec<_>>()
-    };
-    assert_eq!(labels(split.when_set), ["TemplateResRef"]);
-    assert_eq!(labels(split.when_clear), ["Tag", "ObjectId"]);
+    // Neither arm repeats the common block. The element is that block, and
+    // an arm holds it as a plain member its own codec writes, so it is one
+    // declaration reached from the element rather than three.
+    assert_eq!(part_labels(split.when_set), ["TemplateResRef"]);
+    assert_eq!(part_labels(split.when_clear), ["Tag", "ObjectId"]);
 }
 
 /// The templated arm is one label, which is the property that makes the common
@@ -1101,9 +1100,9 @@ fn the_templated_arm_is_a_single_label() {
     };
     let split = split.expect("the list declares a split");
     assert_eq!(
-        split.when_set.len(),
+        part_labels(split.when_set).len(),
         1,
         "every measured GIT list's templated arm is one label"
     );
-    assert!(split.when_clear.len() > split.when_set.len());
+    assert!(part_labels(split.when_clear).len() > part_labels(split.when_set).len());
 }

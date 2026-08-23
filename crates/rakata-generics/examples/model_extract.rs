@@ -89,8 +89,8 @@ fn walk(schema: &'static [Field], prefix: &[String], out: &mut Vec<(Vec<String>,
             Shape::List { element, split, .. } => {
                 walk_parts(element, &path, out);
                 if let Some(split) = split {
-                    walk(split.when_set, &path, out);
-                    walk(split.when_clear, &path, out);
+                    walk_parts(split.when_set, &path, out);
+                    walk_parts(split.when_clear, &path, out);
                 }
             }
         }

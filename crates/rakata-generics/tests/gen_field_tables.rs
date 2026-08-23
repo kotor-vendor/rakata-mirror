@@ -192,8 +192,8 @@ fn walk_model(schema: &'static [Field], prefix: &str, out: &mut Vec<(String, &'s
                 let inner = format!("{path}[]");
                 walk_model_parts(element, &inner, out);
                 if let Some(split) = split {
-                    walk_model(split.when_set, &inner, out);
-                    walk_model(split.when_clear, &inner, out);
+                    walk_model_parts(split.when_set, &inner, out);
+                    walk_model_parts(split.when_clear, &inner, out);
                 }
             }
         }

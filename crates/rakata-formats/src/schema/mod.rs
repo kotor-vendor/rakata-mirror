@@ -160,10 +160,17 @@ pub enum Shape {
 pub struct Split {
     /// Label of the sibling that decides which extras apply.
     pub selector: GffLabel,
-    /// Extra fields where the selector is set.
-    pub when_set: &'static [Field],
-    /// Extra fields where it is clear or absent.
-    pub when_clear: &'static [Field],
+    /// Extra fields where the selector is set, in parts.
+    ///
+    /// Parts rather than one slice, for the reason every other container
+    /// takes parts: an arm that flattens a block would otherwise lose it, and
+    /// GIT's saved arms flatten four apiece. The arm contributes its whole
+    /// schema here, so the element it shares with the other arm is held as a
+    /// plain member and written by the arm's own codec rather than flattened,
+    /// which is what keeps the common block one declaration.
+    pub when_set: &'static [&'static [Field]],
+    /// Extra fields where it is clear or absent, in parts.
+    pub when_clear: &'static [&'static [Field]],
 }
 
 /// The struct id the engine's own writer puts on a list's elements.

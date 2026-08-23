@@ -119,8 +119,8 @@ pub fn describe_model(schema: &'static [ModelField]) -> Vec<Described> {
                 Shape::List { element, split, .. } => {
                     let mut children = describe_parts(element);
                     if let Some(split) = split {
-                        children.extend(describe_model(split.when_set));
-                        children.extend(describe_model(split.when_clear));
+                        children.extend(describe_parts(split.when_set));
+                        children.extend(describe_parts(split.when_clear));
                     }
                     (GffType::List, children)
                 }

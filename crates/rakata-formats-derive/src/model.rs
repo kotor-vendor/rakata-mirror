@@ -208,7 +208,15 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
     // one hand-written half can still be used by a generated list. The derive
     // supplies each only where every field's matching half is mechanical;
     // otherwise the view writes it, which is where its hatch already lives.
-    let element_read = if declared.iter().any(|field| field.manual_read) {
+    // A type whose element codec the view writes says so once, rather than
+    // marking a field manual that is not. GIT's split arms need it: each holds
+    // the block its list declares as the element, as a plain member with no
+    // label, so the generated pair would leave it unread.
+    let manual_element = input
+        .attrs
+        .iter()
+        .any(|attr| attr.path().is_ident("gff_manual_element"));
+    let element_read = if manual_element || declared.iter().any(|field| field.manual_read) {
         TokenStream::new()
     } else {
         quote! {
@@ -218,7 +226,7 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
             }
         }
     };
-    let element_write = if declared.iter().any(|field| field.manual_write) {
+    let element_write = if manual_element || declared.iter().any(|field| field.manual_write) {
         TokenStream::new()
     } else {
         quote! {
@@ -403,26 +411,22 @@ fn entry(field: &Declared, label: &syn::LitStr) -> syn::Result<TokenStream> {
                 None => quote!(<#element>::PARTS),
                 Some(extra) => quote!(&[&<#element>::SCHEMA, &<#extra>::SCHEMA]),
             };
-            // An arm contributes its own `SCHEMA`, and this is the one place
-            // in the schema where that is right and `PARTS` is wrong.
-            // Everywhere else a container reads a child's parts so a
-            // flattened grandchild stays in the walk. Here both arms flatten
-            // the common block and the element is that block, so parts would
-            // put the placement in three times over.
-            //
-            // It holds while an arm flattens nothing but the element. Nothing
-            // checks that here, and a check would be false cover: this sees
-            // the list's attribute, while what an arm flattens is settled at
-            // that arm's own derive. The failure is not silent, though. Either
-            // choice made wrongly moves positions, and the gate compares
-            // positions against the baseline exactly.
+            // An arm contributes its `PARTS`, like every other container
+            // reaching a child. An earlier version took `SCHEMA` so the common
+            // block both arms flattened would not be declared three times;
+            // that held only while an arm flattened nothing else, and GIT's
+            // saved arms flatten four blocks apiece. The block they share is
+            // the element, held as a plain member and written by the arm's own
+            // codec, so nothing is declared twice and a flattened block is not
+            // lost. The gate caught the earlier shape as missing positions,
+            // which is what it is for.
             let split = match &field.split {
                 None => quote!(::std::option::Option::None),
                 Some((selector, when_set, when_clear)) => quote! {
                     ::std::option::Option::Some(::rakata_formats::schema::Split {
                         selector: ::rakata_formats::gff_label!(#selector),
-                        when_set: &<#when_set>::SCHEMA,
-                        when_clear: &<#when_clear>::SCHEMA,
+                        when_set: <#when_set>::PARTS,
+                        when_clear: <#when_clear>::PARTS,
                     })
                 },
             };

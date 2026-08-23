@@ -403,9 +403,19 @@ fn entry(field: &Declared, label: &syn::LitStr) -> syn::Result<TokenStream> {
                 None => quote!(<#element>::PARTS),
                 Some(extra) => quote!(&[&<#element>::SCHEMA, &<#extra>::SCHEMA]),
             };
-            // The arms take each type's own `SCHEMA` rather than its parts,
-            // because the common block is what both flatten and the element
-            // already carries it. Reading parts here would declare it twice.
+            // An arm contributes its own `SCHEMA`, and this is the one place
+            // in the schema where that is right and `PARTS` is wrong.
+            // Everywhere else a container reads a child's parts so a
+            // flattened grandchild stays in the walk. Here both arms flatten
+            // the common block and the element is that block, so parts would
+            // put the placement in three times over.
+            //
+            // It holds while an arm flattens nothing but the element. Nothing
+            // checks that here, and a check would be false cover: this sees
+            // the list's attribute, while what an arm flattens is settled at
+            // that arm's own derive. The failure is not silent, though. Either
+            // choice made wrongly moves positions, and the gate compares
+            // positions against the baseline exactly.
             let split = match &field.split {
                 None => quote!(::std::option::Option::None),
                 Some((selector, when_set, when_clear)) => quote! {

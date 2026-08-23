@@ -39,6 +39,7 @@ use rakata_formats::schema::{
     Substitute, Taken,
 };
 use rakata_formats::GffValue;
+use rakata_save::globalvars::GlobalVars;
 use rakata_save::nfo::Nfo;
 use rakata_save::partytable::PartyTable;
 
@@ -57,6 +58,7 @@ fn main() {
 
     emit("Nfo", Nfo::schema());
     emit("PartyTable", PartyTable::schema());
+    emit("GlobalVars", GlobalVars::schema());
 
     print!("{out}");
     eprintln!("positions: {positions}");

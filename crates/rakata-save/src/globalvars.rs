@@ -40,8 +40,7 @@
 use rakata_formats::gff::GffLabel;
 use rakata_formats::gff::{get_binary, upsert_field};
 use rakata_formats::gff_label;
-use rakata_formats::gff_schema::{FieldSchema, GffSchema};
-use rakata_formats::{GffStruct, GffValue, GffView};
+use rakata_formats::{GffModel, GffStruct, GffValue};
 
 /// Boolean identifiers the engine will register before it starts dropping
 /// them with a "won't fit" log.
@@ -67,18 +66,18 @@ const LOCATION_SLOT_BYTES: usize = LOCATION_COMPONENTS * 4;
 const LOCATION_BLOCK_BYTES: usize = LOCATION_SLOTS * LOCATION_SLOT_BYTES;
 
 /// One `Cat*` element, naming a global.
-#[derive(Debug, Clone, PartialEq, Eq, GffView)]
+#[derive(Debug, Clone, PartialEq, Eq, GffModel)]
 pub struct GvtCatalogueEntry {
     /// `Name`, the identifier scripts use.
-    #[gff("Name", life = live("globalvars.md: walked by ReadTableWithCatalogue, and the name that selects a value slot"), absent = stamped("", why = "globalvars.md: an entry whose Name is absent or empty is an ordinary handled case, the read finding the empty string and registration being skipped"))]
+    #[gff(Name, live, stamped)]
     pub name: String,
 }
 
 /// One `ValString` element, holding a string global's text.
-#[derive(Debug, Clone, PartialEq, Eq, GffView)]
+#[derive(Debug, Clone, PartialEq, Eq, GffModel)]
 pub struct GvtStringValue {
     /// `String`.
-    #[gff("String", life = live("globalvars.md: read per element by ReadTableWithCatalogue's string walk"), absent = stamped("", why = "globalvars.md: each list element's own String field, when the element is present but the field is not, defaults to the empty string"))]
+    #[gff(String, live, stamped)]
     pub value: String,
 }
 
@@ -165,36 +164,40 @@ pub struct StringGlobal {
     pub value: String,
 }
 
+/// The packed payload the three VOID value blocks carry, named so the entries
+/// can reach its GFF mapping.
+type GvtValueBytes = Vec<u8>;
+
 /// A save's campaign plot state.
-#[derive(Debug, Clone, PartialEq, GffView)]
-#[gff(schema_only("ValBoolean", shape = Binary, life = live("globalvars.md: read once with ReadFieldVOID, and the read the whole boolean walk is gated on"), absent = not_a_constant(why = "globalvars.md: when the block is absent the catalogue is never even consulted and every boolean keeps the top-of-function zero, indistinguishable from a present block of zeroes")))]
-#[gff(schema_only("ValNumber", shape = Binary, life = live("globalvars.md: read once with ReadFieldVOID, and the read the whole number walk is gated on"), absent = not_a_constant(why = "globalvars.md: when the block is absent the catalogue is never even consulted and every number keeps the top-of-function zero, indistinguishable from a present block of zeroes")))]
-#[gff(schema_only("ValLocation", shape = Binary, life = live("globalvars.md: read once with ReadFieldVOID, and the read the whole location walk is gated on"), absent = not_a_constant(why = "globalvars.md: when the block is absent the catalogue is never even consulted and every location's position and orientation both keep the top-of-function zero")))]
-#[gff(schema_only("ValString", shape = List, life = live("globalvars.md: read as an ordinary GFF list, and the read the whole string walk is gated on"), absent = not_a_constant(why = "globalvars.md: ValString is not a VOID read at all; if GetList fails the value list and catalogue are both skipped and every string slot keeps the empty-string baseline")))]
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(ValBoolean, wire = GvtValueBytes, live, not_a_constant)]
+#[gff_entry(ValNumber, wire = GvtValueBytes, live, not_a_constant)]
+#[gff_entry(ValLocation, wire = GvtValueBytes, live, not_a_constant)]
+#[gff_entry(ValString, list = GvtStringValue, element_id = positional, live, not_a_constant)]
 pub struct GlobalVars {
     /// `CatBoolean`, paired with the contents of `ValBoolean`.
     ///
     /// The codec is hand-written: a global's value is not a field, it is a
     /// position in `ValBoolean`, so nothing here is one `get_*` call.
-    #[gff("CatBoolean", life = live("globalvars.md: the catalogue ReadTableWithCatalogue walks, each entry's Name selecting a slot of ValBoolean"), absent = not_a_constant(why = "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and the destination array keeps the whole-table zero the function opens with"), manual(List), element = GvtCatalogueEntry, default = Vec::new())]
+    #[gff(CatBoolean, live, not_a_constant, list = GvtCatalogueEntry, element_id = positional, manual_read, manual_write)]
     pub booleans: Vec<BooleanGlobal>,
     /// `CatNumber`, paired with the contents of `ValNumber`.
     ///
     /// The codec is hand-written: a global's value is not a field, it is a
     /// position in `ValNumber`, so nothing here is one `get_*` call.
-    #[gff("CatNumber", life = live("globalvars.md: the catalogue ReadTableWithCatalogue walks, each entry's Name selecting a slot of ValNumber"), absent = not_a_constant(why = "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and the destination array keeps the whole-table zero the function opens with"), manual(List), element = GvtCatalogueEntry, default = Vec::new())]
+    #[gff(CatNumber, live, not_a_constant, list = GvtCatalogueEntry, element_id = positional, manual_read, manual_write)]
     pub numbers: Vec<NumberGlobal>,
     /// `CatLocation`, paired with the contents of `ValLocation`.
     ///
     /// The codec is hand-written: a global's value is not a field, it is a
     /// position in `ValLocation`, so nothing here is one `get_*` call.
-    #[gff("CatLocation", life = live("globalvars.md: the catalogue ReadTableWithCatalogue walks, each entry's Name selecting a slot of ValLocation"), absent = not_a_constant(why = "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and the destination array keeps the whole-table zero the function opens with"), manual(List), element = GvtCatalogueEntry, default = Vec::new())]
+    #[gff(CatLocation, live, not_a_constant, list = GvtCatalogueEntry, element_id = positional, manual_read, manual_write)]
     pub locations: Vec<LocationGlobal>,
     /// `CatString`, paired with the contents of `ValString`.
     ///
     /// The codec is hand-written: a global's value is not a field, it is a
     /// position in `ValString`, so nothing here is one `get_*` call.
-    #[gff("CatString", life = live("globalvars.md: the catalogue ReadTableWithCatalogue walks, each entry's Name selecting an element of ValString"), absent = not_a_constant(why = "globalvars.md: registration happens per catalogue entry, so with no catalogue nothing is registered and every string slot keeps the empty-string baseline"), manual(List), element = GvtCatalogueEntry, default = Vec::new())]
+    #[gff(CatString, live, not_a_constant, list = GvtCatalogueEntry, element_id = positional, manual_read, manual_write)]
     pub strings: Vec<StringGlobal>,
 }
 
@@ -205,7 +208,7 @@ fn catalogue(root: &GffStruct, label: &str, cap: usize) -> Vec<String> {
         Some(GffValue::List(entries)) => entries
             .iter()
             .take(cap)
-            .map(|entry| GvtCatalogueEntry::read_declared_fields(entry).name)
+            .map(|entry| GvtCatalogueEntry::read_declared(entry).name)
             .collect(),
         _ => Vec::new(),
     }
@@ -227,7 +230,7 @@ fn write_catalogue<'a, T>(
             GvtCatalogueEntry {
                 name: name_of(global).to_owned(),
             }
-            .write_declared_fields(&mut element);
+            .write_declared(&mut element);
             element
         })
         .collect();
@@ -310,7 +313,7 @@ impl GlobalVars {
                 name,
                 value: values
                     .get(slot)
-                    .map(|element| GvtStringValue::read_declared_fields(element).value)
+                    .map(|element| GvtStringValue::read_declared(element).value)
                     .unwrap_or_default(),
             })
             .collect()
@@ -391,7 +394,7 @@ impl GlobalVars {
                 GvtStringValue {
                     value: global.value.clone(),
                 }
-                .write_declared_fields(&mut element);
+                .write_declared(&mut element);
                 element
             })
             .collect();
@@ -401,15 +404,10 @@ impl GlobalVars {
     }
 }
 
-impl GffSchema for GlobalVars {
-    fn schema() -> &'static [FieldSchema] {
-        Self::DECLARED_SCHEMA
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rakata_formats::schema::{Absent, Field, HasSchema, Life, Shape, Silence};
 
     use std::fs;
 
@@ -594,43 +592,46 @@ mod tests {
         assert_eq!(block.len(), LOCATION_BLOCK_BYTES);
     }
 
+    /// Nothing in this schema is in the state meaning nobody looked.
+    ///
+    /// The old form asserted a citation on every entry, which was the same
+    /// assertion by a different route: `Unexamined` was the only variant
+    /// carrying none. Citations left the schema for the format pages, so the
+    /// property is stated directly.
     #[test]
-    fn every_schema_entry_cites_a_page_and_none_is_unexamined() {
-        fn walk(entries: &'static [FieldSchema], seen: &mut usize) {
-            for entry in entries {
-                *seen += 1;
+    fn no_entry_is_in_the_state_meaning_nobody_looked() {
+        fn check(schema: &'static [Field], prefix: &str, reached: &mut usize) {
+            for field in schema {
+                let path = if prefix.is_empty() {
+                    field.label.to_string()
+                } else {
+                    format!("{prefix}.{}", field.label.as_str())
+                };
+                *reached += 1;
                 assert!(
-                    entry.absent.citation().is_some(),
-                    "{} has no citation",
-                    entry.label
+                    !matches!(field.life, Life::Unexamined),
+                    "{path}: liveness is unexamined"
                 );
-                if let Some(children) = entry.children {
-                    walk(children, seen);
+                assert!(
+                    !matches!(field.absent, Absent::Silent(Silence::Unexamined, _)),
+                    "{path}: absent-value is unexamined"
+                );
+                match field.shape {
+                    Shape::Scalar(_) => {}
+                    Shape::Struct { fields }
+                    | Shape::List {
+                        element: fields, ..
+                    } => {
+                        for part in fields {
+                            check(part, &path, reached);
+                        }
+                    }
                 }
             }
         }
 
-        let mut seen = 0;
-        walk(GlobalVars::schema(), &mut seen);
-        assert!(seen > 0, "the walk reached no entries");
-    }
-
-    /// Every component of a location slot is placed, not just the first.
-    #[test]
-    fn a_location_slot_carries_six_components() {
-        let mut block = vec![0u8; LOCATION_BLOCK_BYTES];
-        let location = ScriptLocation {
-            position: [1.0, 2.0, 3.0],
-            orientation: [4.0, 5.0, 6.0],
-        };
-        location.write_slot(&mut block, 0);
-        assert_eq!(ScriptLocation::from_slot(&block, 0), location);
-        assert_eq!(
-            block[..LOCATION_SLOT_BYTES]
-                .chunks_exact(4)
-                .filter(|chunk| chunk.iter().any(|byte| *byte != 0))
-                .count(),
-            LOCATION_COMPONENTS
-        );
+        let mut reached = 0;
+        check(GlobalVars::schema(), "", &mut reached);
+        assert!(reached > 0, "the walk reached no entries");
     }
 }

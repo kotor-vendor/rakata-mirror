@@ -28,6 +28,14 @@ pub enum ValidateCommand {
         #[arg(long)]
         saves: Option<std::path::PathBuf>,
     },
+    /// Compare every list's element struct ids against what its schema
+    /// declares.
+    ///
+    /// A struct id is read as a discriminator by several formats and by no
+    /// label search, so a writer inventing one changes the file with nothing
+    /// else reporting it. A disagreement here is either a wrong declaration
+    /// or a wrong writer.
+    StructIds,
     /// Round-trip every model in the install.
     Mdl {
         /// Parse only: skip the write, re-read and diff.

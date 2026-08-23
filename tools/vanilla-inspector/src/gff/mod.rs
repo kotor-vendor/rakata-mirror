@@ -6,3 +6,4 @@
 pub mod absent;
 pub mod census;
 pub mod corpus;
+pub mod struct_ids;

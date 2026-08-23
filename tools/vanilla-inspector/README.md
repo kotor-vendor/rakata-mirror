@@ -32,6 +32,13 @@ vanilla-inspector validate mdl [--quick]
 vanilla-inspector validate mdl --ascii
 ```
 
+```bash
+# Every list's element struct ids, against what its schema declares
+vanilla-inspector validate struct-ids
+```
+
+`validate struct-ids` exists because nothing else can see this class. A struct id is read as a discriminator by several formats and by no label search, so a writer inventing one changes the file and every other check still passes: the round trip compares labels and values, and recursing through a pair of structs never looks at the structs. A disagreement is either a wrong declaration or a wrong writer, and the report says which value each side holds so you can tell them apart.
+
 `validate mdl --quick` skips the write + re-read + structural diff steps and reports parse coverage only. Use when iterating on a reader change; drop the flag when iterating on a writer change, since the write path is exactly what it skips.
 
 Surveys walk every resource of a format, decode the typed view, and tally which 2DA rows the corpus references. Output is joined against the relevant 2DA for labels and sorted by item-count descending, so the most load-bearing rows surface first. Used to prioritise which ids need typed decoded-view variants: an id no vanilla resource references does not need one.

@@ -41,8 +41,6 @@
 
 /// Typed ARE (`.are`) area environment and conversion helpers.
 pub mod are;
-/// The gap between what a view's schema enumerates and what its struct models.
-pub mod coverage;
 /// Typed DLG (`.dlg`) dialogue tree and conversion helpers.
 pub mod dlg;
 /// Typed FAC (`.fac`) faction table and conversion helpers.

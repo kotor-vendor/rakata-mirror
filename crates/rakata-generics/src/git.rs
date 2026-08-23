@@ -14,6 +14,16 @@
 
 use std::io::{Cursor, Read, Write};
 
+use rakata_formats::gff::{upsert_field, GffLabel};
+use rakata_formats::gff_label;
+use rakata_formats::schema::GffScalar;
+use rakata_formats::{
+    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffModel, GffStruct, GffValue,
+};
+use thiserror::Error;
+
+use crate::shared::ObjectId;
+
 use crate::git::creature::SavedCreature;
 use crate::git::door::SavedDoor;
 use crate::git::item::SavedItem;
@@ -21,19 +31,6 @@ use crate::git::placeable::SavedPlaceable;
 use crate::git::sound::SavedSound;
 use crate::git::store::SavedStore;
 use crate::git::trigger::SavedTrigger;
-use crate::shared::ObjectId;
-use rakata_formats::gff::GffLabel;
-use rakata_formats::gff::{get_bool, get_u32, get_u8, upsert_field};
-use rakata_formats::gff_label;
-use rakata_formats::{
-    gff_schema::{
-        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffSchema, GffType,
-        ReaderSubstitute,
-    },
-    read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffStruct, GffValue,
-};
-use thiserror::Error;
-
 pub mod area_effect;
 pub mod area_properties;
 pub mod camera;
@@ -51,13 +48,18 @@ pub use area_effect::{GitAreaEffect, GitAreaEffectShape};
 pub use area_properties::GitAreaProperties;
 pub use camera::GitCamera;
 pub use creature::GitCreature;
+pub use creature::GitCreatureCommon;
 pub use door::GitDoor;
+pub use door::GitDoorCommon;
 pub use encounter::{GitEncounter, GitEncounterPoint, GitSpawnPoint};
 pub use item::GitItem;
 pub use placeable::GitPlaceable;
+pub use placeable::GitPlaceableCommon;
 pub use sound::GitSound;
+pub use sound::GitSoundCommon;
 pub use store::GitStore;
 pub use trigger::GitTrigger;
+pub use trigger::GitTriggerCommon;
 pub use waypoint::{GitMapNote, GitWaypoint};
 
 // =========================================================================
@@ -150,19 +152,6 @@ impl<S, T> GitObjects<S, T> {
     }
 }
 
-/// Reads a runtime `ObjectId`, falling back to [`ObjectId::INVALID`].
-///
-/// Every GIT object type shares this default, and reading it through one
-/// helper is what stops the next type added from picking zero again.
-///
-/// The `Default` impls derived on these types still produce zero for the
-/// field, so `T::default()` and `T` read from an empty struct disagree. The
-/// fix is a newtype whose own `Default` is the placeholder, which lets every
-/// type keep its derive.
-pub(crate) fn object_id_or_invalid(s: &GffStruct) -> ObjectId {
-    get_u32(s, "ObjectId").map_or(ObjectId::INVALID, ObjectId::new)
-}
-
 /// A `Creature List` in either of its two forms.
 pub type GitCreatures = GitObjects<GitCreature, SavedCreature>;
 
@@ -192,39 +181,47 @@ pub type GitTriggers = GitObjects<GitTrigger, SavedTrigger>;
 // Root GIT struct
 // =========================================================================
 
+/// The bitmap payload, named so the entry can reach its GFF mapping.
+type AreaMapBytes = Vec<u8>;
+
+/// The area's explored-map bitmap, which the view declares and does not model.
+///
+/// Four labels with no member: the bitmap is save state a projection has
+/// nothing to say about, and leaving them out would make an unrecognised
+/// field check fire on a correct save.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(AreaMapResX, wire = i32, unexamined)]
+#[gff_entry(AreaMapResY, wire = i32, unexamined)]
+#[gff_entry(AreaMapDataSize, wire = u32, unexamined)]
+#[gff_entry(AreaMapData, wire = AreaMapBytes, unexamined)]
+pub struct GitAreaMap {}
+
 /// Typed GIT model built from/to [`Gff`] data.
 ///
 /// GIT is the area instance container. It places object instances by
 /// referencing templates and providing position/orientation data. All
 /// engine-read fields are typed; roundtrip is fully lossless for typed
 /// fields.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(UseTemplates, wire = u8, stamped)]
+#[gff_entry(VarTable, container = list, unexamined)]
 pub struct Git {
-    // --- Root scalars ---
+    /// The explored-map bitmap (`AreaMap`), declared and not modelled.
+    ///
+    /// Save-only. `AreaMapData` appears in every save fixture and in no
+    /// module GIT the install ships, so writing the block unconditionally
+    /// would put an explored map on an area nobody has walked.
+    #[gff(AreaMap, unexamined, nested = GitAreaMap, optional)]
+    pub area_map: Option<GitAreaMap>,
     /// Current weather (`CurrentWeather`). If area is an interior, engine forcibly overrides to 0xFF.
+    #[gff(CurrentWeather, unexamined)]
     pub current_weather: u8,
     /// Weather started flag (`WeatherStarted`). If area is an interior, engine forcibly overrides to 0 (false).
+    #[gff(WeatherStarted, unexamined)]
     pub weather_started: bool,
-    // --- Object instance lists (10) ---
-    /// Creature instances (`Creature List`), in whichever form the file uses.
-    ///
-    /// The `UseTemplates` discriminator lives here rather than as a separate
-    /// flag, so the two cannot disagree about what the list contains.
-    pub creatures: GitCreatures,
-    /// Item instances (`List`), in whichever form the file uses.
-    pub items: GitItems,
-    /// Door instances (`Door List`), in whichever form the file uses.
-    pub doors: GitDoors,
-    /// Placeable instances (`Placeable List`), in whichever form the file uses.
-    pub placeables: GitPlaceables,
     /// Waypoint instances (`WaypointList`).
+    #[gff(WaypointList, not_a_constant, list = GitWaypoint, element_id = 5)]
     pub waypoints: Vec<GitWaypoint>,
-    /// Sound instances (`SoundList`), in whichever form the file uses.
-    pub sounds: GitSounds,
-    /// Trigger instances (`TriggerList`), in whichever form the file uses.
-    pub triggers: GitTriggers,
-    /// Store instances (`StoreList`), in whichever form the file uses.
-    pub stores: GitStores,
     /// Encounter instances (`Encounter List`).
     ///
     /// Read as static placements whatever `UseTemplates` says, which is
@@ -236,17 +233,95 @@ pub struct Git {
     /// effects the engine's saved encounter field set is not written down in
     /// `docs/src/formats/gff/git.md` either. Modelling it from `LoadEncounters`
     /// alone would ship a field set with no way to check it.
+    #[gff("Encounter List", not_a_constant, list = GitEncounter, element_id = 7)]
     pub encounters: Vec<GitEncounter>,
     /// Area-of-effect instances (`AreaEffectList`).
+    #[gff(AreaEffectList, not_a_constant, list = GitAreaEffect, element_id = 13)]
     pub area_effects: Vec<GitAreaEffect>,
-
-    // --- Nested structs ---
     /// Area-level properties (`AreaProperties`).
+    #[gff(AreaProperties, unexamined, nested = GitAreaProperties, optional)]
     pub area_properties: Option<GitAreaProperties>,
-
-    // --- Camera list ---
     /// Static cameras (`CameraList`). Engine load failure occurs if array contains 51 or more entries.
+    #[gff(CameraList, not_a_constant, list = GitCamera, element_id = 14)]
     pub cameras: Vec<GitCamera>,
+    /// Creature List instances, in whichever form the file uses.
+    #[gff(
+        "Creature List",
+        live,
+        not_a_constant,
+        list = GitCreatureCommon,
+        split = UseTemplates(GitCreature, SavedCreature),
+        element_id = 4,
+        manual_read,
+        manual_write
+    )]
+    pub creatures: GitCreatures,
+    /// List instances, in whichever form the file uses.
+    #[gff(
+        List,
+        not_a_constant,
+        list = GitObjectPlacement,
+        split = UseTemplates(GitItem, SavedItem),
+        element_id = 0,
+        manual_read,
+        manual_write
+    )]
+    pub items: GitItems,
+    /// Door List instances, in whichever form the file uses.
+    #[gff(
+        "Door List",
+        not_a_constant,
+        list = GitDoorCommon,
+        split = UseTemplates(GitDoor, SavedDoor),
+        element_id = 8,
+        manual_read,
+        manual_write
+    )]
+    pub doors: GitDoors,
+    /// Placeable List instances, in whichever form the file uses.
+    #[gff(
+        "Placeable List",
+        not_a_constant,
+        list = GitPlaceableCommon,
+        split = UseTemplates(GitPlaceable, SavedPlaceable),
+        element_id = 9,
+        manual_read,
+        manual_write
+    )]
+    pub placeables: GitPlaceables,
+    /// SoundList instances, in whichever form the file uses.
+    #[gff(
+        SoundList,
+        not_a_constant,
+        list = GitSoundCommon,
+        split = UseTemplates(GitSound, SavedSound),
+        element_id = 6,
+        manual_read,
+        manual_write
+    )]
+    pub sounds: GitSounds,
+    /// TriggerList instances, in whichever form the file uses.
+    #[gff(
+        TriggerList,
+        not_a_constant,
+        list = GitTriggerCommon,
+        split = UseTemplates(GitTrigger, SavedTrigger),
+        element_id = 1,
+        manual_read,
+        manual_write
+    )]
+    pub triggers: GitTriggers,
+    /// StoreList instances, in whichever form the file uses.
+    #[gff(
+        StoreList,
+        not_a_constant,
+        list = GitObjectPlacement,
+        split = UseTemplates(GitStore, SavedStore),
+        element_id = 11,
+        manual_read,
+        manual_write
+    )]
+    pub stores: GitStores,
 }
 
 impl Git {
@@ -256,241 +331,175 @@ impl Git {
     }
 
     /// Builds typed GIT data from a parsed GFF container.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GitError::UnsupportedFileType`] when the container is not a
+    /// `GIT ` or a bare `GFF `.
     pub fn from_gff(gff: &Gff) -> Result<Self, GitError> {
         if gff.file_type != *b"GIT " && gff.file_type != *b"GFF " {
             return Err(GitError::UnsupportedFileType(gff.file_type));
         }
-
         let root = &gff.root;
 
-        fn read_list<T>(root: &GffStruct, label: &str, f: fn(&GffStruct) -> T) -> Vec<T> {
-            match root.field(label) {
-                Some(GffValue::List(elements)) => elements.iter().map(f).collect(),
-                _ => Vec::new(),
-            }
-        }
-
-        /// Reads one object list in whichever form `UseTemplates` selects.
-        fn read_objects<S, T>(
-            root: &GffStruct,
-            label: &str,
-            use_templates: bool,
-            read_static: fn(&GffStruct) -> S,
-            read_saved: fn(&GffStruct) -> T,
-        ) -> GitObjects<S, T> {
-            if use_templates {
-                GitObjects::Static(read_list(root, label, read_static))
-            } else {
-                GitObjects::Saved(read_list(root, label, read_saved))
-            }
-        }
-
-        let use_templates = get_bool(root, "UseTemplates").unwrap_or(false);
-
-        let area_properties = match root.field("AreaProperties") {
-            Some(GffValue::Struct(s)) => Some(GitAreaProperties::from_gff_struct(s)),
-            _ => None,
-        };
+        // One resolution for every object list, from the struct they all sit
+        // on. The selector is a sibling of the lists rather than a field of an
+        // element, which is why no element reader takes a form parameter.
+        let templated = root
+            .field("UseTemplates")
+            .and_then(<bool as GffScalar>::from_gff_value)
+            .unwrap_or(false);
 
         Ok(Self {
-            current_weather: get_u8(root, "CurrentWeather").unwrap_or(0),
-            weather_started: get_bool(root, "WeatherStarted").unwrap_or(false),
-
-            creatures: if get_bool(root, "UseTemplates").unwrap_or(false) {
-                GitCreatures::Static(read_list(
-                    root,
-                    "Creature List",
-                    GitCreature::from_gff_struct,
-                ))
-            } else {
-                GitCreatures::Saved(read_list(root, "Creature List", SavedCreature::from_struct))
-            },
-            items: read_objects(
-                root,
-                "List",
-                use_templates,
-                GitItem::from_gff_struct,
-                SavedItem::from_struct,
-            ),
-            doors: read_objects(
-                root,
-                "Door List",
-                use_templates,
-                GitDoor::from_gff_struct,
-                SavedDoor::from_struct,
-            ),
-            placeables: read_objects(
-                root,
-                "Placeable List",
-                use_templates,
-                GitPlaceable::from_gff_struct,
-                SavedPlaceable::from_struct,
-            ),
-            waypoints: read_list(root, "WaypointList", GitWaypoint::from_gff_struct),
-            sounds: read_objects(
-                root,
-                "SoundList",
-                use_templates,
-                GitSound::from_gff_struct,
-                SavedSound::from_struct,
-            ),
-            triggers: read_objects(
-                root,
-                "TriggerList",
-                use_templates,
-                GitTrigger::from_gff_struct,
-                SavedTrigger::from_struct,
-            ),
-            stores: read_objects(
-                root,
-                "StoreList",
-                use_templates,
-                GitStore::from_gff_struct,
-                SavedStore::from_struct,
-            ),
-            encounters: read_list(root, "Encounter List", GitEncounter::from_gff_struct),
-            area_effects: read_list(root, "AreaEffectList", GitAreaEffect::from_gff_struct),
-
-            area_properties,
-            cameras: read_list(root, "CameraList", GitCamera::from_gff_struct),
+            creatures: read_objects(root, "Creature List", templated),
+            items: read_objects(root, "List", templated),
+            doors: read_objects(root, "Door List", templated),
+            placeables: read_objects(root, "Placeable List", templated),
+            sounds: read_objects(root, "SoundList", templated),
+            triggers: read_objects(root, "TriggerList", templated),
+            stores: read_objects(root, "StoreList", templated),
+            ..Self::read_declared(root)
         })
     }
 
     /// Converts this typed GIT value into a GFF container.
     pub fn to_gff(&self) -> Gff {
         let mut root = GffStruct::new(-1);
+        self.write_declared(&mut root);
 
-        upsert_field(
-            &mut root,
-            gff_label!("CurrentWeather"),
-            GffValue::UInt8(self.current_weather),
-        );
-        upsert_field(
-            &mut root,
-            gff_label!("WeatherStarted"),
-            GffValue::UInt8(u8::from(self.weather_started)),
-        );
-        // A static module `.git` sets the flag; a savegame `GIT` omits it,
-        // because `SaveGIT` never writes it and the loader defaults to 0.
+        // Derived from the lists rather than held beside them, so the flag
+        // and the contents cannot disagree. A static module `.git` sets it; a
+        // savegame omits it, because the engine's own writer never emits one
+        // and its loader defaults to clear.
         if self.creatures.uses_templates() {
             upsert_field(&mut root, gff_label!("UseTemplates"), GffValue::UInt8(1));
         }
 
-        fn write_list<T>(
-            root: &mut GffStruct,
-            label: GffLabel,
-            items: &[T],
-            f: fn(&T) -> GffStruct,
-        ) {
-            let structs: Vec<GffStruct> = items.iter().map(f).collect();
-            upsert_field(root, label, GffValue::List(structs));
-        }
-
-        /// Writes one object list back in whichever form it holds.
-        fn write_objects<S, T>(
-            root: &mut GffStruct,
-            label: GffLabel,
-            objects: &GitObjects<S, T>,
-            write_static: fn(&S) -> GffStruct,
-            write_saved: fn(&T, usize) -> GffStruct,
-        ) {
-            let structs: Vec<GffStruct> = match objects {
-                GitObjects::Static(entries) => entries.iter().map(write_static).collect(),
-                GitObjects::Saved(entries) => entries
-                    .iter()
-                    .enumerate()
-                    .map(|(index, entry)| write_saved(entry, index))
-                    .collect(),
-            };
-            upsert_field(root, label, GffValue::List(structs));
-        }
-
-        write_objects(
-            &mut root,
-            gff_label!("Creature List"),
-            &self.creatures,
-            GitCreature::to_gff_struct,
-            SavedCreature::to_struct,
-        );
-        write_objects(
-            &mut root,
-            gff_label!("List"),
-            &self.items,
-            GitItem::to_gff_struct,
-            SavedItem::to_struct,
-        );
-        write_objects(
-            &mut root,
-            gff_label!("Door List"),
-            &self.doors,
-            GitDoor::to_gff_struct,
-            SavedDoor::to_struct,
-        );
-        write_objects(
-            &mut root,
-            gff_label!("Placeable List"),
-            &self.placeables,
-            GitPlaceable::to_gff_struct,
-            SavedPlaceable::to_struct,
-        );
-        write_list(
-            &mut root,
-            gff_label!("WaypointList"),
-            &self.waypoints,
-            GitWaypoint::to_gff_struct,
-        );
-        write_objects(
-            &mut root,
-            gff_label!("SoundList"),
-            &self.sounds,
-            GitSound::to_gff_struct,
-            SavedSound::to_struct,
-        );
-        write_objects(
-            &mut root,
-            gff_label!("TriggerList"),
-            &self.triggers,
-            GitTrigger::to_gff_struct,
-            SavedTrigger::to_struct,
-        );
-        write_objects(
-            &mut root,
-            gff_label!("StoreList"),
-            &self.stores,
-            GitStore::to_gff_struct,
-            SavedStore::to_struct,
-        );
-        write_list(
-            &mut root,
-            gff_label!("Encounter List"),
-            &self.encounters,
-            GitEncounter::to_gff_struct,
-        );
-        write_list(
-            &mut root,
-            gff_label!("AreaEffectList"),
-            &self.area_effects,
-            GitAreaEffect::to_gff_struct,
-        );
-
-        if let Some(ref ap) = self.area_properties {
-            upsert_field(
-                &mut root,
-                gff_label!("AreaProperties"),
-                GffValue::Struct(Box::new(ap.to_gff_struct())),
-            );
-        }
-
-        write_list(
-            &mut root,
-            gff_label!("CameraList"),
-            &self.cameras,
-            GitCamera::to_gff_struct,
-        );
+        write_objects(&mut root, gff_label!("Creature List"), &self.creatures, 4);
+        write_objects(&mut root, gff_label!("List"), &self.items, 0);
+        write_objects(&mut root, gff_label!("Door List"), &self.doors, 8);
+        write_objects(&mut root, gff_label!("Placeable List"), &self.placeables, 9);
+        write_objects(&mut root, gff_label!("SoundList"), &self.sounds, 6);
+        write_objects(&mut root, gff_label!("TriggerList"), &self.triggers, 1);
+        write_objects(&mut root, gff_label!("StoreList"), &self.stores, 11);
 
         Gff::new(*b"GIT ", root)
     }
 }
+
+/// Reads one object list in whichever form the selector chose.
+///
+/// The arms are separate types, so the read is one branch and then the
+/// ordinary element read on whichever side it landed.
+fn read_objects<S, T>(root: &GffStruct, label: &str, templated: bool) -> GitObjects<S, T>
+where
+    S: GitElement,
+    T: GitElement,
+{
+    let Some(GffValue::List(elements)) = root.field(label) else {
+        return if templated {
+            GitObjects::Static(Vec::new())
+        } else {
+            GitObjects::Saved(Vec::new())
+        };
+    };
+    if templated {
+        GitObjects::Static(elements.iter().map(S::read).collect())
+    } else {
+        GitObjects::Saved(elements.iter().map(T::read).collect())
+    }
+}
+
+/// Writes one object list, stamping the id its loader tests against.
+fn write_objects<S, T>(root: &mut GffStruct, label: GffLabel, objects: &GitObjects<S, T>, id: i32)
+where
+    S: GitElement,
+    T: GitElement,
+{
+    let elements: Vec<GffStruct> = match objects {
+        GitObjects::Static(entries) => entries.iter().map(|e| e.write(id)).collect(),
+        GitObjects::Saved(entries) => entries.iter().map(|e| e.write(id)).collect(),
+    };
+    upsert_field(root, label, GffValue::List(elements));
+}
+
+/// One arm's element codec, so a list can read or write either side without
+/// naming which.
+///
+/// Both halves are what the derive already generates for a list element; this
+/// only gives the two arms one name so the list can be generic over them.
+pub trait GitElement: Sized {
+    /// Reads one element.
+    fn read(structure: &GffStruct) -> Self;
+    /// Writes one element into a struct carrying the list's own id.
+    fn write(&self, id: i32) -> GffStruct;
+}
+
+/// The seven labels an item entry and a store entry both carry, whichever
+/// form the entry takes.
+///
+/// One type for two lists rather than one each: the sets are the same, they
+/// agree on every audited axis, and the declarations the extraction produced
+/// for them are identical. A later measurement that parts them breaks the
+/// share rather than quietly answering for the wrong list.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+pub struct GitObjectPlacement {
+    /// Runtime object ID (`ObjectId`). Save-game only.
+    #[gff(ObjectId, stamped = ObjectId::INVALID)]
+    pub object_id: ObjectId,
+    /// X position (`XPosition`).
+    #[gff(XPosition, unexamined)]
+    pub x_position: f32,
+    /// Y position (`YPosition`).
+    #[gff(YPosition, unexamined)]
+    pub y_position: f32,
+    /// Z position (`ZPosition`).
+    #[gff(ZPosition, unexamined)]
+    pub z_position: f32,
+    /// X orientation (`XOrientation`).
+    #[gff(XOrientation, unexamined)]
+    pub x_orientation: f32,
+    /// Y orientation (`YOrientation`).
+    #[gff(YOrientation, unexamined)]
+    pub y_orientation: f32,
+    /// Z orientation (`ZOrientation`).
+    #[gff(ZOrientation, unexamined)]
+    pub z_orientation: f32,
+}
+
+/// Every arm type, each reaching the pair its own derive supplied.
+macro_rules! git_element {
+    ($($ty:ty),* $(,)?) => {$(
+        impl GitElement for $ty {
+            fn read(structure: &GffStruct) -> Self {
+                <$ty>::read_element(structure)
+            }
+
+            fn write(&self, id: i32) -> GffStruct {
+                let mut element = GffStruct::new(id);
+                <$ty>::write_element(self, &mut element);
+                element
+            }
+        }
+    )*};
+}
+
+git_element!(
+    GitCreature,
+    SavedCreature,
+    GitItem,
+    SavedItem,
+    GitDoor,
+    SavedDoor,
+    GitPlaceable,
+    SavedPlaceable,
+    GitSound,
+    SavedSound,
+    GitTrigger,
+    SavedTrigger,
+    GitStore,
+    SavedStore,
+);
 
 /// Errors produced while reading or writing typed GIT data.
 #[derive(Debug, Error)]
@@ -546,199 +555,19 @@ pub fn write_git_to_vec(git: &Git) -> Result<Vec<u8>, GitError> {
 // Leaf sub-schemas (no nested children)
 // =========================================================================
 
-impl GffSchema for Git {
-    fn schema() -> &'static [FieldSchema] {
-        static SCHEMA: &[FieldSchema] = &[
-            // --- Root scalars ---
-            FieldSchema {
-                label: "CurrentWeather",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "WeatherStarted",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "UseTemplates",
-                expected_type: GffType::UInt8,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Stamped(
-                    DefaultValue::UInt8(0),
-                    DocCitation::new("git.md: SaveGIT never emits this field, confirmed by inspecting a real \
-save file's GIT struct directly; every save relies entirely on the loader's own hardcoded \
-default of 0"),
-                ),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Object instance lists (10) ---
-            FieldSchema {
-                label: "Creature List",
-                expected_type: GffType::List,
-                life: FieldLife::Live(
-                    DocCitation::new("git.md#each-object-list-has-its-own-struct-id: CSWSArea::LoadCreatures walks this list, gating each element on struct id 4 and building a creature from the ones that match"),
-                ),
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("git.md:114: confirmed across all ten CSWSArea::Load* dispatchers, an absent list is a pure skip rather than a clear -- the per-entry body is gated on the list being found and nothing anywhere resets the area's existing object collection first"), ReaderSubstitute::NotDerived),
-                children: Some(creature::CREATURE_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "List",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("git.md:114: confirmed across all ten CSWSArea::Load* dispatchers, an absent list is a pure skip rather than a clear -- the per-entry body is gated on the list being found and nothing anywhere resets the area's existing object collection first"), ReaderSubstitute::NotDerived),
-                children: Some(item::ITEM_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Door List",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("git.md:114: confirmed across all ten CSWSArea::Load* dispatchers, an absent list is a pure skip rather than a clear -- the per-entry body is gated on the list being found and nothing anywhere resets the area's existing object collection first"), ReaderSubstitute::NotDerived),
-                children: Some(door::DOOR_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Placeable List",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("git.md:114: confirmed across all ten CSWSArea::Load* dispatchers, an absent list is a pure skip rather than a clear -- the per-entry body is gated on the list being found and nothing anywhere resets the area's existing object collection first"), ReaderSubstitute::NotDerived),
-                children: Some(placeable::PLACEABLE_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "WaypointList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("git.md:114: confirmed across all ten CSWSArea::Load* dispatchers, an absent list is a pure skip rather than a clear -- the per-entry body is gated on the list being found and nothing anywhere resets the area's existing object collection first"), ReaderSubstitute::NotDerived),
-                children: Some(waypoint::WAYPOINT_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "SoundList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("git.md:114: confirmed across all ten CSWSArea::Load* dispatchers, an absent list is a pure skip rather than a clear -- the per-entry body is gated on the list being found and nothing anywhere resets the area's existing object collection first"), ReaderSubstitute::NotDerived),
-                children: Some(sound::SOUND_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "TriggerList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("git.md:114: confirmed across all ten CSWSArea::Load* dispatchers, an absent list is a pure skip rather than a clear -- the per-entry body is gated on the list being found and nothing anywhere resets the area's existing object collection first"), ReaderSubstitute::NotDerived),
-                children: Some(trigger::TRIGGER_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "StoreList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("git.md:114: confirmed across all ten CSWSArea::Load* dispatchers, an absent list is a pure skip rather than a clear -- the per-entry body is gated on the list being found and nothing anywhere resets the area's existing object collection first"), ReaderSubstitute::NotDerived),
-                children: Some(store::STORE_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "Encounter List",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("git.md:114: confirmed across all ten CSWSArea::Load* dispatchers, an absent list is a pure skip rather than a clear -- the per-entry body is gated on the list being found and nothing anywhere resets the area's existing object collection first"), ReaderSubstitute::NotDerived),
-                children: Some(encounter::ENCOUNTER_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "AreaEffectList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("git.md:114: confirmed across all ten CSWSArea::Load* dispatchers, an absent list is a pure skip rather than a clear -- the per-entry body is gated on the list being found and nothing anywhere resets the area's existing object collection first"), ReaderSubstitute::NotDerived),
-                children: Some(area_effect::AREA_EFFECT_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Nested structs (2) ---
-            FieldSchema {
-                label: "AreaProperties",
-                expected_type: GffType::Struct,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: Some(area_properties::AREA_PROPERTIES_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            FieldSchema {
-                label: "AreaMap",
-                expected_type: GffType::Struct,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: Some(area_properties::AREA_MAP_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Camera list ---
-            FieldSchema {
-                label: "CameraList",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::NotAConstant(DocCitation::new("git.md:114: LoadPlaceableCameras is the one dispatcher that skips the success-flag check, but what it overwrites unconditionally is a client-side camera counter rather than the list, and no per-camera data reaches anything because SetPlaceableCamera never runs at a count of zero; an absent CameraList is still a no-op for a file projection"), ReaderSubstitute::NotDerived),
-                children: Some(camera::CAMERA_LIST_CHILDREN),
-                constraint: None,
-                omit_at_default: None,
-            },
-            // --- Variable table ---
-            FieldSchema {
-                label: "VarTable",
-                expected_type: GffType::List,
-                life: FieldLife::Unexamined,
-                required: false,
-                absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-                children: None,
-                constraint: None,
-                omit_at_default: None,
-            },
-        ];
-        SCHEMA
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rakata_formats::schema::{Field, HasSchema, Shape};
+
+    /// One value written into an element struct carrying the list's own id.
+    macro_rules! written {
+        ($value:expr, $id:expr) => {{
+            let mut element = GffStruct::new($id);
+            $value.write_element(&mut element);
+            element
+        }};
+    }
 
     use rakata_core::{ResRef, StrRef};
     use rakata_formats::GffLocalizedString;
@@ -875,9 +704,9 @@ mod tests {
             .expect("the fixture sets UseTemplates = 1");
         let c = &statics[0];
         assert_eq!(c.template_resref, "n_darthbandon");
-        assert!((c.x_position - 10.0).abs() < f32::EPSILON);
-        assert!((c.y_position - 20.0).abs() < f32::EPSILON);
-        assert!((c.y_orientation - 1.0).abs() < f32::EPSILON);
+        assert!((c.common.x_position - 10.0).abs() < f32::EPSILON);
+        assert!((c.common.y_position - 20.0).abs() < f32::EPSILON);
+        assert!((c.common.y_orientation - 1.0).abs() < f32::EPSILON);
     }
 
     fn sample_area_effect() -> GitAreaEffect {
@@ -901,7 +730,7 @@ mod tests {
     fn area_effect_round_trips_through_a_list_element() {
         let effect = sample_area_effect();
 
-        let parsed = GitAreaEffect::from_gff_struct(&effect.to_gff_struct());
+        let parsed = GitAreaEffect::read_element(&written!(effect, 0));
 
         assert_eq!(parsed, effect);
     }
@@ -911,7 +740,7 @@ mod tests {
         // The loader reads Radius only for shape 0 and Length/Width only for
         // shape 1, so writing the other pair puts fields on the object the
         // engine would never read back.
-        let circle = sample_area_effect().to_gff_struct();
+        let circle = written!(sample_area_effect(), 0);
         assert!(circle.field("Radius").is_some());
         assert!(circle.field("Length").is_none());
         assert!(circle.field("Width").is_none());
@@ -922,8 +751,8 @@ mod tests {
                 width: 2.0,
             },
             ..sample_area_effect()
-        }
-        .to_gff_struct();
+        };
+        let rectangle = written!(rectangle, 13);
         assert!(rectangle.field("Radius").is_none());
         assert!(rectangle.field("Length").is_some());
         assert!(rectangle.field("Width").is_some());
@@ -931,8 +760,8 @@ mod tests {
         let shapeless = GitAreaEffect {
             shape: GitAreaEffectShape::None(7),
             ..sample_area_effect()
-        }
-        .to_gff_struct();
+        };
+        let shapeless = written!(shapeless, 13);
         assert!(shapeless.field("Radius").is_none());
         assert!(shapeless.field("Length").is_none());
         assert_eq!(shapeless.field("Shape"), Some(&GffValue::UInt8(7)));
@@ -966,17 +795,17 @@ mod tests {
             )),
         );
 
-        let parsed = GitDoor::from_gff_struct(&door);
+        let parsed = GitDoor::read_element(&door);
         assert_eq!(parsed.template_resref, "m13aa_door01");
-        assert_eq!(parsed.linked_to_module, "danm14aa");
-        assert_eq!(parsed.linked_to, "from_courtyard");
-        assert_eq!(parsed.linked_to_flags, 2);
+        assert_eq!(parsed.common.linked_to_module, "danm14aa");
+        assert_eq!(parsed.common.linked_to, "from_courtyard");
+        assert_eq!(parsed.common.linked_to_flags, 2);
         assert_eq!(
-            parsed.transition_destination.string_ref,
+            parsed.common.transition_destination.string_ref,
             StrRef::from_index(31982).expect("valid test strref")
         );
 
-        let written = parsed.to_gff_struct();
+        let written = written!(parsed, 0);
         for label in [
             "TemplateResRef",
             "LinkedToModule",
@@ -1013,39 +842,39 @@ mod tests {
         // No `GitCreature` here: the static creature path never reads the
         // label, so the type does not model it. See `git/creature.rs`.
         assert_eq!(
-            GitItem::from_gff_struct(&empty).object_id,
+            GitItem::read_element(&empty).common.object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            GitDoor::from_gff_struct(&empty).object_id,
+            GitDoor::read_element(&empty).common.object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            GitPlaceable::from_gff_struct(&empty).object_id,
+            GitPlaceable::read_element(&empty).common.object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            GitWaypoint::from_gff_struct(&empty).object_id,
+            GitWaypoint::read_element(&empty).object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            GitSound::from_gff_struct(&empty).object_id,
+            GitSound::read_element(&empty).common.object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            GitTrigger::from_gff_struct(&empty).object_id,
+            GitTrigger::read_element(&empty).common.object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            GitStore::from_gff_struct(&empty).object_id,
+            GitStore::read_element(&empty).common.object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            GitEncounter::from_gff_struct(&empty).object_id,
+            GitEncounter::read_element(&empty).object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            GitAreaEffect::from_gff_struct(&GffStruct::new(13)).object_id,
+            GitAreaEffect::read_element(&GffStruct::new(13)).object_id,
             ObjectId::INVALID
         );
 
@@ -1054,31 +883,43 @@ mod tests {
         // legitimately differ from the placements above. They defaulted to
         // zero until this was checked rather than assumed.
         assert_eq!(
-            crate::git::creature::SavedCreature::from_struct(&empty).object_id,
+            crate::git::creature::SavedCreature::read_element(&empty).object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            crate::git::door::SavedDoor::from_struct(&empty).object_id,
+            crate::git::door::SavedDoor::read_element(&empty)
+                .common
+                .object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            crate::git::item::SavedItem::from_struct(&empty).object_id,
+            crate::git::item::SavedItem::read_element(&empty)
+                .common
+                .object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            crate::git::placeable::SavedPlaceable::from_struct(&empty).object_id,
+            crate::git::placeable::SavedPlaceable::read_element(&empty)
+                .common
+                .object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            crate::git::sound::SavedSound::from_struct(&empty).object_id,
+            crate::git::sound::SavedSound::read_element(&empty)
+                .common
+                .object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            crate::git::store::SavedStore::from_struct(&empty).object_id,
+            crate::git::store::SavedStore::read_element(&empty)
+                .common
+                .object_id,
             ObjectId::INVALID
         );
         assert_eq!(
-            crate::git::trigger::SavedTrigger::from_struct(&empty).object_id,
+            crate::git::trigger::SavedTrigger::read_element(&empty)
+                .common
+                .object_id,
             ObjectId::INVALID
         );
     }
@@ -1111,9 +952,9 @@ mod tests {
             .expect("the fixture sets UseTemplates = 1");
         let t = &statics[0];
         assert_eq!(t.template_resref, "newtransition9");
-        assert_eq!(t.linked_to_module, "tar_m02aa");
-        assert_eq!(t.linked_to, "wp_target");
-        assert_eq!(t.linked_to_flags, 2);
+        assert_eq!(t.common.linked_to_module, "tar_m02aa");
+        assert_eq!(t.common.linked_to, "wp_target");
+        assert_eq!(t.common.linked_to_flags, 2);
         assert_eq!(t.geometry.len(), 3);
         assert!((t.geometry[1].point_x - 5.0).abs() < f32::EPSILON);
     }
@@ -1156,7 +997,7 @@ mod tests {
             .as_static_mut()
             .expect("the fixture sets UseTemplates = 1");
         statics[0].template_resref = ResRef::new("n_sithsoldier").expect("valid test resref");
-        statics[0].x_position = 100.0;
+        statics[0].common.x_position = 100.0;
         git.area_properties
             .as_mut()
             .expect("test GFF includes AreaProperties")
@@ -1170,7 +1011,7 @@ mod tests {
             .as_static()
             .expect("round-trip keeps UseTemplates = 1");
         assert_eq!(reparsed_statics[0].template_resref, "n_sithsoldier");
-        assert!((reparsed_statics[0].x_position - 100.0).abs() < f32::EPSILON);
+        assert!((reparsed_statics[0].common.x_position - 100.0).abs() < f32::EPSILON);
         assert_eq!(
             reparsed
                 .area_properties
@@ -1293,9 +1134,8 @@ mod tests {
 
     #[test]
     fn schema_no_duplicate_labels() {
-        let schema = Git::schema();
-        let mut labels: Vec<&str> = schema.iter().map(|f| f.label).collect();
-        labels.sort();
+        let mut labels: Vec<&str> = Git::schema().iter().map(|f| f.label.as_str()).collect();
+        labels.sort_unstable();
         let before = labels.len();
         labels.dedup();
         assert_eq!(before, labels.len(), "duplicate labels in GIT schema");
@@ -1308,6 +1148,9 @@ mod tests {
     /// broke it without anything being wrong; a floor still catches the case
     /// that matters, which is a child table losing entries and taking the
     /// coverage check's reach down with it.
+    ///
+    /// Summed across the element's parts and both arms of a split, since that
+    /// is where a list's children live now.
     #[test]
     fn every_list_declares_at_least_the_children_it_had() {
         const FLOOR: &[(&str, usize)] = &[
@@ -1321,73 +1164,22 @@ mod tests {
             ("StoreList", 16),
             ("Encounter List", 7),
         ];
-        let schema = Git::schema();
+        let count =
+            |parts: &[&'static [Field]]| -> usize { parts.iter().map(|part| part.len()).sum() };
         for (label, floor) in FLOOR {
-            let entry = schema
+            let entry = Git::schema()
                 .iter()
-                .find(|f| f.label == *label)
+                .find(|f| f.label.as_str() == *label)
                 .unwrap_or_else(|| panic!("schema must contain {label}"));
-            let children = entry
-                .children
-                .unwrap_or_else(|| panic!("{label} has children"));
+            let Shape::List { element, split, .. } = entry.shape else {
+                panic!("{label} is a list");
+            };
+            let children =
+                count(element) + split.map_or(0, |s| count(s.when_set) + count(s.when_clear));
             assert!(
-                children.len() >= *floor,
-                "{label} declares {} children, down from {floor}",
-                children.len()
+                children >= *floor,
+                "{label} declares {children} children, fewer than the {floor} it had"
             );
         }
-    }
-
-    #[test]
-    fn schema_trigger_geometry_has_children() {
-        let schema = Git::schema();
-        let trigger = schema
-            .iter()
-            .find(|f| f.label == "TriggerList")
-            .expect("schema must contain TriggerList");
-        let trigger_children = trigger.children.expect("TriggerList has children");
-        let geometry = trigger_children
-            .iter()
-            .find(|f| f.label == "Geometry")
-            .expect("TriggerList must contain Geometry");
-        assert_eq!(geometry.children.expect("Geometry has children").len(), 3);
-    }
-
-    #[test]
-    fn schema_encounter_nested_lists_have_children() {
-        let schema = Git::schema();
-        let encounter = schema
-            .iter()
-            .find(|f| f.label == "Encounter List")
-            .expect("schema must contain Encounter List");
-        let encounter_children = encounter.children.expect("Encounter List has children");
-
-        let geometry = encounter_children
-            .iter()
-            .find(|f| f.label == "Geometry")
-            .expect("Encounter List must contain Geometry");
-        assert_eq!(geometry.children.expect("Geometry has children").len(), 3);
-
-        let spawn_points = encounter_children
-            .iter()
-            .find(|f| f.label == "SpawnPointList")
-            .expect("Encounter List must contain SpawnPointList");
-        assert_eq!(
-            spawn_points
-                .children
-                .expect("SpawnPointList has children")
-                .len(),
-            4
-        );
-    }
-
-    #[test]
-    fn schema_var_table_has_no_children() {
-        let schema = Git::schema();
-        let var_table = schema
-            .iter()
-            .find(|f| f.label == "VarTable")
-            .expect("schema must contain VarTable");
-        assert!(var_table.children.is_none());
     }
 }

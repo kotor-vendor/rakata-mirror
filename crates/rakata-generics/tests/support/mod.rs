@@ -6,7 +6,7 @@
 //! to actually have elements, which a default-constructed value cannot give
 //! them.
 
-use rakata_formats::gff_schema::{FieldConstraint, FieldSchema, GffType};
+use rakata_formats::gff_schema::{FieldConstraint, GffType};
 use rakata_formats::schema::{Constraint as ModelConstraint, Field as ModelField, Shape};
 use rakata_formats::{Gff, GffLocalizedString, GffLocalizedSubstring, GffStruct, GffValue};
 
@@ -86,19 +86,6 @@ pub struct Described {
     children: Vec<Described>,
 }
 
-/// Describes a schema still written as [`FieldSchema`].
-pub fn describe_legacy(schema: &'static [FieldSchema]) -> Vec<Described> {
-    schema
-        .iter()
-        .map(|field| Described {
-            label: field.label,
-            expected_type: field.expected_type,
-            constraint: field.constraint.clone(),
-            children: field.children.map(describe_legacy).unwrap_or_default(),
-        })
-        .collect()
-}
-
 /// Describes a container's parts, which is a sequence so a shared part can be
 /// referenced rather than copied.
 pub fn describe_parts(parts: &'static [&'static [ModelField]]) -> Vec<Described> {
@@ -109,6 +96,11 @@ pub fn describe_parts(parts: &'static [&'static [ModelField]]) -> Vec<Described>
 ///
 /// A split's arms join the element schema, because an element carrying only
 /// the shared fields exercises the shape rather than the format.
+/// Every part's description, for a container reaching a child's parts.
+pub fn describe_model_parts(parts: &'static [&'static [ModelField]]) -> Vec<Described> {
+    parts.iter().flat_map(|part| describe_model(part)).collect()
+}
+
 pub fn describe_model(schema: &'static [ModelField]) -> Vec<Described> {
     schema
         .iter()
@@ -119,8 +111,8 @@ pub fn describe_model(schema: &'static [ModelField]) -> Vec<Described> {
                 Shape::List { element, split, .. } => {
                     let mut children = describe_parts(element);
                     if let Some(split) = split {
-                        children.extend(describe_parts(split.when_set));
-                        children.extend(describe_parts(split.when_clear));
+                        children.extend(describe_model_parts(split.when_set));
+                        children.extend(describe_model_parts(split.when_clear));
                     }
                     (GffType::List, children)
                 }

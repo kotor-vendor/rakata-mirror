@@ -1,24 +1,11 @@
 //! Door placements in a GIT.
 
-use rakata_core::{ResRef, StrRef};
-use rakata_formats::{
-    gff_schema::{
-        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType, ReaderSubstitute,
-    },
-    GffLocalizedString, GffStruct, GffValue,
-};
+use rakata_core::ResRef;
+use rakata_formats::{GffLocalizedString, GffModel, GffStruct};
 
-use super::object_id_or_invalid;
 use crate::shared::{
-    CommonTrapScripts, LockState, ObjectId, Placement, SavedPortrait, SavingThrows, TrapDefaults,
-    TrapSettings, PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED,
+    DoorPortraitLabels, LockState, ObjectId, Placement, SavedPortrait, SavingThrows,
 };
-use rakata_formats::gff::{
-    get_bool, get_f32, get_i16, get_locstring, get_resref, get_string, get_u16, get_u32, get_u8,
-    upsert_field,
-};
-use rakata_formats::gff_label;
-
 /// A door instance placed in the area (struct type 8).
 ///
 /// Doors use `Bearing` for orientation and `X`/`Y`/`Z` for position (not
@@ -41,21 +28,12 @@ use rakata_formats::gff_label;
 /// the projection rule's "at that path is the whole test", and
 /// `docs/src/formats/gff/git.md` covers the consequence, that two placements
 /// sharing a blueprint end up with the same tag -- for every templated object
-/// type, not only doors. Filed as #46.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct GitDoor {
-    /// Template resref (`TemplateResRef`), resolved against a `.utd`.
-    pub template_resref: ResRef,
-    /// Position and facing (`X`, `Y`, `Z`, `Bearing`).
-    pub placement: Placement,
-    /// Destination module for a transition door (`LinkedToModule`).
-    pub linked_to_module: ResRef,
-    /// Destination object tag within that module (`LinkedTo`).
-    pub linked_to: String,
-    /// What [`Self::linked_to`] names (`LinkedToFlags`).
-    pub linked_to_flags: u8,
-    /// Player-facing name of the destination (`TransitionDestin`).
-    pub transition_destination: GffLocalizedString,
+/// The part of a `door` entry that is what every door entry carries, whichever form it takes.
+///
+/// Both arms flatten it and the list's element is it, so the labels here
+/// are one declaration reached from both forms rather than two copies.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+pub struct GitDoorCommon {
     /// Visual model override (`Appearance`).
     ///
     /// Read on a sparse placement as well as a saved one: `LoadDoor` and
@@ -64,694 +42,42 @@ pub struct GitDoor {
     /// that value read as an override on top of the blueprint's. Read as a
     /// DWORD and truncated to a byte, which for a door keys `doortypes.2da`'s
     /// model columns. Defaults to `0` when absent.
+    #[gff(Appearance, unexamined)]
     pub appearance: u32,
+    /// Destination object tag within that module (`LinkedTo`).
+    #[gff(LinkedTo, not_a_constant)]
+    pub linked_to: String,
+    /// What [`Self::linked_to`] names (`LinkedToFlags`).
+    #[gff(LinkedToFlags, not_a_constant)]
+    pub linked_to_flags: u8,
+    /// Destination module for a transition door (`LinkedToModule`).
+    #[gff(LinkedToModule, not_a_constant)]
+    pub linked_to_module: ResRef,
     /// Runtime object ID (`ObjectId`). Save-game only.
+    #[gff(ObjectId, stamped = ObjectId::INVALID)]
     pub object_id: ObjectId,
+    /// Player-facing name of the destination (`TransitionDestin`).
+    #[gff(TransitionDestin, constructed)]
+    pub transition_destination: GffLocalizedString,
 }
 
-impl GitDoor {
-    pub(crate) fn from_gff_struct(s: &GffStruct) -> Self {
-        Self {
-            template_resref: get_resref(s, "TemplateResRef").unwrap_or_default(),
-            placement: Placement::read(|label| get_f32(s, label)),
-            linked_to_module: get_resref(s, "LinkedToModule").unwrap_or_default(),
-            linked_to: get_string(s, "LinkedTo").unwrap_or_default(),
-            linked_to_flags: get_u8(s, "LinkedToFlags").unwrap_or(0),
-            transition_destination: get_locstring(s, "TransitionDestin")
-                .cloned()
-                .unwrap_or_else(|| GffLocalizedString::new(StrRef::invalid())),
-            appearance: get_u32(s, "Appearance").unwrap_or(0),
-            object_id: object_id_or_invalid(s),
-        }
-    }
-
-    pub(crate) fn to_gff_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(8);
-        upsert_field(
-            &mut s,
-            gff_label!("TemplateResRef"),
-            GffValue::ResRef(self.template_resref),
-        );
-        self.placement
-            .write(|label, value| upsert_field(&mut s, label, value));
-        upsert_field(
-            &mut s,
-            gff_label!("LinkedToModule"),
-            GffValue::ResRef(self.linked_to_module),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("LinkedTo"),
-            GffValue::String(self.linked_to.clone()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("LinkedToFlags"),
-            GffValue::UInt8(self.linked_to_flags),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("TransitionDestin"),
-            GffValue::LocalizedString(self.transition_destination.clone()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Appearance"),
-            GffValue::UInt32(self.appearance),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("ObjectId"),
-            GffValue::UInt32(self.object_id.get()),
-        );
-        s
-    }
+/// type, not only doors. Filed as #46.
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_manual_element]
+pub struct GitDoor {
+    /// Placement, whose four labels sit at this object's own level.
+    #[gff(flatten = Placement)]
+    pub placement: Placement,
+    /// The block both forms carry, which the list declares as its element.
+    ///
+    /// No `#[gff]`: the arm contributes its parts to the split, and the
+    /// element is this block, so declaring it here too would make one label
+    /// two declarations. The arm's own codec reads and writes it.
+    pub common: GitDoorCommon,
+    /// Template resref (`TemplateResRef`), resolved against a `.utd`.
+    #[gff(TemplateResRef, unexamined)]
+    pub template_resref: ResRef,
 }
-
-/// GIT `Door List` entry child schema (struct type 8).
-pub(crate) static DOOR_LIST_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "Appearance",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "ObjectId",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(
-            DefaultValue::UInt32(0x7F00_0000),
-            DocCitation::new("git.md: every one of the nine area-level list dispatchers uses the identical ObjectId default of 0x7F000000, read once ahead of the static/saved branch, so one default covers every list in both forms"),
-        ),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TemplateResRef",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    // Legitimate content in every vanilla door placement, and read by
-    // nothing: the tag comes from the `.utd` blueprint with no overlay.
-    FieldSchema {
-        label: "Tag",
-        expected_type: GffType::String,
-        life: FieldLife::ReadOnlyDead(
-            "a templated placement takes its tag from the blueprint, which the placement cannot override",
-        ),
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "LinkedToModule",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "LinkedTo",
-        expected_type: GffType::String,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "LinkedToFlags",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("utd.md: one of four instance-only fields overlaid back onto the door from the save instance after a template load, unconditionally whenever that branch is taken"), ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TransitionDestin",
-        expected_type: GffType::LocalizedString,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::EmptyLocalizedString, DocCitation::new("utt.md: TransitionDestin reads unconditionally regardless of source struct and carries over the object's own current value, an empty localized string from construction")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Bearing",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "X",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Y",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Z",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "AutoRemoveKey",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CloseLockDC",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Commandable",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Conversation",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "CurrentHP",
-        expected_type: GffType::Int16,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Description",
-        expected_type: GffType::LocalizedString,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "DisarmDC",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Faction",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Fort",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "GenericType",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "HP",
-        expected_type: GffType::Int16,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Hardness",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "KeyName",
-        expected_type: GffType::String,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "KeyRequired",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "LoadScreenID",
-        expected_type: GffType::UInt16,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "LocName",
-        expected_type: GffType::LocalizedString,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Lockable",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Locked",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Min1HP",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnClick",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnClosed",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnDamaged",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnDeath",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnDialog",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnDisarm",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnFailToOpen",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnHeartbeat",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnLock",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnMeleeAttacked",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnOpen",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnSpellCastAt",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnTrapTriggered",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnUnlock",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OnUserDefined",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Text("default"), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OpenLockDC",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "OpenState",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Plot",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Portrait",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "PortraitId",
-        expected_type: GffType::UInt16,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(
-            DefaultValue::UInt16(PORTRAIT_ID_USE_RESREF),
-            DocCitation::new("utd.md: an absent PortraitId defaults to the literal sentinel 0xFFFF, the same as \
-UTC/UTT/UTP; there is a single read site for doors, so this is the one and only default"),
-        ),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Ref",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "SecretDoorDC",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Static",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TrapDetectDC",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TrapDetectable",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TrapDisarmable",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TrapFlag",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::UInt8(0), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TrapOneShot",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::UInt8(1), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TrapType",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::UInt8(255), DocCitation::new("utd.md: CSWSArea::LoadDoors runs every placed door through the real constructor before it branches on UseTemplates, so a save-restored door resolves this to the same constructed value the blueprint path does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Will",
-        expected_type: GffType::UInt8,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
 
 // =========================================================================
 // The saved form
@@ -773,323 +99,216 @@ UTC/UTT/UTP; there is a single read site for doors, so this is the one and only 
 //
 // `ActionList`, `EffectList`, `VarTable` and `SWVarTable` are live runtime
 // state whose layouts are only partly audited, and they are skipped for the
-// same reason [`SavedCreature`](crate::saved_creature::SavedCreature) skips
+// same reason [`SavedCreature`](crate::git::creature::SavedCreature) skips
 // them: a typed view models what it enumerates and drops the rest, and
 // byte-exact preservation stays with the raw
 // [`Gff`](rakata_formats::Gff) tree.
 
 /// A door as stored inside a save game's module `GIT`.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_manual_element]
 pub struct SavedDoor {
-    /// Object tag (`Tag`).
-    pub tag: String,
-    /// Runtime object id (`ObjectId`).
-    pub object_id: ObjectId,
-
-    /// Appearance row (`Appearance`), into `genericdoors.2da`.
-    pub appearance: u32,
-    /// Generic door type (`GenericType`).
-    pub generic_type: u8,
-    /// Displayed name (`LocName`).
-    pub loc_name: GffLocalizedString,
-    /// Description (`Description`).
-    pub description: GffLocalizedString,
-    /// Portrait, in whichever of its two forms the object uses.
+    /// Placement, whose four labels sit at this object's own level.
+    #[gff(flatten = Placement)]
+    pub placement: Placement,
+    /// Saving throws, likewise flat on the object.
+    #[gff(flatten = SavingThrows)]
+    pub saves: SavingThrows,
+    /// Lock state, likewise flat on the object.
+    #[gff(flatten = LockState)]
+    pub lock: LockState,
+    /// Portrait, as whichever of the two labels the object carries.
+    ///
+    /// Declared per owner rather than shared: the audit parts `Portrait` and
+    /// `PortraitId` across doors, placeables and triggers on the absent axis.
+    /// Both halves are this type's, because one member stands for two labels
+    /// and which one is written depends on the variant.
+    #[gff(flatten = DoorPortraitLabels, manual_read, manual_write)]
     pub portrait: SavedPortrait,
 
-    /// Position and facing (`X`, `Y`, `Z`, `Bearing`).
-    pub placement: Placement,
-
+    // Trap settings, per owner: every label parts from the other
+    // owners on the absent axis, so no block spans them.
+    /// Whether the trap can be spotted (`TrapDetectable`).
+    #[gff(TrapDetectable, constructed = true)]
+    pub trap_detectable: bool,
+    /// Whether the trap can be disarmed (`TrapDisarmable`).
+    #[gff(TrapDisarmable, constructed = true)]
+    pub trap_disarmable: bool,
+    /// Whether the trap fires once and clears (`TrapOneShot`).
+    #[gff(TrapOneShot, constructed = true)]
+    pub trap_one_shot: bool,
+    /// Trap row in `traps.2da` (`TrapType`).
+    #[gff(TrapType, constructed = 255)]
+    pub trap_type: u8,
+    /// Difficulty of spotting the trap (`TrapDetectDC`).
+    #[gff(TrapDetectDC, constructed)]
+    pub trap_detect_dc: u8,
+    /// Difficulty of disarming it (`DisarmDC`).
+    #[gff(DisarmDC, constructed)]
+    pub trap_disarm_dc: u8,
+    /// Whether a trap is present at all (`TrapFlag`).
+    #[gff(TrapFlag, constructed)]
+    pub trap_flag: u8,
+    // Trap and lock scripts, per owner for the same reason.
+    /// Fired when the object closes (`OnClosed`).
+    #[gff(OnClosed, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_closed: ResRef,
+    /// Fired when it takes damage (`OnDamaged`).
+    #[gff(OnDamaged, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_damaged: ResRef,
+    /// Fired when it is destroyed (`OnDeath`).
+    #[gff(OnDeath, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_death: ResRef,
+    /// Fired when its trap is disarmed (`OnDisarm`).
+    #[gff(OnDisarm, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_disarm: ResRef,
+    /// Fired on the object heartbeat (`OnHeartbeat`).
+    #[gff(OnHeartbeat, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_heartbeat: ResRef,
+    /// Fired when it is locked (`OnLock`).
+    #[gff(OnLock, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_lock: ResRef,
+    /// Fired when it is struck in melee (`OnMeleeAttacked`).
+    #[gff(OnMeleeAttacked, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_melee_attacked: ResRef,
+    /// Fired when it opens (`OnOpen`).
+    #[gff(OnOpen, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_open: ResRef,
+    /// Fired when a spell targets it (`OnSpellCastAt`).
+    #[gff(OnSpellCastAt, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_spell_cast_at: ResRef,
+    /// Fired when its trap goes off (`OnTrapTriggered`).
+    #[gff(OnTrapTriggered, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_trap_triggered: ResRef,
+    /// Fired when it is unlocked (`OnUnlock`).
+    #[gff(OnUnlock, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_unlock: ResRef,
+    /// Fired on a user-defined event (`OnUserDefined`).
+    #[gff(OnUserDefined, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
+    pub on_user_defined: ResRef,
+    /// The block both forms carry, which the list declares as its element.
+    ///
+    /// No `#[gff]`: the arm contributes its parts to the split, and the
+    /// element is this block, so declaring it here too would make one label
+    /// two declarations. The arm's own codec reads and writes it.
+    pub common: GitDoorCommon,
+    /// Object tag (`Tag`).
+    #[gff(
+        Tag,
+        read_only_dead = "a templated placement takes its tag from the blueprint, which the placement cannot override",
+        unexamined
+    )]
+    pub tag: String,
+    /// Accepts scripted commands (`Commandable`).
+    #[gff(Commandable, unexamined)]
+    pub commandable: bool,
+    /// Attached conversation (`Conversation`).
+    #[gff(Conversation, unexamined)]
+    pub conversation: ResRef,
     /// Current hit points (`CurrentHP`).
+    #[gff(CurrentHP, unexamined)]
     pub current_hp: i16,
+    /// Description (`Description`).
+    #[gff(Description, unexamined)]
+    pub description: GffLocalizedString,
+    /// Faction id (`Faction`).
+    #[gff(Faction, unexamined)]
+    pub faction: u32,
+    /// Generic door type (`GenericType`).
+    #[gff(GenericType, unexamined)]
+    pub generic_type: u8,
     /// Maximum hit points (`HP`).
+    #[gff(HP, unexamined)]
     pub hp: i16,
     /// Damage reduction (`Hardness`).
+    #[gff(Hardness, unexamined)]
     pub hardness: u8,
-    /// Saving throws (`Fort`, `Ref`, `Will`).
-    pub saves: SavingThrows,
-    /// Cannot be reduced below 1 HP (`Min1HP`).
-    pub min1_hp: bool,
-    /// Plot flag (`Plot`).
-    pub plot: bool,
-    /// Static, non-interactive geometry (`Static`).
-    pub is_static: bool,
-    /// Accepts scripted commands (`Commandable`).
-    pub commandable: bool,
-    /// Faction id (`Faction`).
-    pub faction: u32,
-
-    /// Open / closed / destroyed state (`OpenState`).
-    pub open_state: u8,
-    /// Lock state (`Lockable`, `Locked`, `KeyName`, ...).
-    pub lock: LockState,
-    /// DC to spot a secret door (`SecretDoorDC`). Doors only.
-    pub secret_door_dc: u8,
-
-    /// Trap configuration (`TrapDetectable`, `TrapDetectDC`, ...).
-    pub trap: TrapSettings,
-
-    /// Area transition target tag (`LinkedTo`).
-    pub linked_to: String,
-    /// Transition kind (`LinkedToFlags`).
-    pub linked_to_flags: u8,
-    /// Target module for a cross-module transition (`LinkedToModule`).
-    pub linked_to_module: ResRef,
-    /// Transition tooltip text (`TransitionDestin`).
-    pub transition_destin: GffLocalizedString,
     /// Load screen shown across the transition (`LoadScreenID`).
+    #[gff(LoadScreenID, unexamined)]
     pub load_screen_id: u16,
-
-    /// Attached conversation (`Conversation`).
-    pub conversation: ResRef,
-
-    /// The twelve script hooks shared with doors, placeables and their
-    /// blueprints (`OnClosed`, `OnDamaged`, ...).
-    pub scripts: CommonTrapScripts,
-
+    /// Displayed name (`LocName`).
+    #[gff(LocName, unexamined)]
+    pub loc_name: GffLocalizedString,
+    /// Cannot be reduced below 1 HP (`Min1HP`).
+    #[gff(Min1HP, unexamined)]
+    pub min1_hp: bool,
     /// `OnClick`.
+    #[gff(OnClick, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_click: ResRef,
     /// `OnDialog`.
+    #[gff(OnDialog, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_dialog: ResRef,
     /// `OnFailToOpen`.
+    #[gff(OnFailToOpen, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_fail_to_open: ResRef,
+    /// Open / closed / destroyed state (`OpenState`).
+    #[gff(OpenState, unexamined)]
+    pub open_state: u8,
+    /// Plot flag (`Plot`).
+    #[gff(Plot, unexamined)]
+    pub plot: bool,
+    /// DC to spot a secret door (`SecretDoorDC`). Doors only.
+    #[gff(SecretDoorDC, unexamined)]
+    pub secret_door_dc: u8,
+    /// Static, non-interactive geometry (`Static`).
+    #[gff(Static, unexamined)]
+    pub is_static: bool,
 }
 
 impl SavedDoor {
-    /// Creates an empty saved door.
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Reads one saved `Door List` element.
-    pub fn from_struct(structure: &GffStruct) -> Self {
+    /// Reads one element, resolving the portrait's two labels into one value.
+    pub fn read_element(structure: &GffStruct) -> Self {
         Self {
-            tag: get_string(structure, "Tag").unwrap_or_default(),
-            object_id: object_id_or_invalid(structure),
-
-            appearance: get_u32(structure, "Appearance").unwrap_or(0),
-            generic_type: get_u8(structure, "GenericType").unwrap_or(0),
-            loc_name: get_locstring(structure, "LocName")
-                .cloned()
-                .unwrap_or_default(),
-            description: get_locstring(structure, "Description")
-                .cloned()
-                .unwrap_or_default(),
-            portrait: SavedPortrait::read(
-                |label| get_resref(structure, label),
-                |label| get_u16(structure, label),
-            ),
-
-            placement: Placement::read(|label| get_f32(structure, label)),
-
-            current_hp: get_i16(structure, "CurrentHP").unwrap_or(0),
-            hp: get_i16(structure, "HP").unwrap_or(0),
-            hardness: get_u8(structure, "Hardness").unwrap_or(0),
-            saves: SavingThrows::read(|label| get_u8(structure, label)),
-            min1_hp: get_bool(structure, "Min1HP").unwrap_or(false),
-            plot: get_bool(structure, "Plot").unwrap_or(false),
-            is_static: get_bool(structure, "Static").unwrap_or(false),
-            commandable: get_bool(structure, "Commandable").unwrap_or(false),
-            faction: get_u32(structure, "Faction").unwrap_or(0),
-
-            open_state: get_u8(structure, "OpenState").unwrap_or(0),
-            lock: LockState::read(
-                |label| get_bool(structure, label),
-                |label| get_string(structure, label),
-                |label| get_u8(structure, label),
-            ),
-            secret_door_dc: get_u8(structure, "SecretDoorDC").unwrap_or(0),
-
-            trap: TrapSettings::read(
-                TrapDefaults::DOOR,
-                |label| get_bool(structure, label),
-                |label| get_u8(structure, label),
-            ),
-
-            linked_to: get_string(structure, "LinkedTo").unwrap_or_default(),
-            linked_to_flags: get_u8(structure, "LinkedToFlags").unwrap_or(0),
-            linked_to_module: get_resref(structure, "LinkedToModule").unwrap_or_default(),
-            transition_destin: get_locstring(structure, "TransitionDestin")
-                .cloned()
-                .unwrap_or_default(),
-            load_screen_id: get_u16(structure, "LoadScreenID").unwrap_or(0),
-
-            conversation: get_resref(structure, "Conversation").unwrap_or_default(),
-
-            // Seeded, not empty. `CSWSArea::LoadDoors` runs every placed
-            // door through the real constructor before it looks at
-            // `UseTemplates`, so a save-restored door starts from the same
-            // object a templated one does, with all fifteen script slots
-            // already holding the literal `default`.
-            scripts: CommonTrapScripts::read(SCRIPT_SLOT_SEED, |label| {
-                get_resref(structure, label)
-            }),
-            on_click: get_resref(structure, "OnClick").unwrap_or(SCRIPT_SLOT_SEED),
-            on_dialog: get_resref(structure, "OnDialog").unwrap_or(SCRIPT_SLOT_SEED),
-            on_fail_to_open: get_resref(structure, "OnFailToOpen").unwrap_or(SCRIPT_SLOT_SEED),
+            common: GitDoorCommon::read_declared(structure),
+            portrait: SavedPortrait::read(structure),
+            ..Self::read_declared(structure)
         }
     }
 
-    /// Writes this door back into a `Door List` element.
-    pub fn to_struct(&self, index: usize) -> GffStruct {
-        let mut s = GffStruct::new(i32::try_from(index).expect("door index fits i32"));
+    /// Writes one element, emitting whichever portrait label the value uses.
+    pub fn write_element(&self, structure: &mut GffStruct) {
+        self.write_declared(structure);
+        self.common.write_declared(structure);
+        self.portrait.write(structure);
+    }
+}
 
-        upsert_field(
-            &mut s,
-            gff_label!("Tag"),
-            GffValue::String(self.tag.clone()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("ObjectId"),
-            GffValue::UInt32(self.object_id.get()),
-        );
+impl GitDoor {
+    /// Reads one element, with the block the list declares as its element.
+    pub fn read_element(structure: &GffStruct) -> Self {
+        Self {
+            common: GitDoorCommon::read_declared(structure),
+            ..Self::read_declared(structure)
+        }
+    }
 
-        upsert_field(
-            &mut s,
-            gff_label!("Appearance"),
-            GffValue::UInt32(self.appearance),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("GenericType"),
-            GffValue::UInt8(self.generic_type),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("LocName"),
-            GffValue::LocalizedString(self.loc_name.clone()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Description"),
-            GffValue::LocalizedString(self.description.clone()),
-        );
-        self.portrait
-            .write(|label, value| upsert_field(&mut s, label, value));
-
-        self.placement
-            .write(|label, value| upsert_field(&mut s, label, value));
-
-        upsert_field(
-            &mut s,
-            gff_label!("CurrentHP"),
-            GffValue::Int16(self.current_hp),
-        );
-        upsert_field(&mut s, gff_label!("HP"), GffValue::Int16(self.hp));
-        upsert_field(
-            &mut s,
-            gff_label!("Hardness"),
-            GffValue::UInt8(self.hardness),
-        );
-        self.saves
-            .write(|label, value| upsert_field(&mut s, label, value));
-        upsert_field(
-            &mut s,
-            gff_label!("Min1HP"),
-            GffValue::UInt8(self.min1_hp.into()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Plot"),
-            GffValue::UInt8(self.plot.into()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Static"),
-            GffValue::UInt8(self.is_static.into()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Commandable"),
-            GffValue::UInt8(self.commandable.into()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("Faction"),
-            GffValue::UInt32(self.faction),
-        );
-
-        upsert_field(
-            &mut s,
-            gff_label!("OpenState"),
-            GffValue::UInt8(self.open_state),
-        );
-        self.lock
-            .write(|label, value| upsert_field(&mut s, label, value));
-        upsert_field(
-            &mut s,
-            gff_label!("SecretDoorDC"),
-            GffValue::UInt8(self.secret_door_dc),
-        );
-
-        self.trap
-            .write(|label, value| upsert_field(&mut s, label, value));
-
-        upsert_field(
-            &mut s,
-            gff_label!("LinkedTo"),
-            GffValue::String(self.linked_to.clone()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("LinkedToFlags"),
-            GffValue::UInt8(self.linked_to_flags),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("LinkedToModule"),
-            GffValue::ResRef(self.linked_to_module),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("TransitionDestin"),
-            GffValue::LocalizedString(self.transition_destin.clone()),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("LoadScreenID"),
-            GffValue::UInt16(self.load_screen_id),
-        );
-
-        upsert_field(
-            &mut s,
-            gff_label!("Conversation"),
-            GffValue::ResRef(self.conversation),
-        );
-
-        self.scripts
-            .write(|label, value| upsert_field(&mut s, label, value));
-        upsert_field(
-            &mut s,
-            gff_label!("OnClick"),
-            GffValue::ResRef(self.on_click),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("OnDialog"),
-            GffValue::ResRef(self.on_dialog),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("OnFailToOpen"),
-            GffValue::ResRef(self.on_fail_to_open),
-        );
-
-        s
+    /// Writes one element, the common block included.
+    pub fn write_element(&self, structure: &mut GffStruct) {
+        self.write_declared(structure);
+        self.common.write_declared(structure);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::TrapCore;
+    use crate::shared::PORTRAIT_ID_USE_RESREF;
+
+    /// One door written into an element struct of its own.
+    fn written(door: &SavedDoor) -> GffStruct {
+        let mut element = GffStruct::new(8);
+        door.write_element(&mut element);
+        element
+    }
 
     fn sample() -> SavedDoor {
         SavedDoor {
             tag: "sec_door_01".to_string(),
-            object_id: ObjectId::new(0x8000_0031),
-            appearance: 12,
+            common: GitDoorCommon {
+                object_id: ObjectId::new(0x8000_0031),
+                appearance: 12,
+                ..GitDoorCommon::default()
+            },
             generic_type: 3,
             portrait: SavedPortrait::Id(42),
             placement: Placement {
@@ -1106,21 +325,11 @@ mod tests {
                 key_name: "sec_key".to_string(),
                 ..LockState::default()
             },
-            trap: TrapSettings {
-                core: TrapCore {
-                    detectable: true,
-                    trap_type: 4,
-                    ..TrapCore::default()
-                },
-                detect_dc: 15,
-                ..TrapSettings::default()
-            },
-            linked_to: "wp_exit".to_string(),
+            trap_detectable: true,
+            trap_type: 4,
+            trap_detect_dc: 15,
             load_screen_id: 7,
-            scripts: CommonTrapScripts {
-                on_open: ResRef::new("k_door_open").expect("valid resref"),
-                ..CommonTrapScripts::default()
-            },
+            on_open: ResRef::new("k_door_open").expect("valid resref"),
             ..SavedDoor::default()
         }
     }
@@ -1129,7 +338,7 @@ mod tests {
     fn round_trips_through_a_list_element() {
         let door = sample();
 
-        let parsed = SavedDoor::from_struct(&door.to_struct(0));
+        let parsed = SavedDoor::read_element(&written(&door));
 
         assert_eq!(parsed, door);
     }
@@ -1138,7 +347,7 @@ mod tests {
     fn a_portrait_id_does_not_gain_a_portrait_resref() {
         // The two fields are complementary in every save; writing both back
         // would put a field on the object the engine never wrote there.
-        let written = sample().to_struct(0);
+        let written = written(&sample());
 
         assert!(written.field("PortraitId").is_some());
         assert!(written.field("Portrait").is_none());
@@ -1151,9 +360,9 @@ mod tests {
             ..sample()
         };
 
-        let written = door.to_struct(0);
+        let written = written(&door);
         assert!(written.field("PortraitId").is_none());
-        assert_eq!(SavedDoor::from_struct(&written).portrait, door.portrait);
+        assert_eq!(SavedDoor::read_element(&written).portrait, door.portrait);
     }
 
     #[test]
@@ -1162,7 +371,7 @@ mod tests {
         // guard cannot reach: it drops a single label per probe, so dropping
         // `PortraitId` leaves `Portrait` behind and the reader takes the
         // resref branch instead of its fallback.
-        let parsed = SavedDoor::from_struct(&GffStruct::new(0));
+        let parsed = SavedDoor::read_element(&GffStruct::new(0));
 
         assert_eq!(parsed.portrait, SavedPortrait::Id(PORTRAIT_ID_USE_RESREF));
     }

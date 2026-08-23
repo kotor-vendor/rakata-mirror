@@ -362,7 +362,6 @@ pub fn carries(view: &str, path: &[&str]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{carries, NOT_CARRIED};
-    use rakata_formats::gff_schema::{walk, GffSchema, GffType, OmitWhen};
 
     #[test]
     fn a_listed_path_does_not_survive_and_its_neighbours_do() {
@@ -374,80 +373,17 @@ mod tests {
         assert!(carries("Utp", &["ItemList", "Dropable"]));
     }
 
-    /// Every omit opt-in has to be able to satisfy the test it claims.
-    ///
-    /// This walked a table before the opt-in moved onto the entry. Walking the
-    /// schemas instead makes it stricter in one way that matters: it can see
-    /// an opt-in at a nested path, which the table could not express and so
-    /// could not check.
-    #[test]
-    fn every_omit_opt_in_can_satisfy_the_rule_it_claims() {
-        let mut wrong = Vec::new();
-
-        macro_rules! check {
-            ($($v:ident),*) => {$({
-                let schema = crate::$v::schema();
-                for entry in walk(schema) {
-                    let Some(omit) = entry.field.omit_at_default else { continue };
-                    let where_ = format!("  {}.{}", stringify!($v), entry.path_string());
-
-                    if entry.depth() != 1 {
-                        wrong.push(format!("{where_}: not a root-level label"));
-                        continue;
-                    }
-                    // Dead is the disqualifier here; `Unexamined` is not. An
-                    // entry nobody has checked makes no claim either way, so
-                    // treating it as dead would reject an opt-in on the
-                    // strength of an absent annotation.
-                    if entry.field.life.is_dead() {
-                        wrong.push(format!("{where_}: dead"));
-                        continue;
-                    }
-                    if omit.files == 0 {
-                        wrong.push(format!("{where_}: measured against no files"));
-                    }
-                    match omit.when {
-                        OmitWhen::AuditedConstant if entry.field.absent.value().is_none() => {
-                            wrong.push(format!("{where_}: no audited constant"));
-                        }
-                        OmitWhen::Empty if entry.field.expected_type != GffType::List => {
-                            wrong.push(format!("{where_}: not a list"));
-                        }
-                        OmitWhen::Matches(sibling)
-                            if !schema.iter().any(|field| field.label == sibling) =>
-                        {
-                            wrong.push(format!(
-                                "{where_}: chains off {sibling}, which the schema does not declare"
-                            ));
-                        }
-                        _ => {}
-                    }
-                }
-            })*};
-        }
-        // Utw is off this list because its schema is no longer a
-        // `FieldSchema`. Its opt-ins are checked at the declaration instead:
-        // `omit_at_default` on a field with no engine absent-value to compare
-        // against does not compile. Every view still here is one this can
-        // reach, and the list shrinks by one per migration until the whole
-        // module goes.
-        check!(Git);
-
-        assert!(
-            wrong.is_empty(),
-            "opt-ins that cannot omit anything:\n{}",
-            wrong.join("\n")
-        );
-    }
-
-    // The positive-and-negative pair that used to sit here is gone with its
-    // subject: `Are` held the last `omit_at_default` on this vocabulary, so
-    // both halves would now run against a schema where nothing opts in, and
-    // the negative half alone passes for the wrong reason. What replaced it
-    // is stricter than a test. An omission whose test is equality with the
-    // engine's absent-value does not compile on a field that has none, and
-    // the derive's probe asserts the row carries the population it was
-    // measured against.
+    // Two tests are gone with their subject, both for the same reason.
+    // Every view has moved to `rakata_formats::schema::Field`, so no schema
+    // this module can walk declares an omission at all: the opt-in checker
+    // had nothing to check and the positive-and-negative pair had `Are`'s
+    // last `omit_at_default` under it. Leaving either in place would be a
+    // green result asserting nothing.
+    //
+    // What replaced them is stricter than a test. An omission whose test is
+    // equality with the engine's absent-value does not compile on a field
+    // that has none, and the derive's probe asserts the row carries the
+    // population it was measured against.
 
     #[test]
     fn rows_are_sorted_and_unique() {

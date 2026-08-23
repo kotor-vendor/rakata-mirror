@@ -57,8 +57,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use rakata_formats::gff_schema::{
-    walk, AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffSchema, GffType,
-    ReaderSubstitute, SchemaEntry,
+    walk, AbsentDefault, DefaultValue, FieldLife, FieldSchema, GffType, ReaderSubstitute,
+    SchemaEntry,
 };
 use rakata_formats::schema::{
     Absent, Field, HasSchema, Life, Produced, Resolution, Shape, Silence, Substitute, Taken,
@@ -73,14 +73,6 @@ fn generated_dir() -> PathBuf {
 
 /// Every view with a page, paired with the file stem its table is written to.
 fn tables() -> Vec<(&'static str, String)> {
-    macro_rules! render_all {
-        ($($view:ident),+ $(,)?) => {
-            vec![$((
-                stringify!($view),
-                render(stringify!($view), <$view as GffSchema>::schema()),
-            )),+]
-        };
-    }
     macro_rules! render_models {
         ($($view:ident),+ $(,)?) => {
             vec![$((
@@ -89,11 +81,7 @@ fn tables() -> Vec<(&'static str, String)> {
             )),+]
         };
     }
-    let mut all = render_all!(Git);
-    all.extend(render_models!(
-        Are, Dlg, Fac, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw
-    ));
-    all
+    render_models!(Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw)
 }
 
 /// Renders a view whose schema is a [`Field`] slice.

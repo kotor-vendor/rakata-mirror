@@ -21,7 +21,7 @@ use std::path::Path;
 use rakata_core::{ResRef, ResourceType};
 use rakata_extract::SaveSource;
 use rakata_formats::gff_compare::{AbsenceCensus, AbsenceRate, SchemaShape};
-use rakata_formats::gff_schema::{walk, AbsentDefault, GffSchema, SchemaEntry};
+use rakata_formats::schema::{Absent, Field, HasSchema, Life, Shape, Silence};
 use rakata_formats::{read_gff_from_bytes, GffStruct};
 use rakata_generics::Git;
 
@@ -218,6 +218,50 @@ fn form_marker(statics: Option<AbsenceRate>, saved: Option<AbsenceRate>) -> &'st
 /// static-form label, and yet its fallback runs on all 940 saved reads and
 /// decides which of the two readers the whole file gets. Filed under either
 /// corpus alone, half of that disappears.
+/// One field paired with the path it sits at, parents before children.
+struct SchemaEntry {
+    path: Vec<String>,
+    field: &'static Field,
+}
+
+impl SchemaEntry {
+    fn path_string(&self) -> String {
+        self.path.join(".")
+    }
+}
+
+fn walk(schema: &'static [Field]) -> Vec<SchemaEntry> {
+    fn parts(parts: &'static [&'static [Field]], prefix: &[String], out: &mut Vec<SchemaEntry>) {
+        for part in parts {
+            descend(part, prefix, out);
+        }
+    }
+    fn descend(schema: &'static [Field], prefix: &[String], out: &mut Vec<SchemaEntry>) {
+        for field in schema {
+            let mut path = prefix.to_vec();
+            path.push(field.label.as_str().to_owned());
+            out.push(SchemaEntry {
+                path: path.clone(),
+                field,
+            });
+            match field.shape {
+                Shape::Scalar(_) => {}
+                Shape::Struct { fields } => parts(fields, &path, out),
+                Shape::List { element, split, .. } => {
+                    parts(element, &path, out);
+                    if let Some(split) = split {
+                        parts(split.when_set, &path, out);
+                        parts(split.when_clear, &path, out);
+                    }
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    descend(schema, &[], &mut out);
+    out
+}
+
 fn report_ranked(statics: &CorpusSweep, saved: &CorpusSweep) {
     let entries = walk(Git::schema());
     let mut rows = Vec::new();
@@ -227,10 +271,14 @@ fn report_ranked(statics: &CorpusSweep, saved: &CorpusSweep) {
         // A value nothing reads cannot matter however often its fallback
         // runs, so the dead entries are dropped rather than ranked. Without
         // this the head of the table carries permanent false alarms.
-        if entry.field.life.is_dead() {
+        if matches!(
+            entry.field.life,
+            Life::ReadOnlyDead(_) | Life::WriteOnlyDead(_)
+        ) {
             continue;
         }
-        let path = entry.path.as_slice();
+        let path: Vec<&str> = entry.path.iter().map(String::as_str).collect();
+        let path = path.as_slice();
         // GIT is the union case by construction: one child table declares
         // both the static placement's labels and the saved snapshot's.
         let static_rate = statics.census.firing_rate(path, SchemaShape::Union);
@@ -310,11 +358,11 @@ fn format_rate(rate: Option<AbsenceRate>) -> String {
 /// Where this path sits on the absent-default axis.
 fn audit_label(entry: &SchemaEntry) -> &'static str {
     match entry.field.absent {
-        AbsentDefault::Unexamined(_) => "unexamined",
-        AbsentDefault::Unanswered(..) => "unanswered",
-        AbsentDefault::Stamped(..) => "stamped",
-        AbsentDefault::Constructed(..) => "constructed",
-        AbsentDefault::NotAConstant(..) => "not-a-const",
-        AbsentDefault::Undefined(..) => "undefined",
+        Absent::Resolves(rakata_formats::schema::Resolution::Stamped, ..) => "stamped",
+        Absent::Resolves(rakata_formats::schema::Resolution::Constructed, ..) => "constructed",
+        Absent::Silent(Silence::Unexamined, _) => "unexamined",
+        Absent::Silent(Silence::Unanswered, _) => "unanswered",
+        Absent::Silent(Silence::NotAConstant, _) => "not-a-const",
+        Absent::Silent(Silence::Undefined, _) => "undefined",
     }
 }

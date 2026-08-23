@@ -49,7 +49,6 @@ pub use diagnostic::{LintDiagnostic, Severity};
 pub use rakata_formats::gff_schema::{FieldSchema, GffType};
 
 use rakata_formats::gff::Gff;
-use rakata_formats::gff_schema::GffSchema;
 use rakata_generics::{
     are::Are, dlg::Dlg, git::Git, ifo::Ifo, utc::Utc, utd::Utd, ute::Ute, uti::Uti, utm::Utm,
     utp::Utp, uts::Uts, utt::Utt, utw::Utw,
@@ -57,16 +56,12 @@ use rakata_generics::{
 use schema::validate_schema;
 
 /// The field schema for a GFF file type, or `None` where this crate has none.
-fn schema_for(file_type: &[u8; 4]) -> Option<&'static [FieldSchema]> {
-    match file_type {
-        b"GIT " => Some(Git::schema()),
-        // A view that has moved to `rakata_formats::schema::Field` is not
-        // here, because this validator cannot walk that slice. Its per-format
-        // rules still run; the field checks come back when the validator moves
-        // over, which is when the last view does. Until then those types
-        // report LINT-001.
-        _ => None,
-    }
+///
+/// Empty now that every view is on the rebuilt vocabulary. The field checks
+/// come back when this validator moves over; until then every type reports
+/// LINT-001 and its own per-format rules still run.
+fn schema_for(_file_type: &[u8; 4]) -> Option<&'static [FieldSchema]> {
+    None
 }
 
 /// Lint a parsed GFF resource, returning all diagnostics.
@@ -258,32 +253,16 @@ mod tests {
         );
     }
 
-    /// The counterpart, and the one that makes the test above mean something.
-    ///
-    /// Without it, `lint` could emit `LINT-001` for every file and the
-    /// assertion above would still pass.
-    #[test]
-    fn a_supported_type_does_not_claim_it_was_unchecked() {
-        // Any type the validator still has a schema for. This has been
-        // retargeted twice as views moved, which is the point: the assertion
-        // is about the branch, not about the type that happens to reach it.
-        let mut gff = read_gff_from_bytes(TEST_UTI).expect("fixture parses");
-        gff.file_type = *b"GIT ";
-        assert!(
-            schema_for(&gff.file_type).is_some(),
-            "the fixture has to name a type the validator still covers"
-        );
-        assert!(
-            !lint(&gff).iter().any(|d| d.rule_id == "LINT-001"),
-            "a type with a schema must not report as unchecked"
-        );
-    }
+    // The counterpart that made the test above mean something is gone with
+    // its subject. It asserted that a type the validator has a schema for
+    // does not report as unchecked, and `schema_for` now answers `None` for
+    // every type: the last view left this vocabulary. Retargeting it once
+    // more would have meant asserting nothing, and leaving it would have
+    // meant a test that cannot fail. What it protected -- that LINT-001 is
+    // not emitted indiscriminately -- comes back when the validator moves to
+    // `rakata_formats::schema::Field`, which is the same step that gives it
+    // types to cover again.
 
-    /// A view whose schema has moved to the new vocabulary reports the gap
-    /// rather than passing quietly, and its own rules keep running.
-    ///
-    /// Delete this with the arm it covers, once the validator walks the new
-    /// entries and `.utw` gets its field checks back.
     #[test]
     fn a_migrated_view_says_its_fields_were_not_checked() {
         let gff = read_gff_from_bytes(TEST_UTW).expect("fixture parses");

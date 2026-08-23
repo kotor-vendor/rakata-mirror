@@ -131,8 +131,12 @@ fn saved_doors_match_the_engines_own_fields() {
     assert_faithful(
         "Door List",
         50,
-        SavedDoor::from_struct,
-        |door: &SavedDoor| door.to_struct(0),
+        SavedDoor::read_element,
+        |value: &SavedDoor| {
+            let mut e = GffStruct::new(0);
+            value.write_element(&mut e);
+            e
+        },
     );
 }
 
@@ -145,18 +149,18 @@ fn saved_doors_carry_state_worth_reading() {
     let mut with_transition = 0_usize;
 
     for (label, structure) in every_element("Door List") {
-        let door = SavedDoor::from_struct(&structure);
+        let door = SavedDoor::read_element(&structure);
         assert!(
-            !door.tag.is_empty() || door.object_id.is_valid(),
+            !door.tag.is_empty() || door.common.object_id.is_valid(),
             "{label} parsed to an empty door"
         );
         if door.lock.locked {
             locked += 1;
         }
-        if door.trap.core.trap_type != 0 {
+        if door.trap_type != 0 {
             trapped += 1;
         }
-        if !door.linked_to.is_empty() {
+        if !door.common.linked_to.is_empty() {
             with_transition += 1;
         }
     }
@@ -178,7 +182,7 @@ fn every_saved_door_names_its_portrait_exactly_one_way() {
             "{label}: expected exactly one of Portrait / PortraitId"
         );
 
-        let door = SavedDoor::from_struct(&structure);
+        let door = SavedDoor::read_element(&structure);
         match door.portrait {
             SavedPortrait::ResRef(_) => assert!(has_resref),
             SavedPortrait::Id(_) => assert!(has_id),
@@ -191,8 +195,12 @@ fn saved_placeables_match_the_engines_own_fields() {
     assert_faithful(
         "Placeable List",
         500,
-        SavedPlaceable::from_struct,
-        |placeable: &SavedPlaceable| placeable.to_struct(0),
+        SavedPlaceable::read_element,
+        |value: &SavedPlaceable| {
+            let mut e = GffStruct::new(0);
+            value.write_element(&mut e);
+            e
+        },
     );
 }
 
@@ -206,8 +214,12 @@ fn a_placeables_item_list_appears_only_when_it_holds_something() {
     let mut flagged_but_empty = 0_usize;
 
     for (label, structure) in every_element("Placeable List") {
-        let placeable = SavedPlaceable::from_struct(&structure);
-        let rewritten = placeable.to_struct(0);
+        let placeable = SavedPlaceable::read_element(&structure);
+        let rewritten = {
+            let mut e = GffStruct::new(0);
+            placeable.write_element(&mut e);
+            e
+        };
 
         assert_eq!(
             structure.field("ItemList").is_some(),
@@ -222,7 +234,7 @@ fn a_placeables_item_list_appears_only_when_it_holds_something() {
         }
 
         assert_eq!(
-            SavedPlaceable::from_struct(&rewritten).items,
+            SavedPlaceable::read_element(&rewritten).items,
             placeable.items,
             "{label}: contents changed across a round-trip"
         );
@@ -240,8 +252,12 @@ fn saved_triggers_match_the_engines_own_fields() {
     assert_faithful(
         "TriggerList",
         100,
-        SavedTrigger::from_struct,
-        |trigger: &SavedTrigger| trigger.to_struct(0),
+        SavedTrigger::read_element,
+        |value: &SavedTrigger| {
+            let mut e = GffStruct::new(0);
+            value.write_element(&mut e);
+            e
+        },
     );
 }
 
@@ -253,16 +269,20 @@ fn a_saved_trigger_keeps_its_polygon_and_writes_no_trap_dcs() {
     let mut with_geometry = 0_usize;
 
     for (label, structure) in every_element("TriggerList") {
-        let trigger = SavedTrigger::from_struct(&structure);
+        let trigger = SavedTrigger::read_element(&structure);
         assert!(
             !trigger.geometry.is_empty(),
             "{label}: trigger came back with no polygon"
         );
         with_geometry += 1;
 
-        let rewritten = trigger.to_struct(0);
+        let rewritten = {
+            let mut e = GffStruct::new(0);
+            trigger.write_element(&mut e);
+            e
+        };
         assert_eq!(
-            SavedTrigger::from_struct(&rewritten).geometry,
+            SavedTrigger::read_element(&rewritten).geometry,
             trigger.geometry,
             "{label}: polygon changed across a round-trip"
         );
@@ -282,8 +302,12 @@ fn saved_stores_match_the_engines_own_fields() {
     assert_faithful(
         "StoreList",
         10,
-        SavedStore::from_struct,
-        |store: &SavedStore| store.to_struct(0),
+        SavedStore::read_element,
+        |value: &SavedStore| {
+            let mut e = GffStruct::new(0);
+            value.write_element(&mut e);
+            e
+        },
     );
 }
 
@@ -295,7 +319,7 @@ fn a_saved_store_keeps_its_stock() {
     let mut infinite_items = 0_usize;
 
     for (label, structure) in every_element("StoreList") {
-        let store = SavedStore::from_struct(&structure);
+        let store = SavedStore::read_element(&structure);
         assert!(!store.items.is_empty(), "{label}: store came back empty");
         stocked += 1;
         infinite_items += store
@@ -305,7 +329,12 @@ fn a_saved_store_keeps_its_stock() {
             .count();
 
         assert_eq!(
-            SavedStore::from_struct(&store.to_struct(0)).items,
+            SavedStore::read_element(&{
+                let mut e = GffStruct::new(0);
+                store.write_element(&mut e);
+                e
+            })
+            .items,
             store.items,
             "{label}: stock changed across a round-trip"
         );
@@ -320,8 +349,12 @@ fn saved_sounds_match_the_engines_own_fields() {
     assert_faithful(
         "SoundList",
         100,
-        SavedSound::from_struct,
-        |sound: &SavedSound| sound.to_struct(0),
+        SavedSound::read_element,
+        |value: &SavedSound| {
+            let mut e = GffStruct::new(0);
+            value.write_element(&mut e);
+            e
+        },
     );
 }
 
@@ -330,16 +363,20 @@ fn a_saved_sound_keeps_its_playlist_and_has_no_orientation() {
     let mut with_playlist = 0_usize;
 
     for (label, structure) in every_element("SoundList") {
-        let sound = SavedSound::from_struct(&structure);
+        let sound = SavedSound::read_element(&structure);
         assert!(
             !sound.sounds.is_empty(),
             "{label}: sound emitter came back with an empty playlist"
         );
         with_playlist += 1;
 
-        let rewritten = sound.to_struct(0);
+        let rewritten = {
+            let mut e = GffStruct::new(0);
+            sound.write_element(&mut e);
+            e
+        };
         assert_eq!(
-            SavedSound::from_struct(&rewritten).sounds,
+            SavedSound::read_element(&rewritten).sounds,
             sound.sounds,
             "{label}: playlist changed across a round-trip"
         );
@@ -358,8 +395,10 @@ fn a_saved_sound_keeps_its_playlist_and_has_no_orientation() {
 fn saved_area_items_match_the_engines_own_fields() {
     // Loose items dropped on the ground live in the GIT's `List`, and the
     // corpus shows their struct is a SavedItem field for field.
-    assert_faithful("List", 20, SavedItem::from_struct, |item: &SavedItem| {
-        item.to_struct(0)
+    assert_faithful("List", 20, SavedItem::read_element, |item: &SavedItem| {
+        let mut e = GffStruct::new(0);
+        item.write_element(&mut e);
+        e
     });
 }
 
@@ -368,8 +407,12 @@ fn waypoints_match_the_engines_own_fields() {
     assert_faithful(
         "WaypointList",
         500,
-        GitWaypoint::from_gff_struct,
-        |waypoint: &GitWaypoint| waypoint.to_gff_struct(),
+        GitWaypoint::read_element,
+        |value: &GitWaypoint| {
+            let mut e = GffStruct::new(0);
+            value.write_element(&mut e);
+            e
+        },
     );
 }
 
@@ -388,7 +431,7 @@ fn a_waypoints_map_note_tracks_the_text_not_the_flag() {
             "{label}: HasMapNote disagrees with MapNote"
         );
 
-        let waypoint = GitWaypoint::from_gff_struct(&structure);
+        let waypoint = GitWaypoint::read_element(&structure);
         assert_eq!(waypoint.map_note.is_some(), has_text);
         if has_text {
             with_note += 1;
@@ -396,7 +439,11 @@ fn a_waypoints_map_note_tracks_the_text_not_the_flag() {
             without += 1;
         }
 
-        let rewritten = waypoint.to_gff_struct();
+        let rewritten = {
+            let mut e = GffStruct::new(0);
+            waypoint.write_element(&mut e);
+            e
+        };
         assert_eq!(
             rewritten.field("MapNote").is_some(),
             has_text,

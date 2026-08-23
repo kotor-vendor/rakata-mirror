@@ -77,7 +77,6 @@ use rakata_formats::gff_compare::{
     struct_id_differences, value_differences, CaseVariantGroup, InventedLabels, LabelCensus,
     LabelObservation,
 };
-use rakata_formats::gff_schema::GffSchema;
 use rakata_formats::schema::HasSchema;
 use rakata_formats::{read_gff_from_bytes, Gff, GffStruct};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
@@ -490,29 +489,7 @@ pub fn run(game_dir: &Path, saves: Option<&Path>, threads: Option<usize>) {
     // Each view is named rather than derived, because the mapping from a
     // resource type to the view that reads it is knowledge this tool has and
     // the type system does not.
-    macro_rules! view {
-        ($name:literal, $kind:expr, $t:ty) => {
-            check(
-                &corpus,
-                $name,
-                $kind,
-                |gff| <$t>::from_gff(gff).ok(),
-                <$t>::to_gff,
-                saves,
-                &<$t as GffSchema>::schema()
-                    .iter()
-                    .filter(|field| field.omit_at_default.is_some())
-                    .map(|field| field.label)
-                    .collect::<Vec<_>>(),
-            )
-        };
-    }
-
-    /// A view whose schema is a `rakata_formats::schema::Field` slice.
-    ///
-    /// Same check, and it takes the same omission list; the two macros differ
-    /// only in which vocabulary they read it out of. The old one goes when the
-    /// last view does.
+    /// Runs one view, reading its omission list off its schema.
     macro_rules! model {
         ($name:literal, $kind:expr, $t:ty) => {
             check(
@@ -535,7 +512,7 @@ pub fn run(game_dir: &Path, saves: Option<&Path>, threads: Option<usize>) {
         model!("Are", ResourceType::Are, Are),
         model!("Dlg", ResourceType::Dlg, Dlg),
         model!("Fac", ResourceType::Fac, Fac),
-        view!("Git", ResourceType::Git, Git),
+        model!("Git", ResourceType::Git, Git),
         model!("Ifo", ResourceType::Ifo, Ifo),
         model!("Utc", ResourceType::Utc, Utc),
         model!("Utd", ResourceType::Utd, Utd),

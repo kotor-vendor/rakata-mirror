@@ -1,329 +1,110 @@
 //! Encounter placements in a GIT, with their geometry and spawn points.
 
 use rakata_core::ResRef;
-use rakata_formats::{
-    gff_schema::{
-        AbsentDefault, DefaultValue, DocCitation, FieldLife, FieldSchema, GffType, ReaderSubstitute,
-    },
-    GffStruct, GffValue,
-};
+use rakata_formats::{GffLocalizedString, GffModel};
 
-use super::object_id_or_invalid;
 use crate::shared::ObjectId;
-use rakata_formats::gff::{get_f32, get_resref, upsert_field};
-use rakata_formats::gff_label;
-
 /// A vertex in an encounter geometry polygon (`X`/`Y`/`Z`).
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct GitEncounterPoint {
     /// X coordinate (`X`).
+    #[gff(X, unexamined)]
     pub x: f32,
     /// Y coordinate (`Y`).
+    #[gff(Y, unexamined)]
     pub y: f32,
     /// Z coordinate (`Z`).
+    #[gff(Z, unexamined)]
     pub z: f32,
-}
-
-impl GitEncounterPoint {
-    pub(crate) fn from_gff_struct(s: &GffStruct) -> Self {
-        Self {
-            x: get_f32(s, "X").unwrap_or(0.0),
-            y: get_f32(s, "Y").unwrap_or(0.0),
-            z: get_f32(s, "Z").unwrap_or(0.0),
-        }
-    }
-
-    pub(crate) fn to_gff_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        upsert_field(&mut s, gff_label!("X"), GffValue::Single(self.x));
-        upsert_field(&mut s, gff_label!("Y"), GffValue::Single(self.y));
-        upsert_field(&mut s, gff_label!("Z"), GffValue::Single(self.z));
-        s
-    }
 }
 
 /// A spawn point within an encounter (`X`/`Y`/`Z`/`Orientation`).
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct GitSpawnPoint {
     /// X coordinate (`X`).
+    #[gff(X, unexamined)]
     pub x: f32,
     /// Y coordinate (`Y`).
+    #[gff(Y, unexamined)]
     pub y: f32,
     /// Z coordinate (`Z`).
+    #[gff(Z, unexamined)]
     pub z: f32,
     /// Facing angle (`Orientation`).
+    #[gff(Orientation, unexamined)]
     pub orientation: f32,
 }
 
-impl GitSpawnPoint {
-    pub(crate) fn from_gff_struct(s: &GffStruct) -> Self {
-        Self {
-            x: get_f32(s, "X").unwrap_or(0.0),
-            y: get_f32(s, "Y").unwrap_or(0.0),
-            z: get_f32(s, "Z").unwrap_or(0.0),
-            orientation: get_f32(s, "Orientation").unwrap_or(0.0),
-        }
-    }
-
-    pub(crate) fn to_gff_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(0);
-        upsert_field(&mut s, gff_label!("X"), GffValue::Single(self.x));
-        upsert_field(&mut s, gff_label!("Y"), GffValue::Single(self.y));
-        upsert_field(&mut s, gff_label!("Z"), GffValue::Single(self.z));
-        upsert_field(
-            &mut s,
-            gff_label!("Orientation"),
-            GffValue::Single(self.orientation),
-        );
-        s
-    }
-}
-
 /// An encounter instance placed in the area (struct type 7).
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, GffModel)]
+// A saved encounter's own field set. The view models the static placement
+// and nothing else, and these are the labels a saved GIT carries beside it:
+// declared so a legitimate file does not read as carrying unrecognised
+// fields, `Unexamined` because `git.md` says what the loader does read and
+// does not enumerate, per label, what it does not.
+//
+// Enumerated from 260 encounter elements in the local save corpus, which is
+// modded. The committed fixtures carry none, so nothing here is attested
+// against vanilla content.
+#[gff_entry(Active, wire = u8, unexamined)]
+#[gff_entry(AreaListMaxSize, wire = i32, unexamined)]
+#[gff_entry(AreaListSize, wire = i32, unexamined)]
+#[gff_entry(AreaPoints, wire = f32, unexamined)]
+#[gff_entry(Commandable, wire = u8, unexamined)]
+#[gff_entry(CurrentSpawns, wire = i32, unexamined)]
+#[gff_entry(CustomScriptId, wire = i32, unexamined)]
+#[gff_entry(Difficulty, wire = i32, unexamined)]
+#[gff_entry(DifficultyIndex, wire = i32, unexamined)]
+#[gff_entry(Exhausted, wire = u8, unexamined)]
+#[gff_entry(Faction, wire = u32, unexamined)]
+#[gff_entry(HeartbeatDay, wire = u32, unexamined)]
+#[gff_entry(HeartbeatTime, wire = u32, unexamined)]
+#[gff_entry(LastEntered, wire = u32, unexamined)]
+#[gff_entry(LastLeft, wire = u32, unexamined)]
+#[gff_entry(LastSpawnDay, wire = u32, unexamined)]
+#[gff_entry(LastSpawnTime, wire = u32, unexamined)]
+#[gff_entry(LocalizedName, wire = GffLocalizedString, unexamined)]
+#[gff_entry(MaxCreatures, wire = i32, unexamined)]
+#[gff_entry(NumberSpawned, wire = i32, unexamined)]
+#[gff_entry(OnEntered, wire = ResRef, unexamined)]
+#[gff_entry(OnExhausted, wire = ResRef, unexamined)]
+#[gff_entry(OnExit, wire = ResRef, unexamined)]
+#[gff_entry(OnHeartbeat, wire = ResRef, unexamined)]
+#[gff_entry(OnUserDefined, wire = ResRef, unexamined)]
+#[gff_entry(PlayerOnly, wire = u8, unexamined)]
+#[gff_entry(RecCreatures, wire = i32, unexamined)]
+#[gff_entry(Reset, wire = u8, unexamined)]
+#[gff_entry(ResetTime, wire = i32, unexamined)]
+#[gff_entry(Respawns, wire = i32, unexamined)]
+#[gff_entry(SpawnOption, wire = i32, unexamined)]
+#[gff_entry(SpawnPoolActive, wire = f32, unexamined)]
+#[gff_entry(Started, wire = u8, unexamined)]
+#[gff_entry(Tag, wire = String, unexamined)]
+#[gff_entry(ActionList, container = list, unexamined)]
+#[gff_entry(AreaList, container = list, unexamined)]
+#[gff_entry(CreatureList, container = list, unexamined)]
+#[gff_entry(VarTable, container = list, unexamined)]
+#[gff_entry(SWVarTable, container = nested, unexamined)]
 pub struct GitEncounter {
-    /// Template resref (`TemplateResRef`).
-    pub template_resref: ResRef,
-    /// X position (`XPosition`).
-    pub x_position: f32,
-    /// Y position (`YPosition`).
-    pub y_position: f32,
-    /// Z position (`ZPosition`).
-    pub z_position: f32,
-    /// Geometry polygon vertices (`Geometry`).
+    /// The encounter's boundary (`Geometry`).
+    #[gff(Geometry, not_a_constant, list = GitEncounterPoint, element_id = 1)]
     pub geometry: Vec<GitEncounterPoint>,
-    /// Spawn point list (`SpawnPointList`).
+    /// Where its creatures appear (`SpawnPointList`).
+    #[gff(SpawnPointList, not_a_constant, list = GitSpawnPoint, element_id = 2)]
     pub spawn_points: Vec<GitSpawnPoint>,
     /// Runtime object ID (`ObjectId`). Save-game only.
+    #[gff(ObjectId, stamped = ObjectId::INVALID)]
     pub object_id: ObjectId,
+    /// Template resref (`TemplateResRef`).
+    #[gff(TemplateResRef, unexamined)]
+    pub template_resref: ResRef,
+    /// X position (`XPosition`).
+    #[gff(XPosition, constructed)]
+    pub x_position: f32,
+    /// Y position (`YPosition`).
+    #[gff(YPosition, constructed)]
+    pub y_position: f32,
+    /// Z position (`ZPosition`).
+    #[gff(ZPosition, constructed)]
+    pub z_position: f32,
 }
-
-impl GitEncounter {
-    pub(crate) fn from_gff_struct(s: &GffStruct) -> Self {
-        let geometry = match s.field("Geometry") {
-            Some(GffValue::List(elements)) => elements
-                .iter()
-                .map(GitEncounterPoint::from_gff_struct)
-                .collect(),
-            _ => Vec::new(),
-        };
-
-        let spawn_points = match s.field("SpawnPointList") {
-            Some(GffValue::List(elements)) => elements
-                .iter()
-                .map(GitSpawnPoint::from_gff_struct)
-                .collect(),
-            _ => Vec::new(),
-        };
-
-        Self {
-            template_resref: get_resref(s, "TemplateResRef").unwrap_or_default(),
-            x_position: get_f32(s, "XPosition").unwrap_or(0.0),
-            y_position: get_f32(s, "YPosition").unwrap_or(0.0),
-            z_position: get_f32(s, "ZPosition").unwrap_or(0.0),
-            geometry,
-            spawn_points,
-            object_id: object_id_or_invalid(s),
-        }
-    }
-
-    pub(crate) fn to_gff_struct(&self) -> GffStruct {
-        let mut s = GffStruct::new(7);
-        upsert_field(
-            &mut s,
-            gff_label!("TemplateResRef"),
-            GffValue::ResRef(self.template_resref),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("XPosition"),
-            GffValue::Single(self.x_position),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("YPosition"),
-            GffValue::Single(self.y_position),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("ZPosition"),
-            GffValue::Single(self.z_position),
-        );
-        let geom_structs: Vec<GffStruct> =
-            self.geometry.iter().map(|p| p.to_gff_struct()).collect();
-        upsert_field(&mut s, gff_label!("Geometry"), GffValue::List(geom_structs));
-        let spawn_structs: Vec<GffStruct> = self
-            .spawn_points
-            .iter()
-            .map(|sp| sp.to_gff_struct())
-            .collect();
-        upsert_field(
-            &mut s,
-            gff_label!("SpawnPointList"),
-            GffValue::List(spawn_structs),
-        );
-        upsert_field(
-            &mut s,
-            gff_label!("ObjectId"),
-            GffValue::UInt32(self.object_id.get()),
-        );
-        s
-    }
-}
-
-/// GIT `Encounter List` geometry entry child schema (X/Y/Z).
-pub(crate) static ENCOUNTER_GEOMETRY_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "X",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Y",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Z",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// GIT `Encounter List` spawn point entry child schema (X/Y/Z/Orientation).
-pub(crate) static ENCOUNTER_SPAWN_POINT_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "X",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Y",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Z",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Orientation",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-];
-
-/// GIT `Encounter List` entry child schema (struct type 7).
-pub(crate) static ENCOUNTER_LIST_CHILDREN: &[FieldSchema] = &[
-    FieldSchema {
-        label: "ObjectId",
-        expected_type: GffType::UInt32,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Stamped(
-            DefaultValue::UInt32(0x7F00_0000),
-            DocCitation::new("git.md: every one of the nine area-level list dispatchers uses the identical ObjectId default of 0x7F000000, read once ahead of the static/saved branch, so one default covers every list in both forms"),
-        ),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "TemplateResRef",
-        expected_type: GffType::ResRef,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Unexamined(ReaderSubstitute::NotDerived),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "XPosition",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "YPosition",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "ZPosition",
-        expected_type: GffType::Single,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::Constructed(DefaultValue::Single(0.0), DocCitation::new("ute.md: ReadEncounterFromGff is shared verbatim between the save-game and template callers with no branch inside the field readers, so a GIT instance carries over the same constructed origin a blueprint does")),
-        children: None,
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "Geometry",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(DocCitation::new("ute.md: the geometry fallback that synthesises a four-vertex box only fires under a spawn-position-override mode the encounter loader's sole caller never enables, so no real load path reaches it and an omitted list stays as already built"), ReaderSubstitute::NotDerived),
-        children: Some(ENCOUNTER_GEOMETRY_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-    FieldSchema {
-        label: "SpawnPointList",
-        expected_type: GffType::List,
-        life: FieldLife::Unexamined,
-        required: false,
-        absent: AbsentDefault::NotAConstant(
-            DocCitation::new("ute.md: only reloaded if present and non-empty; omitting it leaves that list \
-exactly as it already was, empty on a freshly built encounter"), ReaderSubstitute::NotDerived),
-        children: Some(ENCOUNTER_SPAWN_POINT_CHILDREN),
-        constraint: None,
-        omit_at_default: None,
-    },
-];

@@ -106,8 +106,8 @@ pub fn lint(git: &Git, root: &GffStruct) -> Vec<LintDiagnostic> {
     // carry the field, so unlike the template-resolution rules this one has
     // something to check in a savegame GIT too.
     let generated_type_truncation = match &git.sounds {
-        GitObjects::Static(sounds) => sounds.iter().any(|s| s.generated_type > 255),
-        GitObjects::Saved(sounds) => sounds.iter().any(|s| s.generated_type > 255),
+        GitObjects::Static(sounds) => sounds.iter().any(|s| s.common.generated_type > 255),
+        GitObjects::Saved(sounds) => sounds.iter().any(|s| s.common.generated_type > 255),
     };
     if generated_type_truncation {
         diagnostics.push(LintDiagnostic {

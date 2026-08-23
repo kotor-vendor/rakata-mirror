@@ -239,12 +239,6 @@ pub use ifo::IfoExpansion;
 pub use ifo::IfoPlayer;
 /// Typed IFO token entry model.
 pub use ifo::IfoToken;
-/// Shared script hook bundle for door/placeable trap-related scripts.
-pub use shared::CommonTrapScripts;
-/// Typed GIT trigger geometry point model.
-pub use shared::GitTriggerPoint;
-/// Shared inventory grid/repository position.
-pub use shared::InventoryGridPosition;
 /// Typed nested map model for ARE resources.
 /// Shared lock state for doors and placeables.
 pub use shared::LockState;
@@ -252,12 +246,11 @@ pub use shared::LockState;
 pub use shared::ObjectId;
 /// Shared position and facing block for door and placeable placements.
 pub use shared::Placement;
-/// How a saved object names its portrait.
-pub use shared::SavedPortrait;
 /// Shared saving throws for doors and placeables.
 pub use shared::SavingThrows;
+/// How a saved object names its portrait.
+pub use shared::{DoorPortraitLabels, SavedPortrait, SavedPortraitLabels};
 /// Shared trap settings block used by multiple generic wrappers.
-pub use shared::TrapSettings;
 /// Reads typed UTC data from a reader.
 pub use utc::read_utc;
 /// Reads typed UTC data from bytes.

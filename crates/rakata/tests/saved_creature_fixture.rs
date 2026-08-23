@@ -86,7 +86,7 @@ fn the_corpus_yields_creatures_to_test_against() {
 #[test]
 fn every_saved_creature_parses() {
     for (label, structure) in every_saved_creature() {
-        let creature = SavedCreature::from_struct(&structure);
+        let creature = SavedCreature::read_element(&structure);
 
         // A creature the engine wrote always has a tag or a name; an entirely
         // blank parse means the field labels are wrong.
@@ -100,9 +100,13 @@ fn every_saved_creature_parses() {
 #[test]
 fn every_saved_creature_survives_a_typed_round_trip() {
     for (label, structure) in every_saved_creature() {
-        let creature = SavedCreature::from_struct(&structure);
+        let creature = SavedCreature::read_element(&structure);
 
-        let reparsed = SavedCreature::from_struct(&creature.to_struct(0));
+        let reparsed = SavedCreature::read_element(&{
+            let mut e = GffStruct::new(0);
+            creature.write_element(&mut e);
+            e
+        });
 
         assert_eq!(reparsed, creature, "{label} changed across a round-trip");
     }
@@ -114,7 +118,11 @@ fn modelled_fields_keep_their_original_values() {
     // different type or under a different label and still round-trip. Compare
     // what we write against what the engine wrote, for every field we model.
     for (label, original) in every_saved_creature() {
-        let rewritten = SavedCreature::from_struct(&original).to_struct(0);
+        let rewritten = {
+            let mut e = GffStruct::new(0);
+            SavedCreature::read_element(&original).write_element(&mut e);
+            e
+        };
 
         for field in &rewritten.fields {
             // Lists are compared separately below; their element ordering is
@@ -141,7 +149,7 @@ fn progression_survives_against_real_creatures() {
     let mut with_spells_per_day = 0_usize;
 
     for (label, structure) in every_saved_creature() {
-        let creature = SavedCreature::from_struct(&structure);
+        let creature = SavedCreature::read_element(&structure);
         if !creature.classes.is_empty() {
             with_classes += 1;
         }
@@ -154,7 +162,11 @@ fn progression_survives_against_real_creatures() {
             }
         }
 
-        let reparsed = SavedCreature::from_struct(&creature.to_struct(0));
+        let reparsed = SavedCreature::read_element(&{
+            let mut e = GffStruct::new(0);
+            creature.write_element(&mut e);
+            e
+        });
         assert_eq!(
             reparsed.classes, creature.classes,
             "{label}: classes changed across a round-trip"
@@ -178,7 +190,7 @@ fn items_survive_against_real_creatures() {
     let mut with_properties = 0_usize;
 
     for (label, structure) in every_saved_creature() {
-        let creature = SavedCreature::from_struct(&structure);
+        let creature = SavedCreature::read_element(&structure);
         carried += creature.inventory.len();
         equipped += creature.equipment.len();
         with_properties += creature
@@ -196,7 +208,11 @@ fn items_survive_against_real_creatures() {
             );
         }
 
-        let reparsed = SavedCreature::from_struct(&creature.to_struct(0));
+        let reparsed = SavedCreature::read_element(&{
+            let mut e = GffStruct::new(0);
+            creature.write_element(&mut e);
+            e
+        });
         assert_eq!(
             reparsed.inventory, creature.inventory,
             "{label}: inventory changed across a round-trip"

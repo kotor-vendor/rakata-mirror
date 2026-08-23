@@ -6,15 +6,22 @@
 //!
 //! # Why an example rather than a test
 //!
-//! The thing it is compared against is `.agents/schema-audit.jsonl`, which is
-//! not in the repository and cannot be regenerated: its extractor described
-//! the vocabulary being replaced and is gone. A committed test reaching for it
-//! would fail on a fresh clone, and one that skipped when the file was missing
-//! would be a green result over nothing.
+//! It was built as one half of the migration gate, whose other half was a
+//! frozen capture of the vocabulary being replaced. That capture was never in
+//! the repository and could not be regenerated, so a committed test reaching
+//! for it would fail on a fresh clone and one that skipped when the file was
+//! missing would be a green result over nothing.
 //!
-//! The comparison itself lives beside that file. This half only has to be
-//! runnable and to emit every position, which the trailing count reports on
-//! stderr so a truncated dump does not read as a clean one.
+//! That comparison is closed: every view has migrated, so the capture
+//! describes a vocabulary nothing declares against, and a run against it would
+//! report history rather than a defect. What the dump is still for is
+//! comparing the schema to itself across a change. Take one before and one
+//! after, and a refactor that was meant to move no schema fact has to produce
+//! the same records. Drop `decl` first, which is a declaration's address and
+//! varies per build.
+//!
+//! The trailing count on stderr reports how many positions were emitted, so a
+//! truncated dump does not read as a clean one.
 //!
 //! # The record
 //!

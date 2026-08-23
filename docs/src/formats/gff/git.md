@@ -169,6 +169,12 @@ So whatever a static `.git` creature entry carries there has no effect, the same
 
 The field-level default documented for `AreaEffectList` below isn't a special case, it's the general rule: `ObjectId` defaults to `0x7F000000` (`OBJECT_INVALID`) uniformly across every one of the thirteen list types, static and saved forms alike, with no per-type divergence. [`module.ifo`'s `Mod_Area_list`](ifo.md#module-identity--structural-rosters) follows the identical rule -- its `ObjectId` read (gated behind the save-game flag, confirming the existing "only read inside a save state flow" note) also defaults to `0x7F000000`.
 
+#### Which function writes it
+
+The write side splits the same way. `CSWSArea::SaveEncounters` adds the list element, writes `ObjectId` straight off the live object's own id, and only then calls `CSWSEncounter::SaveEncounter` for everything else in the element. The per-type save function never touches the label, just as the per-type loader never reads it, so the field belongs to the area-level dispatcher on both sides of the round trip.
+
+Only the encounter writer has been read. Whether the other list writers place `ObjectId` the same way is open.
+
 ### `Appearance` Is a Real Instance Override on Doors and Placeables
 
 Both `CSWSDoor::LoadDoor` and `CSWSPlaceable::LoadPlaceable` read a field literally named `Appearance` as a DWORD and truncate it to a single byte -- the same truncation pattern already documented for the `.utd`/`.utp` blueprint reads. For doors, the resolved byte immediately keys `doortypes.2da`'s `Model`/`VisibleModel` columns to pick the door's mesh, so this is a genuine "which visual model represents this object" field, not inert data, and it shares that meaning with the blueprint-level `Appearance` documented on [UTD](utd.md)/[UTP](utp.md). It defaults to `0` when absent (a hardcoded literal on the placeable path; the door struct's own zero-initialized member on the door path).

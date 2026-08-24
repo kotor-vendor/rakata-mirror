@@ -85,7 +85,7 @@ use thiserror::Error;
 use crate::chitin::{Chitin, ChitinError};
 use crate::composite_module::{CompositeModule, CompositeModuleError, CompositeModuleSource};
 use crate::save_source::SaveSource;
-use crate::texture_packs::{TexturePackDefect, TexturePacks, DEFAULT_QUALITY_ROW};
+use crate::texture_packs::{TexturePackDefect, TexturePackSlot, TexturePacks, DEFAULT_QUALITY_ROW};
 
 use crate::util::{cmp_ascii_case_insensitive, trace_debug, trace_warn};
 
@@ -189,15 +189,6 @@ impl WalkMode {
             Self::EveryCopy => false,
         }
     }
-}
-
-/// Which of the two texture archives answered.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TexturePackSlot {
-    /// The interface pack, mounted whatever the quality setting says.
-    Gui,
-    /// The one world pack the quality row selects.
-    World,
 }
 
 /// Concrete provenance for a resolved resource.
@@ -1563,17 +1554,7 @@ impl GameVfs {
 
         // Tier 5: the texture packs, in the same position the resolve path
         // checks them, so enumeration reports exactly what `resolve` returns.
-        for pack in self.texture_packs.mounted() {
-            let slot = if self
-                .texture_packs
-                .world
-                .as_ref()
-                .is_some_and(|world| std::ptr::eq(world, pack))
-            {
-                TexturePackSlot::World
-            } else {
-                TexturePackSlot::Gui
-            };
+        for (slot, pack) in self.texture_packs.mounted() {
             for (position, entry) in pack.entries().iter().enumerate() {
                 if entry.resource_type != type_code || mode.already_reported(&seen, &entry.resref) {
                     continue;
@@ -1844,22 +1825,17 @@ impl GameVfs {
         // here: it distinguishes ERF, RIM and ERF again where we have `Module`
         // and `Chitin`, so this is placed relative to what we have rather than
         // matching that walk step for step.
-        if let Some((pack, read)) = self.texture_packs.resolve(resref, resource_type) {
-            let slot = if self
-                .texture_packs
-                .world
-                .as_ref()
-                .is_some_and(|world| std::ptr::eq(world, pack))
-            {
-                TexturePackSlot::World
-            } else {
-                TexturePackSlot::Gui
-            };
-            match read {
+        if let Some(hit) = self.texture_packs.resolve(resref, resource_type) {
+            let slot = hit.slot;
+            match hit.bytes {
                 Ok(data) => {
+                    // The slot rather than the archive name, which is only
+                    // reachable through the pack and would go unused without
+                    // the tracing feature. `texture_packs()` maps one to the
+                    // other for anyone who wants the name.
                     trace_debug!(
                         source = "texture_pack",
-                        archive = %pack.name,
+                        slot = ?slot,
                         data_len = data.len(),
                         "resolver hit"
                     );

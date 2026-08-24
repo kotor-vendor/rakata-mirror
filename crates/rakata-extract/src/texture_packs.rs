@@ -45,6 +45,31 @@ const TEXPACKS_TABLE: &str = "texpacks";
 /// succeed.
 pub const DEFAULT_QUALITY_ROW: usize = 2;
 
+/// Which of the two texture archives a hit came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TexturePackSlot {
+    /// The interface pack, mounted whatever the quality setting says.
+    Gui,
+    /// The one world pack the quality row selects.
+    World,
+}
+
+/// An archive that holds the resref, and what reading it gave.
+///
+/// `bytes` is a `Result` rather than the resolve answering `None` on a read
+/// failure, because those are the two outcomes this whole tier exists to keep
+/// apart: nothing holds the resource, against something holds it and the
+/// bytes did not come back.
+#[derive(Debug)]
+pub struct TexturePackHit<'a> {
+    /// Which of the two archives answered.
+    pub slot: TexturePackSlot,
+    /// The archive itself, for its name and path.
+    pub pack: &'a MountedPack,
+    /// The resource's bytes, or why they could not be read.
+    pub bytes: Result<Vec<u8>, ErfBinaryError>,
+}
+
 /// One mounted archive, with the name it was mounted under.
 #[derive(Debug)]
 pub struct MountedPack {
@@ -169,18 +194,25 @@ impl TexturePacks {
         &self,
         resref: &ResRef,
         resource_type: ResourceTypeCode,
-    ) -> Option<(&MountedPack, Result<Vec<u8>, ErfBinaryError>)> {
-        for pack in self.mounted() {
-            if let Some(result) = pack.resolve(resref, resource_type) {
-                return Some((pack, result));
+    ) -> Option<TexturePackHit<'_>> {
+        for (slot, pack) in self.mounted() {
+            if let Some(bytes) = pack.resolve(resref, resource_type) {
+                return Some(TexturePackHit { slot, pack, bytes });
             }
         }
         None
     }
 
-    /// Every mounted archive, world pack first.
-    pub fn mounted(&self) -> impl Iterator<Item = &MountedPack> {
-        self.world.iter().chain(self.gui.iter())
+    /// Every mounted archive with the slot it fills, world pack first.
+    ///
+    /// The slot is yielded rather than left for the caller to work out. Both
+    /// call sites reconstructed it by comparing the pack's address against
+    /// `self.world`, which is the iterator throwing away something it knew.
+    pub fn mounted(&self) -> impl Iterator<Item = (TexturePackSlot, &MountedPack)> {
+        self.world
+            .iter()
+            .map(|pack| (TexturePackSlot::World, pack))
+            .chain(self.gui.iter().map(|pack| (TexturePackSlot::Gui, pack)))
     }
 
     /// Whether anything is mounted.
@@ -252,7 +284,10 @@ mod tests {
 
         assert!(defects.is_empty(), "{defects:?}");
         assert_eq!(
-            packs.mounted().map(|p| p.name.as_str()).collect::<Vec<_>>(),
+            packs
+                .mounted()
+                .map(|(_, p)| p.name.as_str())
+                .collect::<Vec<_>>(),
             ["world_pack", "gui_pack"],
             "a lowercase directory has to resolve"
         );

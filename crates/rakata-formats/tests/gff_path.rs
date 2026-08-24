@@ -387,3 +387,107 @@ fn changing_an_equipment_slot_keeps_the_element_where_it_was() {
         &GffValue::UInt8(1)
     );
 }
+
+// -- Repeated labels --
+
+/// The shape a vanilla `.dlg` node has: one label carried six times, all six
+/// agreeing on their value, with nothing on record saying which one the engine
+/// reads.
+fn doubled() -> GffStruct {
+    let mut node = GffStruct::new(0);
+    node.push_field(gff_label!("Text"), GffValue::String("line".into()));
+    for _ in 0..6 {
+        node.push_field(gff_label!("SoundExists"), GffValue::UInt8(0));
+    }
+    node
+}
+
+#[test]
+fn set_refuses_a_label_the_struct_carries_more_than_once() {
+    let mut node = doubled();
+    let error = node
+        .set(&path("SoundExists"), GffValue::UInt8(1))
+        .expect_err("six copies name no single field");
+
+    assert!(
+        matches!(&error, GffPathError::AmbiguousLabel { count: 6, label, .. } if label == "SoundExists"),
+        "expected the count in the error, got {error}"
+    );
+    assert!(
+        node.fields
+            .iter()
+            .filter(|field| field.label == "SoundExists")
+            .all(|field| field.value == GffValue::UInt8(0)),
+        "a refused set left a copy edited"
+    );
+}
+
+#[test]
+fn get_refuses_a_label_the_struct_carries_more_than_once() {
+    let node = doubled();
+    assert!(matches!(
+        node.get(&path("SoundExists")),
+        Err(GffPathError::AmbiguousLabel { count: 6, .. })
+    ));
+    // The unambiguous sibling still reads, so the refusal is about the label
+    // rather than about the struct.
+    assert_eq!(
+        node.get(&path("Text")).expect("Text is carried once"),
+        &GffValue::String("line".into())
+    );
+}
+
+#[test]
+fn remove_refuses_a_label_the_struct_carries_more_than_once() {
+    let mut node = doubled();
+    assert!(matches!(
+        node.remove(&path("SoundExists")),
+        Err(GffPathError::AmbiguousLabel { count: 6, .. })
+    ));
+    assert_eq!(
+        node.fields
+            .iter()
+            .filter(|field| field.label == "SoundExists")
+            .count(),
+        6,
+        "a refused remove took a copy anyway"
+    );
+}
+
+/// The ambiguity is a property of the path, not of its last step, so a repeated
+/// label part-way along has to fail as well. Resolving it by position would
+/// pick which subtree the whole rest of the edit lands in.
+#[test]
+fn an_ambiguous_step_part_way_along_a_path_fails() {
+    let mut root = GffStruct::new(-1);
+    let mut first = GffStruct::new(0);
+    first.push_field(gff_label!("Inner"), GffValue::UInt8(1));
+    let mut second = GffStruct::new(0);
+    second.push_field(gff_label!("Inner"), GffValue::UInt8(2));
+    root.push_field(gff_label!("Nested"), GffValue::Struct(Box::new(first)));
+    root.push_field(gff_label!("Nested"), GffValue::Struct(Box::new(second)));
+
+    let error = root
+        .set(&path("Nested.Inner"), GffValue::UInt8(9))
+        .expect_err("the first step is ambiguous");
+    assert!(
+        matches!(&error, GffPathError::AmbiguousLabel { count: 2, label, .. } if label == "Nested"),
+        "the error should name the ambiguous step, got {error}"
+    );
+    assert!(matches!(
+        root.get(&path("Nested.Inner")),
+        Err(GffPathError::AmbiguousLabel { count: 2, .. })
+    ));
+}
+
+/// `insert` was already the one operation that could not be fooled by a
+/// repeated label, and it stays that way: it refuses on the first copy without
+/// needing to count them.
+#[test]
+fn insert_still_reports_a_repeated_label_as_already_there() {
+    let mut node = doubled();
+    assert!(matches!(
+        node.insert(&path("SoundExists"), GffValue::UInt8(1)),
+        Err(GffPathError::AlreadyExists { .. })
+    ));
+}

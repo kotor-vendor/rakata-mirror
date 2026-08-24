@@ -13,10 +13,9 @@
 //!
 //! # Replace never appends
 //!
-//! Field lookup is a linear scan returning the *first* match by on-disk
-//! position. So appending a second copy of a label leaves the original winning:
-//! the file changes, the behaviour does not, and nothing reports it. [`set`]
-//! replaces in place and refuses a label that is not already there;
+//! Appending a second copy of a label would leave the original winning on
+//! lookup: the file changes, the behaviour does not, and nothing reports it.
+//! [`set`] replaces in place and refuses a label that is not already there;
 //! [`insert`] adds one and refuses a label that is.
 //!
 //! Keeping them apart is deliberate. A single upsert would turn a mistyped
@@ -24,6 +23,17 @@
 //!
 //! [`set`]: GffStruct::set
 //! [`insert`]: GffStruct::insert
+//!
+//! # A label carried twice is an error, not a first match
+//!
+//! A struct really can hold one label several times, and vanilla content does:
+//! every `EntryList` and `ReplyList` node in a `.dlg` carries `SoundExists` six
+//! times over, and nothing on record says why. Resolving that by position
+//! answers a question nobody has established the answer to, so every walk here
+//! reports [`AmbiguousLabel`] instead. Editing all of them is a different
+//! request and needs a different call.
+//!
+//! [`AmbiguousLabel`]: GffPathError::AmbiguousLabel
 //!
 //! # What this does not do
 //!
@@ -236,6 +246,19 @@ pub enum GffPathError {
         /// The label looked for.
         label: String,
     },
+    /// The struct carries that label more than once.
+    ///
+    /// Which copy the caller meant is not recoverable from the path, and the
+    /// copies are not known to agree on anything but their value today.
+    #[error("`{at}` carries `{label}` {count} times, so the path names no single field")]
+    AmbiguousLabel {
+        /// Where the walk had reached.
+        at: String,
+        /// The label looked for.
+        label: String,
+        /// How many fields carry it.
+        count: usize,
+    },
     /// The list is shorter than the index.
     #[error("`{at}` has {len} element(s), so index {index} is out of range")]
     IndexOutOfRange {
@@ -322,12 +345,8 @@ impl GffStruct {
                     if let Some(value) = current {
                         structure = as_struct(value, path, depth)?;
                     }
-                    current = Some(structure.field(label.as_str()).ok_or_else(|| {
-                        GffPathError::NoSuchField {
-                            at: path.prefix(depth),
-                            label: label.to_string(),
-                        }
-                    })?);
+                    let at = sole_position(&structure.fields, label, path, depth)?;
+                    current = Some(&structure.fields[at].value);
                 }
                 GffPathSegment::Index(index) => {
                     let Some(value) = current else {
@@ -367,15 +386,10 @@ impl GffStruct {
     /// To change a field's type on purpose, [`remove`](Self::remove) it and
     /// [`insert`](Self::insert) it back.
     pub fn set(&mut self, path: &GffPath, value: GffValue) -> Result<GffValue, GffPathError> {
+        let depth = path.segments().len() - 1;
         let (structure, label) = self.field_parent_mut(path, "set")?;
-        let existing = structure
-            .fields
-            .iter_mut()
-            .find(|field| field.label == label)
-            .ok_or_else(|| GffPathError::NoSuchField {
-                at: path.prefix(path.segments().len() - 1),
-                label: label.to_string(),
-            })?;
+        let at = sole_position(&structure.fields, &label, path, depth)?;
+        let existing = &mut structure.fields[at];
 
         let stored = gff_value_type(&existing.value);
         let offered = gff_value_type(&value);
@@ -428,15 +442,9 @@ impl GffStruct {
 
         match last {
             GffPathSegment::Field(label) => {
-                let (structure, label) = (self.walk_to_struct(path, segments.len() - 1)?, label);
-                let at = structure
-                    .fields
-                    .iter()
-                    .position(|field| field.label == *label)
-                    .ok_or_else(|| GffPathError::NoSuchField {
-                        at: path.prefix(segments.len() - 1),
-                        label: label.to_string(),
-                    })?;
+                let depth = segments.len() - 1;
+                let structure = self.walk_to_struct(path, depth)?;
+                let at = sole_position(&structure.fields, label, path, depth)?;
                 Ok(structure.fields.remove(at).value)
             }
             GffPathSegment::Index(index) => {
@@ -642,15 +650,8 @@ impl GffStruct {
                             }
                         }
                     };
-                    let found = structure
-                        .fields
-                        .iter_mut()
-                        .find(|field| field.label == *label)
-                        .ok_or_else(|| GffPathError::NoSuchField {
-                            at: path.prefix(at),
-                            label: label.to_string(),
-                        })?;
-                    Cursor::Value(&mut found.value)
+                    let found = sole_position(&structure.fields, label, path, at)?;
+                    Cursor::Value(&mut structure.fields[found].value)
                 }
                 GffPathSegment::Index(index) => {
                     let Cursor::Value(value) = cursor else {
@@ -677,6 +678,38 @@ impl GffStruct {
 
         Ok(cursor)
     }
+}
+
+/// The one position `label` occupies, refusing both zero copies and several.
+///
+/// Every field lookup in this module goes through here, so an ambiguous label
+/// fails wherever it appears in a path rather than only in its last segment.
+fn sole_position(
+    fields: &[GffField],
+    label: &GffLabel,
+    path: &GffPath,
+    depth: usize,
+) -> Result<usize, GffPathError> {
+    let mut carried = fields
+        .iter()
+        .enumerate()
+        .filter(|(_, field)| field.label == *label)
+        .map(|(index, _)| index);
+
+    let first = carried.next().ok_or_else(|| GffPathError::NoSuchField {
+        at: path.prefix(depth),
+        label: label.to_string(),
+    })?;
+
+    let count = 1 + carried.count();
+    if count > 1 {
+        return Err(GffPathError::AmbiguousLabel {
+            at: path.prefix(depth),
+            label: label.to_string(),
+            count,
+        });
+    }
+    Ok(first)
 }
 
 /// Borrows a value as the struct it must be to be descended into.

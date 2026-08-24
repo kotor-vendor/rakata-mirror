@@ -2823,7 +2823,9 @@ version = "0.3.0"
 dependencies = [
  "chrono",
  "rakata-core",
+ "rakata-extract",
  "rakata-formats",
+ "rakata-generics",
  "tempfile",
  "thiserror 2.0.18",
 ]

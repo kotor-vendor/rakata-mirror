@@ -1,6 +1,6 @@
-//! The save sidecar views, behind the crate-wide [`FromGff`] bound.
+//! The save-domain views, behind the crate-wide [`FromGff`] bound.
 //!
-//! These three take a root struct where the trait takes a whole container, and
+//! Each takes a root struct where the trait takes a whole container, and
 //! the container is what carries the fourcc. So the trait impl is where a
 //! sidecar can tell it was handed the wrong file, which the inherent readers
 //! never could: a root struct on its own says nothing about which file it came
@@ -14,11 +14,14 @@ use rakata_formats::schema::FromGff;
 use rakata_formats::Gff;
 
 use crate::globalvars::GlobalVars;
+use crate::inventory::Inv;
 use crate::nfo::Nfo;
 use crate::partytable::PartyTable;
 
 /// The magic `GLOBALVARS.res` carries.
 const GVT_FILE_TYPE: [u8; 4] = *b"GVT ";
+/// The magic `INVENTORY` carries. It appears on nothing else.
+const INV_FILE_TYPE: [u8; 4] = *b"INV ";
 /// The magic `savenfo.res` carries.
 pub(crate) const NFO_FILE_TYPE: [u8; 4] = *b"NFO ";
 /// The magic `PARTYTABLE.res` carries.
@@ -78,6 +81,7 @@ macro_rules! reads_from_root {
 
 reads_from_root! {
     GlobalVars => GVT_FILE_TYPE,
+    Inv => INV_FILE_TYPE,
     Nfo => NFO_FILE_TYPE,
     PartyTable => PT_FILE_TYPE,
 }

@@ -10,6 +10,8 @@
 mod from_gff;
 /// `GLOBALVARS.res` campaign plot state.
 pub mod globalvars;
+/// `INVENTORY`, the party's shared item stash.
+pub mod inventory;
 /// Save-domain I/O and layout helpers.
 pub mod io;
 /// Typed save-domain data model.

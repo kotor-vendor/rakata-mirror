@@ -109,8 +109,21 @@ impl TexturePacks {
         quality_row: usize,
     ) -> (Self, Vec<TexturePackDefect>) {
         let mut defects = Vec::new();
-        let Ok(Some(dir)) = find_case_insensitive_directory(game_root, "TexturePacks") else {
-            return (Self::default(), defects);
+        let dir = match find_case_insensitive_directory(game_root, "TexturePacks") {
+            Ok(Some(dir)) => dir,
+            // Absent is not a defect: a stripped copy ships no textures.
+            Ok(None) => return (Self::default(), defects),
+            // Present and unreadable is. Collapsing this into the line above
+            // would be the same conflation this whole tier exists to fix, one
+            // level down: an install whose directory cannot be listed would
+            // report as an install with no textures.
+            Err(error) => {
+                defects.push(TexturePackDefect {
+                    archive: "TexturePacks/".to_owned(),
+                    reason: error.to_string(),
+                });
+                return (Self::default(), defects);
+            }
         };
         let Some(table) = texpacks else {
             defects.push(TexturePackDefect {

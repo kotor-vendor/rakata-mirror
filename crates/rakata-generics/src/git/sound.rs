@@ -16,8 +16,16 @@ pub struct GitSoundCommon {
     #[gff(GeneratedType, unexamined)]
     pub generated_type: u32,
     /// Runtime object ID (`ObjectId`). Save-game only.
-    #[gff(ObjectId, stamped = ObjectId::INVALID)]
-    pub object_id: ObjectId,
+    /// Runtime object id (`ObjectId`), which only a saved form carries.
+    ///
+    /// The area-level dispatcher reads it once per element ahead of the
+    /// static-versus-saved branch, so the engine reads it on both forms and
+    /// the liveness below is right. What it does not do is author it: every
+    /// element the engine saves carries one and no element the toolset shipped
+    /// does. Held as the absence so writing a static placement back does not
+    /// invent a runtime id for it.
+    #[gff(ObjectId, stamped = ObjectId::INVALID, optional = ObjectId)]
+    pub object_id: Option<ObjectId>,
     /// X position (`XPosition`).
     #[gff(XPosition, unexamined)]
     pub x_position: f32,
@@ -192,7 +200,7 @@ mod tests {
             tag: "amb_wind".to_string(),
             common: GitSoundCommon {
                 x_position: 8.0,
-                object_id: ObjectId::new(0x8000_0004),
+                object_id: Some(ObjectId::new(0x8000_0004)),
                 ..GitSoundCommon::default()
             },
             active: true,

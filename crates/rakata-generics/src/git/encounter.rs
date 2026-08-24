@@ -120,8 +120,16 @@ pub struct GitEncounter {
     /// why it is here despite the per-type save function not writing it, and
     /// why every encounter element in the local save backup carries it with a
     /// non-zero value.
-    #[gff(ObjectId, stamped = ObjectId::INVALID)]
-    pub object_id: ObjectId,
+    /// Runtime object id (`ObjectId`), which only a saved form carries.
+    ///
+    /// The area-level dispatcher reads it once per element ahead of the
+    /// static-versus-saved branch, so the engine reads it on both forms and
+    /// the liveness below is right. What it does not do is author it: every
+    /// element the engine saves carries one and no element the toolset shipped
+    /// does. Held as the absence so writing a static placement back does not
+    /// invent a runtime id for it.
+    #[gff(ObjectId, stamped = ObjectId::INVALID, optional = ObjectId)]
+    pub object_id: Option<ObjectId>,
     /// Template resref (`TemplateResRef`).
     #[gff(TemplateResRef, unexamined)]
     pub template_resref: ResRef,

@@ -19,6 +19,7 @@ use rakata::core::{ResRef, ResourceType};
 use rakata::extract::SaveSource;
 use rakata::formats::gff_compare::{value_differences, InventedLabels, LabelCensus};
 use rakata::formats::{read_gff_from_bytes, GffStruct, GffValue};
+use rakata::generics::ObjectId;
 use rakata::generics::{
     GitWaypoint, SavedDoor, SavedItem, SavedPlaceable, SavedPortrait, SavedSound, SavedStore,
     SavedTrigger,
@@ -151,7 +152,7 @@ fn saved_doors_carry_state_worth_reading() {
     for (label, structure) in every_element("Door List") {
         let door = SavedDoor::read_element(&structure);
         assert!(
-            !door.tag.is_empty() || door.common.object_id.is_valid(),
+            !door.tag.is_empty() || door.common.object_id.is_some_and(ObjectId::is_valid),
             "{label} parsed to an empty door"
         );
         if door.lock.locked {

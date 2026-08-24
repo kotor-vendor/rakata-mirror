@@ -864,31 +864,13 @@ mod tests {
         // No `GitCreature` here: the static creature path never reads the
         // label, so the type does not model it. See `git/creature.rs`.
         assert_eq!(GitItem::read_element(&empty).common.object_id, None);
-        assert_eq!(
-            GitDoor::read_element(&empty).common.object_id,
-            ObjectId::INVALID
-        );
-        assert_eq!(
-            GitPlaceable::read_element(&empty).common.object_id,
-            ObjectId::INVALID
-        );
-        assert_eq!(
-            GitWaypoint::read_element(&empty).object_id,
-            ObjectId::INVALID
-        );
-        assert_eq!(
-            GitSound::read_element(&empty).common.object_id,
-            ObjectId::INVALID
-        );
-        assert_eq!(
-            GitTrigger::read_element(&empty).common.object_id,
-            ObjectId::INVALID
-        );
+        assert_eq!(GitDoor::read_element(&empty).common.object_id, None);
+        assert_eq!(GitPlaceable::read_element(&empty).common.object_id, None);
+        assert_eq!(GitWaypoint::read_element(&empty).object_id, None);
+        assert_eq!(GitSound::read_element(&empty).common.object_id, None);
+        assert_eq!(GitTrigger::read_element(&empty).common.object_id, None);
         assert_eq!(GitStore::read_element(&empty).common.object_id, None);
-        assert_eq!(
-            GitEncounter::read_element(&empty).object_id,
-            ObjectId::INVALID
-        );
+        assert_eq!(GitEncounter::read_element(&empty).object_id, None);
         assert_eq!(
             GitAreaEffect::read_element(&GffStruct::new(13)).object_id,
             ObjectId::INVALID
@@ -906,7 +888,7 @@ mod tests {
             crate::git::door::SavedDoor::read_element(&empty)
                 .common
                 .object_id,
-            ObjectId::INVALID
+            None
         );
         assert_eq!(
             crate::git::item::SavedItem::read_element(&empty)
@@ -918,13 +900,13 @@ mod tests {
             crate::git::placeable::SavedPlaceable::read_element(&empty)
                 .common
                 .object_id,
-            ObjectId::INVALID
+            None
         );
         assert_eq!(
             crate::git::sound::SavedSound::read_element(&empty)
                 .common
                 .object_id,
-            ObjectId::INVALID
+            None
         );
         assert_eq!(
             crate::git::store::SavedStore::read_element(&empty)
@@ -936,7 +918,7 @@ mod tests {
             crate::git::trigger::SavedTrigger::read_element(&empty)
                 .common
                 .object_id,
-            ObjectId::INVALID
+            None
         );
         // The four types reaching the label through `GitObjectPlacement` hold
         // the absence, so the audited answer is only on the schema now. If it

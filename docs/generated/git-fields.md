@@ -83,7 +83,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `WaypointList[].XOrientation` | FLOAT | not one constant; we substitute `0.0` |
 | `WaypointList[].YOrientation` | FLOAT | not one constant; we substitute `0.0` |
 | `WaypointList[].ZOrientation` | FLOAT | not one constant; we substitute `0.0` |
-| `WaypointList[].ObjectId` | DWORD | stamps `2130706432` |
+| `WaypointList[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `WaypointList[].XPosition` | FLOAT | stamps `0.0` |
 | `WaypointList[].YPosition` | FLOAT | stamps `0.0` |
 | `WaypointList[].ZPosition` | FLOAT | stamps `0.0` |
@@ -100,7 +100,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Encounter List[].SpawnPointList[].Y` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Encounter List[].SpawnPointList[].Z` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Encounter List[].SpawnPointList[].Orientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
-| `Encounter List[].ObjectId` | DWORD | stamps `2130706432` |
+| `Encounter List[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `Encounter List[].TemplateResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `Encounter List[].XPosition` | FLOAT | keeps `0.0` |
 | `Encounter List[].YPosition` | FLOAT | keeps `0.0` |
@@ -402,7 +402,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Door List[].LinkedTo` | CExoString | not one constant; we substitute `""` |
 | `Door List[].LinkedToFlags` | BYTE | not one constant; we substitute `0` |
 | `Door List[].LinkedToModule` | CResRef | not one constant; we substitute `""` |
-| `Door List[].ObjectId` | DWORD | stamps `2130706432` |
+| `Door List[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `Door List[].TransitionDestin` | CExoLocString | keeps `empty` |
 | `Door List[].TemplateResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `Door List[].X` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
@@ -464,7 +464,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Door List[].PortraitId` | WORD | stamps `65535` |
 | `Placeable List` | List | not one constant; we substitute `container` |
 | `Placeable List[].Appearance` | DWORD | **NOT EXAMINED**; we substitute `0` |
-| `Placeable List[].ObjectId` | DWORD | stamps `2130706432` |
+| `Placeable List[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `Placeable List[].TemplateResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `Placeable List[].X` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Placeable List[].Y` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
@@ -578,7 +578,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Placeable List[].PortraitId` | WORD | stamps `65535` |
 | `SoundList` | List | not one constant; we substitute `container` |
 | `SoundList[].GeneratedType` | DWORD | **NOT EXAMINED**; we substitute `0` |
-| `SoundList[].ObjectId` | DWORD | stamps `2130706432` |
+| `SoundList[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `SoundList[].XPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `SoundList[].YPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `SoundList[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
@@ -609,7 +609,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `TriggerList[].LinkedTo` | CExoString | not one constant; we substitute `""` |
 | `TriggerList[].LinkedToFlags` | BYTE | not one constant; we substitute `0` |
 | `TriggerList[].LinkedToModule` | CResRef | not one constant; we substitute `""` |
-| `TriggerList[].ObjectId` | DWORD | stamps `2130706432` |
+| `TriggerList[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `TriggerList[].TransitionDestin` | CExoLocString | keeps `empty` |
 | `TriggerList[].XPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `TriggerList[].YPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |

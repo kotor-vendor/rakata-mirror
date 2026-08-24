@@ -70,8 +70,16 @@ pub struct GitWaypoint {
     #[gff(ZOrientation, not_a_constant)]
     pub z_orientation: f32,
     /// Runtime object ID (`ObjectId`).
-    #[gff(ObjectId, stamped = ObjectId::INVALID)]
-    pub object_id: ObjectId,
+    /// Runtime object id (`ObjectId`), which only a saved form carries.
+    ///
+    /// The area-level dispatcher reads it once per element ahead of the
+    /// static-versus-saved branch, so the engine reads it on both forms and
+    /// the liveness below is right. What it does not do is author it: every
+    /// element the engine saves carries one and no element the toolset shipped
+    /// does. Held as the absence so writing a static placement back does not
+    /// invent a runtime id for it.
+    #[gff(ObjectId, stamped = ObjectId::INVALID, optional = ObjectId)]
+    pub object_id: Option<ObjectId>,
     /// X position (`XPosition`).
     #[gff(XPosition, stamped)]
     pub x_position: f32,

@@ -23,8 +23,16 @@ pub struct GitTriggerCommon {
     #[gff(LinkedToModule, not_a_constant)]
     pub linked_to_module: ResRef,
     /// Runtime object ID (`ObjectId`). Save-game only.
-    #[gff(ObjectId, stamped = ObjectId::INVALID)]
-    pub object_id: ObjectId,
+    /// Runtime object id (`ObjectId`), which only a saved form carries.
+    ///
+    /// The area-level dispatcher reads it once per element ahead of the
+    /// static-versus-saved branch, so the engine reads it on both forms and
+    /// the liveness below is right. What it does not do is author it: every
+    /// element the engine saves carries one and no element the toolset shipped
+    /// does. Held as the absence so writing a static placement back does not
+    /// invent a runtime id for it.
+    #[gff(ObjectId, stamped = ObjectId::INVALID, optional = ObjectId)]
+    pub object_id: Option<ObjectId>,
     /// Transition destination text (`TransitionDestin`, truncated from
     /// `TransitionDestination` by the 16-byte GFF label limit).
     #[gff(TransitionDestin, constructed)]
@@ -255,7 +263,7 @@ mod tests {
             tag: "tr_transition".to_string(),
             common: GitTriggerCommon {
                 linked_to: "wp_arrive".to_string(),
-                object_id: ObjectId::new(0x8000_0012),
+                object_id: Some(ObjectId::new(0x8000_0012)),
                 ..GitTriggerCommon::default()
             },
             trigger_type: 1,

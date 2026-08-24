@@ -420,6 +420,12 @@ fn entry(field: &Declared, label: &syn::LitStr) -> syn::Result<TokenStream> {
                 }
                 ElementId::Positional => quote!(::rakata_formats::schema::ElementId::Positional),
                 ElementId::Meaningful => quote!(::rakata_formats::schema::ElementId::Meaningful),
+                ElementId::Unenforced(writes, why) => quote! {
+                    ::rakata_formats::schema::ElementId::Unenforced {
+                        writes: #writes,
+                        why: #why,
+                    }
+                },
             };
             // An extra is a part added to the element type's own, and nothing
             // here can concatenate, so both sides have to be single-part. A
@@ -777,7 +783,9 @@ fn write_field(index: usize, field: &Declared, label: &syn::LitStr) -> TokenStre
             Some(ElementId::Positional) | None => quote! {
                 ::std::convert::TryFrom::try_from(index).unwrap_or(0)
             },
-            Some(ElementId::Fixed(ref value)) => quote!(#value),
+            Some(ElementId::Fixed(ref value)) | Some(ElementId::Unenforced(ref value, _)) => {
+                quote!(#value)
+            }
             // Unreachable: the check above refuses a meaningful id without a
             // hand-written write, so this arm has no field to generate for.
             Some(ElementId::Meaningful) => quote!(0),

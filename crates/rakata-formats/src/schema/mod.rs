@@ -205,6 +205,23 @@ pub enum ElementId {
     /// label repeats, so an element written with the wrong one equips into the
     /// wrong slot with nothing in the file to say so.
     Meaningful,
+    /// A value every writer puts there and no loader tests.
+    ///
+    /// Distinct from [`Fixed`](Self::Fixed), which is what a loader *demands*.
+    /// Where nothing checks, two writers can disagree without either being
+    /// wrong, and a corpus that shows them disagreeing is reporting the engine
+    /// rather than a defect. Saying `Fixed` there would claim an enforcement
+    /// nothing performs.
+    ///
+    /// The reason is carried rather than described elsewhere, so a list cannot
+    /// be marked unenforced without saying what was checked.
+    Unenforced {
+        /// The value to write, since something has to be written.
+        writes: i32,
+        /// Why nothing rejects a file that writes something else. Reads on
+        /// from "nothing rejects a file writing something else, because".
+        why: &'static str,
+    },
 }
 
 /// Whether the engine reads a label at a path, and if not, why saying so helps.

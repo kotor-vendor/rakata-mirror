@@ -106,10 +106,33 @@ pub struct GitSpawnPoint {
 #[gff_entry(SpawnList, list = GitEncounterSpawn, element_id = positional, live)]
 pub struct GitEncounter {
     /// The encounter's boundary (`Geometry`).
-    #[gff(Geometry, not_a_constant, list = GitEncounterPoint, element_id = 1)]
+    #[gff(
+        Geometry,
+        not_a_constant,
+        list = GitEncounterPoint,
+        element_id = unenforced(
+            1,
+            "neither read route asks an element for its type: LoadEncounterGeometry \
+             walks the list by position and takes every field by label, and it is \
+             reached the same way through ReadEncounterFromGff and through \
+             LoadEncounters' override branch. A module's static .git writes 1 here \
+             and a savegame writes each element's position, and neither is wrong"
+        )
+    )]
     pub geometry: Vec<GitEncounterPoint>,
     /// Where its creatures appear (`SpawnPointList`).
-    #[gff(SpawnPointList, not_a_constant, list = GitSpawnPoint, element_id = 2)]
+    #[gff(
+        SpawnPointList,
+        not_a_constant,
+        list = GitSpawnPoint,
+        element_id = unenforced(
+            2,
+            "LoadEncounterSpawnPoints walks by position and takes every field by \
+             label, on both routes into it, so nothing tests an element's id. The \
+             two writers spend it differently for the same reason its sibling \
+             Geometry does"
+        )
+    )]
     pub spawn_points: Vec<GitSpawnPoint>,
     /// Runtime object ID (`ObjectId`). Save-game only.
     ///

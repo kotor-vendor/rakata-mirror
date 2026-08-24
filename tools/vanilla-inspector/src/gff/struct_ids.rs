@@ -223,21 +223,35 @@ fn schema_verdict(declared: Option<ElementId>, files: &Side) -> Option<String> {
             }
         }
         Some(ElementId::Meaningful) => None,
+        // Reported and not counted. Nothing in the engine tests this id, so a
+        // corpus writing something else is the engine's own two writers
+        // disagreeing rather than a defect. Failing on it is how a guard gets
+        // ignored; going silent on it loses the fact that they disagree.
+        Some(ElementId::Unenforced { writes, why }) => (only != Some(writes)).then(|| {
+            format!(
+                "unenforced  we write {writes}, the corpus writes {:?}; {why}",
+                files.ids.keys().collect::<Vec<_>>()
+            )
+        }),
     }
 }
 
 /// Our own output against the corpus, which is what authoring would do.
-fn writer_verdict(obs: &PathObs) -> Vec<String> {
+fn writer_verdict(declared: Option<ElementId>, obs: &PathObs) -> Vec<String> {
     let mut out = Vec::new();
     if obs.emitted.elements == 0 || obs.file.elements == 0 {
         return out;
     }
+    // An unenforced id has already been reported with the reason nothing
+    // checks it. Repeating it here would state the same fact a second time and
+    // keep the guard failing on something the declaration says is fine.
+    let checked = !matches!(declared, Some(ElementId::Unenforced { .. }));
     // The id *set*, not how often each was seen. A round trip can emit a
     // different number of elements for reasons that have nothing to do with
     // ids, and comparing occurrence counts reports those as id disagreements.
     let carried: BTreeSet<i32> = obs.file.ids.keys().copied().collect();
     let written: BTreeSet<i32> = obs.emitted.ids.keys().copied().collect();
-    if carried != written {
+    if checked && carried != written {
         out.push(format!(
             "WRITER      ids: corpus {carried:?}, we emit {written:?}"
         ));
@@ -360,12 +374,14 @@ impl Plan {
                     }
                 } else if line.starts_with("DISAGREES") {
                     tally.disagreements += 1;
+                } else if line.starts_with("unenforced") {
+                    tally.unenforced += 1;
                 } else {
                     tally.unattested += 1;
                 }
                 lines.push(line);
             }
-            for line in writer_verdict(obs) {
+            for line in writer_verdict(self.want.get(path).copied(), obs) {
                 tally.disagreements += 1;
                 lines.push(line);
             }
@@ -399,6 +415,8 @@ struct Tally {
     undeclared: usize,
     /// Paths where the population could not tell the two answers apart.
     unattested: usize,
+    /// Paths where a corpus writes something else and nothing checks.
+    unenforced: usize,
 }
 
 impl Tally {
@@ -406,6 +424,7 @@ impl Tally {
         self.disagreements += other.disagreements;
         self.undeclared += other.undeclared;
         self.unattested += other.unattested;
+        self.unenforced += other.unenforced;
     }
 }
 
@@ -431,8 +450,8 @@ pub fn run(game_dir: &Path, saves_dir: Option<&Path>) {
         tally.add(plan.report(true));
     }
     println!(
-        "\n  install: {} disagreements, {} undeclared, {} unattested",
-        tally.disagreements, tally.undeclared, tally.unattested
+        "\n  install: {} disagreements, {} undeclared, {} unattested, {} unenforced",
+        tally.disagreements, tally.undeclared, tally.unattested, tally.unenforced
     );
 
     let install_files: usize = install.iter().map(|plan| plan.files).sum();
@@ -546,8 +565,8 @@ fn run_saves(dir: &Path) -> (Tally, usize) {
         }
     }
     println!(
-        "\n  saves: {} disagreements, {} undeclared, {} unattested",
-        tally.disagreements, tally.undeclared, tally.unattested
+        "\n  saves: {} disagreements, {} undeclared, {} unattested, {} unenforced",
+        tally.disagreements, tally.undeclared, tally.unattested, tally.unenforced
     );
     println!(
         "    undeclared is an observation here rather than a gap: a saved form carries \n\

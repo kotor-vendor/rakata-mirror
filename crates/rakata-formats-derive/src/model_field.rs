@@ -33,6 +33,7 @@ pub enum ElementId {
     Fixed(LitInt),
     Positional,
     Meaningful,
+    Unenforced(LitInt, LitStr),
 }
 
 /// What the engine does with a label.
@@ -337,6 +338,10 @@ impl Parsed {
         };
         // The denominator, not the value omitted at: a row means the label was
         // looked for across this many files and appeared in none of them.
+        /// Whether a call's callee is the bare name `wanted`.
+        fn is_ident(func: &Expr, wanted: &str) -> bool {
+            matches!(func, Expr::Path(path) if path.path.is_ident(wanted))
+        }
         // One key per axis, with a form per variant. Two keys for one enum is
         // the split `omit` already had and had merged back.
         let element_id = |value: Option<Expr>| -> syn::Result<ElementId> {
@@ -351,9 +356,34 @@ impl Parsed {
                 Some(Expr::Path(path)) if path.path.is_ident("meaningful") => {
                     Ok(ElementId::Meaningful)
                 }
+                // `unenforced(14, "...")`: what to write, and why nothing
+                // checks it. The reason is required so the marking cannot
+                // exist without one.
+                Some(Expr::Call(call)) if is_ident(call.func.as_ref(), "unenforced") => {
+                    let mut args = call.args.into_iter();
+                    match (args.next(), args.next(), args.next()) {
+                        (
+                            Some(Expr::Lit(syn::ExprLit {
+                                lit: syn::Lit::Int(writes),
+                                ..
+                            })),
+                            Some(Expr::Lit(syn::ExprLit {
+                                lit: syn::Lit::Str(why),
+                                ..
+                            })),
+                            None,
+                        ) => Ok(ElementId::Unenforced(writes, why)),
+                        _ => Err(syn::Error::new_spanned(
+                            key,
+                            "`unenforced` takes the value to write and why nothing \
+                             rejects a file writing something else",
+                        )),
+                    }
+                }
                 _ => Err(syn::Error::new_spanned(
                     key,
-                    "this key takes the id every element carries, or `positional`, or `meaningful`",
+                    "this key takes the id every element carries, `positional`, \
+                     `meaningful`, or `unenforced(value, why)`",
                 )),
             }
         };

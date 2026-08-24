@@ -243,7 +243,18 @@ pub struct Git {
     #[gff(AreaProperties, unexamined, nested = GitAreaProperties, optional)]
     pub area_properties: Option<GitAreaProperties>,
     /// Static cameras (`CameraList`). Engine load failure occurs if array contains 51 or more entries.
-    #[gff(CameraList, not_a_constant, list = GitCamera, element_id = 14)]
+    #[gff(
+        CameraList,
+        not_a_constant,
+        list = GitCamera,
+        element_id = unenforced(
+            14,
+            "LoadPlaceableCameras walks the list by position and takes each field \
+             by label, so nothing tests an element's id. Every vanilla file writes \
+             14 and there is no reason to write anything else; what that loader \
+             does check is the list's total length"
+        )
+    )]
     pub cameras: Vec<GitCamera>,
     /// Creature List instances, in whichever form the file uses.
     #[gff(

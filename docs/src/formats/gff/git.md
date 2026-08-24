@@ -179,6 +179,14 @@ The write side splits the same way, and it does so without exception. Every area
 
 **Creatures are the one list whose two sides disagree with each other.** `SaveCreatures` writes `ObjectId` like every other writer, with no branch around it, while the static-placement branch of `LoadCreatures` never looks for it. Nothing the engine writes meets both, since a save carries no `UseTemplates` and so always takes the branch that does read. The mismatch is there for a hand-authored static `.git`, which is what the exception above is about.
 
+### The Base-Object Fields Come From One Shared Read
+
+`Commandable` is not a per-type field, and neither are its neighbours. `CSWSObject::LoadObjectState` reads them, and every GIT object loader calls it: creatures, doors, placeables, waypoints, encounters, triggers, stores, items and area effects, along with the path that restores the party. An absent `Commandable` resolves to a literal `1`.
+
+**That read happens only on the save-instance branch.** It is gated the same way as the effect list and the script variable tables loaded alongside it, so a static placement's load path never reaches the function at all. Which is why a module's `.git` carries none of these labels and a savegame carries all of them: `CSWSObject::SaveObjectState` writes them unconditionally whenever anything is saved, and nothing on the static side ever looks.
+
+**`LoadSounds` is the exception.** It is the only dispatcher that never calls `LoadObjectState`, so a sound object's base state is not read back on either branch. Why it differs has not been traced.
+
 ### `Appearance` Is a Real Instance Override on Doors and Placeables
 
 Both `CSWSDoor::LoadDoor` and `CSWSPlaceable::LoadPlaceable` read a field literally named `Appearance` as a DWORD and truncate it to a single byte -- the same truncation pattern already documented for the `.utd`/`.utp` blueprint reads. For doors, the resolved byte immediately keys `doortypes.2da`'s `Model`/`VisibleModel` columns to pick the door's mesh, so this is a genuine "which visual model represents this object" field, not inert data, and it shares that meaning with the blueprint-level `Appearance` documented on [UTD](utd.md)/[UTP](utp.md). It defaults to `0` when absent (a hardcoded literal on the placeable path; the door struct's own zero-initialized member on the door path).

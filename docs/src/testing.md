@@ -92,7 +92,7 @@ These all shipped:
 
 *   `cargo test <filter>` prints `test result: ok` when the filter matches no tests at all. Use `scripts/test-filter.sh`, which fails when a filter matches nothing.
 *   A value comparison walked one side's fields and skipped any label the other side lacked. Renaming a field on both sides passed.
-*   Schema checks recurse only where an entry declares child fields, so anything below an entry that declares none was never visited. Three separate checks did this independently, which is why `gff_schema::walk` now descends by default and stopping at the top level is what you ask for.
+*   Schema checks recurse only where an entry declares child fields, so anything below an entry that declares none was never visited. Three separate checks did this independently. Descending by default, and making "stop at the top level" the thing a caller asks for, is what stops the fourth.
 *   A test for diagnostic grouping hit a type-mismatch rule first and returned before it reached the grouping.
 *   A check written to catch skipped levels built its input with `Default::default()`, whose lists are empty, so it stopped above every level it existed to cover.
 *   A coverage check on `Git` built its input from the schema, which filled `UseTemplates` with an arbitrary non-zero value. That flag selects between two forms of the file, so every run took the same branch and the seven `Saved*` types were never called.
@@ -125,7 +125,7 @@ It surfaced only because the check had been fixed and the fix was falsified anyw
 
 A test that repeats the code's mistake was wrong from the start. This one was independent and stopped being so, because each disagreement was settled in the code's favour.
 
-`FieldSchema::absent` records what the game engine holds for a field a file omits, and it is populated from the audit pages under `docs/src/formats/`. A check compares each reader's fallback against it. That check is worth more than a round-trip precisely because its two sides come from different places and can therefore disagree.
+A schema entry's absent-value records what the game engine holds for a field a file omits, and it is populated from the audit pages under `docs/src/formats/`. A check compared each reader's fallback against it. That check is worth more than a round-trip precisely because its two sides come from different places and can therefore disagree.
 
 `Utd`'s `Invulnerable` fell back to the file's `Plot` value. The schema entry was changed to match, on the reasoning that the reader looked right. It was not: the engine reads `Invulnerable` before it reads `Plot`, so its fallback sees the constructor's zero and never the file's value, which is what the page says. Every disagreement settled that way turns one more entry into a copy of the reader, and the check quietly becomes a comparison between the code and itself.
 
@@ -161,7 +161,7 @@ This one was caught immediately because it was total: all fifteen labels in the 
 
 Unlike [the test that never reaches what it checks](#the-test-never-reaches-what-it-checks), this one arrives, counts the arrival, and then compares nothing, because the entry it reached opts out.
 
-`FieldSchema::absent` records what the engine holds for a missing field, and the reader guard compares each reader's fallback against it. Entries carrying `Unexamined` are skipped, deliberately: nobody has read the page, so there is no constant to compare and failing them would report unread pages as reader defects.
+A schema entry's absent-value records what the engine holds for a missing field, and the reader guard compared each reader's fallback against it. Entries carrying `Unexamined` were skipped, deliberately: nobody has read the page, so there is no constant to compare and failing them would report unread pages as reader defects.
 
 The effect is not "unknown". It is **exempt from every guard**. An unpopulated declaration and a verified-correct one are indistinguishable at the point where it matters, and the entry is still walked, still counted as reached, and still passes the coverage assertion that exists to catch checks which stop short. The arrival counter cannot tell the difference between comparing something and being waved through.
 

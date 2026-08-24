@@ -16,6 +16,8 @@ pub mod inventory;
 pub mod io;
 /// Typed save-domain data model.
 pub mod model;
+/// A save opened for real, archive mounted.
+pub mod mounted;
 /// `savenfo.res` load-menu metadata.
 pub mod nfo;
 /// `PARTYTABLE.res` party and session state.
@@ -54,6 +56,9 @@ pub use model::PartyTableModel;
 pub use model::SaveEditorModel;
 /// Save metadata fields (`savenfo`).
 pub use model::SaveNfoModel;
+pub use mounted::{
+    MountedSave, MountedSaveError, SaveResourceDefect, SavedModule, SavedModuleError,
+};
 /// Which write path produced a slot's `savenfo.res`.
 pub use slot::SaveContentKind;
 /// One save folder, read without opening its archive.

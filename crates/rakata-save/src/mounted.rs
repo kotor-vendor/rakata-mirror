@@ -1,0 +1,555 @@
+//! A save opened for real: the archive mounted and its contents typed.
+//!
+//! The other half of [`SaveSlot`](crate::slot::SaveSlot). A slot reads the
+//! loose sidecars and never opens `SAVEGAME.sav`, which is what the engine's
+//! load menu does. This opens it.
+//!
+//! # What a save holds
+//!
+//! Two kinds of thing, and the split is the engine's rather than ours. The
+//! **flat session resources** belong to the playthrough: the faction table,
+//! one snapshot per recruited companion, and the party's shared stash. The
+//! **per-module state** belongs to one area the player visited, and a save
+//! carries a copy for every module visited rather than only the current one.
+//!
+//! The flat set is open. Both save writers import the whole working directory
+//! into the archive unconditionally, so a file some unrelated engine path left
+//! sitting there rides along. A `PC` creature snapshot from a party-leader swap
+//! is the known case and one committed fixture carries it. Those are neither
+//! served by a named accessor nor treated as damage; they reach a caller
+//! through [`MountedSave::archive`].
+//!
+//! # Read-only
+//!
+//! Nothing here writes. A save's write path has to stage explicit changes and
+//! byte-copy every untouched resource straight through rather than re-encoding
+//! the archive, and that is a change with its own requirements.
+//!
+//! # Damage is per resource
+//!
+//! [`MountedSave::open`] fails only when the archive itself will not mount.
+//! Everything else is a diagnostic: a sidecar that will not parse, a companion
+//! snapshot that will not decode, a module whose nested archive is corrupt.
+//! A save list that shows nothing because one resource is damaged is the worst
+//! available behaviour, so the parts that read are served and the rest is
+//! reported.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use thiserror::Error;
+
+use rakata_core::fs::find_case_insensitive_file;
+use rakata_core::{ResRef, ResourceType};
+use rakata_extract::{GameVfs, GameVfsError, SaveSource};
+use rakata_formats::erf::{ErfBinaryError, ErfIndex};
+use rakata_formats::{read_gff_from_bytes, Gff, GffBinaryError};
+use rakata_generics::{Fac, SavedCreature};
+
+use crate::globalvars::GlobalVars;
+use crate::inventory::Inv;
+use crate::nfo::Nfo;
+use crate::partytable::PartyTable;
+use crate::slot::SaveSlot;
+
+/// How many companion slots the engine writes, one per `npc.2da` row.
+const COMPANION_SLOTS: usize = 9;
+
+/// The archive every save folder is built around.
+const ARCHIVE_NAME: &str = "SAVEGAME.sav";
+
+/// A save folder that could not be opened at all.
+#[derive(Debug, Error)]
+pub enum MountedSaveError {
+    /// The folder holds no `SAVEGAME.sav`, so there is nothing to mount.
+    #[error("`{}` holds no {ARCHIVE_NAME}", .folder.display())]
+    NoArchive {
+        /// The folder that was opened.
+        folder: PathBuf,
+    },
+    /// The archive is there and will not mount.
+    #[error("the save archive could not be mounted: {source}")]
+    Mount {
+        /// Why the mount failed.
+        #[from]
+        source: GameVfsError,
+    },
+}
+
+/// One resource a save carries that could not be turned into its typed form.
+///
+/// Named per resource rather than per save, because which one failed is what
+/// decides whether a caller can carry on.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum SaveResourceDefect {
+    /// A sidecar file beside the archive could not be read off disk.
+    #[error("the sidecar `{name}` could not be read: {detail}")]
+    SidecarUnreadable {
+        /// The sidecar's filename.
+        name: &'static str,
+        /// What the reader reported.
+        detail: String,
+    },
+    /// A sidecar is there and is not the container it should be.
+    #[error("the sidecar `{name}` will not read as {view}: {detail}")]
+    SidecarWrongShape {
+        /// The sidecar's filename.
+        name: &'static str,
+        /// The view it was read as.
+        view: &'static str,
+        /// What the reader reported.
+        detail: String,
+    },
+    /// An archive entry's bytes could not be read.
+    #[error("`{resref}` could not be read out of the archive: {detail}")]
+    Unreadable {
+        /// The resource's name.
+        resref: ResRef,
+        /// What the reader reported.
+        detail: String,
+    },
+    /// An archive entry read and will not parse as its typed form.
+    #[error("`{resref}` will not read as {view}: {detail}")]
+    WrongShape {
+        /// The resource's name.
+        resref: ResRef,
+        /// The view it was read as.
+        view: &'static str,
+        /// What the reader reported.
+        detail: String,
+    },
+}
+
+/// A resource of a saved module that could not be handed back.
+#[derive(Debug, Error)]
+pub enum SavedModuleError {
+    /// The nested archive carries no resource of that type.
+    ///
+    /// Ordinary for an `ARE`, which the engine skips for an NWM module.
+    /// Damage for the other two.
+    #[error("`{module}`'s saved state carries no {resource}")]
+    Missing {
+        /// The module whose archive was looked in.
+        module: ResRef,
+        /// Which of the three was wanted.
+        resource: &'static str,
+    },
+    /// The entry is there and its bytes could not be read.
+    #[error("`{module}`'s saved {resource} could not be read: {source}")]
+    Unreadable {
+        /// The module whose archive was looked in.
+        module: ResRef,
+        /// Which of the three was wanted.
+        resource: &'static str,
+        /// Why the read failed.
+        source: ErfBinaryError,
+    },
+    /// The bytes read and are not a GFF.
+    #[error("`{module}`'s saved {resource} is not a GFF: {source}")]
+    Malformed {
+        /// The module whose archive was looked in.
+        module: ResRef,
+        /// Which of the three was wanted.
+        resource: &'static str,
+        /// Why the parse failed.
+        source: GffBinaryError,
+    },
+}
+
+/// One visited module's saved state, inside the save's archive.
+///
+/// A handle rather than a decoded value. The active module's `GIT` runs to
+/// megabytes late in a playthrough and a save holds one of these per module
+/// visited, so nothing is parsed until it is asked for.
+///
+/// The three accessors hand back the raw tree rather than a typed view. A view
+/// models what the engine reads and drops the rest, so returning one would make
+/// the lossy route the only route to a module's content;
+/// [`Git::from_gff`](rakata_generics::Git::from_gff) is a cheap separate call
+/// for a caller that wants structure.
+#[derive(Debug, Clone, Copy)]
+pub struct SavedModule<'a> {
+    module: ResRef,
+    index: &'a ErfIndex<fs::File>,
+}
+
+impl<'a> SavedModule<'a> {
+    /// The module this state belongs to.
+    pub fn module(&self) -> ResRef {
+        self.module
+    }
+
+    /// The nested archive's index.
+    ///
+    /// An escape hatch for something the three accessors do not cover, not a
+    /// substitute for them. Mirrors [`SaveSource::archive`].
+    pub fn index(&self) -> &'a ErfIndex<fs::File> {
+        self.index
+    }
+
+    /// The area the `ARE` and `GIT` inside are named after.
+    ///
+    /// Not derivable from the module name and not always equal to it: across
+    /// one committed save `unk_m41ag` holds area `152unk`. Read off the
+    /// archive rather than guessed.
+    ///
+    /// `None` when the archive carries no `GIT`, which is the resource this
+    /// reads the name from.
+    pub fn area(&self) -> Option<ResRef> {
+        self.entry_of(ResourceType::Git).map(|(_, resref)| resref)
+    }
+
+    /// The saved module info (`IFO`).
+    ///
+    /// # Errors
+    ///
+    /// [`SavedModuleError`] when the archive carries none, its bytes will not
+    /// read, or they are not a GFF.
+    pub fn ifo(&self) -> Result<Gff, SavedModuleError> {
+        self.read(ResourceType::Ifo, "IFO")
+    }
+
+    /// The saved area static (`ARE`), which an NWM module does not carry.
+    ///
+    /// `Ok(None)` is the engine's own behaviour rather than damage: the writer
+    /// skips the area static for a `Mod_IsNWMFile` module. Every committed
+    /// fixture carries one, so the absent arm is unexercised by them.
+    ///
+    /// # Errors
+    ///
+    /// [`SavedModuleError`] when the entry is there and cannot be turned into
+    /// a tree.
+    pub fn are(&self) -> Result<Option<Gff>, SavedModuleError> {
+        if self.entry_of(ResourceType::Are).is_none() {
+            return Ok(None);
+        }
+        self.read(ResourceType::Are, "ARE").map(Some)
+    }
+
+    /// The saved dynamic object state (`GIT`).
+    ///
+    /// # Errors
+    ///
+    /// [`SavedModuleError`] when the archive carries none, its bytes will not
+    /// read, or they are not a GFF.
+    pub fn git(&self) -> Result<Gff, SavedModuleError> {
+        self.read(ResourceType::Git, "GIT")
+    }
+
+    /// The one entry of `resource_type`, with the resref it is filed under.
+    ///
+    /// By type rather than by name. The `IFO` is always `Module` but the other
+    /// two take the area's name, which the module's name does not give, and a
+    /// nested archive holds exactly one of each.
+    fn entry_of(&self, resource_type: ResourceType) -> Option<(usize, ResRef)> {
+        self.index
+            .entries()
+            .iter()
+            .enumerate()
+            .find(|(_, entry)| entry.resource_type == resource_type.into())
+            .map(|(at, entry)| (at, entry.resref))
+    }
+
+    fn read(
+        &self,
+        resource_type: ResourceType,
+        resource: &'static str,
+    ) -> Result<Gff, SavedModuleError> {
+        let (at, _) = self
+            .entry_of(resource_type)
+            .ok_or(SavedModuleError::Missing {
+                module: self.module,
+                resource,
+            })?;
+        let bytes = self
+            .index
+            .read_entry(at)
+            .map_err(|source| SavedModuleError::Unreadable {
+                module: self.module,
+                resource,
+                source,
+            })?;
+        read_gff_from_bytes(&bytes).map_err(|source| SavedModuleError::Malformed {
+            module: self.module,
+            resource,
+            source,
+        })
+    }
+}
+
+/// A save game with its archive mounted and its contents typed.
+#[derive(Debug)]
+pub struct MountedSave {
+    folder: PathBuf,
+    vfs: GameVfs,
+    slot: SaveSlot,
+    party_table: Option<PartyTable>,
+    globals: Option<GlobalVars>,
+    factions: Option<Fac>,
+    companions: Vec<Option<SavedCreature>>,
+    stash: Option<Inv>,
+    defects: Vec<SaveResourceDefect>,
+}
+
+impl MountedSave {
+    /// Opens the save folder at `folder`, mounting its archive into `vfs`.
+    ///
+    /// `vfs` decides what a lookup falls back to. One built with
+    /// [`GameVfs::from_game_root`] resolves install content the save does not
+    /// override; a bare [`GameVfs::new`] serves the save alone, which is all
+    /// anything here needs.
+    ///
+    /// Reads the sidecars, decodes the flat session resources, and locates the
+    /// module the save says was active. Per-module state is not parsed: see
+    /// [`SavedModule`].
+    ///
+    /// # Errors
+    ///
+    /// [`MountedSaveError`] when the folder holds no `SAVEGAME.sav` or the
+    /// archive will not mount. Anything else that goes wrong is in
+    /// [`Self::defects`].
+    pub fn open(folder: impl AsRef<Path>, mut vfs: GameVfs) -> Result<Self, MountedSaveError> {
+        let folder = folder.as_ref();
+        let archive = find_case_insensitive_file(folder, ARCHIVE_NAME)
+            .ok()
+            .flatten()
+            .ok_or_else(|| MountedSaveError::NoArchive {
+                folder: folder.to_path_buf(),
+            })?;
+        vfs.mount_save(&archive)?;
+
+        let mut defects = Vec::new();
+        let slot = SaveSlot::read(folder);
+        let party_table = read_sidecar(folder, "PARTYTABLE.res", "PartyTable", &mut defects);
+        let globals = read_sidecar(folder, "GLOBALVARS.res", "GlobalVars", &mut defects);
+
+        let mut save = Self {
+            folder: folder.to_path_buf(),
+            vfs,
+            slot,
+            party_table: party_table.map(|gff| PartyTable::from_gff(&gff.root)),
+            globals: globals.map(|gff| GlobalVars::from_gff(&gff.root)),
+            factions: None,
+            companions: vec![None; COMPANION_SLOTS],
+            stash: None,
+            defects,
+        };
+        save.decode_session_resources();
+        Ok(save)
+    }
+
+    /// The folder this was opened from.
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    /// The VFS with this save mounted on top.
+    pub fn vfs(&self) -> &GameVfs {
+        &self.vfs
+    }
+
+    /// The mounted archive.
+    pub fn archive(&self) -> &SaveSource {
+        self.vfs
+            .mounted_save()
+            .expect("open mounted the save into this VFS and nothing here unmounts it")
+    }
+
+    /// The folder-level view of this save, sidecars included.
+    pub fn slot(&self) -> &SaveSlot {
+        &self.slot
+    }
+
+    /// The load-menu metadata block, from the slot rather than read again.
+    pub fn nfo(&self) -> Option<&Nfo> {
+        self.slot.nfo.as_ref()
+    }
+
+    /// The party table sidecar.
+    pub fn party_table(&self) -> Option<&PartyTable> {
+        self.party_table.as_ref()
+    }
+
+    /// The campaign globals sidecar.
+    pub fn globals(&self) -> Option<&GlobalVars> {
+        self.globals.as_ref()
+    }
+
+    /// The whole-session faction table (`REPUTE`).
+    ///
+    /// One per save rather than one per module: the engine rewrites the entire
+    /// table whenever it stores a module.
+    pub fn factions(&self) -> Option<&Fac> {
+        self.factions.as_ref()
+    }
+
+    /// The party's shared item stash (`INVENTORY`).
+    pub fn stash(&self) -> Option<&Inv> {
+        self.stash.as_ref()
+    }
+
+    /// The recruited companion in `npc.2da` row `slot`, when the save holds one.
+    ///
+    /// A slot never recruited has no file at all, so an early-game save
+    /// answers `None` for most of them. Returns `None` for a slot past the
+    /// nine the engine writes.
+    pub fn companion(&self, slot: usize) -> Option<&SavedCreature> {
+        self.companions.get(slot)?.as_ref()
+    }
+
+    /// Every companion snapshot the save holds, with the slot it sits in.
+    pub fn companions(&self) -> impl Iterator<Item = (usize, &SavedCreature)> {
+        self.companions
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, creature)| Some((slot, creature.as_ref()?)))
+    }
+
+    /// The saved state of the module the save says was active.
+    ///
+    /// `None` when the sidecar names no module or the archive holds no state
+    /// under that name, which is damage rather than an ordinary state: the
+    /// module the player was standing in is the one the engine always stores.
+    pub fn active_module(&self) -> Option<SavedModule<'_>> {
+        let name = &self.nfo()?.last_module;
+        self.module(&ResRef::new(name).ok()?)
+    }
+
+    /// The saved state of any module the player visited.
+    pub fn module(&self, module: &ResRef) -> Option<SavedModule<'_>> {
+        Some(SavedModule {
+            module: *module,
+            index: self.archive().module(module)?,
+        })
+    }
+
+    /// Every module the save holds state for, in unspecified order.
+    pub fn modules(&self) -> impl Iterator<Item = &ResRef> + '_ {
+        self.archive().modules()
+    }
+
+    /// What could not be turned into its typed form.
+    ///
+    /// Covers the sidecars and the flat session resources. Damage inside the
+    /// archive's own tables is [`SaveSource::defects`] and
+    /// [`SaveSource::module_defects`], reached through [`Self::archive`].
+    pub fn defects(&self) -> &[SaveResourceDefect] {
+        &self.defects
+    }
+
+    /// Whether anything about this save was unreadable.
+    ///
+    /// Covers both what this layer could not decode and what the archive layer
+    /// could not index.
+    pub fn is_damaged(&self) -> bool {
+        !self.defects.is_empty() || self.archive().is_damaged()
+    }
+
+    /// Decodes the flat resources the save's archive carries by name.
+    ///
+    /// By name rather than by type throughout, which is how the engine reads
+    /// them and the only way to reach the stash: it is filed under the generic
+    /// resource type `0` rather than one of its own.
+    fn decode_session_resources(&mut self) {
+        let mut defects = std::mem::take(&mut self.defects);
+
+        self.factions = self
+            .flat_gff("REPUTE", &mut defects)
+            .and_then(|(resref, gff)| match Fac::from_gff(&gff) {
+                Ok(factions) => Some(factions),
+                Err(source) => {
+                    defects.push(SaveResourceDefect::WrongShape {
+                        resref,
+                        view: "Fac",
+                        detail: source.to_string(),
+                    });
+                    None
+                }
+            });
+
+        self.stash = self
+            .flat_gff("INVENTORY", &mut defects)
+            .map(|(_, gff)| Inv::from_gff(&gff.root));
+
+        for slot in 0..COMPANION_SLOTS {
+            let name = format!("AVAILNPC{slot}");
+            self.companions[slot] = self
+                .flat_gff(&name, &mut defects)
+                .map(|(_, gff)| SavedCreature::read_element(&gff.root));
+        }
+
+        self.defects = defects;
+    }
+
+    /// Reads one top-level resource by name and parses it as a GFF.
+    ///
+    /// Matches on the resref alone. The flat set spans three resource types
+    /// and one of them is the untyped `0`, so the name is the only key all
+    /// three share, and it is the key the engine uses.
+    fn flat_gff(&self, name: &str, defects: &mut Vec<SaveResourceDefect>) -> Option<(ResRef, Gff)> {
+        let archive = self.archive().archive();
+        let (at, resref) = archive
+            .entries()
+            .iter()
+            .enumerate()
+            .find(|(_, entry)| entry.resref.to_string().eq_ignore_ascii_case(name))
+            .map(|(at, entry)| (at, entry.resref))?;
+
+        let bytes = match archive.read_entry(at) {
+            Ok(bytes) => bytes,
+            Err(source) => {
+                defects.push(SaveResourceDefect::Unreadable {
+                    resref,
+                    detail: source.to_string(),
+                });
+                return None;
+            }
+        };
+        match read_gff_from_bytes(&bytes) {
+            Ok(gff) => Some((resref, gff)),
+            Err(source) => {
+                defects.push(SaveResourceDefect::WrongShape {
+                    resref,
+                    view: "a GFF",
+                    detail: source.to_string(),
+                });
+                None
+            }
+        }
+    }
+}
+
+/// Reads and parses one loose sidecar, recording why it could not be.
+///
+/// A missing sidecar is not recorded. `SaveSlot` already reports a missing
+/// `savenfo.res`, and the other two are absent from a folder somebody unpacked
+/// by hand without that being this layer's finding.
+fn read_sidecar(
+    folder: &Path,
+    name: &'static str,
+    view: &'static str,
+    defects: &mut Vec<SaveResourceDefect>,
+) -> Option<Gff> {
+    let path = find_case_insensitive_file(folder, name).ok().flatten()?;
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(source) => {
+            defects.push(SaveResourceDefect::SidecarUnreadable {
+                name,
+                detail: source.to_string(),
+            });
+            return None;
+        }
+    };
+    match read_gff_from_bytes(&bytes) {
+        Ok(gff) => Some(gff),
+        Err(source) => {
+            defects.push(SaveResourceDefect::SidecarWrongShape {
+                name,
+                view,
+                detail: source.to_string(),
+            });
+            None
+        }
+    }
+}

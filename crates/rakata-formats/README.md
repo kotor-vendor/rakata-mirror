@@ -15,7 +15,7 @@ Low-level format I/O. Each module exposes `read_*` and `write_*` functions plus 
 - **Audio**: `WAV` (PCM/ADPCM wrapper handling)
 - **Data Tables**: `2DA`
 - **Misc**: `LTR` (letter combination probabilities)
-- **Schema**: `GffSchema` trait and `FieldSchema` types for engine-derived GFF validation metadata
+- **Schema**: the `HasSchema` trait and `Field`, which record what the engine does with each label
 
 ## Usage
 

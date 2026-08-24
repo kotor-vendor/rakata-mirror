@@ -10,7 +10,7 @@ All validation rules originate from Ghidra audits of `swkotor.exe` (K1 GOG build
 
 1. **Operates on the layer that minimizes duplicated engine knowledge** — schema validation and intra-resource sanity checks walk raw `Gff`/`GffStruct` from `rakata-formats` because they're specifically validating fields the typed views drop (toolset-only fields, dead data, unmodeled bytes). Range / 2DA / cross-resource rules operate on typed generics (`Uti`, `Utc`, ...) from `rakata-generics` because the typed view already extracts the dispatch and resolution work those rules would otherwise re-implement.
 
-2. **Schema-driven core** — each GFF type has a static schema (an array of `FieldSchema` entries) defining every field the K1 engine reads. A generic validator walks the GFF against the schema. This keeps type checking and required-field logic centralized and declarative.
+2. **Schema-driven core** — each GFF type has a static schema (an array of `Field` entries) defining every label the K1 engine reads and what it does with each. A generic validator walks the GFF against the schema, resolving a split list's arm from its selector the way the reader does. This keeps type checking and required-field logic centralized and declarative.
 
 3. **Behavioral rules layer** — per-type behavioral rules (value range checks, cross-field consistency, 2DA lookups) layer on top of the schema validator. These are hand-coded functions, not declarative data, because the logic is too varied to express in a schema.
 
@@ -66,7 +66,7 @@ Vec<LintDiagnostic>
 src/
 ├── lib.rs            Public API: lint(), lint_with_context(), re-exports
 ├── diagnostic.rs     LintDiagnostic, Severity
-├── schema.rs         FieldSchema, GffType, validate_schema()
+├── schema.rs         validate_schema() against rakata_formats::schema::Field
 ├── context.rs        LintContext (GameVfs borrow + TwoDaCache for Phase 2+)
 └── rules/            Per-type lint rules
     ├── mod.rs

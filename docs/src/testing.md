@@ -62,9 +62,9 @@ Note the direction as well as the size. Under-counting writers removes real cons
 
 ### A finding is new only relative to what you looked at
 
-Three findings in one session were reported as fresh and turned out to be recorded already: a liveness condition sitting in an issue comment while the issue body listed three, an exclusion whose reasoning was in a comment on the issue it constrained, and a modelling gap already carrying four rows in `coverage.rs`.
+Three findings in one session were reported as fresh and turned out to be recorded already: a liveness condition sitting in an issue comment while the issue body listed three, an exclusion whose reasoning was in a comment on the issue it constrained, and a modelling gap already carried by the schema, at the declaration for the path it was about.
 
-The records were good and none of them were reachable from where the question got asked. Before flagging an oddity, check the catalogues that would already hold it: the schema tables, `coverage.rs`, and the issue comments rather than only the issue bodies.
+The records were good and none of them were reachable from where the question got asked. Before flagging an oddity, check the catalogues that would already hold it: the schema tables, the declaration for the path itself, and the issue comments rather than only the issue bodies.
 
 ## What to ask when a check reports something
 

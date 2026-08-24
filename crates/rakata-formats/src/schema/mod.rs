@@ -93,7 +93,10 @@ impl Field {
                 Absent::Silent(..) => false,
             },
             OmitWhen::Empty => matches!(value, GffValue::List(items) if items.is_empty()),
-            OmitWhen::Matches(_) => false,
+            // Neither decides whether to write the label. `Matches` chains off
+            // a sibling this cannot resolve, and `Elements` is about what goes
+            // in the list rather than whether the list is written.
+            OmitWhen::Matches(_) | OmitWhen::Elements(_) => false,
         }
     }
 }
@@ -430,8 +433,24 @@ pub struct Omission {
 pub enum OmitWhen {
     /// The engine's own absent-value for this field.
     AuditedConstant,
-    /// An empty container, which is the only test a list has.
+    /// An empty container.
     Empty,
+    /// Elements the writer leaves out, so what it produces is a shorter list
+    /// than the one it read.
+    ///
+    /// [`Empty`](Self::Empty) used to call itself the only test a list has,
+    /// and this is what parts them: whether to write the label at all and
+    /// which elements go in it are different questions. A faction table is the
+    /// case. `CFactionManager::SaveReputations` emits a `RepList` entry only
+    /// for a pair that is not at the friendly baseline, and a toolset-authored
+    /// `.fac` carries entries that are, so reading one and writing it back
+    /// produces fewer elements without losing anything: an entry at the
+    /// baseline overrides the baseline with itself.
+    ///
+    /// Carries the test in words rather than a predicate. The filter runs on
+    /// the typed element, where the value it tests is reachable, and nothing
+    /// here holds one.
+    Elements(&'static str),
     /// The resolved value of the named sibling this field chains off.
     Matches(GffLabel),
 }

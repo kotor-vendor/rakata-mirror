@@ -331,6 +331,13 @@ fn entry(field: &Declared, label: &syn::LitStr) -> syn::Result<TokenStream> {
                     quote!(::rakata_formats::schema::OmitWhen::AuditedConstant)
                 }
                 "empty" => quote!(::rakata_formats::schema::OmitWhen::Empty),
+                "elements" => {
+                    let why = omission
+                        .sibling
+                        .as_ref()
+                        .expect("the parser pairs elements with its description");
+                    quote!(::rakata_formats::schema::OmitWhen::Elements(#why))
+                }
                 "matches" => {
                     let sibling = omission
                         .sibling

@@ -149,6 +149,7 @@ fn omission(field: &Field) -> String {
         OmitWhen::AuditedConstant => "audited_constant".to_owned(),
         OmitWhen::Empty => "empty".to_owned(),
         OmitWhen::Matches(sibling) => format!("matches:{}", sibling.as_str()),
+        OmitWhen::Elements(why) => format!("elements:{why}"),
     };
     format!("{{\"when\":{},\"files\":{}}}", quote(&when), omission.files)
 }

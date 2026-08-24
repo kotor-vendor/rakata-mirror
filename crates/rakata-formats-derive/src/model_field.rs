@@ -467,7 +467,10 @@ impl Parsed {
                         })),
                     ) = (name, args.next())
                     {
-                        if (name == "matches") == sibling.is_some() {
+                        // `matches` and `elements` both take a string before
+                        // the population: a sibling label for one, the test in
+                        // words for the other.
+                        if (name == "matches" || name == "elements") == sibling.is_some() {
                             return Ok(Omission {
                                 test: name,
                                 sibling,
@@ -479,8 +482,8 @@ impl Parsed {
             }
             Err(syn::Error::new_spanned(
                 key,
-                "this key takes a test and its population, as audited_constant(2058) \
-                 or matches(\"Charges\", 993)",
+                "this key takes a test and its population, as audited_constant(2058), \
+                 matches(\"Charges\", 993), or elements(\"why the writer drops one\", 16)",
             ))
         };
 

@@ -60,7 +60,7 @@ use std::path::Path;
 use rakata_core::ResourceType;
 use rakata_extract::GameVfs;
 use rakata_formats::gff::read_gff_from_bytes;
-use rakata_formats::schema::{ElementId, Field, HasSchema, Shape};
+use rakata_formats::schema::{ElementId, Field, HasSchema, Omission, OmitWhen, Shape};
 use rakata_formats::{Gff, GffStruct, GffValue};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
 use rakata_save::inventory::Inv;
@@ -75,7 +75,12 @@ use crate::common::open_game;
 type RoundTrip = fn(&Gff) -> Option<Gff>;
 
 /// Every list path a schema declares, with the id it says each element carries.
-fn declared(parts: &[&'static [Field]], prefix: &str, out: &mut BTreeMap<String, ElementId>) {
+fn declared(
+    parts: &[&'static [Field]],
+    prefix: &str,
+    out: &mut BTreeMap<String, ElementId>,
+    filtered: &mut BTreeMap<String, &'static str>,
+) {
     for field in parts.iter().flat_map(|part| part.iter()) {
         let path = if prefix.is_empty() {
             field.label.as_str().to_owned()
@@ -84,20 +89,27 @@ fn declared(parts: &[&'static [Field]], prefix: &str, out: &mut BTreeMap<String,
         };
         match field.shape {
             Shape::Scalar(_) => {}
-            Shape::Struct { fields } => declared(fields, &path, out),
+            Shape::Struct { fields } => declared(fields, &path, out, filtered),
             Shape::List {
                 element,
                 element_id,
                 split,
             } => {
                 out.insert(path.clone(), element_id);
-                declared(element, &path, out);
+                if let Some(Omission {
+                    when: OmitWhen::Elements(why),
+                    ..
+                }) = field.omission
+                {
+                    filtered.insert(path.clone(), why);
+                }
+                declared(element, &path, out, filtered);
                 // A split's arms are where GIT's saved forms keep their own
                 // lists, so skipping them would leave every list under a
                 // saved object looking undeclared.
                 if let Some(split) = split {
-                    declared(split.when_set, &path, out);
-                    declared(split.when_clear, &path, out);
+                    declared(split.when_set, &path, out, filtered);
+                    declared(split.when_clear, &path, out, filtered);
                 }
             }
         }
@@ -269,7 +281,11 @@ fn schema_verdict(declared: Option<ElementId>, files: &Side) -> Option<String> {
 }
 
 /// Our own output against the corpus, which is what authoring would do.
-fn writer_verdict(declared: Option<ElementId>, obs: &PathObs) -> Vec<String> {
+fn writer_verdict(
+    declared: Option<ElementId>,
+    filtered: Option<&'static str>,
+    obs: &PathObs,
+) -> Vec<String> {
     let mut out = Vec::new();
     if obs.emitted.elements == 0 || obs.file.elements == 0 {
         return out;
@@ -278,6 +294,18 @@ fn writer_verdict(declared: Option<ElementId>, obs: &PathObs) -> Vec<String> {
     // checks it. Repeating it here would state the same fact a second time and
     // keep the guard failing on something the declaration says is fine.
     let checked = !matches!(declared, Some(ElementId::Unenforced { .. }));
+    // A list whose writer drops elements produces a shorter one, so its ids
+    // are a prefix of the corpus's by construction. Reported once, with the
+    // reason, rather than counted as a disagreement.
+    if let Some(why) = filtered {
+        if obs.emitted.elements < obs.file.elements {
+            out.push(format!(
+                "filtered    we write {} elements of {}; {why}",
+                obs.emitted.elements, obs.file.elements
+            ));
+            return out;
+        }
+    }
     // The id *set*, not how often each was seen. A round trip can emit a
     // different number of elements for reasons that have nothing to do with
     // ids, and comparing occurrence counts reports those as id disagreements.
@@ -307,6 +335,7 @@ struct Plan {
     name: &'static str,
     kind: ResourceType,
     want: BTreeMap<String, ElementId>,
+    filtered: BTreeMap<String, &'static str>,
     round_trip: RoundTrip,
     obs: BTreeMap<String, PathObs>,
     files: usize,
@@ -317,11 +346,13 @@ fn plans() -> Vec<Plan> {
     macro_rules! plan {
         ($name:literal, $kind:expr, $view:ty) => {{
             let mut want = BTreeMap::new();
-            declared(&[<$view>::schema()], "", &mut want);
+            let mut filtered = BTreeMap::new();
+            declared(&[<$view>::schema()], "", &mut want, &mut filtered);
             plans.push(Plan {
                 name: $name,
                 kind: $kind,
                 want,
+                filtered,
                 round_trip: |gff| <$view>::from_gff(gff).ok().map(|view| view.to_gff()),
                 obs: BTreeMap::new(),
                 files: 0,
@@ -351,11 +382,13 @@ fn plans() -> Vec<Plan> {
 /// join the table above, and it exists in no install.
 fn stash_plan() -> Plan {
     let mut want = BTreeMap::new();
-    declared(&[Inv::schema()], "", &mut want);
+    let mut filtered = BTreeMap::new();
+    declared(&[Inv::schema()], "", &mut want, &mut filtered);
     Plan {
         name: "Inv",
         kind: ResourceType::Gff,
         want,
+        filtered,
         round_trip: |gff| Some(Gff::new(*b"INV ", Inv::from_gff(&gff.root).to_gff())),
         obs: BTreeMap::new(),
         files: 0,
@@ -392,37 +425,35 @@ impl Plan {
                 continue;
             };
             let mut lines = Vec::new();
+            let mut skip = false;
             if let Some(line) = schema_verdict(self.want.get(path).copied(), &obs.file) {
-                if line.starts_with("UNDECLARED") {
-                    tally.undeclared += 1;
-                    if count_undeclared {
-                        tally.disagreements += 1;
-                    } else {
-                        // A saved form carries live runtime state no view
-                        // models, so an undeclared list here is the projection
-                        // working rather than a gap. Reported, not counted.
-                        quiet += 1;
-                        continue;
-                    }
-                } else if line.starts_with("DISAGREES") {
-                    tally.disagreements += 1;
-                } else if line.starts_with("unenforced") {
-                    tally.unenforced += 1;
-                } else if line.starts_with("no id") {
-                    tally.unmodelled += 1;
-                } else {
-                    tally.unattested += 1;
-                }
+                // A saved form carries live runtime state no view models, so an
+                // undeclared list there is the projection working rather than a
+                // gap. Counted either way, printed only where it is a gap.
+                skip = line.starts_with("UNDECLARED") && !count_undeclared;
+                tally.count(&line, count_undeclared);
                 lines.push(line);
             }
-            for line in writer_verdict(self.want.get(path).copied(), obs) {
-                tally.disagreements += 1;
+            if skip {
+                quiet += 1;
+                continue;
+            }
+            for line in writer_verdict(
+                self.want.get(path).copied(),
+                self.filtered.get(path).copied(),
+                obs,
+            ) {
+                tally.count(&line, count_undeclared);
                 lines.push(line);
             }
             if lines.is_empty() {
                 quiet += 1;
                 continue;
             }
+            // One path, however many verdicts it printed. A path clearing one
+            // of two id lines is not a path that got clean, and watching a line
+            // total fall is how a survivor on the same path stayed hidden once.
+            tally.noisy += 1;
             body.push(format!("  {path}: {}", population(obs)));
             for line in lines {
                 body.push(format!("      {line}"));
@@ -454,15 +485,50 @@ struct Tally {
     /// Paths carrying elements this layer declares a label for and models
     /// nothing behind.
     unmodelled: usize,
+    /// Paths whose writer drops elements on purpose.
+    filtered: usize,
+    /// Paths this printed, however many lines each took.
+    ///
+    /// A path can print two verdicts and both can be about ids, so counting
+    /// lines answers "how much did this print" where the question is "how many
+    /// subjects are not clean". Clearing one line and watching a line total
+    /// fall is how a survivor on the same path stayed hidden once already.
+    noisy: usize,
 }
 
 impl Tally {
+    /// Files one verdict by its prefix.
+    ///
+    /// Both verdicts go through here. Classifying in one place and defaulting
+    /// to a disagreement in the other is how a line that says the writer is
+    /// behaving correctly came to be counted as a defect.
+    fn count(&mut self, line: &str, count_undeclared: bool) {
+        if line.starts_with("UNDECLARED") {
+            self.undeclared += 1;
+            if count_undeclared {
+                self.disagreements += 1;
+            }
+        } else if line.starts_with("unenforced") {
+            self.unenforced += 1;
+        } else if line.starts_with("no id") {
+            self.unmodelled += 1;
+        } else if line.starts_with("filtered") {
+            self.filtered += 1;
+        } else if line.starts_with("unattested") {
+            self.unattested += 1;
+        } else {
+            self.disagreements += 1;
+        }
+    }
+
     fn add(&mut self, other: Tally) {
         self.disagreements += other.disagreements;
         self.undeclared += other.undeclared;
         self.unattested += other.unattested;
         self.unenforced += other.unenforced;
         self.unmodelled += other.unmodelled;
+        self.filtered += other.filtered;
+        self.noisy += other.noisy;
     }
 }
 
@@ -488,9 +554,15 @@ pub fn run(game_dir: &Path, saves_dir: Option<&Path>) {
         tally.add(plan.report(true));
     }
     println!(
-        "\n  install: {} disagreements, {} undeclared, {} unattested, {} unenforced, \
-         {} unmodelled",
-        tally.disagreements, tally.undeclared, tally.unattested, tally.unenforced, tally.unmodelled
+        "\n  install: {} paths reported -- {} disagreements, {} undeclared, \
+         {} unattested, {} unenforced, {} unmodelled, {} filtered",
+        tally.noisy,
+        tally.disagreements,
+        tally.undeclared,
+        tally.unattested,
+        tally.unenforced,
+        tally.unmodelled,
+        tally.filtered
     );
 
     let install_files: usize = install.iter().map(|plan| plan.files).sum();
@@ -508,7 +580,10 @@ pub fn run(game_dir: &Path, saves_dir: Option<&Path>) {
         }
     }
 
-    println!("\ndisagreements: {}", tally.disagreements);
+    println!(
+        "\npaths reported: {}   of which disagreements: {}",
+        tally.noisy, tally.disagreements
+    );
 
     // Arrival, not agreement. A run that reached no file prints a clean table
     // for the same reason a run that reached everything and found nothing
@@ -604,9 +679,15 @@ fn run_saves(dir: &Path) -> (Tally, usize) {
         }
     }
     println!(
-        "\n  saves: {} disagreements, {} undeclared, {} unattested, {} unenforced, \
-         {} unmodelled",
-        tally.disagreements, tally.undeclared, tally.unattested, tally.unenforced, tally.unmodelled
+        "\n  saves: {} paths reported -- {} disagreements, {} undeclared, \
+         {} unattested, {} unenforced, {} unmodelled, {} filtered",
+        tally.noisy,
+        tally.disagreements,
+        tally.undeclared,
+        tally.unattested,
+        tally.unenforced,
+        tally.unmodelled,
+        tally.filtered
     );
     println!(
         "    undeclared is an observation here rather than a gap: a saved form carries \n\

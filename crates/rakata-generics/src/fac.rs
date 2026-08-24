@@ -54,11 +54,23 @@ pub struct Fac {
     pub factions: Vec<FacFaction>,
     /// Stored pairwise standings (`RepList`). Sparse: see [`Fac::reputation`].
     ///
-    /// The write is hand-written: dropping any pair already at the baseline is
-    /// a filter over elements rather than a test on the label, which is what
-    /// an omission entry can express. The read generates, and reaches the
-    /// element's own hand-written codec through it.
-    #[gff(RepList, not_a_constant, list = FacReputation, element_id = positional, manual_write)]
+    /// The write is hand-written because the filter runs on the typed element,
+    /// where the standing it tests is reachable. The read generates, and
+    /// reaches the element's own hand-written codec through it.
+    #[gff(
+        RepList,
+        not_a_constant,
+        list = FacReputation,
+        element_id = positional,
+        omit = elements(
+            "a pair already at the friendly baseline says nothing, since it \
+             overrides that baseline with itself, and CFactionManager::SaveReputations \
+             emits an entry only for a pair that is not at it. A toolset-authored \
+             .fac carries entries the engine would never have written",
+            16
+        ),
+        manual_write
+    )]
     pub reputations: Vec<FacReputation>,
 }
 

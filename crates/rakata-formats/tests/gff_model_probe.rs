@@ -281,9 +281,19 @@ struct Probe {
     #[gff(TransitionDestin, unexamined = 7, manual_read)]
     transition: u16,
 
-    /// The id is data the engine reads off the element header, so the write
-    /// is the view's and the entry says the id means something.
-    #[gff(Equip_ItemList, live, unexamined, list = Entry, element_id = meaningful, manual_write)]
+    /// The id is data the engine reads off the element header, so both halves
+    /// are the view's and the entry says the id means something. The derive
+    /// refuses this declaration without them, because a generated writer has
+    /// nowhere to take the id from and emits zero.
+    #[gff(
+        Equip_ItemList,
+        live,
+        unexamined,
+        list = Entry,
+        element_id = meaningful,
+        manual_read,
+        manual_write
+    )]
     equipment: Vec<Entry>,
 
     /// Every element carries the same struct id.

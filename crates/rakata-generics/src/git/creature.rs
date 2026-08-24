@@ -232,7 +232,19 @@ pub struct SavedCreature {
     #[gff(DuplicatingHead, unexamined)]
     pub duplicating_head: u8,
     /// Equipped items (`Equip_ItemList`).
-    #[gff(Equip_ItemList, unexamined, list = SavedItem, element_extra = GitObjectPlacement, element_id = meaningful)]
+    ///
+    /// Hand-written both ways because the element's struct id is the equipment
+    /// slot: the engine reads it off the header and no label repeats it, so a
+    /// generated codec has nowhere to take it from and nothing to put it back.
+    #[gff(
+        Equip_ItemList,
+        unexamined,
+        list = SavedItem,
+        element_extra = GitObjectPlacement,
+        element_id = meaningful,
+        manual_read,
+        manual_write
+    )]
     pub equipment: Vec<SavedItem>,
     /// Accumulated experience (`Experience`).
     #[gff(Experience, unexamined)]
@@ -539,6 +551,7 @@ impl SavedCreature {
     pub fn read_element(structure: &GffStruct) -> Self {
         Self {
             common: GitCreatureCommon::read_declared(structure),
+            equipment: read_equipment(structure),
             classes: read_list(structure, "ClassList", SavedClass::read_class),
             feats: read_list(structure, "FeatList", |e| get_u16(e, "Feat").unwrap_or(0)),
             skills: read_skills(structure),
@@ -574,7 +587,37 @@ impl SavedCreature {
             gff_label!("SkillList"),
             GffValue::List(write_skills(&self.skills)),
         );
+        // The struct id is the slot the engine equips into, so it comes off
+        // the entry rather than off a counter or a constant.
+        upsert_field(
+            structure,
+            gff_label!("Equip_ItemList"),
+            GffValue::List(
+                self.equipment
+                    .iter()
+                    .map(|item| {
+                        let mut element = GffStruct::new(item.slot_id);
+                        item.write_element(&mut element);
+                        element
+                    })
+                    .collect(),
+            ),
+        );
     }
+}
+
+/// Reads `Equip_ItemList`, keeping each element's slot off its struct id.
+fn read_equipment(structure: &GffStruct) -> Vec<SavedItem> {
+    let Some(GffValue::List(items)) = structure.field("Equip_ItemList") else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .map(|element| SavedItem {
+            slot_id: element.struct_id,
+            ..SavedItem::read_element(element)
+        })
+        .collect()
 }
 
 impl SavedClass {
@@ -834,5 +877,54 @@ mod tests {
         assert_eq!(parsed.ref_bonus, -5);
         assert_eq!(parsed.will_bonus, -1);
         assert_eq!(parsed.fort_save_throw, -2);
+    }
+    /// The slot is the element's struct id and appears in no field, so a codec
+    /// that loses it moves every item and nothing in the file says so. Several
+    /// slots at once: a single-item list cannot tell a preserved id from a
+    /// constant.
+    #[test]
+    fn equipment_slots_survive_a_round_trip() {
+        const SLOTS: [i32; 4] = [1, 16, 1024, 131_072];
+
+        let mut source = GffStruct::new(4);
+        upsert_field(
+            &mut source,
+            gff_label!("Equip_ItemList"),
+            GffValue::List(
+                SLOTS
+                    .iter()
+                    .enumerate()
+                    .map(|(at, slot)| {
+                        let mut element = GffStruct::new(*slot);
+                        upsert_field(
+                            &mut element,
+                            gff_label!("BaseItem"),
+                            GffValue::Int32(i32::try_from(at).expect("small")),
+                        );
+                        element
+                    })
+                    .collect(),
+            ),
+        );
+
+        let creature = SavedCreature::read_element(&source);
+        let read: Vec<i32> = creature.equipment.iter().map(|item| item.slot_id).collect();
+        assert_eq!(
+            read, SLOTS,
+            "the slots did not come off the element headers"
+        );
+
+        let mut written = GffStruct::new(4);
+        creature.write_element(&mut written);
+        let Some(GffValue::List(elements)) = written.field("Equip_ItemList") else {
+            panic!("the equipment list is written back");
+        };
+        let back: Vec<i32> = elements.iter().map(|element| element.struct_id).collect();
+        assert_eq!(back, SLOTS, "the slots did not survive the write");
+
+        // The items stayed with their slots rather than merely the ids being
+        // reproduced in order.
+        let reread = SavedCreature::read_element(&written);
+        assert_eq!(reread.equipment, creature.equipment);
     }
 }

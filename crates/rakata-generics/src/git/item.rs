@@ -82,6 +82,14 @@ pub struct SavedItem {
     /// Whether the stack never depletes (`Infinite`), absent on most entries.
     #[gff(Infinite, not_a_constant, optional = bool)]
     pub infinite: Option<bool>,
+    /// Equipment slot, when the list this came out of keys by slot.
+    ///
+    /// The element's own struct id rather than a label, and no field in the
+    /// file repeats it. Only `Equip_ItemList` reads it as data; the five other
+    /// lists carrying this type key by a constant or by position, and leave it
+    /// zero. Carried here because a writer that cannot reproduce it moves
+    /// every equipped item to slot zero.
+    pub slot_id: i32,
     /// The block both forms carry, which the list declares as its element.
     ///
     /// No `#[gff]`: the arm contributes its parts to the split, and the

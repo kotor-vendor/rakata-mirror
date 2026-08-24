@@ -192,6 +192,21 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
             "an element extra adds to a list's element type, so it needs one",
         ));
     }
+    // The contract on `ElementId::Meaningful` is that the id is data, so the
+    // view has to carry it and the writer has to emit what it read. Neither
+    // half is mechanical, and a declaration that skipped them compiled and
+    // wrote zero for every element: `Equip_ItemList`'s id is the equipment
+    // slot, so every item authored out of a saved creature moved to slot zero
+    // with nothing in the file to say so.
+    if let Some(field) = declared.iter().find(|field| {
+        matches!(field.element_id, Some(ElementId::Meaningful))
+            && !(field.manual_read && field.manual_write)
+    }) {
+        return Err(syn::Error::new(
+            field.ident.span(),
+            "a meaningful element id is data the view carries, so this field              needs `manual_read` and `manual_write` and a codec that keeps it.              Without them the generated writer emits zero for every element",
+        ));
+    }
     if let Some(field) = declared
         .iter()
         .find(|field| field.split.is_some() && field.list.is_none())
@@ -763,8 +778,8 @@ fn write_field(index: usize, field: &Declared, label: &syn::LitStr) -> TokenStre
                 ::std::convert::TryFrom::try_from(index).unwrap_or(0)
             },
             Some(ElementId::Fixed(ref value)) => quote!(#value),
-            // The id is data the view holds, so its write is hand-written and
-            // this arm is never generated.
+            // Unreachable: the check above refuses a meaningful id without a
+            // hand-written write, so this arm has no field to generate for.
             Some(ElementId::Meaningful) => quote!(0),
         };
         return quote! {

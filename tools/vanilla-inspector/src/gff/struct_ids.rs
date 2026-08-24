@@ -22,6 +22,30 @@
 //! compare against a real round trip: the view reads the file and writes it
 //! back, and what comes out is what authoring would put on disk.
 //!
+//! # Every id verdict has to agree about what is checkable
+//!
+//! There are two verdicts per path and both can speak about ids: one compares
+//! the declaration against the corpus, the other compares our own output. They
+//! have to agree about whether an id is checkable at that path, or a single
+//! divergence gets reported twice and counted twice.
+//!
+//! This has happened three times, once per id variant that is not a plain
+//! constant. An unenforced id, a list nothing models, and any future variant
+//! that says "no claim here" all leave the writer comparison with nothing to
+//! say, so `writer_verdict` takes the declaration and stays quiet where the
+//! schema verdict already spoke. A new verdict that reads ids belongs on the
+//! same footing.
+//!
+//! # An invented default hides more than it misstates
+//!
+//! The element id used to fall through to `Positional` for a list nothing
+//! models. One of the ten such paths disagreed with the corpus and reported
+//! itself; another matched by accident and reported clean over a path with no
+//! element schema behind it at all. When a default like that is replaced by a
+//! real non-answer, the paths worth reading are the ones that *stop being
+//! silent*, because a wrong default is least visible exactly where it happens
+//! to be right.
+//!
 //! # Saves are a separate corpus
 //!
 //! The install ships no saved object form at all, so a list under a saved

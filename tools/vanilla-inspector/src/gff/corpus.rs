@@ -63,6 +63,20 @@
 //! wrong-level check possible. An earlier version reported labels alone and
 //! turned a wiring defect into what looked like seven unmodelled leaves.
 //!
+//! ## Saves are a separate population for values and a shared one for labels
+//!
+//! `--saves` folds saved forms into the label census and reports their changed
+//! values apart, and the split is deliberate. "Does any real file carry this
+//! label" treats a save and an install file alike, so folding is right there
+//! and keeping them apart would make a label only saves carry read as
+//! invented. "Does our writer disagree with the engine" does not: the install
+//! was authored by the toolset and a save by the engine's own writer, so a
+//! divergence in one says nothing about the other.
+//!
+//! Without it a saved form's values are compared by nothing. `validate gff`
+//! reaches install values, `validate struct-ids --saves` reaches element ids in
+//! both corpora, and until this the fourth quadrant had no instrument at all.
+//!
 //! ## What the counts do and do not tell you
 //!
 //! Neither the file count nor the live-value count predicts whether a field
@@ -94,6 +108,19 @@ struct ViewReport {
     /// Structs paired across every file, so a clean line says whether the
     /// check reached anything.
     structs_compared: usize,
+    /// The same three, over saved forms.
+    ///
+    /// Kept apart from the install's rather than folded in, unlike the label
+    /// census below. The census answers "does any real file carry this", where
+    /// a save counts the same as an install file. A changed value answers
+    /// "does our writer disagree with the engine", and the two corpora were
+    /// authored by different writers: the install by the toolset, a save by
+    /// the engine. Folding them would put one population behind one number.
+    saves_files: usize,
+    saves_unparsed: usize,
+    saves_changed: BTreeSet<String>,
+    saves_struct_ids: BTreeSet<String>,
+    saves_structs_compared: usize,
     invented: InventedLabels,
     omit_rows_the_corpus_carries: Vec<String>,
     /// Root-level labels whose schema entry declares an omission.
@@ -248,7 +275,12 @@ where
     // is a real file: keeping them apart would make a label carried only by
     // saves read as invented, which is how the previous figure for `Git`
     // reported twenty-seven labels that saves in fact carry.
-    let (mut census, mut files, mut unparsed) = (census, files, unparsed);
+    let (mut census, files, unparsed) = (census, files, unparsed);
+    let mut saves_files = 0_usize;
+    let mut saves_unparsed = 0_usize;
+    let mut saves_changed = BTreeSet::new();
+    let mut saves_struct_ids = BTreeSet::new();
+    let mut saves_structs_compared = 0_usize;
     if let Some(dir) = saves {
         crate::save::gffs::for_each(dir, Some(kind), |_, bytes| {
             match read_gff_from_bytes(bytes).ok().and_then(|gff| {
@@ -257,9 +289,24 @@ where
             }) {
                 Some((original, rewritten)) => {
                     census.observe(&original, &rewritten);
-                    files += 1;
+                    saves_changed.extend(
+                        value_differences(&original, &rewritten)
+                            .into_iter()
+                            .map(|difference| difference.label),
+                    );
+                    let comparison = struct_id_differences(&original, &rewritten);
+                    saves_structs_compared += comparison.compared;
+                    saves_struct_ids.extend(comparison.differences.into_iter().map(|difference| {
+                        let path = if difference.path.is_empty() {
+                            "<root>"
+                        } else {
+                            &difference.path
+                        };
+                        format!("{path} {}->{}", difference.before, difference.after)
+                    }));
+                    saves_files += 1;
                 }
-                None => unparsed += 1,
+                None => saves_unparsed += 1,
             }
         });
     }
@@ -271,6 +318,11 @@ where
         changed,
         struct_ids,
         structs_compared,
+        saves_files,
+        saves_unparsed,
+        saves_changed,
+        saves_struct_ids,
+        saves_structs_compared,
         // Asked of the census while it is still alive, and asked of the
         // corpus rather than of the invented set. A label we have stopped
         // writing leaves the invented set, so checking membership there would
@@ -337,6 +389,39 @@ fn report(reports: &[ViewReport]) {
             println!("  changed values ({}):", report.changed.len());
             for label in &report.changed {
                 println!("    {label}");
+            }
+        }
+
+        if report.saves_files > 0 {
+            // Its own block with its own population. A save is written by the
+            // engine and an install file by the toolset, so a divergence in
+            // one says nothing about the other.
+            print!("  saves: {} files", report.saves_files);
+            if report.saves_unparsed > 0 {
+                print!("  unparsed={}", report.saves_unparsed);
+            }
+            println!();
+            if report.saves_changed.is_empty() {
+                println!("    changed values: none");
+            } else {
+                println!("    changed values ({}):", report.saves_changed.len());
+                for label in &report.saves_changed {
+                    println!("      {label}");
+                }
+            }
+            if report.saves_struct_ids.is_empty() {
+                println!(
+                    "    changed struct ids: none of {} compared",
+                    report.saves_structs_compared
+                );
+            } else {
+                println!(
+                    "    changed struct ids ({}):",
+                    report.saves_struct_ids.len()
+                );
+                for entry in &report.saves_struct_ids {
+                    println!("      {entry}");
+                }
             }
         }
 
@@ -529,6 +614,8 @@ pub fn run(game_dir: &Path, saves: Option<&Path>, threads: Option<usize>) {
 
     let changed: usize = reports.iter().map(|r| r.changed.len()).sum();
     let unmodelled: usize = reports.iter().map(|r| r.unmodelled.len()).sum();
+    let saves_files: usize = reports.iter().map(|r| r.saves_files).sum();
+    let saves_changed: usize = reports.iter().map(|r| r.saves_changed.len()).sum();
     println!("\n=== summary ===");
     println!(
         "  views with changed values: {}",
@@ -536,8 +623,27 @@ pub fn run(game_dir: &Path, saves: Option<&Path>, threads: Option<usize>) {
     );
     println!("  changed labels in total:   {changed}");
     println!("  unmodelled labels in total:{unmodelled}");
+    match saves {
+        None => println!(
+            "  saves: not swept. A saved form's values are compared by nothing else, \
+             so pass --saves <dir> to reach them."
+        ),
+        Some(dir) => println!(
+            "  saves: {saves_files} files from {}, {} changed labels in total",
+            dir.display(),
+            saves_changed
+        ),
+    }
 
     check_omit_table(&reports);
+
+    // Arrival rather than agreement. A sweep that reached no saved form prints
+    // the same clean saves block as one that reached every save and found
+    // nothing, and the two have to be told apart from outside.
+    if saves.is_some() && saves_files == 0 {
+        eprintln!("error: --saves was given and no saved resource was read, so no saved form was compared");
+        std::process::exit(1);
+    }
 }
 
 /// Fails when a label the views omit turns out to be one real files carry.

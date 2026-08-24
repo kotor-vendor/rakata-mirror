@@ -21,14 +21,15 @@ pub enum ValidateCommand {
     /// labels files contain that no view writes. All three are observations;
     /// see the module docs for the false positives to expect.
     Gff {
-        /// Also fold a directory of saves into the comparison.
+        /// Also sweep a directory of saves.
         ///
-        /// Saves carry object forms the install never ships, so a label
-        /// written only into a saved form reads as invented until they are
-        /// included. Without this the install is the whole corpus and the
-        /// "written but in no file" column is an overcount.
+        /// Two things at once. Labels fold into one census, since a label
+        /// written only into a saved form reads as invented until saves are
+        /// included. Changed values are reported apart, because the install
+        /// was authored by the toolset and a save by the engine, and nothing
+        /// else compares a saved form's values at all.
         #[arg(long)]
-        saves: Option<std::path::PathBuf>,
+        saves: Option<PathBuf>,
     },
     /// Compare every list's element struct ids against what its schema
     /// declares.

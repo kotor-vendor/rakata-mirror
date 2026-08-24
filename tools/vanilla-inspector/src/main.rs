@@ -77,8 +77,8 @@ fn main() {
             validate::ValidateCommand::Bytes { saves } => {
                 gff::fidelity::run(game_dir, saves.as_deref(), threads);
             }
-            validate::ValidateCommand::StructIds => {
-                gff::struct_ids::run(game_dir);
+            validate::ValidateCommand::StructIds { saves } => {
+                gff::struct_ids::run(game_dir, saves.as_deref());
             }
             validate::ValidateCommand::Mdl { quick, ascii } => {
                 if ascii {

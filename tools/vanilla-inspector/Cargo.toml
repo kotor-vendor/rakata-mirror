@@ -12,3 +12,4 @@ rakata-core.workspace = true
 rakata-extract.workspace = true
 rakata-formats.workspace = true
 rakata-generics.workspace = true
+rakata-save.workspace = true

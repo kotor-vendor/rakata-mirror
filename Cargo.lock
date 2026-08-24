@@ -3589,6 +3589,7 @@ dependencies = [
  "rakata-extract",
  "rakata-formats",
  "rakata-generics",
+ "rakata-save",
 ]
 
 [[package]]

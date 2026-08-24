@@ -1,21 +1,54 @@
-//! What vanilla writes as a list element's struct id, against what the schema
-//! declares it should be.
+//! What a corpus writes on a list element, against what we declare and what we
+//! would write back.
 //!
-//! A struct id is read as a discriminator by several formats and by no label
-//! search, so a writer inventing one changes the file with nothing reporting
-//! it. The schema now states the answer per list, which makes the question
-//! two-sided: a disagreement is either a wrong declaration or a wrong writer.
+//! Two questions per list path, and they fail differently.
+//!
+//! **The element's struct id.** Read as a discriminator by several formats and
+//! by no label search, so a writer inventing one changes the file with nothing
+//! reporting it. The schema states the answer per list, which makes the
+//! question two-sided: a disagreement is either a wrong declaration or a wrong
+//! writer.
+//!
+//! **The element's labels.** Nothing guarded these until they caught a real
+//! gap: the party stash is the one item list in the format that carries no
+//! `ObjectId`, and its element schema was inherited by analogy from the lists
+//! that do. A label our writer emits that no file at that path carries is the
+//! same defect one level down from `validate gff`'s root-level column.
+//!
+//! # Why the writer and not only the schema
+//!
+//! A schema-only check answers "does the declaration match the corpus" and
+//! stays green while the writer does something else entirely. Both halves here
+//! compare against a real round trip: the view reads the file and writes it
+//! back, and what comes out is what authoring would put on disk.
+//!
+//! # Saves are a separate corpus
+//!
+//! The install ships no saved object form at all, so a list under a saved
+//! creature, placeable or store is unreachable from it and reads as
+//! declared-but-never-carried. `--saves` sweeps a directory of save folders
+//! and reports them apart, since a save's provenance is not the install's and
+//! folding the two would put one population behind one number.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use rakata_core::ResourceType;
+use rakata_extract::GameVfs;
 use rakata_formats::gff::read_gff_from_bytes;
 use rakata_formats::schema::{ElementId, Field, HasSchema, Shape};
-use rakata_formats::{GffStruct, GffValue};
+use rakata_formats::{Gff, GffStruct, GffValue};
 use rakata_generics::{Are, Dlg, Fac, Git, Ifo, Utc, Utd, Ute, Uti, Utm, Utp, Uts, Utt, Utw};
+use rakata_save::inventory::Inv;
+use rakata_save::MountedSave;
 
 use crate::common::open_game;
+
+/// Reads a container through a typed view and writes it back.
+///
+/// `None` when the view refuses the file, which takes it out of the population
+/// rather than counting as a disagreement.
+type RoundTrip = fn(&Gff) -> Option<Gff>;
 
 /// Every list path a schema declares, with the id it says each element carries.
 fn declared(parts: &[&'static [Field]], prefix: &str, out: &mut BTreeMap<String, ElementId>) {
@@ -47,24 +80,86 @@ fn declared(parts: &[&'static [Field]], prefix: &str, out: &mut BTreeMap<String,
     }
 }
 
-/// Every list path a file carries, with the ids its elements were seen holding.
-fn observed(s: &GffStruct, prefix: &str, out: &mut BTreeMap<String, BTreeMap<i32, usize>>) {
-    for field in &s.fields {
+/// One side of a comparison: what a set of trees put on one list path.
+#[derive(Default, Clone)]
+struct Side {
+    /// Non-empty lists seen at this path.
+    lists: usize,
+    /// Lists holding more than one element.
+    ///
+    /// The count that separates a fixed id of `0` from a positional one. A
+    /// one-element list satisfies both readings, and most creature inventories
+    /// hold one item, so a population without this figure cannot say whether
+    /// the two answers were ever distinguishable.
+    multi: usize,
+    /// Elements seen at this path.
+    elements: usize,
+    /// Struct id to how many elements carried it.
+    ids: BTreeMap<i32, usize>,
+    /// Label to how many elements carried it.
+    labels: BTreeMap<String, usize>,
+}
+
+impl Side {
+    fn record(&mut self, elements: &[GffStruct]) {
+        if elements.is_empty() {
+            return;
+        }
+        self.lists += 1;
+        if elements.len() > 1 {
+            self.multi += 1;
+        }
+        self.elements += elements.len();
+        for element in elements {
+            *self.ids.entry(element.struct_id).or_default() += 1;
+            for field in &element.fields {
+                *self.labels.entry(field.label.to_string()).or_default() += 1;
+            }
+        }
+    }
+
+    /// Whether the ids here are exactly `0..n` for each list, which is what a
+    /// positional writer produces and what no fixed id can imitate past a list
+    /// of one.
+    fn looks_positional(&self) -> bool {
+        self.ids.len() > 1
+            && self
+                .ids
+                .keys()
+                .copied()
+                .eq(0..i32::try_from(self.ids.len()).unwrap_or(0))
+    }
+
+    fn only_id(&self) -> Option<i32> {
+        (self.ids.len() == 1).then(|| *self.ids.keys().next().expect("one key"))
+    }
+}
+
+/// What one list path looked like in the files and in our own output.
+#[derive(Default, Clone)]
+struct PathObs {
+    file: Side,
+    emitted: Side,
+}
+
+fn observe(structure: &GffStruct, prefix: &str, out: &mut BTreeMap<String, PathObs>, side: bool) {
+    for field in &structure.fields {
         let path = if prefix.is_empty() {
             field.label.as_str().to_owned()
         } else {
             format!("{prefix}.{}", field.label.as_str())
         };
         match &field.value {
-            GffValue::Struct(inner) => observed(inner, &path, out),
+            GffValue::Struct(inner) => observe(inner, &path, out, side),
             GffValue::List(items) => {
-                let seen = out.entry(path.clone()).or_default();
-                for (index, item) in items.iter().enumerate() {
-                    *seen.entry(item.struct_id).or_default() += 1;
-                    let _ = index;
+                let obs = out.entry(path.clone()).or_default();
+                if side {
+                    obs.file.record(items);
+                } else {
+                    obs.emitted.record(items);
                 }
                 for item in items {
-                    observed(item, &path, out);
+                    observe(item, &path, out, side);
                 }
             }
             _ => {}
@@ -72,79 +167,119 @@ fn observed(s: &GffStruct, prefix: &str, out: &mut BTreeMap<String, BTreeMap<i32
     }
 }
 
-/// Whether the ids seen at one path are exactly `0..n` for each file, which is
-/// what a positional writer produces and what no fixed id can imitate past a
-/// list of one.
-fn looks_positional(ids: &BTreeMap<i32, usize>) -> bool {
-    ids.len() > 1
-        && ids
-            .keys()
-            .copied()
-            .eq(0..i32::try_from(ids.len()).unwrap_or(0))
+/// The population behind one path's numbers, printed with every verdict.
+fn population(obs: &PathObs) -> String {
+    format!(
+        "{} lists ({} multi-element), {} elements",
+        obs.file.lists, obs.file.multi, obs.file.elements
+    )
 }
 
-fn verdict(declared: Option<ElementId>, ids: &BTreeMap<i32, usize>) -> String {
-    // A path can be carried by files and hold no element in any of them, which
-    // is a population of zero rather than a disagreement.
-    if ids.is_empty() {
-        return match declared {
-            Some(_) => "unattested   declared, and every vanilla list is empty".to_owned(),
-            None => "unattested   undeclared, and every vanilla list is empty".to_owned(),
-        };
+/// The declaration against the corpus.
+fn schema_verdict(declared: Option<ElementId>, files: &Side) -> Option<String> {
+    if files.ids.is_empty() {
+        return None;
     }
-    let only = (ids.len() == 1).then(|| *ids.keys().next().expect("one key"));
+    let only = files.only_id();
     match declared {
-        None => match only {
-            Some(id) => format!("UNDECLARED   vanilla writes {id} throughout"),
-            None if looks_positional(ids) => {
-                format!("UNDECLARED   vanilla writes 0..{}", ids.len() - 1)
-            }
-            None => format!("UNDECLARED   vanilla writes {} distinct ids", ids.len()),
-        },
-        Some(ElementId::Fixed(want)) => match only {
-            Some(id) if id == want => "ok           fixed, and vanilla agrees".to_owned(),
-            Some(id) => format!("DISAGREES    declared fixed {want}, vanilla writes {id}"),
-            None if looks_positional(ids) => {
-                format!(
-                    "DISAGREES    declared fixed {want}, vanilla writes 0..{}",
-                    ids.len() - 1
-                )
+        None => Some(match only {
+            Some(id) => format!("UNDECLARED  the corpus writes {id} throughout"),
+            None if files.looks_positional() => {
+                format!("UNDECLARED  the corpus writes 0..{}", files.ids.len() - 1)
             }
             None => format!(
-                "DISAGREES    declared fixed {want}, vanilla writes {} distinct",
-                ids.len()
+                "UNDECLARED  the corpus writes {} distinct ids",
+                files.ids.len()
             ),
+        }),
+        Some(ElementId::Fixed(want)) => match only {
+            Some(id) if id == want => None,
+            Some(id) => Some(format!(
+                "DISAGREES   declared fixed {want}, corpus writes {id}"
+            )),
+            None if files.looks_positional() => Some(format!(
+                "DISAGREES   declared fixed {want}, corpus writes 0..{}",
+                files.ids.len() - 1
+            )),
+            None => Some(format!(
+                "DISAGREES   declared fixed {want}, corpus writes {} distinct",
+                files.ids.len()
+            )),
         },
         Some(ElementId::Positional) => {
-            if looks_positional(ids) {
-                "ok           positional, and vanilla agrees".to_owned()
-            } else if only == Some(0) {
-                "unattested   positional, and every observed list holds one element".to_owned()
+            if files.looks_positional() {
+                None
+            } else if files.multi == 0 {
+                // Nothing here could have told the two apart, so it is a gap in
+                // the population rather than agreement.
+                Some("unattested  declared positional, and every list holds one element".to_owned())
             } else {
-                format!(
-                    "DISAGREES    declared positional, vanilla writes {:?}",
-                    ids.keys().collect::<Vec<_>>()
-                )
+                Some(format!(
+                    "DISAGREES   declared positional, corpus writes {:?} across {} \
+                     multi-element lists",
+                    files.ids.keys().collect::<Vec<_>>(),
+                    files.multi
+                ))
             }
         }
-        Some(ElementId::Meaningful) => format!(
-            "ok           read as data, {} distinct values in vanilla",
-            ids.len()
-        ),
+        Some(ElementId::Meaningful) => None,
     }
 }
 
-/// Walks every view's lists, comparing the ids vanilla writes against the
-/// ids the schema declares.
-pub fn run(game_dir: &Path) {
-    let vfs = open_game(game_dir);
+/// Our own output against the corpus, which is what authoring would do.
+fn writer_verdict(obs: &PathObs) -> Vec<String> {
+    let mut out = Vec::new();
+    if obs.emitted.elements == 0 || obs.file.elements == 0 {
+        return out;
+    }
+    // The id *set*, not how often each was seen. A round trip can emit a
+    // different number of elements for reasons that have nothing to do with
+    // ids, and comparing occurrence counts reports those as id disagreements.
+    let carried: BTreeSet<i32> = obs.file.ids.keys().copied().collect();
+    let written: BTreeSet<i32> = obs.emitted.ids.keys().copied().collect();
+    if carried != written {
+        out.push(format!(
+            "WRITER      ids: corpus {carried:?}, we emit {written:?}"
+        ));
+    }
+    let invented: Vec<&String> = obs
+        .emitted
+        .labels
+        .keys()
+        .filter(|label| !obs.file.labels.contains_key(*label))
+        .collect();
+    if !invented.is_empty() {
+        out.push(format!(
+            "WRITER      labels we emit that no element carries: {invented:?}"
+        ));
+    }
+    out
+}
 
-    let mut plans: Vec<(&str, ResourceType, BTreeMap<String, ElementId>)> = Vec::new();
+/// A view and the resource type its files are filed under.
+struct Plan {
+    name: &'static str,
+    kind: ResourceType,
+    want: BTreeMap<String, ElementId>,
+    round_trip: RoundTrip,
+    obs: BTreeMap<String, PathObs>,
+    files: usize,
+}
+
+fn plans() -> Vec<Plan> {
+    let mut plans = Vec::new();
     macro_rules! plan {
         ($name:literal, $kind:expr, $view:ty) => {{
-            let mut map = BTreeMap::new();
-            declared(&[<$view>::schema()], "", &mut map);
-            plans.push(($name, $kind, map));
+            let mut want = BTreeMap::new();
+            declared(&[<$view>::schema()], "", &mut want);
+            plans.push(Plan {
+                name: $name,
+                kind: $kind,
+                want,
+                round_trip: |gff| <$view>::from_gff(gff).ok().map(|view| view.to_gff()),
+                obs: BTreeMap::new(),
+                files: 0,
+            });
         }};
     }
     plan!("Are", ResourceType::Are, Are);
@@ -161,35 +296,263 @@ pub fn run(game_dir: &Path) {
     plan!("Utt", ResourceType::Utt, Utt);
     plan!("Utw", ResourceType::Utw, Utw);
     plan!("Git", ResourceType::Git, Git);
+    plans
+}
 
-    let mut lists = 0usize;
-    let mut disagreements = 0usize;
-    for (name, kind, want) in &plans {
-        let mut seen: BTreeMap<String, BTreeMap<i32, usize>> = BTreeMap::new();
-        let mut files = 0usize;
-        vfs.for_each_resource_copy(*kind, |_r, data, _o| {
-            if let Ok(gff) = read_gff_from_bytes(data) {
-                files += 1;
-                observed(&gff.root, "", &mut seen);
-            }
-        })
-        .unwrap_or_default();
+/// The stash's own plan.
+///
+/// Filed under the generic resource type `0` and found by name, so it cannot
+/// join the table above, and it exists in no install.
+fn stash_plan() -> Plan {
+    let mut want = BTreeMap::new();
+    declared(&[Inv::schema()], "", &mut want);
+    Plan {
+        name: "Inv",
+        kind: ResourceType::Gff,
+        want,
+        round_trip: |gff| Some(Gff::new(*b"INV ", Inv::from_gff(&gff.root).to_gff())),
+        obs: BTreeMap::new(),
+        files: 0,
+    }
+}
 
-        let paths: BTreeSet<&String> = want.keys().chain(seen.keys()).collect();
-        println!("== {name}: {files} files, {} list paths", paths.len());
-        for path in paths {
-            let Some(ids) = seen.get(path) else {
-                println!("  {path}: declared, no vanilla file carries an element");
-                continue;
-            };
-            lists += 1;
-            let line = verdict(want.get(path).copied(), ids);
-            if line.contains("DISAGREES") || line.contains("UNDECLARED") {
-                disagreements += 1;
-            }
-            println!("  {path}: {line}");
+impl Plan {
+    fn feed(&mut self, data: &[u8]) {
+        let Ok(gff) = read_gff_from_bytes(data) else {
+            return;
+        };
+        self.files += 1;
+        observe(&gff.root, "", &mut self.obs, true);
+        if let Some(written) = (self.round_trip)(&gff) {
+            observe(&written.root, "", &mut self.obs, false);
         }
     }
-    println!("\nlist paths with elements in vanilla: {lists}");
-    println!("disagreements and undeclared:        {disagreements}");
+
+    /// Prints the paths with something to say and returns the tally.
+    ///
+    /// Quiet paths are counted rather than listed. A view has up to forty list
+    /// paths and a saved corpus reaches most of them, so printing every
+    /// agreement buries the handful that do not.
+    fn report(&self, count_undeclared: bool) -> Tally {
+        let paths: BTreeSet<&String> = self.want.keys().chain(self.obs.keys()).collect();
+        let mut tally = Tally::default();
+        let mut body = Vec::new();
+        let mut quiet = 0usize;
+        let mut unreached = 0usize;
+
+        for path in paths {
+            let Some(obs) = self.obs.get(path).filter(|obs| obs.file.elements > 0) else {
+                unreached += 1;
+                continue;
+            };
+            let mut lines = Vec::new();
+            if let Some(line) = schema_verdict(self.want.get(path).copied(), &obs.file) {
+                if line.starts_with("UNDECLARED") {
+                    tally.undeclared += 1;
+                    if count_undeclared {
+                        tally.disagreements += 1;
+                    } else {
+                        // A saved form carries live runtime state no view
+                        // models, so an undeclared list here is the projection
+                        // working rather than a gap. Reported, not counted.
+                        quiet += 1;
+                        continue;
+                    }
+                } else if line.starts_with("DISAGREES") {
+                    tally.disagreements += 1;
+                } else {
+                    tally.unattested += 1;
+                }
+                lines.push(line);
+            }
+            for line in writer_verdict(obs) {
+                tally.disagreements += 1;
+                lines.push(line);
+            }
+            if lines.is_empty() {
+                quiet += 1;
+                continue;
+            }
+            body.push(format!("  {path}: {}", population(obs)));
+            for line in lines {
+                body.push(format!("      {line}"));
+            }
+        }
+
+        println!(
+            "== {}: {} files, {quiet} paths agree, {unreached} unreached by this corpus",
+            self.name, self.files
+        );
+        for line in body {
+            println!("{line}");
+        }
+        tally
+    }
+}
+
+/// What one corpus turned up, kept apart because the two mean different things.
+#[derive(Default)]
+struct Tally {
+    /// Declarations or writer behaviour the corpus contradicts.
+    disagreements: usize,
+    /// Lists the corpus carries that no view declares.
+    undeclared: usize,
+    /// Paths where the population could not tell the two answers apart.
+    unattested: usize,
+}
+
+impl Tally {
+    fn add(&mut self, other: Tally) {
+        self.disagreements += other.disagreements;
+        self.undeclared += other.undeclared;
+        self.unattested += other.unattested;
+    }
+}
+
+/// Walks the install, and a directory of saves when one is given.
+pub fn run(game_dir: &Path, saves_dir: Option<&Path>) {
+    let vfs = open_game(game_dir);
+    let mut install = plans();
+    for plan in &mut install {
+        let kind = plan.kind;
+        let mut bytes = Vec::new();
+        vfs.for_each_resource_copy(kind, |_r, data, _o| bytes.push(data.to_vec()))
+            .unwrap_or_default();
+        for data in &bytes {
+            plan.feed(data);
+        }
+    }
+
+    println!("### install corpus: {}", game_dir.display());
+    let mut tally = Tally::default();
+    for plan in &install {
+        // The install ships authored content only, all of which a view models,
+        // so a list it carries and no view declares is a real gap.
+        tally.add(plan.report(true));
+    }
+    println!(
+        "\n  install: {} disagreements, {} undeclared, {} unattested",
+        tally.disagreements, tally.undeclared, tally.unattested
+    );
+
+    let install_files: usize = install.iter().map(|plan| plan.files).sum();
+
+    let mut swept_saves = 0usize;
+    match saves_dir {
+        None => println!(
+            "\n### saves: not swept. The install ships no saved object form, so every \
+             list under one is unreached above. Pass --saves <dir> to include them."
+        ),
+        Some(dir) => {
+            let (saves, mounted) = run_saves(dir);
+            tally.add(saves);
+            swept_saves = mounted;
+        }
+    }
+
+    println!("\ndisagreements: {}", tally.disagreements);
+
+    // Arrival, not agreement. A run that reached no file prints a clean table
+    // for the same reason a run that reached everything and found nothing
+    // does, and the two have to be told apart from outside.
+    if install_files == 0 {
+        eprintln!("error: read no GFF out of the install, so nothing above was compared");
+        std::process::exit(1);
+    }
+    if saves_dir.is_some() && swept_saves == 0 {
+        eprintln!(
+            "error: --saves was given and no save mounted, so the saved forms \
+                   were not compared"
+        );
+        std::process::exit(1);
+    }
+}
+
+/// Sweeps `<dir>/*/SAVEGAME.sav`, reported as its own corpus.
+fn run_saves(dir: &Path) -> (Tally, usize) {
+    let mut plans = plans();
+    let mut stash = stash_plan();
+    let mut folders = 0usize;
+    let mut mounted = 0usize;
+    let mut modules = 0usize;
+
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        println!("\n### saves: `{}` could not be read", dir.display());
+        return (Tally::default(), 0);
+    };
+    let mut folder_paths: Vec<_> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect();
+    folder_paths.sort();
+
+    for folder in &folder_paths {
+        folders += 1;
+        // A folder that will not mount is counted and skipped: a save backup is
+        // a directory rather than a curated set, and one damaged archive should
+        // not cost the rest.
+        let Ok(save) = MountedSave::open(folder, GameVfs::new()) else {
+            continue;
+        };
+        mounted += 1;
+
+        let archive = save.archive().archive();
+        for (at, entry) in archive.entries().iter().enumerate() {
+            if !entry.resref.to_string().eq_ignore_ascii_case("INVENTORY") {
+                continue;
+            }
+            if let Ok(bytes) = archive.read_entry(at) {
+                stash.feed(&bytes);
+            }
+        }
+
+        let visited: Vec<_> = save.modules().copied().collect();
+        for module in visited {
+            let Some(saved) = save.module(&module) else {
+                continue;
+            };
+            modules += 1;
+            let index = saved.index();
+            for (at, entry) in index.entries().iter().enumerate() {
+                let Some(plan) = plans
+                    .iter_mut()
+                    .find(|plan| entry.resource_type == plan.kind.into())
+                else {
+                    continue;
+                };
+                if let Ok(bytes) = index.read_entry(at) {
+                    plan.feed(&bytes);
+                }
+            }
+        }
+    }
+
+    println!(
+        "\n### saves corpus: {}\n    {folders} folders, {mounted} mounted, \
+         {modules} module archives",
+        dir.display()
+    );
+    if mounted == 0 {
+        println!(
+            "    nothing mounted, so every result below is empty by arrival rather than \
+                  by agreement"
+        );
+    }
+    let mut tally = Tally::default();
+    for plan in plans.iter().chain(std::iter::once(&stash)) {
+        if plan.files > 0 {
+            tally.add(plan.report(false));
+        }
+    }
+    println!(
+        "\n  saves: {} disagreements, {} undeclared, {} unattested",
+        tally.disagreements, tally.undeclared, tally.unattested
+    );
+    println!(
+        "    undeclared is an observation here rather than a gap: a saved form carries \n\
+         \x20   live runtime state (event queues, effect stacks, action lists) that no view \n\
+         \x20   models on purpose."
+    );
+    (tally, mounted)
 }

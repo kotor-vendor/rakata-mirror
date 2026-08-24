@@ -37,7 +37,16 @@ pub enum ValidateCommand {
     /// label search, so a writer inventing one changes the file with nothing
     /// else reporting it. A disagreement here is either a wrong declaration
     /// or a wrong writer.
-    StructIds,
+    StructIds {
+        /// Also sweep the GFFs inside a directory of saves.
+        ///
+        /// Reported as its own corpus rather than folded in. The install ships
+        /// no saved object form, so every list under a saved creature,
+        /// placeable or store is unreachable without this and reads as
+        /// declared-but-never-carried.
+        #[arg(long)]
+        saves: Option<PathBuf>,
+    },
     /// Re-serialise every GFF's parsed tree and compare against its own bytes.
     ///
     /// Answers whether opening a file and saving it untouched would rewrite

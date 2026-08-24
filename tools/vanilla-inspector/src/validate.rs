@@ -8,6 +8,8 @@
 //! A command belongs here rather than beside `inspect` if it walks the whole
 //! corpus, which is visible in whether it takes a thread count.
 
+use std::path::PathBuf;
+
 use clap::Subcommand;
 
 /// Corpus round-trip validation, one variant per format.
@@ -36,6 +38,20 @@ pub enum ValidateCommand {
     /// else reporting it. A disagreement here is either a wrong declaration
     /// or a wrong writer.
     StructIds,
+    /// Re-serialise every GFF's parsed tree and compare against its own bytes.
+    ///
+    /// Answers whether opening a file and saving it untouched would rewrite
+    /// it. Reports layout differences apart from lossy ones and never adds
+    /// them: the first says a document must keep its source bytes, the second
+    /// says the writer is dropping something.
+    Bytes {
+        /// Also sweep the GFFs inside a directory of saves.
+        ///
+        /// Reported as its own corpus rather than folded in, since a save's
+        /// provenance is not the install's.
+        #[arg(long)]
+        saves: Option<PathBuf>,
+    },
     /// Round-trip every model in the install.
     Mdl {
         /// Parse only: skip the write, re-read and diff.

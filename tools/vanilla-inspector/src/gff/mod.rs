@@ -6,4 +6,6 @@
 pub mod absent;
 pub mod census;
 pub mod corpus;
+/// `validate bytes`: does a GFF re-serialise to the bytes it was read from?
+pub mod fidelity;
 pub mod struct_ids;

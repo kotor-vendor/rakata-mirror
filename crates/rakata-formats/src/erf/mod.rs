@@ -41,7 +41,7 @@ use thiserror::Error;
 
 use rakata_core::{
     DecodeTextError, EncodeTextError, LanguageId, ResRef, ResRefError, ResourceTypeCode, StrRef,
-    TextEncoding,
+    TextEncoding, MAX_RESREF_LEN,
 };
 
 use crate::binary::{self, DecodeBinary, EncodeBinary};
@@ -195,6 +195,18 @@ pub struct ErfLocalizedString {
 pub struct ErfResource {
     /// Resource name (up to 16 bytes on disk).
     pub resref: ResRef,
+    /// The key exactly as the file spelled it, when this came from one.
+    ///
+    /// A [`ResRef`] folds case so a comparison is free, which is right for
+    /// resolution and loses what the file said. The engine's own archives
+    /// spell most keys uppercase, and `ExportFilesFromERF` takes an extracted
+    /// file's name straight off the key, so folding on the way out renames
+    /// every entry in a rewritten archive.
+    ///
+    /// `None` for an entry built rather than read, which has no original to
+    /// keep and is written from [`Self::resref`]. Where both exist this wins:
+    /// letting them disagree silently is the failure that carrying it avoids.
+    pub name_as_read: Option<[u8; MAX_RESREF_LEN]>,
     /// Resource type code from the key table.
     ///
     /// Unknown numeric IDs are preserved as raw values.
@@ -250,6 +262,7 @@ impl Erf {
     ) {
         self.resources.push(ErfResource {
             resref,
+            name_as_read: None,
             resource_type,
             data,
         });

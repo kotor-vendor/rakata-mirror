@@ -200,6 +200,13 @@ pub(crate) fn parse_localized_strings(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ErfKeyEntry {
     pub(crate) resref: ResRef,
+    /// The sixteen key bytes exactly as read, before the resref folded them.
+    ///
+    /// Kept so a rewrite can put back what the file said. The engine spells
+    /// most keys uppercase and its extractor takes an extracted file's name
+    /// off this field, so a rewrite deriving the key from the folded resref
+    /// renames every entry it did not touch.
+    pub(crate) raw_resref: [u8; 16],
     pub(crate) resource_id: usize,
     pub(crate) resource_type: ResourceTypeCode,
 }
@@ -226,8 +233,11 @@ pub(crate) fn parse_key_entry(table: &[u8], index: usize) -> Result<ErfKeyEntry,
     })?;
     let resource_id = binary::checked_to_usize(binary::read_u32(table, base + 16)?, "resource_id")?;
     let resource_type_id = binary::read_u16(table, base + 20)?;
+    let mut raw = [0_u8; 16];
+    raw.copy_from_slice(raw_resref);
     Ok(ErfKeyEntry {
         resref,
+        raw_resref: raw,
         resource_id,
         resource_type: ResourceTypeCode::from_raw_id(resource_type_id),
     })

@@ -127,6 +127,7 @@ pub fn read_erf_from_bytes_with_options(
             .to_vec();
         resources.push(ErfResource {
             resref: key.resref,
+            name_as_read: Some(key.raw_resref),
             resource_type: key.resource_type,
             data,
         });
@@ -272,7 +273,21 @@ mod tests {
         );
 
         let bytes = write_erf_to_vec(&erf).expect("write should succeed");
-        let parsed = read_erf_from_bytes(&bytes).expect("read should succeed");
+        let mut parsed = read_erf_from_bytes(&bytes).expect("read should succeed");
+
+        // A parsed archive knows what its file spelled and one built in memory
+        // has nothing to know, so the two differ on provenance and on nothing
+        // else. Assert the keys came back as written, then compare the rest.
+        for (read, built) in parsed.resources.iter().zip(&erf.resources) {
+            assert_eq!(
+                read.name_as_read,
+                Some(built.resref.to_padded()),
+                "the key was written from the resref and read back unchanged"
+            );
+        }
+        for resource in &mut parsed.resources {
+            resource.name_as_read = None;
+        }
         assert_eq!(parsed, erf);
     }
 

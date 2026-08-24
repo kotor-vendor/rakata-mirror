@@ -243,6 +243,7 @@ mod tests {
     fn write_pack(dir: &Path, name: &str, resref: &str) {
         let mut erf = Erf::new(rakata_formats::erf::ErfFileType::Erf);
         erf.resources.push(ErfResource {
+            name_as_read: None,
             resref: ResRef::new(resref).expect("valid resref"),
             resource_type: ResourceTypeCode::from(ResourceType::Tpc),
             data: b"pixels".to_vec(),

@@ -19,7 +19,7 @@ use std::io::{Read, Seek};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use rakata_core::{ResRef, ResourceTypeCode, StrRef};
+use rakata_core::{ResRef, ResourceTypeCode, StrRef, MAX_RESREF_LEN};
 
 use super::layout::{self, ErfHeader};
 use super::{ErfBinaryError, ErfFileType, ErfLocalizedString, ErfReadOptions, FILE_HEADER_SIZE};
@@ -34,6 +34,14 @@ use crate::section_reader::SectionReader;
 pub struct ErfIndexEntry {
     /// Resource name.
     pub resref: ResRef,
+    /// The key exactly as the file spelled it.
+    ///
+    /// The lazy counterpart to
+    /// [`ErfResource::name_as_read`](super::ErfResource::name_as_read), and
+    /// always present here because an index is only ever read from a file.
+    /// Carried so a rewrite assembled through this index puts back the casing
+    /// the archive had rather than the folded form a [`ResRef`] keeps.
+    pub name_as_read: [u8; MAX_RESREF_LEN],
     /// Resource type code.
     pub resource_type: ResourceTypeCode,
     /// Byte offset of the resource data within the archive, as declared by
@@ -163,6 +171,7 @@ impl<R: Read + Seek> ErfIndex<R> {
                 .or_insert(entries.len());
             entries.push(ErfIndexEntry {
                 resref: key.resref,
+                name_as_read: key.raw_resref,
                 resource_type: key.resource_type,
                 offset,
                 size,
@@ -446,11 +455,13 @@ mod tests {
     fn a_nested_archive_is_indexed_in_place() {
         // The save-game shape: an archive stored as a resource inside another.
         let inner_bytes = archive_with(vec![ErfResource {
+            name_as_read: None,
             resref: ResRef::new("buried").expect("valid resref"),
             resource_type: ResourceTypeCode::from_raw_id(2037),
             data: b"treasure".to_vec(),
         }]);
         let outer_bytes = archive_with(vec![ErfResource {
+            name_as_read: None,
             resref: ResRef::new("nested").expect("valid resref"),
             resource_type: ResourceTypeCode::from_raw_id(2057),
             data: inner_bytes.clone(),

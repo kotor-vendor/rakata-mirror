@@ -99,13 +99,16 @@ pub fn write_erf_with_options<W: Write>(
     writer.write_all(&localized_bytes)?;
 
     for (index, resource) in erf.resources.iter().enumerate() {
-        // ResRef stores Windows-1252 bytes (the engine's native
-        // encoding) capped at 16 bytes, which is exactly the on-disk
-        // shape, so we write `as_bytes()` directly with no transcoding.
-        let resref_bytes = resource.resref.as_bytes();
-        let mut key_resref = [0_u8; 16];
-        key_resref[..resref_bytes.len()].copy_from_slice(resref_bytes);
-        writer.write_all(&key_resref)?;
+        // The key the file spelled, where this archive came from one. A
+        // `ResRef` folds case, so deriving the key renames every entry of a
+        // rewritten archive: the engine spells most keys uppercase and its
+        // extractor takes an extracted file's name straight off this field.
+        // An entry built rather than read has nothing to put back and gets the
+        // derived form, which is what we would have written anyway.
+        let key = resource
+            .name_as_read
+            .unwrap_or_else(|| resource.resref.to_padded());
+        writer.write_all(&key)?;
         write_u32(
             writer,
             u32::try_from(index).map_err(|_| ErfBinaryError::ValueOverflow("resource_id"))?,

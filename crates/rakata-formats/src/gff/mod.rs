@@ -38,12 +38,14 @@
 //! validates all ranges before decoding.
 
 mod coerce;
+mod document;
 mod label;
 mod path;
 mod reader;
 mod writer;
 
 pub use coerce::*;
+pub use document::{GffDocument, GffDocumentError};
 pub use label::*;
 pub use path::{GffPath, GffPathError, GffPathParseError, GffPathSegment};
 pub use reader::{read_gff, read_gff_from_bytes};

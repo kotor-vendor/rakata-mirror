@@ -30,6 +30,7 @@ mod scalar;
 
 pub use scalar::GffScalar;
 
+use crate::gff::Gff;
 use crate::gff::GffLabel;
 use crate::gff::GffValue;
 
@@ -411,6 +412,22 @@ pub enum OmitWhen {
 pub trait HasSchema {
     /// The root field schema for this resource type.
     fn schema() -> &'static [Field];
+}
+
+/// Reads a typed view out of a parsed container.
+///
+/// The same reason as [`HasSchema`], one step over. Each view's inherent
+/// `from_gff` carries its own error type, so a caller that does not already
+/// know which view it wants cannot call it, and
+/// [`GffDocument::view`](crate::GffDocument::view) is exactly that caller.
+///
+/// A view that cannot fail names [`Infallible`](std::convert::Infallible) here.
+pub trait FromGff: Sized {
+    /// What reading this view out of a tree can fail with.
+    type Error;
+
+    /// Reads the view. Anything the view does not model stays in `gff`.
+    fn from_gff(gff: &Gff) -> Result<Self, Self::Error>;
 }
 
 mod wire;

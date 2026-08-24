@@ -7,6 +7,7 @@
 //! This crate provides a K1-focused, typed save model and read/write helpers for
 //! canonical split save-directory layouts.
 
+mod from_gff;
 /// `GLOBALVARS.res` campaign plot state.
 pub mod globalvars;
 /// Save-domain I/O and layout helpers.

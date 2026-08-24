@@ -228,6 +228,10 @@ pub use gff::write_gff_to_vec;
 pub use gff::Gff;
 /// GFF binary parsing/serialization error type.
 pub use gff::GffBinaryError;
+/// One open GFF file, editable by path without dropping what no view models.
+pub use gff::GffDocument;
+/// Failure addressing or editing a [`GffDocument`].
+pub use gff::GffDocumentError;
 /// In-memory GFF field type.
 pub use gff::GffField;
 /// In-memory localized-string payload type.

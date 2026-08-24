@@ -53,6 +53,7 @@ pub mod are;
 pub mod dlg;
 /// Typed FAC (`.fac`) faction table and conversion helpers.
 pub mod fac;
+mod from_gff;
 /// Typed GIT (`.git`) area instance layout and conversion helpers.
 pub mod git;
 /// Typed IFO (`.ifo`) module info and conversion helpers.

@@ -23,9 +23,10 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use rakata_core::fs::find_case_insensitive_file;
-use rakata_formats::{read_gff_from_bytes, GffStruct, GffValue};
+use rakata_formats::{read_gff_from_bytes, GffStruct};
 
 use crate::from_gff::NFO_FILE_TYPE;
+use crate::nfo::Nfo;
 
 /// Top-level labels only the manual and quicksave writer emits.
 const STANDARD_MARKERS: [&str; 8] = [
@@ -146,7 +147,7 @@ impl Display for SlotDefect {
 }
 
 /// One save folder, read without opening its archive.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SaveSlot {
     /// The folder itself, which is where mounting starts.
     pub path: PathBuf,
@@ -155,24 +156,22 @@ pub struct SaveSlot {
     /// The name half of the folder name, empty when there is none.
     ///
     /// Engine-written at save time and mutable by anything afterwards, which
-    /// is why it is kept beside [`Self::name`] rather than merged into it.
+    /// is why it is kept beside the sidecar's own name rather than merged into
+    /// it. `savenfo.md` has the two as independent lines in the load menu.
     pub folder_suffix: String,
     /// Which of the engine's slots this is.
     pub role: SlotRole,
     /// Which write path produced the sidecar.
     pub content: SaveContentKind,
-    /// `SAVEGAMENAME`, where the sidecar carries a non-empty one.
+    /// The load-menu entry the sidecar holds, absent when it could not be read.
     ///
-    /// Capped at sixteen characters by the game. Empty is ordinary rather than
-    /// defective: the load menu shows a slot label and this as two independent
-    /// lines, so a nameless save is a save nobody typed a name for.
-    pub name: Option<String>,
-    /// `AREANAME`, the localized display name of the area.
-    pub area_name: Option<String>,
-    /// `LASTMODULE`, the module the engine restores first.
-    pub last_module: Option<String>,
-    /// `TIMEPLAYED`, in seconds.
-    pub time_played: Option<u32>,
+    /// The engine's menu has no display layer between the file and the row:
+    /// `LoadData` reads each label into the entry's own member and the row
+    /// shows what the member holds. So the entry is exactly what [`Nfo`]
+    /// models, and reading the labels beside the view instead would disagree
+    /// with the engine on `SAVEGAMENAME`, where an absent label reads back as
+    /// `"Old Save Game"` and a present-but-empty one reads back empty.
+    pub nfo: Option<Nfo>,
     /// Whether the engine left a `CORRUPT.res` marker in the folder.
     ///
     /// Written when an unpack failed partway, and cleared only incidentally by
@@ -230,9 +229,12 @@ impl SaveSlot {
         let (slot_number, folder_suffix) = parse_folder_name(folder);
         let mut defects = Vec::new();
 
-        let nfo = read_nfo(folder, &mut defects);
-        let root = nfo.as_ref();
-        let content = content_kind(root);
+        // One parse answers both halves. Values come off the view, which is
+        // what the engine loads; marker presence comes off the tree, which a
+        // projection cannot express because an absent label and a substituted
+        // one arrive in the same member.
+        let root = read_nfo(folder, &mut defects);
+        let content = content_kind(root.as_ref());
 
         // The two signals agreed everywhere they were measured, so a
         // disagreement is a thing no real save produces rather than a case
@@ -258,25 +260,28 @@ impl SaveSlot {
             },
             folder_suffix,
             content,
-            name: root
-                .and_then(|root| string_field(root, "SAVEGAMENAME"))
-                .filter(|name| !name.is_empty()),
-            area_name: root.and_then(|root| string_field(root, "AREANAME")),
-            last_module: root.and_then(|root| string_field(root, "LASTMODULE")),
-            time_played: root.and_then(|root| u32_field(root, "TIMEPLAYED")),
+            nfo: root.as_ref().map(Nfo::from_gff),
             corrupt_marker: exists_case_insensitively(folder, "CORRUPT.res"),
             defects,
         }
     }
 
-    /// The label to show for this slot.
+    /// The name line to show for this slot.
     ///
-    /// `SAVEGAMENAME` where the player typed one, and the folder-name suffix
-    /// otherwise. Both are real sources rather than one being a repair for the
-    /// other: the field is engine domain and invisible to save managers, the
-    /// suffix is engine-written at save time and mutable by anything after.
+    /// Whatever the sidecar's entry holds, which is what the engine's menu
+    /// shows: `"Old Save Game"` where the label is absent, and empty where it
+    /// is there and empty. A save nobody typed a name for is the ordinary
+    /// case, so an empty line here is not a gap to fill.
+    ///
+    /// The folder suffix stands in only where there is no entry at all. That
+    /// is a different situation rather than a fallback for an empty name: the
+    /// suffix is engine-written at save time and mutable by anything after, so
+    /// it is the last thing left when the sidecar is gone.
     pub fn display_name(&self) -> &str {
-        self.name.as_deref().unwrap_or(&self.folder_suffix)
+        match &self.nfo {
+            Some(nfo) => &nfo.save_name,
+            None => &self.folder_suffix,
+        }
     }
 
     /// Whether anything went wrong reading this slot.
@@ -371,28 +376,13 @@ fn exists_case_insensitively(folder: &Path, name: &str) -> bool {
         .is_some()
 }
 
-/// Reads a `CExoString` field.
-fn string_field(root: &GffStruct, label: &str) -> Option<String> {
-    match root.field(label) {
-        Some(GffValue::String(text)) => Some(text.clone()),
-        _ => None,
-    }
-}
-
-/// Reads a `DWORD` field.
-fn u32_field(root: &GffStruct, label: &str) -> Option<u32> {
-    match root.field(label) {
-        Some(GffValue::UInt32(value)) => Some(*value),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use rakata_formats::gff_label;
+    use rakata_formats::schema::HasSchema;
 
-    use rakata_formats::{write_gff_to_vec, Gff};
+    use rakata_formats::{write_gff_to_vec, Gff, GffValue};
     use tempfile::TempDir;
 
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
@@ -413,6 +403,14 @@ mod tests {
             }
         }
         target
+    }
+
+    /// The sidecar's raw tree, for asserting a label's presence rather than
+    /// its value. The view cannot answer that, which is the reason both halves
+    /// exist.
+    fn nfo_root(folder: PathBuf) -> GffStruct {
+        let bytes = fs::read(folder.join("savenfo.res")).expect("read sidecar");
+        read_gff_from_bytes(&bytes).expect("parse sidecar").root
     }
 
     fn slot_named<'a>(slots: &'a [SaveSlot], suffix: &str) -> &'a SaveSlot {
@@ -448,28 +446,27 @@ mod tests {
     #[test]
     fn a_slot_carries_the_metadata_a_save_list_shows() {
         let slot = SaveSlot::read(fixture("000007 - Game6"));
+        let nfo = slot.nfo.as_ref().expect("the fixture has a sidecar");
 
-        assert_eq!(slot.area_name.as_deref(), Some("Taris - Hideout"));
-        assert_eq!(slot.time_played, Some(3111));
-        assert!(slot.last_module.is_some());
+        assert_eq!(nfo.area_name, "Taris - Hideout");
+        assert_eq!(nfo.time_played, 3111);
+        assert!(!nfo.last_module.is_empty());
         assert_eq!(slot.path, fixture("000007 - Game6"));
     }
 
     // -- Display name, both directions --
 
     #[test]
-    fn a_populated_save_name_wins_and_an_empty_one_falls_through() {
-        // Both halves come off real saves: the quicksave carries a name, the
-        // two manual saves were taken by a player who never typed one. A test
-        // covering only the fallback passes against an implementation that
-        // ignores the field entirely.
-        let named = SaveSlot::read(fixture("000000 - QUICKSAVE"));
-        assert_eq!(named.name.as_deref(), Some("QUICKSAVE"));
+    fn a_typed_name_is_shown_as_typed() {
+        // The quicksave's name and its folder suffix are the same string, so
+        // it cannot show which source won on its own. Rewrite the sidecar of a
+        // fixture whose suffix differs, or this passes against an
+        // implementation that never reads the field.
+        assert_eq!(
+            SaveSlot::read(fixture("000000 - QUICKSAVE")).display_name(),
+            "QUICKSAVE"
+        );
 
-        // That fixture cannot show which source won, because its name and its
-        // folder suffix are the same string. Build one where they differ, or
-        // the assertion above passes against an implementation that never
-        // reads the field.
         let temp = TempDir::new().expect("tempdir");
         let folder = copy_fixture(temp.path(), "000007 - Game6");
         let mut root = GffStruct::new(-1);
@@ -484,13 +481,56 @@ mod tests {
         )
         .expect("write sidecar");
         assert_eq!(SaveSlot::read(&folder).display_name(), "Before Malak");
+    }
 
-        let unnamed = SaveSlot::read(fixture("000007 - Game6"));
-        assert_eq!(
-            unnamed.name, None,
-            "an empty SAVEGAMENAME is not a name, it is the ordinary case"
+    /// The two states `savenfo.md` separates, off two real saves rather than
+    /// one built to order. `LoadData` checks the read's own found-flag and
+    /// assigns the literal into the entry's name member for a genuinely absent
+    /// label, so the two are different answers rather than one answer and a
+    /// blank.
+    #[test]
+    fn an_absent_savegamename_and_an_empty_one_read_back_differently() {
+        let absent = SaveSlot::read(fixture("000001 - AUTOSAVE"));
+        assert!(
+            !nfo_root(fixture("000001 - AUTOSAVE"))
+                .fields
+                .iter()
+                .any(|field| field.label == "SAVEGAMENAME"),
+            "this fixture is the one that omits the label; if it grew one, \
+             the assertion below stops testing absence"
         );
-        assert_eq!(unnamed.display_name(), "Game6");
+        assert_eq!(absent.display_name(), "Old Save Game");
+
+        let empty = SaveSlot::read(fixture("000007 - Game6"));
+        assert_eq!(
+            nfo_root(fixture("000007 - Game6")).field("SAVEGAMENAME"),
+            Some(&GffValue::String(String::new())),
+            "this fixture is the one that carries the label empty"
+        );
+        assert_eq!(
+            empty.display_name(),
+            "",
+            "a save nobody named lists blank; the folder suffix is a different \
+             line, not a repair for this one"
+        );
+    }
+
+    /// The marker sets and the view have to describe the same file. A marker
+    /// that is not a label `Nfo` declares is a typo or a rename, and content
+    /// classification would silently stop firing for it.
+    #[test]
+    fn every_content_marker_is_a_label_the_view_declares() {
+        let declared: Vec<&str> = Nfo::schema()
+            .iter()
+            .map(|field| field.label.as_str())
+            .collect();
+        for marker in STANDARD_MARKERS.iter().chain(AUTOSAVE_MARKERS.iter()) {
+            assert!(
+                declared.contains(marker),
+                "`{marker}` is a content marker and not a label Nfo declares; \
+                 declared: {declared:?}"
+            );
+        }
     }
 
     // -- The property the two-stage split exists for --
@@ -510,10 +550,11 @@ mod tests {
                 slot.is_intact(),
                 "the archive is not read, so its state cannot make a slot defective: {slot:?}"
             );
-            assert!(slot.area_name.is_some(), "{slot:?}");
-            assert!(slot.time_played.is_some(), "{slot:?}");
+            let nfo = slot.nfo.as_ref().unwrap_or_else(|| panic!("{slot:?}"));
+            assert!(!nfo.area_name.is_empty(), "{slot:?}");
+            assert_ne!(nfo.time_played, 0, "{slot:?}");
         }
-        assert_eq!(slot_named(&slots, "Game6").display_name(), "Game6");
+        assert_eq!(slot_named(&slots, "Game6").folder_suffix, "Game6");
     }
 
     // -- Damage --
@@ -532,7 +573,10 @@ mod tests {
 
         let healthy = slot_named(&slots, "Game6");
         assert!(healthy.is_intact());
-        assert_eq!(healthy.area_name.as_deref(), Some("Taris - Hideout"));
+        assert_eq!(
+            healthy.nfo.as_ref().expect("sidecar").area_name,
+            "Taris - Hideout"
+        );
 
         let unreadable = slot_named(&slots, "Game7");
         assert!(matches!(
@@ -576,8 +620,11 @@ mod tests {
         assert_eq!(slots.len(), 1);
         assert_eq!(slots[0].role, SlotRole::Foreign);
         assert_eq!(slots[0].slot_number, None);
-        assert_eq!(slots[0].display_name(), "my backup of Game6");
         assert_eq!(slots[0].content, SaveContentKind::Standard);
+        // The sidecar it was given carries an empty name, and that wins over
+        // the folder somebody typed. Renaming a folder does not name a save.
+        assert_eq!(slots[0].display_name(), "");
+        assert_eq!(slots[0].folder_suffix, "my backup of Game6");
     }
 
     // -- The third content state, which no fixture carries --
@@ -612,8 +659,9 @@ mod tests {
         let slot = SaveSlot::read(&folder);
         assert_eq!(slot.content, SaveContentKind::Indeterminate);
         // Still a usable listing: the shared fields are all there.
-        assert_eq!(slot.area_name.as_deref(), Some("Nowhere"));
-        assert_eq!(slot.time_played, Some(42));
+        let nfo = slot.nfo.as_ref().expect("sidecar");
+        assert_eq!(nfo.area_name, "Nowhere");
+        assert_eq!(nfo.time_played, 42);
         assert_eq!(slot.role, SlotRole::Manual);
         assert!(
             slot.defects.is_empty(),
@@ -662,7 +710,7 @@ mod tests {
             slot.defects,
             vec![SlotDefect::NfoWrongType { found: *b"UTC " }]
         );
-        assert_eq!(slot.area_name, None, "nothing is read out of it");
+        assert!(slot.nfo.is_none(), "nothing is read out of it");
     }
 
     // -- The disagreement no corpus produces --
@@ -715,7 +763,10 @@ mod tests {
         let slot = SaveSlot::read(&folder);
         assert!(slot.corrupt_marker);
         assert!(!slot.is_intact());
-        assert_eq!(slot.area_name.as_deref(), Some("Taris - Hideout"));
+        assert_eq!(
+            slot.nfo.as_ref().expect("sidecar").area_name,
+            "Taris - Hideout"
+        );
         assert!(slot.defects.is_empty(), "the marker is not a read failure");
     }
 

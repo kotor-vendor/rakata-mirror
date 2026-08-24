@@ -107,6 +107,8 @@ Position and orientation are labelled differently per entity class, hardcoded in
 | **Area Effects** | `PositionX`, `PositionY`, `PositionZ` | `OrientationX`, `OrientationY`, `OrientationZ` (vector) |
 | **Sounds, Encounters** | `XPosition`, `YPosition`, `ZPosition` | *(none at the object level)* |
 
+**On four of those lists a static element carries two orientation components and a saved one carries three.** Across a full install, every `Creature List`, `WaypointList`, `StoreList` and area `List` element carries `XOrientation` and `YOrientation` and none carries `ZOrientation`; across a corpus of savegames, every element of the same four carries all three. `TriggerList` is the exception and carries all three in both. A writer emitting the full vector onto a static placement therefore produces a label no shipped module file has.
+
 `Bearing` does not mean the same thing for the two classes that use it: a door stores its scalar bearing verbatim, while a placeable derives `Bearing` from the yaw of its orientation at save time (lossy). Encounter spawn points (inside `SpawnPointList`) carry a single-float `Orientation` per point, distinct from both the `Bearing` scalar and the orientation vector. Sounds have no orientation at all; they use `Positional` / `RandomPosition` flags plus `RandomRangeX` / `RandomRangeY` instead.
 
 > [!WARNING]

@@ -133,6 +133,10 @@ An element's kind is not carried by a field. It is the GFF [`struct_id`](index.m
 
 Except where the table says otherwise, each value is the constant that list's loader tests against, so it says what the engine demands rather than only what vanilla happens to write. A trigger's nested `Geometry` sub-list is gated the same way, on `3`.
 
+**An encounter's two nested lists are unchecked as well, and their writers disagree.** `LoadEncounterGeometry` and `LoadEncounterSpawnPoints` are reached by two routes, through `ReadEncounterFromGff` and again through `LoadEncounters`' own override branch, and neither route asks an element for its type. Both walk by list position and take every field by label, so it is one reader arrived at twice rather than two to reconcile.
+
+That leaves the id free, and the two writers spend it differently. A module's static `.git` puts `1` on every `Geometry` vertex and `2` on every `SpawnPointList` entry. A savegame, written by `CSWSEncounter::SaveEncounter`, puts each element's own position there instead. Neither is wrong and neither has an effect, which is worth saying plainly because the disagreement looks alarming: an encounter restored from a save keeps its geometry, and the test that would have made this matter is not present at either path.
+
 **`LoadPlaceableCameras` never reads an element's struct id.** It walks `CameraList` by position and takes each field by label, so `14` is what every vanilla file writes and nothing enforces it. Keep writing it, since there is no reason to write anything else, but nothing rejects a file that does not. What that loader does check is the list's [total length](#cameralist), which is whole-list rather than per-element and the only validation of its shape in the format.
 
 A writer that leaves these at a default emits a file the container reads without complaint and the engine does not load as intended, since nothing in the element names its own type. Note that item instances legitimately use `0`, so "unset" and "an item" are the same value.

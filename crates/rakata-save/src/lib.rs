@@ -7,6 +7,8 @@
 //! This crate provides a K1-focused, typed save model and read/write helpers for
 //! canonical split save-directory layouts.
 
+/// Writing a save back.
+pub mod commit;
 /// What a save folder consists of.
 pub mod files;
 mod from_gff;
@@ -27,6 +29,7 @@ pub mod partytable;
 /// Save discovery from a folder and its sidecars, without opening the archive.
 pub mod slot;
 
+pub use commit::{CommitError, Staged, StagedTarget};
 pub use files::{SaveFile, SaveFileKind};
 pub use from_gff::WrongFileType;
 pub use io::{

@@ -19,16 +19,23 @@
 //! served by a named accessor nor treated as damage; they reach a caller
 //! through [`MountedSave::archive`].
 //!
-//! # Read-only
+//! # Writing is explicit and partial
 //!
-//! Nothing here writes. A save's write path has to stage explicit changes and
-//! byte-copy every untouched resource straight through rather than re-encoding
-//! the archive, and that is a change with its own requirements.
+//! Nothing is written that a caller did not stage, and staging takes bytes
+//! rather than a typed view. [`MountedSave::stage`] and
+//! [`MountedSave::commit`] are the whole surface, and [`crate::commit`] has
+//! why each half is shaped that way.
 //!
-//! What this layer does owe a caller before that lands is the file set:
-//! [`MountedSave::files`] names every file the save consists of, which is what
-//! makes a backup possible and is not derivable from the folder by someone who
-//! reasonably expects a save to be one file.
+//! So far a whole loose file is the only thing that can be staged. A resource
+//! *inside* `SAVEGAME.sav` is a different job, since the archive has to be
+//! rebuilt around it rather than replaced, and it is not offered here until it
+//! works rather than offered as a half-answer.
+//!
+//! Two file sets, because they answer different questions.
+//! [`MountedSave::files`] is what the save consists of, which is what a caller
+//! needs before editing and cannot derive from a folder they reasonably expect
+//! to be one file. [`MountedSave::dirty_files`] is what a commit is about to
+//! replace.
 //!
 //! # The window a per-file rename leaves open
 //!
@@ -66,6 +73,7 @@ use rakata_formats::erf::{ErfBinaryError, ErfIndex};
 use rakata_formats::{read_gff_from_bytes, Gff, GffBinaryError};
 use rakata_generics::{Fac, SavedCreature};
 
+use crate::commit::{CommitError, Staged};
 use crate::files::{self, SaveFile};
 use crate::globalvars::GlobalVars;
 use crate::inventory::Inv;
@@ -319,6 +327,7 @@ pub struct MountedSave {
     companions: Vec<Option<SavedCreature>>,
     stash: Option<Inv>,
     files: Vec<SaveFile>,
+    staged: Staged,
     defects: Vec<SaveResourceDefect>,
 }
 
@@ -364,6 +373,7 @@ impl MountedSave {
             companions: vec![None; COMPANION_SLOTS],
             stash: None,
             files: files::walk(folder),
+            staged: Staged::default(),
             defects,
         };
         save.decode_session_resources();
@@ -409,6 +419,64 @@ impl MountedSave {
     /// the policy stays where it belongs.
     pub fn files(&self) -> &[SaveFile] {
         &self.files
+    }
+
+    /// What is staged for the next commit.
+    ///
+    /// The dirty subset, against [`Self::files`]'s complete one. The two
+    /// answer different questions: what this commit is about to write, and
+    /// what the save consists of. A caller taking a backup wants the second,
+    /// since restoring a copy of only what changed over a save edited since
+    /// reproduces the mixed folder a commit works to avoid.
+    ///
+    /// Empty until something is staged, and staging is explicit throughout:
+    /// nothing here tracks what a caller has touched.
+    pub fn staged(&self) -> &Staged {
+        &self.staged
+    }
+
+    /// Stages a change, by bytes.
+    ///
+    /// Bytes rather than a typed view, always. A view models what the engine
+    /// reads at each path and drops the rest, so staging one would write a
+    /// file missing everything it did not know about. A caller holding a
+    /// [`GffDocument`](rakata_formats::GffDocument) passes `document.save()?`,
+    /// which is the whole file including what no view models.
+    pub fn stage(&mut self) -> &mut Staged {
+        &mut self.staged
+    }
+
+    /// The files this commit would replace.
+    ///
+    /// Resolved against the folder, so a staged sidecar that is not there yet
+    /// names the file staging it would create.
+    pub fn dirty_files(&self) -> Vec<SaveFile> {
+        self.staged.dirty_files(&self.folder)
+    }
+
+    /// Writes every staged file back, and forgets the staging.
+    ///
+    /// Nothing that was not staged is touched, read, or re-encoded. Each file
+    /// goes to a temp beside its target and every temp reaches the disk before
+    /// any of them is renamed, so a failure while writing leaves the save
+    /// exactly as it was.
+    ///
+    /// Returns the files replaced, in the order they were replaced. Doing
+    /// nothing when nothing is staged is deliberate rather than an
+    /// optimisation: a commit that rewrote an untouched save would be the one
+    /// thing this path exists to make impossible.
+    ///
+    /// # Errors
+    ///
+    /// [`CommitError::Write`] means the save is untouched.
+    /// [`CommitError::Rename`] means some files are new and some are old, and
+    /// says how many were replaced. The module docs on
+    /// [`commit`](crate::commit) have why that window is not closed here.
+    pub fn commit(&mut self) -> Result<Vec<PathBuf>, CommitError> {
+        let replaced = self.staged.commit_into(&self.folder)?;
+        self.staged.clear();
+        self.files = files::walk(&self.folder);
+        Ok(replaced)
     }
 
     /// The folder-level view of this save, sidecars included.

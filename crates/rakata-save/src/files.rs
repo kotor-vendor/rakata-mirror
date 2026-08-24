@@ -20,6 +20,10 @@
 //! [`MountedSave::files`](crate::MountedSave::files) reports every entry and
 //! marks the ones nobody here recognises rather than dropping them.
 //!
+//! A file this library was writing when a commit failed is named too, as
+//! [`SaveFileKind::Leftover`], because "safe to delete" and "copy this into
+//! the backup" are different answers and an unrecognised file gets the second.
+//!
 //! # Casing
 //!
 //! The engine's own spelling is mixed and inconsistent: `savenfo.res` beside
@@ -47,6 +51,12 @@ pub enum SaveFileKind {
     /// Part of the save rather than debris: a copy taken without it presents a
     /// damaged save as an intact one.
     Marker,
+    /// A temp this library was part-way through writing when a commit failed.
+    ///
+    /// Inert, and safe to delete. Named rather than left unrecognised because
+    /// the difference matters to a caller copying the save: an unrecognised
+    /// file belongs in the backup and this one does not.
+    Leftover,
     /// Something this layer does not recognise.
     ///
     /// Reported rather than hidden. It is still in the folder, a caller
@@ -107,6 +117,9 @@ pub fn engine_casing(name: &str) -> &str {
 
 /// What the engine calls a file named `name`, matched case-insensitively.
 pub fn classify(name: &str) -> SaveFileKind {
+    if name.ends_with(crate::commit::TEMP_SUFFIX) {
+        return SaveFileKind::Leftover;
+    }
     known()
         .iter()
         .find(|(known, _)| known.eq_ignore_ascii_case(name))
@@ -149,6 +162,14 @@ mod tests {
         assert_eq!(engine_casing("screen.tga"), "Screen.tga");
         // A file the engine does not write keeps whatever it was called.
         assert_eq!(engine_casing("notes.txt"), "notes.txt");
+    }
+
+    #[test]
+    fn a_temp_from_a_failed_commit_is_named_rather_than_unrecognised() {
+        assert_eq!(classify("savenfo.res.rakata-new"), SaveFileKind::Leftover);
+        assert_eq!(classify("SAVEGAME.sav.rakata-new"), SaveFileKind::Leftover);
+        // Not a temp, whatever it looks like.
+        assert_eq!(classify("rakata-new"), SaveFileKind::Unrecognised);
     }
 
     #[test]

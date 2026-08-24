@@ -147,7 +147,10 @@ pub struct SavedItem {
     /// Item properties (`PropertiesList`). The element shape matches a
     /// blueprint's field for field, so this reuses [`UtiProperty`](crate::UtiProperty) and its
     /// conversions rather than re-deriving the same reads.
-    #[gff(PropertiesList, not_a_constant, list = GitItemProperty, element_id = 0)]
+    /// Element ids are the index here, unlike a blueprint `.uti`'s own
+    /// properties list, which writes zero throughout. Which list owns it
+    /// decides, not the element type.
+    #[gff(PropertiesList, not_a_constant, list = GitItemProperty, element_id = positional)]
     pub properties: Vec<GitItemProperty>,
     /// Stack size (`StackSize`).
     #[gff(StackSize, constructed = 1)]

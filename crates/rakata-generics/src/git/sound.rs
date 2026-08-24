@@ -124,7 +124,8 @@ pub struct SavedSound {
     pub random_range_y: f32,
     /// Playlist entries (`Sounds`). The element shape matches a `.uts`
     /// entry, so this reuses [`UtsSound`].
-    #[gff(Sounds, unexamined, list = UtsSound, element_id = positional)]
+    /// Every element is struct id `0` rather than its index.
+    #[gff(Sounds, unexamined, list = UtsSound, element_id = 0)]
     pub sounds: Vec<UtsSound>,
     /// Object tag (`Tag`).
     #[gff(Tag, unexamined)]

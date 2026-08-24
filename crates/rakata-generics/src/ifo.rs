@@ -25,6 +25,12 @@ use rakata_formats::{
 };
 use thiserror::Error;
 
+/// The struct id every `Mod_PlayerList` element in a saved module carries.
+///
+/// Measured across the save corpus rather than derived: it is the same value
+/// on every element of every roster, and it is neither an index nor a count.
+const SAVED_ROSTER_ELEMENT_ID: i32 = 48813;
+
 /// Typed IFO model built from/to [`Gff`] data.
 #[derive(Debug, Clone, PartialEq, GffModel)]
 #[gff_entry("Creature List", container = list, live, not_a_constant)]
@@ -207,7 +213,12 @@ pub struct Ifo {
     #[gff(Mod_Area_list, unanswered, list = IfoArea, element_id = 6)]
     pub areas: Vec<IfoArea>,
     /// Player list (`Mod_PlayerList`, save-only).
-    #[gff(Mod_PlayerList, manual_write, not_a_constant, list = IfoPlayer, element_id = 0)]
+    ///
+    /// Every element carries `48813` (`0xbead`), which is not a count, an
+    /// index or a slot. Written as measured rather than explained: what the
+    /// engine does with it is unexamined, and zero is what we wrote before
+    /// anybody looked.
+    #[gff(Mod_PlayerList, manual_write, not_a_constant, list = IfoPlayer, element_id = 48813)]
     pub player_list: Vec<IfoPlayer>,
     /// Token list (`Mod_Tokens`).
     #[gff(Mod_Tokens, manual_write, not_a_constant, list = IfoToken, element_id = 7)]
@@ -275,7 +286,7 @@ impl Ifo {
                     self.player_list
                         .iter()
                         .map(|player| {
-                            let mut element = GffStruct::new(0);
+                            let mut element = GffStruct::new(SAVED_ROSTER_ELEMENT_ID);
                             player.write_element(&mut element);
                             element
                         })

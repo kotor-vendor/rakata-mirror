@@ -38,11 +38,7 @@ pub fn write_rim<W: Write>(writer: &mut W, rim: &Rim) -> Result<(), RimBinaryErr
     for (index, resource) in rim.resources.iter().enumerate() {
         // ResRef stores Windows-1252 bytes (the engine's native
         // encoding) capped at 16 bytes, which is exactly the on-disk
-        // shape, so we write `as_bytes()` directly with no transcoding.
-        let resref_bytes = resource.resref.as_bytes();
-        let mut key_resref = [0_u8; 16];
-        key_resref[..resref_bytes.len()].copy_from_slice(resref_bytes);
-        writer.write_all(&key_resref)?;
+        writer.write_all(&resource.resref.to_padded())?;
         write_u32(writer, u32::from(resource.resource_type.raw_id()))?;
         write_u32(
             writer,

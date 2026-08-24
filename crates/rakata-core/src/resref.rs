@@ -154,6 +154,21 @@ impl ResRef {
         &self.bytes[..usize::from(self.len)]
     }
 
+    /// The resref in the fixed-width field every container stores it in.
+    ///
+    /// Sixteen bytes, zero-padded. Every format holding a resref holds it this
+    /// way, and four writers had each open-coded the padding, so a fifth
+    /// getting it subtly wrong was a matter of time.
+    ///
+    /// No length check: [`Self::new`] refuses anything longer, so a resref
+    /// that would not fit cannot exist.
+    pub fn to_padded(&self) -> [u8; MAX_RESREF_LEN] {
+        let mut field = [0_u8; MAX_RESREF_LEN];
+        let bytes = self.as_bytes();
+        field[..bytes.len()].copy_from_slice(bytes);
+        field
+    }
+
     /// Returns `true` when the resource reference is empty.
     pub const fn is_blank(&self) -> bool {
         self.len == 0

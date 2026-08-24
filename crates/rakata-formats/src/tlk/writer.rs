@@ -86,12 +86,8 @@ pub fn write_tlk_to_vec(tlk: &Tlk) -> Result<Vec<u8>, TlkBinaryError> {
 
 /// Writes a fixed 16-byte TLK sound resref field.
 fn write_resref_field<W: Write>(writer: &mut W, resref: &ResRef) -> Result<(), TlkBinaryError> {
-    let mut field = [0_u8; 16];
-    let bytes = resref.as_bytes();
-    if bytes.len() > field.len() {
-        return Err(TlkBinaryError::ValueOverflow("sound_resref"));
-    }
-    field[..bytes.len()].copy_from_slice(bytes);
-    writer.write_all(&field)?;
+    // No overflow arm: a `ResRef` refuses anything past sixteen bytes at
+    // construction, so one that would not fit this field cannot reach here.
+    writer.write_all(&resref.to_padded())?;
     Ok(())
 }

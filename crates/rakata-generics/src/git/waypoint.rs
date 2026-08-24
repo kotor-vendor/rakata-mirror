@@ -49,8 +49,16 @@ pub struct GitWaypoint {
     #[gff(LocalizedName, stamped)]
     pub localized_name: GffLocalizedString,
     /// Accepts scripted commands (`Commandable`).
-    #[gff(Commandable, unexamined)]
-    pub commandable: bool,
+    /// Whether the object takes scripted commands (`Commandable`).
+    ///
+    /// One of the base-object labels `CSWSObject::LoadObjectState` reads, and
+    /// that read runs only on the save-instance branch, so a static placement
+    /// never reaches it. `SaveObjectState` writes it whenever anything is
+    /// saved, which is why every saved element carries it and no install
+    /// element does. A waypoint is the one owner this reaches, because
+    /// `WaypointList` has no static arm to keep it off.
+    #[gff(Commandable, unexamined, optional = bool)]
+    pub commandable: Option<bool>,
     /// Map note, when this waypoint carries one.
     ///
     /// The two labels sit at this level rather than under one of their own,
@@ -67,8 +75,9 @@ pub struct GitWaypoint {
     #[gff(YOrientation, not_a_constant)]
     pub y_orientation: f32,
     /// Z orientation (`ZOrientation`).
-    #[gff(ZOrientation, not_a_constant)]
-    pub z_orientation: f32,
+    /// Z orientation (`ZOrientation`), which only a saved form carries.
+    #[gff(ZOrientation, not_a_constant, optional = f32)]
+    pub z_orientation: Option<f32>,
     /// Runtime object ID (`ObjectId`).
     /// Runtime object id (`ObjectId`), which only a saved form carries.
     ///

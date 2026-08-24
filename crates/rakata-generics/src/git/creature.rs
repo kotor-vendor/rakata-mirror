@@ -31,8 +31,14 @@ pub struct GitCreatureCommon {
     #[gff(YOrientation, unexamined)]
     pub y_orientation: f32,
     /// Z orientation (`ZOrientation`).
-    #[gff(ZOrientation, unexamined)]
-    pub z_orientation: f32,
+    /// Z orientation (`ZOrientation`), which only a saved form carries.
+    ///
+    /// A static placement stores a two-component facing and stops: `XOrientation`
+    /// and `YOrientation` are on every install element and this is on none of
+    /// them, where every saved creature carries all three. Held as the absence so
+    /// writing a static placement back does not give it a third component.
+    #[gff(ZOrientation, unexamined, optional = f32)]
+    pub z_orientation: Option<f32>,
 }
 
 /// A creature instance placed in the area (struct type 4).

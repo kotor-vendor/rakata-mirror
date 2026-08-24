@@ -79,10 +79,10 @@ Whether the engine reads these has not been established, which is not the same a
 | `WaypointList` | List | not one constant; we substitute `container` |
 | `WaypointList[].Tag` | CExoString | stamps `""` |
 | `WaypointList[].LocalizedName` | CExoLocString | stamps `empty` |
-| `WaypointList[].Commandable` | BYTE | **NOT EXAMINED**; we substitute `0` |
+| `WaypointList[].Commandable` | BYTE | **NOT EXAMINED**; the field holds the absence |
 | `WaypointList[].XOrientation` | FLOAT | not one constant; we substitute `0.0` |
 | `WaypointList[].YOrientation` | FLOAT | not one constant; we substitute `0.0` |
-| `WaypointList[].ZOrientation` | FLOAT | not one constant; we substitute `0.0` |
+| `WaypointList[].ZOrientation` | FLOAT | not one constant; the field holds the absence |
 | `WaypointList[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `WaypointList[].XPosition` | FLOAT | stamps `0.0` |
 | `WaypointList[].YPosition` | FLOAT | stamps `0.0` |
@@ -162,7 +162,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Creature List[].XOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Creature List[].YOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
-| `Creature List[].ZOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
+| `Creature List[].ZOrientation` | FLOAT | **NOT EXAMINED**; the field holds the absence |
 | `Creature List[].TemplateResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `Creature List[].ObjectId` | DWORD | stamps `2130706432` |
 | `Creature List[].AIState` | INT | **NOT EXAMINED**; we substitute `0` |
@@ -243,7 +243,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List[].Equip_ItemList[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Creature List[].Equip_ItemList[].XOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Creature List[].Equip_ItemList[].YOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
-| `Creature List[].Equip_ItemList[].ZOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
+| `Creature List[].Equip_ItemList[].ZOrientation` | FLOAT | **NOT EXAMINED**; the field holds the absence |
 | `Creature List[].Experience` | DWORD | **NOT EXAMINED**; we substitute `0` |
 | `Creature List[].FactionID` | WORD | **NOT EXAMINED**; we substitute `0` |
 | `Creature List[].FeatList` | List | not one constant; we substitute `container` |
@@ -302,7 +302,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List[].ItemList[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Creature List[].ItemList[].XOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Creature List[].ItemList[].YOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
-| `Creature List[].ItemList[].ZOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
+| `Creature List[].ItemList[].ZOrientation` | FLOAT | **NOT EXAMINED**; the field holds the absence |
 | `Creature List[].JoiningXP` | INT | **NOT EXAMINED**; we substitute `0` |
 | `Creature List[].LastName` | CExoLocString | **NOT EXAMINED**; we substitute `empty` |
 | `Creature List[].Listening` | BYTE | **NOT EXAMINED**; we substitute `0` |
@@ -360,7 +360,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `List[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `List[].XOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `List[].YOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
-| `List[].ZOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
+| `List[].ZOrientation` | FLOAT | **NOT EXAMINED**; the field holds the absence |
 | `List[].TemplateResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `List[].TemplateResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `List[].BodyVariation` | BYTE | not one constant; the field holds the absence |
@@ -512,7 +512,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Placeable List[].ItemList[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Placeable List[].ItemList[].XOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Placeable List[].ItemList[].YOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
-| `Placeable List[].ItemList[].ZOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
+| `Placeable List[].ItemList[].ZOrientation` | FLOAT | **NOT EXAMINED**; the field holds the absence |
 | `Placeable List[].TrapDetectable` | BYTE | stamps `0` |
 | `Placeable List[].TrapDisarmable` | BYTE | stamps `0` |
 | `Placeable List[].TrapOneShot` | BYTE | stamps `0` |
@@ -657,7 +657,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `StoreList[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `StoreList[].XOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `StoreList[].YOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
-| `StoreList[].ZOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
+| `StoreList[].ZOrientation` | FLOAT | **NOT EXAMINED**; the field holds the absence |
 | `StoreList[].ResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `StoreList[].BuySellFlag` | BYTE | keeps `3` |
 | `StoreList[].Commandable` | BYTE | **NOT EXAMINED**; we substitute `0` |
@@ -703,7 +703,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `StoreList[].ItemList[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `StoreList[].ItemList[].XOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `StoreList[].ItemList[].YOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
-| `StoreList[].ItemList[].ZOrientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
+| `StoreList[].ItemList[].ZOrientation` | FLOAT | **NOT EXAMINED**; the field holds the absence |
 | `StoreList[].LocName` | CExoLocString | stamps `empty` |
 | `StoreList[].MarkDown` | INT | stamps `0` |
 | `StoreList[].MarkUp` | INT | stamps `0` |

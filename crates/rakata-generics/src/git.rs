@@ -490,8 +490,13 @@ pub struct GitObjectPlacement {
     #[gff(YOrientation, unexamined)]
     pub y_orientation: f32,
     /// Z orientation (`ZOrientation`).
-    #[gff(ZOrientation, unexamined)]
-    pub z_orientation: f32,
+    /// Z orientation (`ZOrientation`), which only a saved form carries.
+    ///
+    /// The same two-versus-three split the creature block has: a static item or
+    /// store placement carries `XOrientation` and `YOrientation` and no third,
+    /// and every saved one carries all three.
+    #[gff(ZOrientation, unexamined, optional = f32)]
+    pub z_orientation: Option<f32>,
 }
 
 /// Every arm type, each reaching the pair its own derive supplied.

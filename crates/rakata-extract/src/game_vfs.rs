@@ -75,6 +75,7 @@ use rakata_core::fs::find_case_insensitive_directory;
 use rakata_core::{ResRef, ResRefError};
 use rakata_core::{ResourceId, ResourceType, ResourceTypeCode};
 use rakata_formats::erf::ErfBinaryError;
+use rakata_formats::twoda::read_twoda_from_bytes;
 use rakata_formats::{
     read_dds_from_bytes, read_mdl_from_bytes, read_tga_from_bytes, read_tpc_from_bytes, Mdl,
     MdlError, Tpc, TpcBinaryError,
@@ -84,8 +85,17 @@ use thiserror::Error;
 use crate::chitin::{Chitin, ChitinError};
 use crate::composite_module::{CompositeModule, CompositeModuleError, CompositeModuleSource};
 use crate::save_source::SaveSource;
+use crate::texture_packs::{TexturePackDefect, TexturePacks, DEFAULT_QUALITY_ROW};
 
 use crate::util::{cmp_ascii_case_insensitive, trace_debug, trace_warn};
+
+/// The 2DA naming which texture archives a quality row mounts.
+const TEXPACKS_RESREF: ResRef = match ResRef::const_new("texpacks") {
+    Ok(resref) => resref,
+    // Unreachable: an eight-character ASCII literal is inside every ResRef
+    // limit. `expect` is not const, so the match spells out the same thing.
+    Err(_) => panic!("\"texpacks\" is a valid resref"),
+};
 
 /// Source tier and tier-specific provenance for one
 /// enumeration hit.
@@ -96,6 +106,13 @@ use crate::util::{cmp_ascii_case_insensitive, trace_debug, trace_warn};
 /// which override-directory source label produced the hit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResourceOrigin {
+    /// From a mounted `TexturePacks/` archive.
+    TexturePack {
+        /// The archive's name, as `texpacks.2da` spells it.
+        archive: String,
+        /// Which of the two packs it was.
+        slot: TexturePackSlot,
+    },
     /// From `chitin.key` / BIFs.
     Chitin {
         /// BIF index from the KEY entry.
@@ -174,6 +191,15 @@ impl WalkMode {
     }
 }
 
+/// Which of the two texture archives answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TexturePackSlot {
+    /// The interface pack, mounted whatever the quality setting says.
+    Gui,
+    /// The one world pack the quality row selects.
+    World,
+}
+
 /// Concrete provenance for a resolved resource.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ResolutionProvenance {
@@ -183,6 +209,12 @@ pub enum ResolutionProvenance {
     Override,
     /// Resource came from one composite module part.
     Composite(CompositeModuleSource),
+    /// Resource came from a mounted `TexturePacks/` archive.
+    ///
+    /// Which of the two rather than the archive's name, so this stays `Copy`.
+    /// The name is on the mounted pack, which
+    /// [`GameVfs::texture_packs`] hands back.
+    TexturePack(TexturePackSlot),
     /// Resource came from KEY/BIF lookup (the install's
     /// `chitin.key`).
     KeyBif {
@@ -206,6 +238,7 @@ impl ResolutionProvenance {
         match self {
             Self::Override => true,
             Self::Composite(_) => false,
+            Self::TexturePack(_) => false,
             Self::KeyBif { .. } => false,
             Self::Save { .. } => false,
         }
@@ -214,6 +247,11 @@ impl ResolutionProvenance {
     /// Returns `true` when this hit came from the mounted save.
     pub fn is_save(self) -> bool {
         matches!(self, Self::Save { .. })
+    }
+
+    /// Returns `true` when this hit came from a `TexturePacks/` archive.
+    pub fn is_texture_pack(self) -> bool {
+        matches!(self, Self::TexturePack(_))
     }
 }
 
@@ -270,6 +308,8 @@ pub enum DefectTier {
     Module,
     /// A module under `modules/` opened transiently during enumeration.
     TransientModule,
+    /// One of the install's `TexturePacks/` archives.
+    TexturePack,
     /// `chitin.key` and the BIFs behind it.
     Chitin,
 }
@@ -701,6 +741,14 @@ pub struct GameVfs {
     override_dir: OverrideSource,
     extra_overrides: Vec<OverrideSource>,
     active_module: Option<CompositeModule>,
+    /// The install's `TexturePacks/` archives, open but unread.
+    ///
+    /// Mounted at `from_game_root` because nothing about them changes with
+    /// the active module, and left empty by `new` along with every other
+    /// install-backed tier.
+    texture_packs: TexturePacks,
+    /// Archives `texpacks.2da` named that would not open.
+    texture_pack_defects: Vec<TexturePackDefect>,
     save: Option<SaveSource>,
 }
 
@@ -723,6 +771,25 @@ impl GameVfs {
     pub fn from_game_root(game_root: impl AsRef<Path>) -> Result<Self, GameVfsError> {
         let game_root = game_root.as_ref().to_path_buf();
         let chitin = Chitin::read_from_root(&game_root)?;
+        // `texpacks.2da` names the archives, so it is read before they are
+        // mounted. It lives in chitin on every install seen; an override copy
+        // is not consulted, because the override tier is a `GameVfs` concern
+        // and there is no `GameVfs` yet at this point.
+        let texpacks = chitin
+            .key_file()
+            .resource_entry(
+                &TEXPACKS_RESREF,
+                ResourceTypeCode::from(ResourceType::TwoDa),
+            )
+            .and_then(|entry| {
+                chitin
+                    .key_file()
+                    .read_resource_by_seek(entry.resource_id.bif_index(), entry.resource_id)
+                    .ok()
+            })
+            .and_then(|bytes| read_twoda_from_bytes(&bytes).ok());
+        let (texture_packs, texture_pack_defects) =
+            TexturePacks::mount(&game_root, texpacks.as_ref(), DEFAULT_QUALITY_ROW);
         let override_path = game_root.join("override");
         let override_dir = OverrideSource::load_from_directory(&override_path)?;
         let modules_dir = find_case_insensitive_directory(&game_root, "modules")
@@ -742,8 +809,24 @@ impl GameVfs {
             override_dir,
             extra_overrides: Vec::new(),
             active_module: None,
+            texture_packs,
+            texture_pack_defects,
             save: None,
         })
+    }
+
+    /// The mounted `TexturePacks/` archives.
+    pub fn texture_packs(&self) -> &TexturePacks {
+        &self.texture_packs
+    }
+
+    /// Archives `texpacks.2da` named that would not open.
+    ///
+    /// Empty on an install with no `TexturePacks/` directory, which is not a
+    /// defect: a stripped copy simply has no textures. Non-empty means the
+    /// table named an archive and opening it failed.
+    pub fn texture_pack_defects(&self) -> &[TexturePackDefect] {
+        &self.texture_pack_defects
     }
 
     /// Returns the game root the VFS was built from, when
@@ -1478,7 +1561,50 @@ impl GameVfs {
             }
         }
 
-        // Tier 5: chitin.
+        // Tier 5: the texture packs, in the same position the resolve path
+        // checks them, so enumeration reports exactly what `resolve` returns.
+        for pack in self.texture_packs.mounted() {
+            let slot = if self
+                .texture_packs
+                .world
+                .as_ref()
+                .is_some_and(|world| std::ptr::eq(world, pack))
+            {
+                TexturePackSlot::World
+            } else {
+                TexturePackSlot::Gui
+            };
+            for (position, entry) in pack.entries().iter().enumerate() {
+                if entry.resource_type != type_code || mode.already_reported(&seen, &entry.resref) {
+                    continue;
+                }
+                let data = match pack.read_entry(position) {
+                    Ok(data) => data,
+                    Err(error) => {
+                        trace_warn!(error = %error, "skipping unreadable texture pack entry");
+                        defects.push(ResolutionDefect {
+                            resref: Some(entry.resref),
+                            resource_type: type_code,
+                            tier: DefectTier::TexturePack,
+                            reason: error.to_string(),
+                        });
+                        continue;
+                    }
+                };
+                mode.record(&mut seen, entry.resref);
+                callback(
+                    &entry.resref,
+                    &data,
+                    ResourceOrigin::TexturePack {
+                        archive: pack.name.clone(),
+                        slot,
+                    },
+                    None,
+                );
+            }
+        }
+
+        // Tier 6: chitin.
         if let Some(chitin) = &self.chitin {
             let key = chitin.key();
             for entry in &key.resources {
@@ -1712,7 +1838,46 @@ impl GameVfs {
             }
         }
 
-        // Tier 4: chitin.key / BIFs (seek-based).
+        // Tier 4: the texture packs. Below the module archives and above the
+        // base resources, which is where the engine's key-table walk puts its
+        // second tagged ERF class. Our tier model is coarser than the engine's
+        // here: it distinguishes ERF, RIM and ERF again where we have `Module`
+        // and `Chitin`, so this is placed relative to what we have rather than
+        // matching that walk step for step.
+        if let Some((pack, read)) = self.texture_packs.resolve(resref, resource_type) {
+            let slot = if self
+                .texture_packs
+                .world
+                .as_ref()
+                .is_some_and(|world| std::ptr::eq(world, pack))
+            {
+                TexturePackSlot::World
+            } else {
+                TexturePackSlot::Gui
+            };
+            match read {
+                Ok(data) => {
+                    trace_debug!(
+                        source = "texture_pack",
+                        archive = %pack.name,
+                        data_len = data.len(),
+                        "resolver hit"
+                    );
+                    return Some(GameVfsResult {
+                        provenance: ResolutionProvenance::TexturePack(slot),
+                        resref: *resref,
+                        resource_type,
+                        data: Cow::Owned(data),
+                    });
+                }
+                Err(error) => {
+                    trace_warn!(error = %error, "texture pack entry unreadable; falling through");
+                    note(DefectTier::TexturePack, &error);
+                }
+            }
+        }
+
+        // Tier 5: chitin.key / BIFs (seek-based).
         if let Some(chitin) = &self.chitin {
             let key_file = chitin.key_file();
             if let Some(entry) = key_file.resource_entry(resref, resource_type) {

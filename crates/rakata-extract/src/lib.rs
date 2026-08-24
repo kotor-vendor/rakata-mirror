@@ -26,6 +26,8 @@ pub mod keyfile;
 pub mod save_source;
 /// Talktable (`TLK`) extraction primitives.
 pub mod talktable;
+/// The install's `TexturePacks/` archives.
+pub mod texture_packs;
 /// GameVfs-backed lazy 2DA table cache for decoders.
 pub mod twoda_cache;
 /// Crate-internal shared utilities.

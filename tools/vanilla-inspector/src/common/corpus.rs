@@ -284,6 +284,7 @@ fn group_label(origin: &ResourceOrigin) -> String {
     match origin {
         ResourceOrigin::Module { name, .. } => name.clone(),
         ResourceOrigin::Chitin { .. } => "<chitin>".to_string(),
+        ResourceOrigin::TexturePack { archive, .. } => format!("<{archive}>"),
         ResourceOrigin::OverrideDir { .. } => "<override>".to_string(),
         ResourceOrigin::ExtraOverride { .. } => "<extra-override>".to_string(),
         // Corpus passes run against an install with no save mounted, so this

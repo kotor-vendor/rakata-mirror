@@ -196,6 +196,7 @@ fn provenance_label(provenance: ResolutionProvenance) -> String {
         ResolutionProvenance::Save { module: None } => "save (session)".to_string(),
         ResolutionProvenance::Composite(source) => format!("module ({source:?})"),
         ResolutionProvenance::Override => "override".to_string(),
+        ResolutionProvenance::TexturePack(slot) => format!("texture pack ({slot:?})"),
         ResolutionProvenance::KeyBif { bif_index, .. } => format!("chitin (bif {bif_index})"),
     }
 }

@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use rakata_core::ResRef;
 use rakata_extract::GameVfs;
 use rakata_generics::Git;
-use rakata_save::MountedSave;
+use rakata_save::{MountedSave, SaveFileKind};
 
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
 
@@ -237,4 +237,100 @@ fn a_damaged_sidecar_is_reported_and_the_archive_still_serves() {
     assert!(save.stash().is_some());
     assert!(save.active_module().is_some());
     assert!(save.nfo().is_some());
+}
+
+// -- The file set a caller needs before editing --
+
+/// A save is a folder, and the two committed shapes differ: an autosave
+/// carries `pifo.ifo` and a manual save carries `Screen.tga`. Both have to
+/// come back whole, or a backup built from this misses whichever the caller
+/// did not happen to test against.
+#[test]
+fn every_file_in_the_folder_is_disclosed() {
+    for (slot, _) in SLOTS {
+        let save = mount(slot);
+        let listed: Vec<String> = save
+            .files()
+            .iter()
+            .map(|file| file.name().to_owned())
+            .collect();
+
+        let mut on_disk: Vec<String> = std::fs::read_dir(fixture(slot))
+            .expect("the fixture is a directory")
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.is_file())
+            .map(|path| {
+                path.file_name()
+                    .expect("named")
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        on_disk.sort();
+
+        assert_eq!(listed, on_disk, "{slot}");
+        assert!(
+            listed
+                .iter()
+                .any(|name| name.eq_ignore_ascii_case("SAVEGAME.sav")),
+            "{slot} has an archive"
+        );
+        assert!(listed.len() > 1, "{slot}: a save is never one file");
+    }
+}
+
+#[test]
+fn each_file_is_classified_by_what_the_engine_does_with_it() {
+    let autosave = mount("000001 - AUTOSAVE");
+    let kinds: Vec<(String, SaveFileKind)> = autosave
+        .files()
+        .iter()
+        .map(|file| (file.name().to_ascii_lowercase(), file.kind))
+        .collect();
+
+    assert!(kinds.contains(&("savegame.sav".to_owned(), SaveFileKind::Archive)));
+    // The one the autosave path writes and the manual path does not.
+    assert!(kinds.contains(&("pifo.ifo".to_owned(), SaveFileKind::Sidecar)));
+    assert!(kinds.contains(&("savenfo.res".to_owned(), SaveFileKind::Sidecar)));
+    assert!(
+        !kinds
+            .iter()
+            .any(|(_, kind)| *kind == SaveFileKind::Unrecognised),
+        "a committed fixture holds only what the engine writes: {kinds:?}"
+    );
+
+    let manual = mount("000007 - Game6");
+    assert!(manual
+        .files()
+        .iter()
+        .any(|file| file.name().eq_ignore_ascii_case("Screen.tga")
+            && file.kind == SaveFileKind::Sidecar));
+}
+
+/// A folder can hold anything a save manager left there, and a caller copying
+/// the save wants it. Reported as unrecognised rather than dropped, since this
+/// layer has no basis for deciding it does not belong.
+#[test]
+fn a_file_no_engine_wrote_is_still_part_of_the_save() {
+    let temp = tempfile::TempDir::new().expect("tempdir");
+    let folder = temp.path().join("000007 - Game6");
+    std::fs::create_dir_all(&folder).expect("create");
+    for entry in std::fs::read_dir(fixture("000007 - Game6")).expect("read fixture") {
+        let source = entry.expect("entry").path();
+        if source.is_file() {
+            let name = source.file_name().expect("file name");
+            std::fs::copy(&source, folder.join(name)).expect("copy");
+        }
+    }
+    std::fs::write(folder.join("notes.txt"), b"a save manager left this").expect("plant");
+
+    let save = MountedSave::open(&folder, GameVfs::new()).expect("mount");
+    let stray = save
+        .files()
+        .iter()
+        .find(|file| file.name() == "notes.txt")
+        .expect("the stray file is disclosed");
+    assert_eq!(stray.kind, SaveFileKind::Unrecognised);
+    assert!(!save.is_damaged(), "an unknown file is not damage");
 }

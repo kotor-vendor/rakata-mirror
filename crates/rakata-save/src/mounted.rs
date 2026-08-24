@@ -25,6 +25,26 @@
 //! byte-copy every untouched resource straight through rather than re-encoding
 //! the archive, and that is a change with its own requirements.
 //!
+//! What this layer does owe a caller before that lands is the file set:
+//! [`MountedSave::files`] names every file the save consists of, which is what
+//! makes a backup possible and is not derivable from the folder by someone who
+//! reasonably expects a save to be one file.
+//!
+//! # The window a per-file rename leaves open
+//!
+//! Worth stating here rather than beside the write path, because it is a
+//! property of the save's shape rather than of any implementation. One logical
+//! change can span several files: editing a creature touches a module `GIT`
+//! inside the archive while editing party gold touches `PARTYTABLE.res` beside
+//! it. Renaming each file into place atomically makes every individual file
+//! whole, and gives no atomicity across them, so a crash between two renames
+//! leaves a folder that is wrong rather than corrupt.
+//!
+//! Closing that properly would mean swapping the whole directory, which costs
+//! copying every untouched file, hundreds of megabytes to change two fields.
+//! The honest position is that the window exists and is small, not that the
+//! rename made it safe.
+//!
 //! # Damage is per resource
 //!
 //! [`MountedSave::open`] fails only when the archive itself will not mount.
@@ -46,6 +66,7 @@ use rakata_formats::erf::{ErfBinaryError, ErfIndex};
 use rakata_formats::{read_gff_from_bytes, Gff, GffBinaryError};
 use rakata_generics::{Fac, SavedCreature};
 
+use crate::files::{self, SaveFile};
 use crate::globalvars::GlobalVars;
 use crate::inventory::Inv;
 use crate::nfo::Nfo;
@@ -57,6 +78,15 @@ const COMPANION_SLOTS: usize = 9;
 
 /// The archive every save folder is built around.
 const ARCHIVE_NAME: &str = "SAVEGAME.sav";
+
+/// The two sidecars this reads that [`SaveSlot`] does not.
+///
+/// `savenfo.res` is not here: the slot already read it and reading it twice is
+/// what the folder-level view exists to avoid.
+const SIDECARS: [(&str, &str); 2] = [
+    ("PARTYTABLE.res", "PartyTable"),
+    ("GLOBALVARS.res", "GlobalVars"),
+];
 
 /// A save folder that could not be opened at all.
 #[derive(Debug, Error)]
@@ -288,6 +318,7 @@ pub struct MountedSave {
     factions: Option<Fac>,
     companions: Vec<Option<SavedCreature>>,
     stash: Option<Inv>,
+    files: Vec<SaveFile>,
     defects: Vec<SaveResourceDefect>,
 }
 
@@ -320,8 +351,8 @@ impl MountedSave {
 
         let mut defects = Vec::new();
         let slot = SaveSlot::read(folder);
-        let party_table = read_sidecar(folder, "PARTYTABLE.res", "PartyTable", &mut defects);
-        let globals = read_sidecar(folder, "GLOBALVARS.res", "GlobalVars", &mut defects);
+        let party_table = read_sidecar(folder, SIDECARS[0].0, SIDECARS[0].1, &mut defects);
+        let globals = read_sidecar(folder, SIDECARS[1].0, SIDECARS[1].1, &mut defects);
 
         let mut save = Self {
             folder: folder.to_path_buf(),
@@ -332,6 +363,7 @@ impl MountedSave {
             factions: None,
             companions: vec![None; COMPANION_SLOTS],
             stash: None,
+            files: files::walk(folder),
             defects,
         };
         save.decode_session_resources();
@@ -353,6 +385,30 @@ impl MountedSave {
         self.vfs
             .mounted_save()
             .expect("open mounted the save into this VFS and nothing here unmounts it")
+    }
+
+    /// Every file this save consists of, whether or not this layer reads it.
+    ///
+    /// The set to copy before editing. A save is a folder rather than a file,
+    /// so backing up `SAVEGAME.sav` alone leaves the sidecars behind, and
+    /// restoring that over a save edited since produces a folder whose halves
+    /// disagree with nothing in either saying so.
+    ///
+    /// Reports what is there rather than what should be. A folder can hold
+    /// files no engine wrote, and a caller copying the save wants those too,
+    /// so they arrive marked [`Unrecognised`](crate::SaveFileKind::Unrecognised)
+    /// rather than dropped. Sorted by path, so two calls agree.
+    ///
+    /// # Backups are not this layer's
+    ///
+    /// Nothing here copies anything. Whether to keep a copy, where it goes,
+    /// how many are kept and whether a user can turn it off are policy, and a
+    /// library creating files nobody asked for is hard to opt out of. A tool
+    /// batching a hundred saves wants no backup folders; an editor working on
+    /// one probably does. With this set in hand the copy is a few lines and
+    /// the policy stays where it belongs.
+    pub fn files(&self) -> &[SaveFile] {
+        &self.files
     }
 
     /// The folder-level view of this save, sidecars included.

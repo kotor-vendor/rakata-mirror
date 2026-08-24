@@ -7,6 +7,8 @@
 //! This crate provides a K1-focused, typed save model and read/write helpers for
 //! canonical split save-directory layouts.
 
+/// What a save folder consists of.
+pub mod files;
 mod from_gff;
 /// `GLOBALVARS.res` campaign plot state.
 pub mod globalvars;
@@ -25,6 +27,7 @@ pub mod partytable;
 /// Save discovery from a folder and its sidecars, without opening the archive.
 pub mod slot;
 
+pub use files::{SaveFile, SaveFileKind};
 pub use from_gff::WrongFileType;
 pub use io::{
     discover_saves, open_save, reload, save_in_place_with_backup, validate_k1_save,

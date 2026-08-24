@@ -237,7 +237,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List[].Equip_ItemList[].Stolen` | BYTE | keeps `0` |
 | `Creature List[].Equip_ItemList[].Tag` | CExoString | keeps `""` |
 | `Creature List[].Equip_ItemList[].Upgrades` | DWORD | keeps `0` |
-| `Creature List[].Equip_ItemList[].ObjectId` | DWORD | stamps `2130706432` |
+| `Creature List[].Equip_ItemList[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `Creature List[].Equip_ItemList[].XPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Creature List[].Equip_ItemList[].YPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Creature List[].Equip_ItemList[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
@@ -296,7 +296,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List[].ItemList[].Stolen` | BYTE | keeps `0` |
 | `Creature List[].ItemList[].Tag` | CExoString | keeps `""` |
 | `Creature List[].ItemList[].Upgrades` | DWORD | keeps `0` |
-| `Creature List[].ItemList[].ObjectId` | DWORD | stamps `2130706432` |
+| `Creature List[].ItemList[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `Creature List[].ItemList[].XPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Creature List[].ItemList[].YPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Creature List[].ItemList[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
@@ -354,7 +354,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Creature List[].refbonus` | SHORT | **NOT EXAMINED**; we substitute `0` |
 | `Creature List[].willbonus` | SHORT | **NOT EXAMINED**; we substitute `0` |
 | `List` | List | not one constant; we substitute `container` |
-| `List[].ObjectId` | DWORD | stamps `2130706432` |
+| `List[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `List[].XPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `List[].YPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `List[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
@@ -506,7 +506,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Placeable List[].ItemList[].Stolen` | BYTE | keeps `0` |
 | `Placeable List[].ItemList[].Tag` | CExoString | keeps `""` |
 | `Placeable List[].ItemList[].Upgrades` | DWORD | keeps `0` |
-| `Placeable List[].ItemList[].ObjectId` | DWORD | stamps `2130706432` |
+| `Placeable List[].ItemList[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `Placeable List[].ItemList[].XPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Placeable List[].ItemList[].YPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Placeable List[].ItemList[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
@@ -651,7 +651,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `TriggerList[].Portrait` | CResRef | stamps `""` |
 | `TriggerList[].PortraitId` | WORD | stamps `65535` |
 | `StoreList` | List | not one constant; we substitute `container` |
-| `StoreList[].ObjectId` | DWORD | stamps `2130706432` |
+| `StoreList[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `StoreList[].XPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `StoreList[].YPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `StoreList[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
@@ -697,7 +697,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `StoreList[].ItemList[].Stolen` | BYTE | keeps `0` |
 | `StoreList[].ItemList[].Tag` | CExoString | keeps `""` |
 | `StoreList[].ItemList[].Upgrades` | DWORD | keeps `0` |
-| `StoreList[].ItemList[].ObjectId` | DWORD | stamps `2130706432` |
+| `StoreList[].ItemList[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `StoreList[].ItemList[].XPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `StoreList[].ItemList[].YPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `StoreList[].ItemList[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |

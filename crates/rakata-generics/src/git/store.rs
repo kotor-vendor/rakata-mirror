@@ -115,7 +115,6 @@ impl SavedStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::ObjectId;
 
     /// One value written into an element struct carrying the list's own id.
     macro_rules! written {
@@ -132,7 +131,7 @@ mod tests {
             tag: "dan_merchant".to_string(),
             common: GitObjectPlacement {
                 x_position: 3.0,
-                object_id: ObjectId::new(0x8000_0009),
+                object_id: Some(crate::shared::ObjectId::new(0x8000_0009)),
                 ..GitObjectPlacement::default()
             },
             buy_sell_flag: 3,

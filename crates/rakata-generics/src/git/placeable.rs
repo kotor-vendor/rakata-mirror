@@ -77,12 +77,16 @@ pub struct GitPlaceable {
 #[gff_manual_element]
 pub struct SavedPlaceable {
     /// Inventory the placeable holds (`ItemList`).
+    ///
+    /// Struct id `0` throughout, like a creature's own inventory and unlike a
+    /// store's, which really is positional. The id a list of items takes is
+    /// decided by the list that owns it rather than by the element type.
     #[gff(
         ItemList,
         not_a_constant,
         list = SavedItem,
         element_extra = GitObjectPlacement,
-        element_id = positional,
+        element_id = 0,
         omit = empty(50)
     )]
     pub items: Vec<SavedItem>,

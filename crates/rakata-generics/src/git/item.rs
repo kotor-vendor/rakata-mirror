@@ -197,7 +197,6 @@ impl SavedItem {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shared::ObjectId;
     use rakata_formats::GffValue;
 
     /// One value written into an element struct carrying the list's own id.
@@ -213,7 +212,7 @@ mod tests {
         SavedItem {
             tag: "g_w_blstrpstl001".to_string(),
             common: GitObjectPlacement {
-                object_id: ObjectId::new(0x8000_0042),
+                object_id: Some(crate::shared::ObjectId::new(0x8000_0042)),
                 x_position: 12.5,
                 ..GitObjectPlacement::default()
             },

@@ -436,18 +436,33 @@ pub trait GitElement: Sized {
     fn write(&self, id: i32) -> GffStruct;
 }
 
-/// The seven labels an item entry and a store entry both carry, whichever
-/// form the entry takes.
+/// Where an item entry or a store entry sits, whichever form the entry takes.
 ///
 /// One type for two lists rather than one each: the sets are the same, they
 /// agree on every audited axis, and the declarations the extraction produced
 /// for them are identical. A later measurement that parts them breaks the
 /// share rather than quietly answering for the wrong list.
+///
+/// `ObjectId` used to sit here and does not, because it is not shared: every
+/// saved form carries it, no static form does, and the party stash carries it
+/// on none of its items. It is declared by the saved arms instead, so a list
+/// that has no runtime id does not gain one on the way back out.
 #[derive(Debug, Clone, PartialEq, GffModel)]
 pub struct GitObjectPlacement {
-    /// Runtime object ID (`ObjectId`). Save-game only.
-    #[gff(ObjectId, stamped = ObjectId::INVALID)]
-    pub object_id: ObjectId,
+    /// Runtime object id (`ObjectId`), which not every list carries.
+    ///
+    /// `None` where the file has no label, which is the state the six fields
+    /// below never reach: they are on every element of every list measured and
+    /// this one is not. Static forms carry it nowhere, and among saved forms
+    /// the party's shared stash carries it on none of its items while every
+    /// other item list carries it on all of theirs.
+    ///
+    /// Held as the absence rather than resolved to a value because writing it
+    /// back is what the resolution would cost. The engine's own answer for an
+    /// absent label is on the schema entry beside this one, and it is
+    /// `INVALID` rather than the zero every reader here used to produce.
+    #[gff(ObjectId, stamped = ObjectId::INVALID, optional = ObjectId)]
+    pub object_id: Option<ObjectId>,
     /// X position (`XPosition`).
     #[gff(XPosition, unexamined)]
     pub x_position: f32,
@@ -559,7 +574,7 @@ pub fn author_git_to_vec(git: &Git) -> Result<Vec<u8>, GitError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rakata_formats::schema::{Field, HasSchema, Shape};
+    use rakata_formats::schema::{Absent, Field, GffScalar, HasSchema, Resolution, Shape};
 
     /// One value written into an element struct carrying the list's own id.
     macro_rules! written {
@@ -838,14 +853,17 @@ mod tests {
         // the area effect got this right; every other type read zero. No
         // vanilla static GIT carries ObjectId at all, so every one of them
         // was affected.
+        //
+        // The types reaching the label through `GitObjectPlacement` hold the
+        // absence instead of resolving it, so that a list carrying no id does
+        // not gain one on write. The audited answer did not move off them: it
+        // is on their schema entry, which the assertion at the end of this
+        // test reads back.
         let empty = GffStruct::new(0);
 
         // No `GitCreature` here: the static creature path never reads the
         // label, so the type does not model it. See `git/creature.rs`.
-        assert_eq!(
-            GitItem::read_element(&empty).common.object_id,
-            ObjectId::INVALID
-        );
+        assert_eq!(GitItem::read_element(&empty).common.object_id, None);
         assert_eq!(
             GitDoor::read_element(&empty).common.object_id,
             ObjectId::INVALID
@@ -866,10 +884,7 @@ mod tests {
             GitTrigger::read_element(&empty).common.object_id,
             ObjectId::INVALID
         );
-        assert_eq!(
-            GitStore::read_element(&empty).common.object_id,
-            ObjectId::INVALID
-        );
+        assert_eq!(GitStore::read_element(&empty).common.object_id, None);
         assert_eq!(
             GitEncounter::read_element(&empty).object_id,
             ObjectId::INVALID
@@ -897,7 +912,7 @@ mod tests {
             crate::git::item::SavedItem::read_element(&empty)
                 .common
                 .object_id,
-            ObjectId::INVALID
+            None
         );
         assert_eq!(
             crate::git::placeable::SavedPlaceable::read_element(&empty)
@@ -915,7 +930,7 @@ mod tests {
             crate::git::store::SavedStore::read_element(&empty)
                 .common
                 .object_id,
-            ObjectId::INVALID
+            None
         );
         assert_eq!(
             crate::git::trigger::SavedTrigger::read_element(&empty)
@@ -923,6 +938,17 @@ mod tests {
                 .object_id,
             ObjectId::INVALID
         );
+        // The four types reaching the label through `GitObjectPlacement` hold
+        // the absence, so the audited answer is only on the schema now. If it
+        // is ever dropped there it is gone from the workspace entirely.
+        let entry = GitObjectPlacement::SCHEMA
+            .iter()
+            .find(|field| field.label.as_str() == "ObjectId")
+            .expect("the block declares it");
+        let Absent::Resolves(Resolution::Stamped, value, _) = entry.absent else {
+            panic!("the engine stamps a literal here, and the entry has to say so");
+        };
+        assert_eq!(value.get(), ObjectId::INVALID.to_gff_value());
     }
 
     #[test]

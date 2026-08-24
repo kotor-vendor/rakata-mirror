@@ -289,7 +289,12 @@ pub struct SavedCreature {
     #[gff(IsRaiseable, unexamined)]
     pub is_raiseable: u8,
     /// Carried inventory (`ItemList`).
-    #[gff(ItemList, unexamined, list = SavedItem, element_extra = GitObjectPlacement, element_id = positional)]
+    ///
+    /// Every element is struct id `0`, not its index. The two readings agree
+    /// on a one-item inventory and most of them hold one item, which is what
+    /// kept the wrong one standing; the multi-element lists in the save corpus
+    /// are all zero throughout.
+    #[gff(ItemList, unexamined, list = SavedItem, element_extra = GitObjectPlacement, element_id = 0)]
     pub inventory: Vec<SavedItem>,
     /// Joining experience (`JoiningXP`). Read only by the fresh-spawn path,
     /// so it resets to zero when a save is continued.

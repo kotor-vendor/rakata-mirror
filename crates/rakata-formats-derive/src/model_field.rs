@@ -58,6 +58,12 @@ pub enum Absent {
 
 /// One field, parsed.
 pub struct Declared {
+    /// Whether the view holds a member for this label.
+    ///
+    /// `false` for a `gff_entry`, which declares a label and models nothing
+    /// behind it. Kept as its own flag rather than read off the placeholder
+    /// ident an entry carries, so the distinction survives a rename.
+    pub held: bool,
     pub ident: Ident,
     pub ty: Type,
     /// `None` for a flattened member, which carries no label of its own: its
@@ -135,6 +141,7 @@ impl Declared {
             ));
         }
         Ok(Self {
+            held: false,
             ident: Ident::new("_entry", attr.span()),
             ty,
             label: parsed.label,
@@ -175,6 +182,7 @@ impl Declared {
         let parsed = attr.parse_args_with(Parsed::parse)?;
 
         Ok(Some(Self {
+            held: true,
             ident,
             ty: field.ty.clone(),
             label: parsed.label,

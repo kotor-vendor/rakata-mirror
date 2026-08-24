@@ -1108,6 +1108,41 @@ fn the_templated_arm_is_a_single_label() {
     assert!(part_labels(split.when_clear).len() > part_labels(split.when_set).len());
 }
 
+/// `modelled` separates a declared label from one the view holds a member for.
+///
+/// Both directions, because the fact is a boolean and a test naming only one
+/// side passes just as well if the flag is inverted. The four `gff_entry`
+/// declarations on `Probe` are exactly its unmodelled set, and every other
+/// entry in its schema is a member.
+#[test]
+fn only_the_declared_only_labels_report_as_unmodelled() {
+    const DECLARED_ONLY: &[&str] = &["Repos_PosY", "SWVarTable", "VarTable", "ObjectId"];
+
+    let mut seen = 0;
+    for field in &Probe::SCHEMA {
+        seen += 1;
+        let declared_only = DECLARED_ONLY.contains(&field.label.as_str());
+        assert_eq!(
+            field.modelled,
+            !declared_only,
+            "{} is {}modelled and reports the opposite",
+            field.label,
+            if declared_only { "un" } else { "" }
+        );
+    }
+    assert_eq!(
+        seen,
+        Probe::SCHEMA.len(),
+        "the walk skipped part of the schema"
+    );
+    assert!(
+        DECLARED_ONLY
+            .iter()
+            .all(|label| Probe::SCHEMA.iter().any(|f| f.label == *label)),
+        "every name in the list has to reach an entry, or the list has rotted"
+    );
+}
+
 // =========================================================================
 // The type-by-kind matrix
 // =========================================================================

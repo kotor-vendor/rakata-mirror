@@ -349,6 +349,7 @@ fn entry(field: &Declared, label: &syn::LitStr) -> syn::Result<TokenStream> {
     // that type's mapping rather than its own.
     let wire = field.wire.as_ref().unwrap_or(ty);
     let scalar = field.optional.as_ref().unwrap_or(wire);
+    let held = field.held;
     if let Some(container) = &field.container {
         let shape = if container == "nested" {
             quote!(::rakata_formats::schema::Shape::Struct { fields: &[] })
@@ -373,6 +374,7 @@ fn entry(field: &Declared, label: &syn::LitStr) -> syn::Result<TokenStream> {
                 required: #required,
                 constraint: ::std::option::Option::None,
                 omission: ::std::option::Option::None,
+                modelled: #held,
             }
         });
     }
@@ -386,6 +388,7 @@ fn entry(field: &Declared, label: &syn::LitStr) -> syn::Result<TokenStream> {
                 required: #required,
                 constraint: ::std::option::Option::None,
                 omission: #omission,
+                modelled: #held,
             }
         });
     }
@@ -456,6 +459,7 @@ fn entry(field: &Declared, label: &syn::LitStr) -> syn::Result<TokenStream> {
             required: #required,
             constraint: #constraint,
             omission: #omission,
+            modelled: #held,
         }
     })
 }

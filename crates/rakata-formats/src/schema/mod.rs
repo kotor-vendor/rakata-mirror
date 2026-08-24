@@ -3,12 +3,13 @@
 //! Replaces an earlier vocabulary that grew a slot per defect as each was
 //! found, and which is deleted. This one is shaped by what a field *is*.
 //!
-//! # Eight facts
+//! # Nine facts
 //!
 //! Two are about the file: the label and, inside [`Shape`], the GFF type.
 //! Five are about the engine: [`Life`], [`Absent`], `required`,
-//! [`Constraint`] and [`Omission`]. One is about us: the [`Substitute`] our
-//! reader produces where the engine's answer names no value.
+//! [`Constraint`] and [`Omission`]. Two are about us: the [`Substitute`] our
+//! reader produces where the engine's answer names no value, and `modelled`,
+//! whether this layer holds a member for the label at all.
 //!
 //! # What is deliberately not here
 //!
@@ -55,6 +56,15 @@ pub struct Field {
     pub constraint: Option<Constraint>,
     /// Whether the engine's own writer leaves this label out at some value.
     pub omission: Option<Omission>,
+    /// Whether this layer holds a member for the label.
+    ///
+    /// `false` for a label the schema declares and the view has no slot for,
+    /// which is what `gff_entry` means. Those paths are real engine facts a
+    /// reader cannot observe: whatever the engine substitutes for the absent
+    /// label has nowhere to arrive, so a consumer asking "does the fallback
+    /// matter here" gets a different answer than at a modelled path, and the
+    /// difference is not visible from the other seven.
+    pub modelled: bool,
 }
 
 impl Field {

@@ -380,6 +380,7 @@ mod tests {
             required: false,
             constraint: None,
             omission: None,
+            modelled: true,
         }
     }
 

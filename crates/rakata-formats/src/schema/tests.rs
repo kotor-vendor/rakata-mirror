@@ -30,6 +30,7 @@ const CHILD: [Field; 1] = [Field {
     required: false,
     constraint: None,
     omission: None,
+    modelled: true,
 }];
 
 /// Exercises every shape and both `Absent` arms, in a `const`, which is what
@@ -51,6 +52,7 @@ const SCHEMA: [Field; 4] = [
             when: OmitWhen::AuditedConstant,
             files: 1057,
         }),
+        modelled: true,
     },
     // Heap-owning, so no const value could hold it. This is the case the
     // function pointer exists for.
@@ -67,6 +69,7 @@ const SCHEMA: [Field; 4] = [
         required: false,
         constraint: None,
         omission: None,
+        modelled: true,
     },
     // A newtype, named only as an annotation.
     Field {
@@ -81,6 +84,7 @@ const SCHEMA: [Field; 4] = [
         required: false,
         constraint: None,
         omission: None,
+        modelled: true,
     },
     Field {
         label: gff_label!("Creature List"),
@@ -101,6 +105,7 @@ const SCHEMA: [Field; 4] = [
         required: false,
         constraint: None,
         omission: None,
+        modelled: true,
     },
 ];
 

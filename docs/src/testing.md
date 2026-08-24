@@ -84,6 +84,18 @@ They do not disagree, and that is not what the fixtures showed. Across a local c
 
 **A corpus too small to contain a counter-example cannot distinguish a relationship from a constant**, and the reading that assumes a relationship is the one that then justifies ignoring a field.
 
+### The check is written in the vocabulary of the thing it checks
+
+Two things have to be made comparable before a check can compare them, and when the code under test is what makes them comparable, the check inherits its blind spot exactly.
+
+A typed view models a field if and only if the engine reads it at that path, which is the right rule for reading and the wrong one for writing anything back. A round-trip guard read a file into a view, wrote it out again, and compared the two views. Every field it compared agreed. Every field the view does not model was missing from both sides, because the projection that produced them is the thing that dropped it, so a writer that lost a save's entire session state would have passed. The guard said so in its own documentation: a field the view deliberately ignores never reaches the typed value and therefore cannot make the comparison fail.
+
+Nothing was wrong with the guard. It was correct, it was documented, and it could not have caught this.
+
+**The tell is that the check never leaves the model.** "Read a `Uti`, write a `Uti`, compare the `Uti`s" is a closed loop, and no fact from outside can get in to fail it. That is visible while the test is being written, which is what separates this from a check that turns out afterwards to have been looking at the wrong thing.
+
+**Compare in a vocabulary the code under test did not choose.** Here that is the file's own bytes: read a real file, write the parsed tree back, and compare against what was read. Such a check cannot be fooled by a projection because it never enters one. Two of them exist now, one over a single saved area carrying labels no view models, and one over every GFF the install ships.
+
 ### The test never reaches what it checks
 
 The test runs, reports success, and never touches its subject. To catch this, make the test prove it got somewhere rather than prove it found nothing wrong. Count what it examined and assert that count is not zero.

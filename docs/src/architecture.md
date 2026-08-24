@@ -138,10 +138,13 @@ The projection layer follows one load-bearing rule: **model what's enumerated; d
 
 The reason is correctness. Unmodelled fields often depend semantically on neighbouring fields (a savegame's animation state only makes sense at the exact moment of save; a toolset's custom annotations describe a specific revision). If the typed view silently preserved them while a caller edited a modelled field, the output would be internally inconsistent. The staleness contract is real, but it belongs explicitly with whoever needs byte-exact preservation, not buried inside a layer whose only job is type-safe access to known fields.
 
-This naturally splits into two audiences served by one storage layer:
+This splits by what a caller is doing to the file, which is not the same question as what kind of tool it is:
 
-*   **Tools** (save editor, mod linter, format inspector) reach for the typed views. They want type-safe access to known fields and don't care about unmodelled bytes.
-*   **Engines or byte-fidelity workflows** (a future engine shim, a roundtrip auditor, anyone preserving toolset annotations) work directly with the raw `Gff` from `rakata-formats`. They own the staleness contract explicitly.
+*   **Reading** it, to inspect or report. A linter or an inspector wants the typed view: type-safe access to known fields, and unmodelled bytes are nobody's concern because nothing goes back to disk.
+*   **Authoring a new file.** The typed view again, and reconstruction is correct here because there is no original to lose.
+*   **Editing a file that already exists.** The raw `Gff` and its path API, never the typed view. A projection written back drops every field it does not model, and in a savegame that is most of them: another area's object state, a mod's own labels, anything unaudited. Nothing warns you, because a dropped field and a field the file never had look identical on the way out.
+
+**The verb decides it, not the program.** A save editor reads through a typed view and edits through the tree, and it is the same save editor doing both. Any tool preserving toolset annotations or auditing round trips is in the third case for the same reason.
 
 #### What gets enumerated: the engine has to read it
 

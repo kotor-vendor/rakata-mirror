@@ -176,7 +176,9 @@ pub struct DlgNode {
     #[gff(Script, unexamined)]
     pub script: ResRef,
     /// Speaker tag override (`Speaker`).
-    #[gff(Speaker, stamped)]
+    /// Vanilla leaves the label out where it would be the empty string the
+    /// read substitutes.
+    #[gff(Speaker, stamped, omit = audited_constant(1167))]
     pub speaker: String,
     /// Wait flags (`WaitFlags`).
     #[gff(WaitFlags, stamped)]

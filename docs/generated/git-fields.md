@@ -60,7 +60,9 @@
 | `AreaProperties.SunFogColor` | DWORD | never reads it: the save writer nests it here but the reader pulls it from the GIT's top level instead, so it always resolves to whatever the object already held | not one constant; we substitute `0` |
 | `AreaProperties.EnvAudio` | INT | never reads it: the only EnvAudio the engine reads is the ARE per-room field, a different field sharing the label | **NOT EXAMINED**; we substitute `0` |
 | `Creature List` | List | reads it | not one constant; we substitute `container` |
+| `Door List[].Appearance` | DWORD | reads it | keeps `0` |
 | `Door List[].Tag` | CExoString | never reads it: a templated placement takes its tag from the blueprint, which the placement cannot override | **NOT EXAMINED**; we substitute `""` |
+| `Placeable List[].Appearance` | DWORD | reads it | stamps `0` |
 | `TriggerList[].Tag` | CExoString | never reads it: a templated placement takes its tag from the blueprint, which the placement cannot override | **NOT EXAMINED**; we substitute `""` |
 
 #### Fields nobody has examined
@@ -398,7 +400,6 @@ Whether the engine reads these has not been established, which is not the same a
 | `List[].Tag` | CExoString | keeps `""` |
 | `List[].Upgrades` | DWORD | keeps `0` |
 | `Door List` | List | not one constant; we substitute `container` |
-| `Door List[].Appearance` | DWORD | **NOT EXAMINED**; we substitute `0` |
 | `Door List[].LinkedTo` | CExoString | not one constant; we substitute `""` |
 | `Door List[].LinkedToFlags` | BYTE | not one constant; we substitute `0` |
 | `Door List[].LinkedToModule` | CResRef | not one constant; we substitute `""` |
@@ -463,7 +464,6 @@ Whether the engine reads these has not been established, which is not the same a
 | `Door List[].Portrait` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `Door List[].PortraitId` | WORD | stamps `65535` |
 | `Placeable List` | List | not one constant; we substitute `container` |
-| `Placeable List[].Appearance` | DWORD | **NOT EXAMINED**; we substitute `0` |
 | `Placeable List[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
 | `Placeable List[].TemplateResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `Placeable List[].X` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |

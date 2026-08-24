@@ -104,8 +104,6 @@ mod tests {
                 room_name: "kor_m02ai_a".into(),
                 ambient_scale: 1.0,
                 env_audio: 0,
-                force_rating: 0,
-                disable_weather: false,
                 part_sounds: vec![ArePartSound {
                     looping: false,
                     model_part: String::new(),

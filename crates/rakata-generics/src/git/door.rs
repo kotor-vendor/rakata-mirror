@@ -41,7 +41,11 @@ pub struct GitDoorCommon {
     /// that value read as an override on top of the blueprint's. Read as a
     /// DWORD and truncated to a byte, which for a door keys `doortypes.2da`'s
     /// model columns. Defaults to `0` when absent.
-    #[gff(Appearance, unexamined)]
+    /// Read by `LoadDoor` and truncated to a byte, then used to key
+    /// `doortypes.2da`. The absent value is the door struct's own
+    /// zero-initialized member rather than a literal, which is where this
+    /// parts from the placeable's otherwise identical field.
+    #[gff(Appearance, live, constructed, omit = audited_constant(117))]
     pub appearance: u32,
     /// Destination object tag within that module (`LinkedTo`).
     #[gff(LinkedTo, not_a_constant)]

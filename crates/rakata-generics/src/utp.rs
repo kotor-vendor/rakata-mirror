@@ -353,7 +353,10 @@ pub struct UtpInventoryItem {
     #[gff(InventoryRes, unexamined)]
     pub inventory_res: ResRef,
     /// Droppable flag (`Dropable`).
-    #[gff(Dropable, stamped)]
+    /// `CSWSItem::LoadDataFromGff` re-reads this with an unconditional
+    /// literal zero, so a container-nested item with the label absent ends up
+    /// undroppable whatever its constructor set. Vanilla omits it there.
+    #[gff(Dropable, stamped, omit = audited_constant(1784))]
     pub droppable: bool,
     /// Repository position X (`Repos_PosX`).
     #[gff(Repos_PosX, stamped = REPOS_UNPLACED_WORD)]

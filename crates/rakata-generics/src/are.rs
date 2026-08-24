@@ -517,7 +517,26 @@ fn dual_path(structure: &GffStruct, label: &str) -> f32 {
 }
 
 /// Typed view over one ARE room entry in the `Rooms` list.
+///
+/// `ForceRating` and `DisableWeather` are declared and not modelled. Neither
+/// field-name string exists anywhere in the executable, so no room load can
+/// look either up, and a field the engine never reads at a path is not that
+/// path's to model. They stay on the schema so a reader meeting one is told it
+/// is dead rather than told nothing, and so this writer stops putting them on
+/// rooms that carry neither.
 #[derive(Debug, Clone, PartialEq, GffModel)]
+#[gff_entry(
+    ForceRating,
+    wire = i32,
+    read_only_dead = "neither field-name string exists anywhere in swkotor.exe, confirmed by a binary-wide search; toolset-only in this build",
+    not_a_constant
+)]
+#[gff_entry(
+    DisableWeather,
+    wire = u8,
+    read_only_dead = "neither field-name string exists anywhere in swkotor.exe, confirmed by a binary-wide search; toolset-only in this build",
+    not_a_constant
+)]
 pub struct AreRoom {
     /// Per-room part sound definitions (`PartSounds` list).
     #[gff(PartSounds, not_a_constant, list = ArePartSound, element_id = 0)]
@@ -531,20 +550,6 @@ pub struct AreRoom {
     /// Ambient scale (`AmbientScale`).
     #[gff(AmbientScale, stamped)]
     pub ambient_scale: f32,
-    /// Force-rating value (`ForceRating`, K2).
-    #[gff(
-        ForceRating,
-        read_only_dead = "neither field-name string exists anywhere in swkotor.exe, confirmed by a binary-wide search; toolset-only in this build",
-        not_a_constant
-    )]
-    pub force_rating: i32,
-    /// Weather-disable flag (`DisableWeather`, K2).
-    #[gff(
-        DisableWeather,
-        read_only_dead = "neither field-name string exists anywhere in swkotor.exe, confirmed by a binary-wide search; toolset-only in this build",
-        not_a_constant
-    )]
-    pub disable_weather: bool,
 }
 
 /// Typed view over one ARE expansion-list entry.
@@ -756,8 +761,44 @@ mod tests {
         assert_eq!(are.rooms.len(), 2);
         assert!(are.expansion_list.is_empty());
         assert_eq!(are.rooms[0].room_name, "002ebo");
-        assert!(are.rooms[0].disable_weather);
         assert!(are.rooms[0].part_sounds.is_empty());
+    }
+
+    /// The two dead room labels are in the file and out of the view, and both
+    /// halves are the point. Dropping a field the engine never reads is the
+    /// projection doing its job; the label still being on the tree is what a
+    /// lint rule reads to tell somebody it is inert.
+    #[test]
+    fn a_dead_room_label_is_on_the_tree_and_not_in_the_view() {
+        let gff = read_gff_from_bytes(TEST_ARE).expect("fixture parses");
+        let Some(GffValue::List(rooms)) = gff.root.field("Rooms") else {
+            panic!("the fixture carries rooms");
+        };
+        assert_eq!(
+            rooms[0].field("DisableWeather"),
+            Some(&GffValue::UInt8(1)),
+            "the fixture is the one that carries it; if it stopped, this test \
+             no longer covers a label the view drops"
+        );
+
+        let written = read_are_from_bytes(TEST_ARE)
+            .expect("fixture parses")
+            .to_gff();
+        let Some(GffValue::List(written_rooms)) = written.root.field("Rooms") else {
+            panic!("rooms are written back");
+        };
+        assert_eq!(
+            written_rooms[0].field("RoomName"),
+            Some(&GffValue::String("002ebo".to_owned())),
+            "a modelled label does survive, so the two below are dropped for \
+             being dead rather than for the write producing nothing"
+        );
+        for label in ["DisableWeather", "ForceRating"] {
+            assert!(
+                written_rooms[0].field(label).is_none(),
+                "`{label}` is read by nothing, so it is not this view's to write"
+            );
+        }
     }
 
     #[test]

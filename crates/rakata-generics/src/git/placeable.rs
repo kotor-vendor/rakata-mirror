@@ -21,7 +21,10 @@ pub struct GitPlaceableCommon {
     /// that value read as an override on top of the blueprint's. Read as a
     /// DWORD and truncated to a byte, which for a door keys `doortypes.2da`'s
     /// model columns. Defaults to `0` when absent.
-    #[gff(Appearance, unexamined)]
+    /// Read by `LoadPlaceable` and truncated to a byte, and the absent value
+    /// is a literal applied at the read site. Vanilla leaves the label out
+    /// when it would be zero.
+    #[gff(Appearance, live, stamped, omit = audited_constant(117))]
     pub appearance: u32,
     /// Runtime object ID (`ObjectId`). Save-game only.
     /// Runtime object id (`ObjectId`), which only a saved form carries.

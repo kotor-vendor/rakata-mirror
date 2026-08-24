@@ -150,7 +150,11 @@ pub struct UtmInventoryItem {
     )]
     pub repos_pos_y: u16,
     /// Droppable flag (`Dropable`).
-    #[gff(Dropable, not_a_constant)]
+    /// `LoadStore`'s own item loop never reads this; it comes from the item
+    /// load chain, through the same function at the same address a placeable's
+    /// contained items reach. So the resolution transfers by identity: an
+    /// absent label lands on the read's unconditional literal zero.
+    #[gff(Dropable, stamped, omit = audited_constant(38))]
     pub droppable: bool,
     /// Infinite-stock flag (`Infinite`).
     #[gff(Infinite, stamped)]

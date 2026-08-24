@@ -26,7 +26,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `BuySellFlag` | BYTE | keeps `3` |
 | `ItemList` | List | not one constant; we substitute `container` |
 | `ItemList[].InventoryRes` | CResRef | **NOT EXAMINED**; we substitute `""` |
-| `ItemList[].Dropable` | BYTE | not one constant; we substitute `0` |
+| `ItemList[].Dropable` | BYTE | stamps `0` |
 | `ItemList[].Infinite` | BYTE | stamps `0` |
 | `ItemList[].ObjectId` | DWORD | stamps `2130706432` |
 

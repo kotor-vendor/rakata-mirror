@@ -104,7 +104,7 @@ Whether the engine reads these has not been established, which is not the same a
 | `Encounter List[].SpawnPointList[].Z` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Encounter List[].SpawnPointList[].Orientation` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `Encounter List[].ObjectId` | DWORD | stamps `2130706432`; we keep the absence instead |
-| `Encounter List[].TemplateResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
+| `Encounter List[].TemplateResRef` | CResRef | **NOT EXAMINED**; the field holds the absence |
 | `Encounter List[].XPosition` | FLOAT | keeps `0.0` |
 | `Encounter List[].YPosition` | FLOAT | keeps `0.0` |
 | `Encounter List[].ZPosition` | FLOAT | keeps `0.0` |

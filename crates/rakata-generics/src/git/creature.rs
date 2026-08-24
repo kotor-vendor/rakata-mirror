@@ -9,6 +9,13 @@ use super::item::SavedItem;
 use super::GitObjectPlacement;
 use crate::shared::ObjectId;
 use crate::utc::UtcSkills;
+
+/// The struct id every `SpellsPerDayList` element in a saved creature carries.
+///
+/// A hand-picked marker of the same family as `0xbead` on a saved roster entry
+/// and `0x7f000000` for an invalid object. Named because the declaration and
+/// the hand-written codec both need it and nothing else pairs them.
+const SAVED_SPELLS_PER_DAY_ELEMENT_ID: i32 = 0x4567;
 /// The part of a `creature` entry that is what every creature entry carries, whichever form it takes.
 ///
 /// Both arms flatten it and the list's element is it, so the labels here
@@ -673,7 +680,9 @@ impl SavedClass {
                 self.spells_per_day
                     .iter()
                     .map(|left| {
-                        let mut e = GffStruct::new(0);
+                        // The marker the declaration names, not zero. This is
+                        // hand-written, so nothing but the guard pairs the two.
+                        let mut e = GffStruct::new(SAVED_SPELLS_PER_DAY_ELEMENT_ID);
                         upsert_field(&mut e, gff_label!("NumSpellsLeft"), GffValue::UInt8(*left));
                         e
                     })

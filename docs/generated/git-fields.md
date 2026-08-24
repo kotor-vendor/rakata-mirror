@@ -63,6 +63,7 @@
 | `Door List[].Appearance` | DWORD | reads it | keeps `0` |
 | `Door List[].Tag` | CExoString | never reads it: a templated placement takes its tag from the blueprint, which the placement cannot override | **NOT EXAMINED**; we substitute `""` |
 | `Placeable List[].Appearance` | DWORD | reads it | stamps `0` |
+| `SoundList[].Commandable` | BYTE | writes it, never reads it back: CSWSObject::LoadObjectState is what reads this label and LoadSounds is the only area-level dispatcher that never calls it, so neither branch of a sound's load reaches the read; the save writer emits it on every saved sound regardless | **NOT EXAMINED**; we substitute `0` |
 | `TriggerList[].Tag` | CExoString | never reads it: a templated placement takes its tag from the blueprint, which the placement cannot override | **NOT EXAMINED**; we substitute `""` |
 
 #### Fields nobody has examined
@@ -584,7 +585,6 @@ Whether the engine reads these has not been established, which is not the same a
 | `SoundList[].ZPosition` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `SoundList[].TemplateResRef` | CResRef | **NOT EXAMINED**; we substitute `""` |
 | `SoundList[].Active` | BYTE | **NOT EXAMINED**; we substitute `0` |
-| `SoundList[].Commandable` | BYTE | **NOT EXAMINED**; we substitute `0` |
 | `SoundList[].Continuous` | BYTE | **NOT EXAMINED**; we substitute `0` |
 | `SoundList[].FixedVariance` | FLOAT | **NOT EXAMINED**; we substitute `0.0` |
 | `SoundList[].Hours` | DWORD | **NOT EXAMINED**; we substitute `0` |

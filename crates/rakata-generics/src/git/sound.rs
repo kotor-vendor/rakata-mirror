@@ -85,8 +85,17 @@ pub struct SavedSound {
     /// Currently emitting (`Active`).
     #[gff(Active, unexamined)]
     pub active: bool,
-    /// Accepts scripted commands (`Commandable`).
-    #[gff(Commandable, unexamined)]
+    /// Accepts scripted commands (`Commandable`), written and never read back.
+    ///
+    /// One of the base-object labels `CSWSObject::LoadObjectState` reads, and
+    /// `LoadSounds` is the only dispatcher that never calls it. So a sound is
+    /// the one owner where the save writer emits this and no load path on
+    /// either branch looks for it.
+    #[gff(
+        Commandable,
+        write_only_dead = "CSWSObject::LoadObjectState is what reads this label and LoadSounds is the only area-level dispatcher that never calls it, so neither branch of a sound's load reaches the read; the save writer emits it on every saved sound regardless",
+        unexamined
+    )]
     pub commandable: bool,
     /// Plays without gaps between entries (`Continuous`).
     #[gff(Continuous, unexamined)]

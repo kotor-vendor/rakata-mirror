@@ -153,9 +153,15 @@ pub struct GitEncounter {
     /// invent a runtime id for it.
     #[gff(ObjectId, stamped = ObjectId::INVALID, optional = ObjectId)]
     pub object_id: Option<ObjectId>,
-    /// Template resref (`TemplateResRef`).
-    #[gff(TemplateResRef, unexamined)]
-    pub template_resref: ResRef,
+    /// Template resref (`TemplateResRef`), which only a static placement has.
+    ///
+    /// The mirror image of `ObjectId` above, on the one list with no arms to
+    /// keep the two forms apart: every one of the 51 install elements carries
+    /// it and none of the 645 saved ones do. A saved encounter is the whole
+    /// object rather than a reference to a blueprint, so there is nothing for
+    /// it to name.
+    #[gff(TemplateResRef, unexamined, optional = ResRef)]
+    pub template_resref: Option<ResRef>,
     /// X position (`XPosition`).
     #[gff(XPosition, constructed)]
     pub x_position: f32,

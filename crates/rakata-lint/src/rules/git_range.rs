@@ -133,7 +133,9 @@ fn referenced_templates_exist(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagn
     diagnostics.extend(git.encounters.iter().enumerate().filter_map(|(i, e)| {
         check_resref_exists(
             ctx,
-            &e.template_resref,
+            // A saved encounter carries the whole object and names no
+            // blueprint, so there is nothing here to resolve.
+            e.template_resref.as_ref()?,
             ute,
             format!("Encounter List[{i}].TemplateResRef"),
             "GIT-006",

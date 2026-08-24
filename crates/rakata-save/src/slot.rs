@@ -25,8 +25,7 @@ use std::{fs, io};
 use rakata_core::fs::find_case_insensitive_file;
 use rakata_formats::{read_gff_from_bytes, GffStruct, GffValue};
 
-/// The `savenfo.res` magic a save's metadata sidecar carries.
-const NFO_FILE_TYPE: [u8; 4] = *b"NFO ";
+use crate::from_gff::NFO_FILE_TYPE;
 
 /// Top-level labels only the manual and quicksave writer emits.
 const STANDARD_MARKERS: [&str; 8] = [

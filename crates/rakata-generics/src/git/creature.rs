@@ -410,7 +410,11 @@ pub struct SavedCreature {
     /// On-user-defined script (`ScriptUserDefine`).
     #[gff(ScriptUserDefine, unexamined)]
     pub on_user_defined: ResRef,
-    /// Skill ranks (`SkillList`), positional as the engine stores them.
+    /// Skill ranks (`SkillList`), in the fixed order the engine stores them.
+    ///
+    /// The order is the meaning: index zero is computer use and index seven is
+    /// treat injury, with no label naming which skill an element is. The
+    /// element's struct id carries nothing and is zero throughout.
     #[gff(
         SkillList,
         unexamined,
@@ -711,9 +715,12 @@ fn write_skills(skills: &UtcSkills) -> Vec<GffStruct> {
         skills.treat_injury,
     ]
     .iter()
-    .enumerate()
-    .map(|(index, rank)| {
-        let mut e = GffStruct::new(i32::try_from(index).expect("skill index fits i32"));
+    .map(|rank| {
+        // Position carries the meaning and the struct id does not: every
+        // element of every skill list in the save corpus is `0`, which is what
+        // the declaration says and what this used to contradict by numbering
+        // the elements as it walked them.
+        let mut e = GffStruct::new(0);
         upsert_field(&mut e, gff_label!("Rank"), GffValue::UInt8(*rank));
         e
     })

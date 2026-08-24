@@ -243,6 +243,7 @@ pub fn lint_with_context(gff: &Gff, ctx: &mut LintContext<'_>) -> Vec<LintDiagno
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rakata_core::ResourceType;
     use rakata_extract::GameVfs;
     use rakata_formats::gff_label;
     use rakata_formats::read_gff_from_bytes;
@@ -274,27 +275,55 @@ mod tests {
         );
     }
 
-    /// The counterpart, and the one that makes the test above mean something.
+    /// The GFF-backed types with no schema are exactly the ones we know about.
     ///
-    /// Without it, `lint` could emit `LINT-001` for every file and the
-    /// assertion above would still pass.
+    /// Built from `ResourceType::GFF_BACKED` rather than from the views this
+    /// crate models, which is the whole point. A list assembled from the views
+    /// can only report the views it was assembled from, so the test this
+    /// replaced could not fail for a format nobody had written a view for.
+    /// This one starts from what the workspace says a GFF is, so the answer
+    /// can be no.
     ///
-    /// Every type at once rather than a representative, because the failure
-    /// this guards against is one view quietly dropping out of the dispatch.
-    /// A single-type version passed for the whole period when the dispatch
-    /// covered nothing, since the one type it named was the last one left.
+    /// Both directions. A new GFF-backed format with no schema fails it by
+    /// appearing, and closing one of the three below fails it by leaving a
+    /// name behind: `lint` answers `LINT-001` for an uncovered type, and that
+    /// answer stops being true the moment the type is covered. When the list
+    /// empties, the fallthrough arm in `schema_for` is unreachable and this
+    /// becomes the guard that keeps it that way.
+    ///
+    /// `Gff` is excluded and is the only exclusion: it is the generic
+    /// container with no type of its own, which a `.res` sidecar and a `.bic`
+    /// both present as, so there is nothing for one schema to describe.
     #[test]
-    fn every_view_this_crate_models_has_a_schema_to_check_against() {
-        for file_type in [
-            b"ARE ", b"DLG ", b"FAC ", b"GIT ", b"IFO ", b"UTC ", b"UTD ", b"UTE ", b"UTI ",
-            b"UTM ", b"UTP ", b"UTS ", b"UTT ", b"UTW ",
-        ] {
-            assert!(
-                schema_for(file_type).is_some_and(|schema| !schema.is_empty()),
-                "{} has a view, so it has a schema to check against",
-                String::from_utf8_lossy(file_type).trim_end()
-            );
+    fn the_gff_types_without_a_schema_are_the_three_we_know_about() {
+        // Each has a page under `docs/src/formats/gff/` and no typed view.
+        const KNOWN_GAP: &[&str] = &["GUI", "JRL", "PTH"];
+
+        let mut uncovered = Vec::new();
+        let mut checked = 0;
+        for kind in ResourceType::GFF_BACKED {
+            if *kind == ResourceType::Gff {
+                continue;
+            }
+            let magic = kind.gff_magic().expect("a GFF-backed type has a magic");
+            checked += 1;
+            if schema_for(&magic).is_none_or(<[Field]>::is_empty) {
+                uncovered.push(kind.extension().to_uppercase());
+            }
         }
+
+        // The population, so a run that filtered everything out cannot pass by
+        // having nothing left to disagree with.
+        assert_eq!(
+            checked,
+            ResourceType::GFF_BACKED.len() - 1,
+            "the loop reached {checked} of the GFF-backed types"
+        );
+        assert_eq!(
+            uncovered, KNOWN_GAP,
+            "the uncovered set moved. A name that appeared needs a schema or a \
+             line here saying why not; a name that vanished needs removing"
+        );
     }
 
     /// And the dispatch reaching a schema has to mean the fields get walked.

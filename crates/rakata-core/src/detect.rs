@@ -77,23 +77,21 @@ fn detect_by_first4(first4: [u8; 4]) -> Option<ResourceType> {
         b"NCS " => ResourceType::Ncs,
         b"DDS " => ResourceType::Dds,
         b"RIFF" => ResourceType::Wav,
-        b"GFF " => ResourceType::Gff,
-        b"ARE " => ResourceType::Are,
-        b"DLG " => ResourceType::Dlg,
-        b"FAC " => ResourceType::Fac,
-        b"GIT " => ResourceType::Git,
-        b"IFO " => ResourceType::Ifo,
-        b"JRL " => ResourceType::Jrl,
-        b"PTH " => ResourceType::Pth,
-        b"UTC " => ResourceType::Utc,
-        b"UTD " => ResourceType::Utd,
-        b"UTE " => ResourceType::Ute,
-        b"UTI " => ResourceType::Uti,
-        b"UTM " => ResourceType::Utm,
-        b"UTP " => ResourceType::Utp,
-        b"UTS " => ResourceType::Uts,
-        b"UTT " => ResourceType::Utt,
-        b"UTW " => ResourceType::Utw,
+        // The GFF magics are not listed here. Each is its type's extension
+        // uppercased, so `ResourceType::GFF_BACKED` is the one declaration and
+        // this consults it rather than repeating seventeen arms that would
+        // then have somewhere to drift from.
+        _ if ResourceType::GFF_BACKED
+            .iter()
+            .any(|kind| kind.gff_magic() == Some(first4)) =>
+        {
+            let detected = ResourceType::GFF_BACKED
+                .iter()
+                .copied()
+                .find(|kind| kind.gff_magic() == Some(first4));
+            trace_debug!(first4 = ?first4, detected = ?detected, "resource type detected");
+            return detected;
+        }
         _ => {
             trace_debug!(first4 = ?first4, "resource type not detected by first4 magic");
             return None;

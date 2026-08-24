@@ -22,6 +22,58 @@ macro_rules! define_resource_types {
                 $(Self::$variant,)+
             ];
 
+            /// The resource types the engine stores as GFF trees.
+            ///
+            /// Declared here rather than inferred, because nothing about a
+            /// type id or an extension says a file is a GFF: the only signal
+            /// is the four-byte magic, and `2DA ` and `ERF ` sit in the same
+            /// magic table without being GFFs. [`detect`](crate::detect)
+            /// builds its GFF arms from this list, so the two cannot drift.
+            ///
+            /// `Gff` is the generic container with no type of its own, which
+            /// a `.res` sidecar and a `.bic` both present as. The other
+            /// seventeen each have a page under `docs/src/formats/gff/`, and
+            /// that is the population this was checked against: building it
+            /// from the detector's magic table instead would have inherited
+            /// that table's own gap, which is how `Gui` was missed first time.
+            pub const GFF_BACKED: &'static [Self] = &[
+                Self::Gff,
+                Self::Are,
+                Self::Dlg,
+                Self::Fac,
+                Self::Git,
+                Self::Gui,
+                Self::Ifo,
+                Self::Jrl,
+                Self::Pth,
+                Self::Utc,
+                Self::Utd,
+                Self::Ute,
+                Self::Uti,
+                Self::Utm,
+                Self::Utp,
+                Self::Uts,
+                Self::Utt,
+                Self::Utw,
+            ];
+
+            /// The four-byte magic a GFF of this type opens with, or `None`
+            /// for a type that is not stored as a GFF.
+            ///
+            /// The extension uppercased and padded, which holds for every
+            /// member of [`Self::GFF_BACKED`].
+            #[must_use]
+            pub fn gff_magic(self) -> Option<[u8; 4]> {
+                if !Self::GFF_BACKED.contains(&self) {
+                    return None;
+                }
+                let ext = self.extension().as_bytes();
+                let mut magic = [b' '; 4];
+                magic[..ext.len()].copy_from_slice(ext);
+                magic.make_ascii_uppercase();
+                Some(magic)
+            }
+
             /// Returns the canonical lowercase extension (without dot).
             pub fn extension(self) -> &'static str {
                 match self {

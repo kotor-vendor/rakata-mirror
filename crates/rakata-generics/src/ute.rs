@@ -325,22 +325,22 @@ pub fn read_ute_from_bytes(bytes: &[u8]) -> Result<Ute, UteError> {
     Ute::from_gff(&gff)
 }
 
-/// Writes typed UTE data to an output writer.
+/// Authors the UTE file the typed view describes, into a writer.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, ute))
 )]
-pub fn write_ute<W: Write>(writer: &mut W, ute: &Ute) -> Result<(), UteError> {
+pub fn author_ute<W: Write>(writer: &mut W, ute: &Ute) -> Result<(), UteError> {
     let gff = ute.to_gff();
     write_gff(writer, &gff)?;
     Ok(())
 }
 
-/// Serializes typed UTE data into a byte vector.
+/// Authors the UTE file the typed view describes, as bytes.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(ute)))]
-pub fn write_ute_to_vec(ute: &Ute) -> Result<Vec<u8>, UteError> {
+pub fn author_ute_to_vec(ute: &Ute) -> Result<Vec<u8>, UteError> {
     let mut cursor = Cursor::new(Vec::new());
-    write_ute(&mut cursor, ute)?;
+    author_ute(&mut cursor, ute)?;
     Ok(cursor.into_inner())
 }
 
@@ -643,7 +643,7 @@ mod tests {
         assert_eq!(ute.spawn_list[0].spawn_cr, 2.5);
 
         // Write and re-read - all typed fields must survive.
-        let bytes = write_ute_to_vec(&ute).expect("write succeeds");
+        let bytes = author_ute_to_vec(&ute).expect("write succeeds");
         let reparsed = read_ute_from_bytes(&bytes).expect("reparse succeeds");
         assert_eq!(ute, reparsed);
     }
@@ -657,7 +657,7 @@ mod tests {
         ute.on_entered = ResRef::new("rust_on_enter").expect("valid test resref");
         ute.creatures[0].resref = ResRef::new("k_new_creature").expect("valid test resref");
 
-        let bytes = write_ute_to_vec(&ute).expect("write succeeds");
+        let bytes = author_ute_to_vec(&ute).expect("write succeeds");
         let reparsed = read_ute_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(reparsed.tag, "EditedEncounter");
@@ -713,7 +713,7 @@ mod tests {
         let gff = make_test_ute_gff();
         let ute = Ute::from_gff(&gff).expect("must parse");
 
-        let via_typed = write_ute_to_vec(&ute).expect("typed write succeeds");
+        let via_typed = author_ute_to_vec(&ute).expect("typed write succeeds");
 
         let mut direct = Cursor::new(Vec::new());
         write_gff(&mut direct, &ute.to_gff()).expect("direct write succeeds");

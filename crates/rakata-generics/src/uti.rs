@@ -324,22 +324,22 @@ pub fn read_uti_from_bytes(bytes: &[u8]) -> Result<Uti, UtiError> {
     Uti::from_gff(&gff)
 }
 
-/// Writes typed UTI data to an output writer.
+/// Authors the UTI file the typed view describes, into a writer.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, uti))
 )]
-pub fn write_uti<W: Write>(writer: &mut W, uti: &Uti) -> Result<(), UtiError> {
+pub fn author_uti<W: Write>(writer: &mut W, uti: &Uti) -> Result<(), UtiError> {
     let gff = uti.to_gff();
     write_gff(writer, &gff)?;
     Ok(())
 }
 
-/// Serializes typed UTI data into a byte vector.
+/// Authors the UTI file the typed view describes, as bytes.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(uti)))]
-pub fn write_uti_to_vec(uti: &Uti) -> Result<Vec<u8>, UtiError> {
+pub fn author_uti_to_vec(uti: &Uti) -> Result<Vec<u8>, UtiError> {
     let mut cursor = Cursor::new(Vec::new());
-    write_uti(&mut cursor, uti)?;
+    author_uti(&mut cursor, uti)?;
     Ok(cursor.into_inner())
 }
 
@@ -432,7 +432,7 @@ mod tests {
     #[test]
     fn all_fields_survive_typed_roundtrip() {
         let uti = read_uti_from_bytes(TEST_UTI).expect("fixture must parse");
-        let bytes = write_uti_to_vec(&uti).expect("write succeeds");
+        let bytes = author_uti_to_vec(&uti).expect("write succeeds");
         let reparsed = read_uti_from_bytes(&bytes).expect("reparse succeeds");
         assert_eq!(reparsed, uti);
     }
@@ -455,7 +455,7 @@ mod tests {
         uti.properties[0].uses_per_day = 5;
         uti.properties[0].upgrade_type = Some(5);
 
-        let encoded = write_uti_to_vec(&uti).expect("encode");
+        let encoded = author_uti_to_vec(&uti).expect("encode");
         let reparsed = read_uti_from_bytes(&encoded).expect("decode");
 
         assert_eq!(reparsed.tag, "g_a_class4001_mod");
@@ -583,7 +583,7 @@ mod tests {
     #[test]
     fn write_uti_matches_direct_gff_writer() {
         let uti = read_uti_from_bytes(TEST_UTI).expect("fixture parse");
-        let from_uti = write_uti_to_vec(&uti).expect("uti encode");
+        let from_uti = author_uti_to_vec(&uti).expect("uti encode");
 
         let gff = uti.to_gff();
         let from_gff = rakata_formats::write_gff_to_vec(&gff).expect("gff encode");

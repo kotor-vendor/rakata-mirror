@@ -242,22 +242,22 @@ pub fn read_utt_from_bytes(bytes: &[u8]) -> Result<Utt, UttError> {
     Utt::from_gff(&gff)
 }
 
-/// Writes typed UTT data to an output writer.
+/// Authors the UTT file the typed view describes, into a writer.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, utt))
 )]
-pub fn write_utt<W: Write>(writer: &mut W, utt: &Utt) -> Result<(), UttError> {
+pub fn author_utt<W: Write>(writer: &mut W, utt: &Utt) -> Result<(), UttError> {
     let gff = utt.to_gff();
     write_gff(writer, &gff)?;
     Ok(())
 }
 
-/// Serializes typed UTT data into a byte vector.
+/// Authors the UTT file the typed view describes, as bytes.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(utt)))]
-pub fn write_utt_to_vec(utt: &Utt) -> Result<Vec<u8>, UttError> {
+pub fn author_utt_to_vec(utt: &Utt) -> Result<Vec<u8>, UttError> {
     let mut cursor = Cursor::new(Vec::new());
-    write_utt(&mut cursor, utt)?;
+    author_utt(&mut cursor, utt)?;
     Ok(cursor.into_inner())
 }
 
@@ -331,7 +331,7 @@ mod tests {
     #[test]
     fn all_fields_survive_typed_roundtrip() {
         let utt = read_utt_from_bytes(TEST_UTT).expect("fixture must parse");
-        let bytes = write_utt_to_vec(&utt).expect("write succeeds");
+        let bytes = author_utt_to_vec(&utt).expect("write succeeds");
         let reparsed = read_utt_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(reparsed, utt);
@@ -344,7 +344,7 @@ mod tests {
         utt.on_enter = ResRef::new("rust_on_enter").expect("valid test resref");
         utt.is_trap = false;
 
-        let bytes = write_utt_to_vec(&utt).expect("write succeeds");
+        let bytes = author_utt_to_vec(&utt).expect("write succeeds");
         let reparsed = read_utt_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(reparsed.tag, "GenericTrigger001_Rust");
@@ -391,7 +391,7 @@ mod tests {
     fn write_utt_matches_direct_gff_writer() {
         let utt = read_utt_from_bytes(TEST_UTT).expect("fixture must parse");
 
-        let via_typed = write_utt_to_vec(&utt).expect("typed write succeeds");
+        let via_typed = author_utt_to_vec(&utt).expect("typed write succeeds");
 
         let mut direct = Cursor::new(Vec::new());
         write_gff(&mut direct, &utt.to_gff()).expect("direct write succeeds");

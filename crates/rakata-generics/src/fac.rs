@@ -306,22 +306,22 @@ pub fn read_fac_from_bytes(bytes: &[u8]) -> Result<Fac, FacError> {
     Fac::from_gff(&gff)
 }
 
-/// Writes typed FAC data to an output writer.
+/// Authors the FAC file the typed view describes, into a writer.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, fac))
 )]
-pub fn write_fac<W: Write>(writer: &mut W, fac: &Fac) -> Result<(), FacError> {
+pub fn author_fac<W: Write>(writer: &mut W, fac: &Fac) -> Result<(), FacError> {
     let gff = fac.to_gff();
     write_gff(writer, &gff)?;
     Ok(())
 }
 
-/// Serializes typed FAC data into a byte vector.
+/// Authors the FAC file the typed view describes, as bytes.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(fac)))]
-pub fn write_fac_to_vec(fac: &Fac) -> Result<Vec<u8>, FacError> {
+pub fn author_fac_to_vec(fac: &Fac) -> Result<Vec<u8>, FacError> {
     let mut cursor = Cursor::new(Vec::new());
-    write_fac(&mut cursor, fac)?;
+    author_fac(&mut cursor, fac)?;
     Ok(cursor.into_inner())
 }
 
@@ -354,7 +354,7 @@ mod tests {
     fn round_trips_through_gff() {
         let fac = sample();
 
-        let bytes = write_fac_to_vec(&fac).expect("writes");
+        let bytes = author_fac_to_vec(&fac).expect("writes");
         let parsed = read_fac_from_bytes(&bytes).expect("reads back");
 
         assert_eq!(parsed, fac);
@@ -451,7 +451,7 @@ mod tests {
             ],
         };
 
-        let bytes = write_fac_to_vec(&fac).expect("writes");
+        let bytes = author_fac_to_vec(&fac).expect("writes");
         let parsed = read_fac_from_bytes(&bytes).expect("reads back");
 
         // The default pair is dropped the way the engine's writer drops it;
@@ -472,7 +472,7 @@ mod tests {
             }],
         };
 
-        let bytes = write_fac_to_vec(&fac).expect("writes");
+        let bytes = author_fac_to_vec(&fac).expect("writes");
         let parsed = read_fac_from_bytes(&bytes).expect("reads back");
 
         assert_eq!(parsed.reputations[0].standing, -12);

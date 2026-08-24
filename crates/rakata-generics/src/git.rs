@@ -533,22 +533,22 @@ pub fn read_git_from_bytes(bytes: &[u8]) -> Result<Git, GitError> {
     Git::from_gff(&gff)
 }
 
-/// Writes typed GIT data to an output writer.
+/// Authors the GIT file the typed view describes, into a writer.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, git))
 )]
-pub fn write_git<W: Write>(writer: &mut W, git: &Git) -> Result<(), GitError> {
+pub fn author_git<W: Write>(writer: &mut W, git: &Git) -> Result<(), GitError> {
     let gff = git.to_gff();
     write_gff(writer, &gff)?;
     Ok(())
 }
 
-/// Serializes typed GIT data into a byte vector.
+/// Authors the GIT file the typed view describes, as bytes.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(git)))]
-pub fn write_git_to_vec(git: &Git) -> Result<Vec<u8>, GitError> {
+pub fn author_git_to_vec(git: &Git) -> Result<Vec<u8>, GitError> {
     let mut cursor = Cursor::new(Vec::new());
-    write_git(&mut cursor, git)?;
+    author_git(&mut cursor, git)?;
     Ok(cursor.into_inner())
 }
 
@@ -983,7 +983,7 @@ mod tests {
     fn all_fields_survive_synthetic_roundtrip() {
         let gff = make_test_git_gff();
         let git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
-        let bytes = write_git_to_vec(&git).expect("write succeeds");
+        let bytes = author_git_to_vec(&git).expect("write succeeds");
         let reparsed = read_git_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(reparsed, git);
@@ -1004,7 +1004,7 @@ mod tests {
             .expect("test GFF includes AreaProperties")
             .music_day = 99;
 
-        let bytes = write_git_to_vec(&git).expect("write succeeds");
+        let bytes = author_git_to_vec(&git).expect("write succeeds");
         let reparsed = read_git_from_bytes(&bytes).expect("reparse succeeds");
 
         let reparsed_statics = reparsed
@@ -1056,7 +1056,7 @@ mod tests {
         let gff = make_test_git_gff();
         let git = Git::from_gff(&gff).expect("valid GIT GFF must parse");
 
-        let via_typed = write_git_to_vec(&git).expect("typed write succeeds");
+        let via_typed = author_git_to_vec(&git).expect("typed write succeeds");
 
         let mut direct = Cursor::new(Vec::new());
         write_gff(&mut direct, &git.to_gff()).expect("direct write succeeds");
@@ -1111,7 +1111,7 @@ mod tests {
     #[test]
     fn all_fields_survive_typed_roundtrip() {
         let git = read_git_from_bytes(TEST_GIT).expect("test.git must parse");
-        let bytes = write_git_to_vec(&git).expect("write succeeds");
+        let bytes = author_git_to_vec(&git).expect("write succeeds");
         let reparsed = read_git_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(reparsed, git);
@@ -1120,7 +1120,7 @@ mod tests {
     #[test]
     fn all_fields_survive_typed_roundtrip_k1() {
         let git = read_git_from_bytes(K1_GIT).expect("k1 GIT must parse");
-        let bytes = write_git_to_vec(&git).expect("write succeeds");
+        let bytes = author_git_to_vec(&git).expect("write succeeds");
         let reparsed = read_git_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(reparsed, git);

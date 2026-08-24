@@ -592,7 +592,7 @@ mod tests {
 
     use super::*;
 
-    use crate::are::{read_are_from_bytes, write_are_to_vec, Are};
+    use crate::are::{author_are_to_vec, read_are_from_bytes, Are};
     use rakata_formats::Gff;
 
     /// Asserts every label the writer emits is declared at the level it lands
@@ -774,7 +774,7 @@ mod tests {
         let mut are = Are::new();
         are.mini_game = Some(mg);
 
-        let encoded = write_are_to_vec(&are).expect("encode");
+        let encoded = author_are_to_vec(&are).expect("encode");
         let reparsed = read_are_from_bytes(&encoded).expect("decode");
 
         let mg_out = reparsed.mini_game.expect("MiniGame must survive roundtrip");

@@ -27,6 +27,14 @@
 //! round-tripping and diffing against an original, means holding the
 //! [`Gff`](rakata_formats::Gff) tree and editing that.
 //!
+//! ## `author_`, not `write_`
+//!
+//! Every other format in the tree pairs `read_x_from_bytes` with
+//! `write_x_to_vec`, and that pair reads as a promise: what came out goes back
+//! in. These functions cannot keep it, for the reason above. So they are
+//! spelled `author_` and the shape is otherwise unchanged, `<W: Write>` sibling
+//! included.
+//!
 //! ## Clone discipline in `to_gff()` methods
 //!
 //! Serialization methods take `&self` and must hand owned data to
@@ -70,14 +78,14 @@ pub mod utt;
 /// Typed UTW (`.utw`) waypoint blueprint and conversion helpers.
 pub mod utw;
 
+/// Authors the ARE file the typed view describes, into a writer.
+pub use are::author_are;
+/// Authors the ARE file the typed view describes, as bytes.
+pub use are::author_are_to_vec;
 /// Reads typed ARE data from a reader.
 pub use are::read_are;
 /// Reads typed ARE data from bytes.
 pub use are::read_are_from_bytes;
-/// Writes typed ARE data to a writer.
-pub use are::write_are;
-/// Writes typed ARE data to bytes.
-pub use are::write_are_to_vec;
 /// Typed ARE model.
 pub use are::Are;
 /// Errors produced while reading/writing typed ARE data.
@@ -113,14 +121,14 @@ pub use are::AreMiniGameVehicleScripts;
 pub use are::AreRoom;
 /// The `BankID` value meaning the engine skips a gun bank.
 pub use are::BANK_ID_NONE;
+/// Authors the DLG file the typed view describes, into a writer.
+pub use dlg::author_dlg;
+/// Authors the DLG file the typed view describes, as bytes.
+pub use dlg::author_dlg_to_vec;
 /// Reads typed DLG data from a reader.
 pub use dlg::read_dlg;
 /// Reads typed DLG data from bytes.
 pub use dlg::read_dlg_from_bytes;
-/// Writes typed DLG data to a writer.
-pub use dlg::write_dlg;
-/// Writes typed DLG data to bytes.
-pub use dlg::write_dlg_to_vec;
 /// Typed DLG model.
 pub use dlg::Dlg;
 /// Typed DLG animation entry model.
@@ -133,14 +141,14 @@ pub use dlg::DlgLink;
 pub use dlg::DlgNode;
 /// Typed DLG cutscene stunt model.
 pub use dlg::DlgStunt;
+/// Authors the FAC file the typed view describes, into a writer.
+pub use fac::author_fac;
+/// Authors the FAC file the typed view describes, as bytes.
+pub use fac::author_fac_to_vec;
 /// Reads typed FAC data from a reader.
 pub use fac::read_fac;
 /// Reads typed FAC data from bytes.
 pub use fac::read_fac_from_bytes;
-/// Writes typed FAC data to a writer.
-pub use fac::write_fac;
-/// Writes typed FAC data to bytes.
-pub use fac::write_fac_to_vec;
 /// Typed FAC faction-table model.
 pub use fac::Fac;
 /// Errors produced while reading/writing typed FAC data.
@@ -151,6 +159,10 @@ pub use fac::FacFaction;
 pub use fac::FacReaction;
 /// One stored standing from a FAC `RepList`.
 pub use fac::FacReputation;
+/// Authors the GIT file the typed view describes, into a writer.
+pub use git::author_git;
+/// Authors the GIT file the typed view describes, as bytes.
+pub use git::author_git_to_vec;
 /// Shared lock state for doors and placeables.
 pub use git::blocks::LockState;
 /// Shared position and facing block for door and placeable placements.
@@ -179,10 +191,6 @@ pub use git::sound::SavedSound;
 pub use git::store::SavedStore;
 /// A trigger as stored inside a save game's module GIT.
 pub use git::trigger::SavedTrigger;
-/// Writes typed GIT data to a writer.
-pub use git::write_git;
-/// Writes typed GIT data to bytes.
-pub use git::write_git_to_vec;
 /// Typed GIT model.
 pub use git::Git;
 /// Typed GIT area-of-effect instance model.
@@ -223,14 +231,14 @@ pub use git::GitStore;
 pub use git::GitTrigger;
 /// Typed GIT waypoint instance model.
 pub use git::GitWaypoint;
+/// Authors the IFO file the typed view describes, into a writer.
+pub use ifo::author_ifo;
+/// Authors the IFO file the typed view describes, as bytes.
+pub use ifo::author_ifo_to_vec;
 /// Reads typed IFO data from a reader.
 pub use ifo::read_ifo;
 /// Reads typed IFO data from bytes.
 pub use ifo::read_ifo_from_bytes;
-/// Writes typed IFO data to a writer.
-pub use ifo::write_ifo;
-/// Writes typed IFO data to bytes.
-pub use ifo::write_ifo_to_vec;
 /// Typed IFO model.
 pub use ifo::Ifo;
 /// Typed IFO area list entry model.
@@ -247,14 +255,14 @@ pub use ifo::IfoPlayer;
 pub use ifo::IfoToken;
 /// A runtime object handle, defaulting to the engine's invalid placeholder.
 pub use shared::ObjectId;
+/// Authors the UTC file the typed view describes, into a writer.
+pub use utc::author_utc;
+/// Authors the UTC file the typed view describes, as bytes.
+pub use utc::author_utc_to_vec;
 /// Reads typed UTC data from a reader.
 pub use utc::read_utc;
 /// Reads typed UTC data from bytes.
 pub use utc::read_utc_from_bytes;
-/// Writes typed UTC data to a writer.
-pub use utc::write_utc;
-/// Writes typed UTC data to bytes.
-pub use utc::write_utc_to_vec;
 /// Typed UTC model.
 pub use utc::Utc;
 /// Typed UTC class entry model.
@@ -263,26 +271,26 @@ pub use utc::UtcClass;
 pub use utc::UtcError;
 /// Typed UTC skill set model.
 pub use utc::UtcSkills;
+/// Authors the UTD file the typed view describes, into a writer.
+pub use utd::author_utd;
+/// Authors the UTD file the typed view describes, as bytes.
+pub use utd::author_utd_to_vec;
 /// Reads typed UTD data from a reader.
 pub use utd::read_utd;
 /// Reads typed UTD data from bytes.
 pub use utd::read_utd_from_bytes;
-/// Writes typed UTD data to a writer.
-pub use utd::write_utd;
-/// Writes typed UTD data to bytes.
-pub use utd::write_utd_to_vec;
 /// Typed UTD model.
 pub use utd::Utd;
 /// Errors produced while reading/writing typed UTD data.
 pub use utd::UtdError;
+/// Authors the UTE file the typed view describes, into a writer.
+pub use ute::author_ute;
+/// Authors the UTE file the typed view describes, as bytes.
+pub use ute::author_ute_to_vec;
 /// Reads typed UTE data from a reader.
 pub use ute::read_ute;
 /// Reads typed UTE data from bytes.
 pub use ute::read_ute_from_bytes;
-/// Writes typed UTE data to a writer.
-pub use ute::write_ute;
-/// Writes typed UTE data to bytes.
-pub use ute::write_ute_to_vec;
 /// Typed UTE model.
 pub use ute::Ute;
 /// Typed UTE area list entry model.
@@ -297,82 +305,82 @@ pub use ute::UteGeometryVertex;
 pub use ute::UteSpawnEntry;
 /// Typed UTE spawn point model.
 pub use ute::UteSpawnPoint;
+/// Authors the UTI file the typed view describes, into a writer.
+pub use uti::author_uti;
+/// Authors the UTI file the typed view describes, as bytes.
+pub use uti::author_uti_to_vec;
 /// Reads typed UTI data from a reader.
 pub use uti::read_uti;
 /// Reads typed UTI data from bytes.
 pub use uti::read_uti_from_bytes;
-/// Writes typed UTI data to a writer.
-pub use uti::write_uti;
-/// Writes typed UTI data to bytes.
-pub use uti::write_uti_to_vec;
 /// Typed UTI model.
 pub use uti::Uti;
 /// Errors produced while reading/writing typed UTI data.
 pub use uti::UtiError;
 /// Typed UTI property entry model.
 pub use uti::UtiProperty;
+/// Authors the UTM file the typed view describes, into a writer.
+pub use utm::author_utm;
+/// Authors the UTM file the typed view describes, as bytes.
+pub use utm::author_utm_to_vec;
 /// Reads typed UTM data from a reader.
 pub use utm::read_utm;
 /// Reads typed UTM data from bytes.
 pub use utm::read_utm_from_bytes;
-/// Writes typed UTM data to a writer.
-pub use utm::write_utm;
-/// Writes typed UTM data to bytes.
-pub use utm::write_utm_to_vec;
 /// Typed UTM model.
 pub use utm::Utm;
 /// Errors produced while reading/writing typed UTM data.
 pub use utm::UtmError;
 /// Typed UTM inventory entry model.
 pub use utm::UtmInventoryItem;
+/// Authors the UTP file the typed view describes, into a writer.
+pub use utp::author_utp;
+/// Authors the UTP file the typed view describes, as bytes.
+pub use utp::author_utp_to_vec;
 /// Reads typed UTP data from a reader.
 pub use utp::read_utp;
 /// Reads typed UTP data from bytes.
 pub use utp::read_utp_from_bytes;
-/// Writes typed UTP data to a writer.
-pub use utp::write_utp;
-/// Writes typed UTP data to bytes.
-pub use utp::write_utp_to_vec;
 /// Typed UTP model.
 pub use utp::Utp;
 /// Errors produced while reading/writing typed UTP data.
 pub use utp::UtpError;
 /// Typed UTP inventory entry model.
 pub use utp::UtpInventoryItem;
+/// Authors the UTS file the typed view describes, into a writer.
+pub use uts::author_uts;
+/// Authors the UTS file the typed view describes, as bytes.
+pub use uts::author_uts_to_vec;
 /// Reads typed UTS data from a reader.
 pub use uts::read_uts;
 /// Reads typed UTS data from bytes.
 pub use uts::read_uts_from_bytes;
-/// Writes typed UTS data to a writer.
-pub use uts::write_uts;
-/// Writes typed UTS data to bytes.
-pub use uts::write_uts_to_vec;
 /// Typed UTS model.
 pub use uts::Uts;
 /// Errors produced while reading/writing typed UTS data.
 pub use uts::UtsError;
 /// Typed UTS sound entry model.
 pub use uts::UtsSound;
+/// Authors the UTT file the typed view describes, into a writer.
+pub use utt::author_utt;
+/// Authors the UTT file the typed view describes, as bytes.
+pub use utt::author_utt_to_vec;
 /// Reads typed UTT data from a reader.
 pub use utt::read_utt;
 /// Reads typed UTT data from bytes.
 pub use utt::read_utt_from_bytes;
-/// Writes typed UTT data to a writer.
-pub use utt::write_utt;
-/// Writes typed UTT data to bytes.
-pub use utt::write_utt_to_vec;
 /// Typed UTT model.
 pub use utt::Utt;
 /// Errors produced while reading/writing typed UTT data.
 pub use utt::UttError;
+/// Authors the UTW file the typed view describes, into a writer.
+pub use utw::author_utw;
+/// Authors the UTW file the typed view describes, as bytes.
+pub use utw::author_utw_to_vec;
 /// Reads typed UTW data from a reader.
 pub use utw::read_utw;
 /// Reads typed UTW data from bytes.
 pub use utw::read_utw_from_bytes;
-/// Writes typed UTW data to a writer.
-pub use utw::write_utw;
-/// Writes typed UTW data to bytes.
-pub use utw::write_utw_to_vec;
 /// Typed UTW model.
 pub use utw::Utw;
 /// Errors produced while reading/writing typed UTW data.

@@ -201,22 +201,22 @@ pub fn read_utm_from_bytes(bytes: &[u8]) -> Result<Utm, UtmError> {
     Utm::from_gff(&gff)
 }
 
-/// Writes typed UTM data to an output writer.
+/// Authors the UTM file the typed view describes, into a writer.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, utm))
 )]
-pub fn write_utm<W: Write>(writer: &mut W, utm: &Utm) -> Result<(), UtmError> {
+pub fn author_utm<W: Write>(writer: &mut W, utm: &Utm) -> Result<(), UtmError> {
     let gff = utm.to_gff();
     write_gff(writer, &gff)?;
     Ok(())
 }
 
-/// Serializes typed UTM data into a byte vector.
+/// Authors the UTM file the typed view describes, as bytes.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(utm)))]
-pub fn write_utm_to_vec(utm: &Utm) -> Result<Vec<u8>, UtmError> {
+pub fn author_utm_to_vec(utm: &Utm) -> Result<Vec<u8>, UtmError> {
     let mut cursor = Cursor::new(Vec::new());
-    write_utm(&mut cursor, utm)?;
+    author_utm(&mut cursor, utm)?;
     Ok(cursor.into_inner())
 }
 
@@ -262,7 +262,7 @@ mod tests {
     #[test]
     fn all_fields_survive_typed_roundtrip() {
         let utm = read_utm_from_bytes(TEST_UTM).expect("fixture must parse");
-        let bytes = write_utm_to_vec(&utm).expect("write succeeds");
+        let bytes = author_utm_to_vec(&utm).expect("write succeeds");
         let reparsed = read_utm_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(reparsed, utm);
@@ -294,7 +294,7 @@ mod tests {
         utm.buy_sell_flag = 0b0000_0010;
         utm.inventory[0].droppable = true;
 
-        let bytes = write_utm_to_vec(&utm).expect("write succeeds");
+        let bytes = author_utm_to_vec(&utm).expect("write succeeds");
         let reparsed = read_utm_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(reparsed.tag, "dan_droid_rust");
@@ -340,7 +340,7 @@ mod tests {
     fn write_utm_matches_direct_gff_writer() {
         let utm = read_utm_from_bytes(TEST_UTM).expect("fixture must parse");
 
-        let via_typed = write_utm_to_vec(&utm).expect("typed write succeeds");
+        let via_typed = author_utm_to_vec(&utm).expect("typed write succeeds");
 
         let mut direct = Cursor::new(Vec::new());
         write_gff(&mut direct, &utm.to_gff()).expect("direct write succeeds");

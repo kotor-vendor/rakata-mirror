@@ -421,22 +421,22 @@ pub fn read_ifo_from_bytes(bytes: &[u8]) -> Result<Ifo, IfoError> {
     Ifo::from_gff(&gff)
 }
 
-/// Writes typed IFO data to an output writer.
+/// Authors the IFO file the typed view describes, into a writer.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, ifo))
 )]
-pub fn write_ifo<W: Write>(writer: &mut W, ifo: &Ifo) -> Result<(), IfoError> {
+pub fn author_ifo<W: Write>(writer: &mut W, ifo: &Ifo) -> Result<(), IfoError> {
     let gff = ifo.to_gff();
     write_gff(writer, &gff)?;
     Ok(())
 }
 
-/// Serializes typed IFO data into a byte vector.
+/// Authors the IFO file the typed view describes, as bytes.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(ifo)))]
-pub fn write_ifo_to_vec(ifo: &Ifo) -> Result<Vec<u8>, IfoError> {
+pub fn author_ifo_to_vec(ifo: &Ifo) -> Result<Vec<u8>, IfoError> {
     let mut cursor = Cursor::new(Vec::new());
-    write_ifo(&mut cursor, ifo)?;
+    author_ifo(&mut cursor, ifo)?;
     Ok(cursor.into_inner())
 }
 
@@ -827,7 +827,7 @@ mod tests {
     fn all_fields_survive_typed_roundtrip() {
         let gff = make_save_game_ifo_gff();
         let ifo = Ifo::from_gff(&gff).expect("typed parse");
-        let bytes = write_ifo_to_vec(&ifo).expect("write succeeds");
+        let bytes = author_ifo_to_vec(&ifo).expect("write succeeds");
         let reparsed = read_ifo_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(ifo, reparsed);
@@ -845,7 +845,7 @@ mod tests {
             object_id: ObjectId::new(0),
         });
 
-        let bytes = write_ifo_to_vec(&ifo).expect("write succeeds");
+        let bytes = author_ifo_to_vec(&ifo).expect("write succeeds");
         let reparsed = read_ifo_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(reparsed.tag, "end_m01ab");
@@ -888,7 +888,7 @@ mod tests {
         let gff = make_test_ifo_gff();
         let ifo = Ifo::from_gff(&gff).expect("must parse");
 
-        let via_typed = write_ifo_to_vec(&ifo).expect("typed write succeeds");
+        let via_typed = author_ifo_to_vec(&ifo).expect("typed write succeeds");
 
         let mut direct = Cursor::new(Vec::new());
         write_gff(&mut direct, &ifo.to_gff()).expect("direct write succeeds");

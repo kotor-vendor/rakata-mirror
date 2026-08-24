@@ -502,22 +502,22 @@ pub fn read_dlg_from_bytes(bytes: &[u8]) -> Result<Dlg, DlgError> {
     Dlg::from_gff(&gff)
 }
 
-/// Writes typed DLG data to an output writer.
+/// Authors the DLG file the typed view describes, into a writer.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, dlg))
 )]
-pub fn write_dlg<W: Write>(writer: &mut W, dlg: &Dlg) -> Result<(), DlgError> {
+pub fn author_dlg<W: Write>(writer: &mut W, dlg: &Dlg) -> Result<(), DlgError> {
     let gff = dlg.to_gff();
     write_gff(writer, &gff)?;
     Ok(())
 }
 
-/// Serializes typed DLG data into a byte vector.
+/// Authors the DLG file the typed view describes, as bytes.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(dlg)))]
-pub fn write_dlg_to_vec(dlg: &Dlg) -> Result<Vec<u8>, DlgError> {
+pub fn author_dlg_to_vec(dlg: &Dlg) -> Result<Vec<u8>, DlgError> {
     let mut cursor = Cursor::new(Vec::new());
-    write_dlg(&mut cursor, dlg)?;
+    author_dlg(&mut cursor, dlg)?;
     Ok(cursor.into_inner())
 }
 
@@ -775,7 +775,7 @@ mod tests {
     fn all_fields_survive_typed_roundtrip() {
         let gff = make_test_dlg_gff();
         let dlg = Dlg::from_gff(&gff).expect("test GFF is well-formed");
-        let bytes = write_dlg_to_vec(&dlg).expect("write succeeds");
+        let bytes = author_dlg_to_vec(&dlg).expect("write succeeds");
         let reparsed = read_dlg_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(dlg, reparsed);
@@ -805,7 +805,7 @@ mod tests {
         let dlg = Dlg::from_gff(&gff).expect("test GFF is well-formed");
         assert_eq!(dlg.entries[0].fade_color, [1.0, 0.0, 0.0]);
 
-        let bytes = write_dlg_to_vec(&dlg).expect("write succeeds");
+        let bytes = author_dlg_to_vec(&dlg).expect("write succeeds");
         let reparsed = read_dlg_from_bytes(&bytes).expect("reparse succeeds");
         assert_eq!(reparsed.entries[0].fade_color, [1.0, 0.0, 0.0]);
 
@@ -832,7 +832,7 @@ mod tests {
         dlg.entries[0].speaker = "Carth".into();
         dlg.entries[0].links[0].display_inactive = false;
 
-        let bytes = write_dlg_to_vec(&dlg).expect("write succeeds");
+        let bytes = author_dlg_to_vec(&dlg).expect("write succeeds");
         let reparsed = read_dlg_from_bytes(&bytes).expect("reparse succeeds");
 
         assert_eq!(reparsed.end_conversation, "k_end_new");
@@ -873,7 +873,7 @@ mod tests {
         let gff = make_test_dlg_gff();
         let dlg = Dlg::from_gff(&gff).expect("test GFF is well-formed");
 
-        let via_typed = write_dlg_to_vec(&dlg).expect("typed write succeeds");
+        let via_typed = author_dlg_to_vec(&dlg).expect("typed write succeeds");
 
         let mut direct = Cursor::new(Vec::new());
         write_gff(&mut direct, &dlg.to_gff()).expect("direct write succeeds");

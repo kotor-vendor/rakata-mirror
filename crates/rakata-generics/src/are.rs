@@ -606,22 +606,22 @@ pub fn read_are_from_bytes(bytes: &[u8]) -> Result<Are, AreError> {
     Are::from_gff(&gff)
 }
 
-/// Writes typed ARE data to an output writer.
+/// Authors the ARE file the typed view describes, into a writer.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, are))
 )]
-pub fn write_are<W: Write>(writer: &mut W, are: &Are) -> Result<(), AreError> {
+pub fn author_are<W: Write>(writer: &mut W, are: &Are) -> Result<(), AreError> {
     let gff = are.to_gff();
     write_gff(writer, &gff)?;
     Ok(())
 }
 
-/// Serializes typed ARE data into a byte vector.
+/// Authors the ARE file the typed view describes, as bytes.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(are)))]
-pub fn write_are_to_vec(are: &Are) -> Result<Vec<u8>, AreError> {
+pub fn author_are_to_vec(are: &Are) -> Result<Vec<u8>, AreError> {
     let mut cursor = Cursor::new(Vec::new());
-    write_are(&mut cursor, are)?;
+    author_are(&mut cursor, are)?;
     Ok(cursor.into_inner())
 }
 
@@ -763,7 +763,7 @@ mod tests {
     #[test]
     fn all_fields_survive_typed_roundtrip() {
         let are = read_are_from_bytes(TEST_ARE).expect("fixture must parse");
-        let encoded = write_are_to_vec(&are).expect("encode must succeed");
+        let encoded = author_are_to_vec(&are).expect("encode must succeed");
         let reparsed = read_are_from_bytes(&encoded).expect("decode must succeed");
         assert_eq!(are, reparsed);
     }
@@ -799,7 +799,7 @@ mod tests {
             sound: ResRef::new("amb_rooma").expect("valid test resref"),
         });
 
-        let encoded = write_are_to_vec(&are).expect("encode");
+        let encoded = author_are_to_vec(&are).expect("encode");
         let reparsed = read_are_from_bytes(&encoded).expect("decode");
 
         assert_eq!(reparsed.tag, "m01aa");
@@ -921,7 +921,7 @@ mod tests {
     #[test]
     fn write_are_matches_direct_gff_writer() {
         let are = read_are_from_bytes(TEST_ARE).expect("fixture parse");
-        let from_are = write_are_to_vec(&are).expect("are encode");
+        let from_are = author_are_to_vec(&are).expect("are encode");
 
         let gff = are.to_gff();
         let from_gff = rakata_formats::write_gff_to_vec(&gff).expect("gff encode");

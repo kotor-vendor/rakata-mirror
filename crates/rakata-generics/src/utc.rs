@@ -790,22 +790,22 @@ pub fn read_utc_from_bytes(bytes: &[u8]) -> Result<Utc, UtcError> {
     Utc::from_gff(&gff)
 }
 
-/// Writes typed UTC data to an output writer.
+/// Authors the UTC file the typed view describes, into a writer.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, utc))
 )]
-pub fn write_utc<W: Write>(writer: &mut W, utc: &Utc) -> Result<(), UtcError> {
+pub fn author_utc<W: Write>(writer: &mut W, utc: &Utc) -> Result<(), UtcError> {
     let gff = utc.to_gff();
     write_gff(writer, &gff)?;
     Ok(())
 }
 
-/// Serializes typed UTC data into a byte vector.
+/// Authors the UTC file the typed view describes, as bytes.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(utc)))]
-pub fn write_utc_to_vec(utc: &Utc) -> Result<Vec<u8>, UtcError> {
+pub fn author_utc_to_vec(utc: &Utc) -> Result<Vec<u8>, UtcError> {
     let mut cursor = Cursor::new(Vec::new());
-    write_utc(&mut cursor, utc)?;
+    author_utc(&mut cursor, utc)?;
     Ok(cursor.into_inner())
 }
 
@@ -1029,7 +1029,7 @@ mod tests {
     #[test]
     fn all_fields_survive_typed_roundtrip() {
         let utc = read_utc_from_bytes(TEST_UTC).expect("fixture must parse");
-        let encoded = write_utc_to_vec(&utc).expect("encode must succeed");
+        let encoded = author_utc_to_vec(&utc).expect("encode must succeed");
         let reparsed = read_utc_from_bytes(&encoded).expect("decode must succeed");
         assert_eq!(utc, reparsed);
     }
@@ -1068,7 +1068,7 @@ mod tests {
             repos_pos_y: Some(0),
         });
 
-        let encoded = write_utc_to_vec(&utc).expect("encode");
+        let encoded = author_utc_to_vec(&utc).expect("encode");
         let reparsed = read_utc_from_bytes(&encoded).expect("decode");
 
         assert_eq!(reparsed.tag, "Coorta_Mod");
@@ -1163,7 +1163,7 @@ mod tests {
     #[test]
     fn write_utc_matches_direct_gff_writer() {
         let utc = read_utc_from_bytes(TEST_UTC).expect("fixture parse");
-        let from_utc = write_utc_to_vec(&utc).expect("utc encode");
+        let from_utc = author_utc_to_vec(&utc).expect("utc encode");
 
         let gff = utc.to_gff();
         let from_gff = rakata_formats::write_gff_to_vec(&gff).expect("gff encode");

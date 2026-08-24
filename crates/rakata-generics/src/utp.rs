@@ -394,22 +394,22 @@ pub fn read_utp_from_bytes(bytes: &[u8]) -> Result<Utp, UtpError> {
     Utp::from_gff(&gff)
 }
 
-/// Writes typed UTP data to an output writer.
+/// Authors the UTP file the typed view describes, into a writer.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, utp))
 )]
-pub fn write_utp<W: Write>(writer: &mut W, utp: &Utp) -> Result<(), UtpError> {
+pub fn author_utp<W: Write>(writer: &mut W, utp: &Utp) -> Result<(), UtpError> {
     let gff = utp.to_gff();
     write_gff(writer, &gff)?;
     Ok(())
 }
 
-/// Serializes typed UTP data into a byte vector.
+/// Authors the UTP file the typed view describes, as bytes.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(utp)))]
-pub fn write_utp_to_vec(utp: &Utp) -> Result<Vec<u8>, UtpError> {
+pub fn author_utp_to_vec(utp: &Utp) -> Result<Vec<u8>, UtpError> {
     let mut cursor = Cursor::new(Vec::new());
-    write_utp(&mut cursor, utp)?;
+    author_utp(&mut cursor, utp)?;
     Ok(cursor.into_inner())
 }
 
@@ -496,7 +496,7 @@ mod tests {
     #[test]
     fn all_fields_survive_typed_roundtrip() {
         let utp = read_utp_from_bytes(TEST_UTP).expect("fixture must parse");
-        let bytes = write_utp_to_vec(&utp).expect("write succeeds");
+        let bytes = author_utp_to_vec(&utp).expect("write succeeds");
         let reparsed = read_utp_from_bytes(&bytes).expect("reparse succeeds");
         assert_eq!(reparsed, utp);
     }
@@ -511,7 +511,7 @@ mod tests {
         utp.comment = "Rust comment".into();
         utp.on_open = ResRef::new("k_on_open_new").expect("valid test resref");
 
-        let encoded = write_utp_to_vec(&utp).expect("encode");
+        let encoded = author_utp_to_vec(&utp).expect("encode");
         let reparsed = read_utp_from_bytes(&encoded).expect("decode");
 
         assert_eq!(reparsed.tag, "SecLocRust");
@@ -567,7 +567,7 @@ mod tests {
     #[test]
     fn write_utp_matches_direct_gff_writer() {
         let utp = read_utp_from_bytes(TEST_UTP).expect("fixture parse");
-        let from_utp = write_utp_to_vec(&utp).expect("utp encode");
+        let from_utp = author_utp_to_vec(&utp).expect("utp encode");
 
         let gff = utp.to_gff();
         let from_gff = rakata_formats::write_gff_to_vec(&gff).expect("gff encode");

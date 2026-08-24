@@ -11,7 +11,7 @@
 
 use rakata::core::{ResRef, ResourceType};
 use rakata::extract::SaveSource;
-use rakata::generics::{read_fac_from_bytes, write_fac_to_vec, Fac, FacReaction};
+use rakata::generics::{author_fac_to_vec, read_fac_from_bytes, Fac, FacReaction};
 
 const SAVES: &[&str] = &[
     concat!(
@@ -132,7 +132,7 @@ fn a_real_table_round_trips_through_the_typed_view() {
     for path in SAVES {
         let fac = faction_table(path);
 
-        let bytes = write_fac_to_vec(&fac).expect("writes");
+        let bytes = author_fac_to_vec(&fac).expect("writes");
         let reparsed = read_fac_from_bytes(&bytes).expect("reads back");
 
         assert_eq!(reparsed, fac, "{path} did not survive a typed round-trip");

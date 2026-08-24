@@ -27,9 +27,11 @@ use thiserror::Error;
 
 /// The struct id every `Mod_PlayerList` element in a saved module carries.
 ///
-/// Measured across the save corpus rather than derived: it is the same value
-/// on every element of every roster, and it is neither an index nor a count.
-const SAVED_ROSTER_ELEMENT_ID: i32 = 48813;
+/// A hand-picked marker rather than an index or a count, which is what the
+/// hex says: the same family as `0x7f000000` for an invalid object and
+/// `0x4567` on a saved creature's `SpellsPerDayList`. What the engine does
+/// with it is unexamined.
+const SAVED_ROSTER_ELEMENT_ID: i32 = 0xbead;
 
 /// Typed IFO model built from/to [`Gff`] data.
 #[derive(Debug, Clone, PartialEq, GffModel)]
@@ -214,11 +216,9 @@ pub struct Ifo {
     pub areas: Vec<IfoArea>,
     /// Player list (`Mod_PlayerList`, save-only).
     ///
-    /// Every element carries `48813` (`0xbead`), which is not a count, an
-    /// index or a slot. Written as measured rather than explained: what the
-    /// engine does with it is unexamined, and zero is what we wrote before
-    /// anybody looked.
-    #[gff(Mod_PlayerList, manual_write, not_a_constant, list = IfoPlayer, element_id = 48813)]
+    /// Every element carries `0xbead`, a hand-picked marker rather than a
+    /// count, an index or a slot. Zero is what we wrote before anybody looked.
+    #[gff(Mod_PlayerList, manual_write, not_a_constant, list = IfoPlayer, element_id = 0xbead)]
     pub player_list: Vec<IfoPlayer>,
     /// Token list (`Mod_Tokens`).
     #[gff(Mod_Tokens, manual_write, not_a_constant, list = IfoToken, element_id = 7)]

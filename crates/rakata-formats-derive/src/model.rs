@@ -372,7 +372,7 @@ fn entry(field: &Declared, label: &syn::LitStr) -> syn::Result<TokenStream> {
             quote! {
                 ::rakata_formats::schema::Shape::List {
                     element: &[],
-                    element_id: ::rakata_formats::schema::ElementId::Positional,
+                    element_id: ::rakata_formats::schema::ElementId::Unexamined,
                     split: ::std::option::Option::None,
                 }
             }
@@ -780,6 +780,10 @@ fn write_field(index: usize, field: &Declared, label: &syn::LitStr) -> TokenStre
     }
     if let Some(element) = &field.list {
         let id = match field.element_id {
+            // `None` is unreachable: a modelled list declares both its
+            // element type and its id or fails the build. There is no spelling
+            // for the schema's `Unexamined`, which an entry modelling no
+            // element gets structurally and which writes nothing at all.
             Some(ElementId::Positional) | None => quote! {
                 ::std::convert::TryFrom::try_from(index).unwrap_or(0)
             },

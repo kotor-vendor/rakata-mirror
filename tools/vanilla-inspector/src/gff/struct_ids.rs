@@ -223,6 +223,14 @@ fn schema_verdict(declared: Option<ElementId>, files: &Side) -> Option<String> {
             }
         }
         Some(ElementId::Meaningful) => None,
+        // The entry declares a label and models no element, so nothing here
+        // writes one and there is no claim to check. Printed rather than
+        // skipped: what the corpus puts there is the answer somebody would
+        // need before this list could be modelled.
+        Some(ElementId::Unexamined) => Some(format!(
+            "no id        nothing is modelled here; the corpus writes {:?}",
+            files.ids.keys().collect::<Vec<_>>()
+        )),
         // Reported and not counted. Nothing in the engine tests this id, so a
         // corpus writing something else is the engine's own two writers
         // disagreeing rather than a defect. Failing on it is how a guard gets
@@ -376,6 +384,8 @@ impl Plan {
                     tally.disagreements += 1;
                 } else if line.starts_with("unenforced") {
                     tally.unenforced += 1;
+                } else if line.starts_with("no id") {
+                    tally.unmodelled += 1;
                 } else {
                     tally.unattested += 1;
                 }
@@ -417,6 +427,9 @@ struct Tally {
     unattested: usize,
     /// Paths where a corpus writes something else and nothing checks.
     unenforced: usize,
+    /// Paths carrying elements this layer declares a label for and models
+    /// nothing behind.
+    unmodelled: usize,
 }
 
 impl Tally {
@@ -425,6 +438,7 @@ impl Tally {
         self.undeclared += other.undeclared;
         self.unattested += other.unattested;
         self.unenforced += other.unenforced;
+        self.unmodelled += other.unmodelled;
     }
 }
 
@@ -450,8 +464,9 @@ pub fn run(game_dir: &Path, saves_dir: Option<&Path>) {
         tally.add(plan.report(true));
     }
     println!(
-        "\n  install: {} disagreements, {} undeclared, {} unattested, {} unenforced",
-        tally.disagreements, tally.undeclared, tally.unattested, tally.unenforced
+        "\n  install: {} disagreements, {} undeclared, {} unattested, {} unenforced, \
+         {} unmodelled",
+        tally.disagreements, tally.undeclared, tally.unattested, tally.unenforced, tally.unmodelled
     );
 
     let install_files: usize = install.iter().map(|plan| plan.files).sum();
@@ -565,8 +580,9 @@ fn run_saves(dir: &Path) -> (Tally, usize) {
         }
     }
     println!(
-        "\n  saves: {} disagreements, {} undeclared, {} unattested, {} unenforced",
-        tally.disagreements, tally.undeclared, tally.unattested, tally.unenforced
+        "\n  saves: {} disagreements, {} undeclared, {} unattested, {} unenforced, \
+         {} unmodelled",
+        tally.disagreements, tally.undeclared, tally.unattested, tally.unenforced, tally.unmodelled
     );
     println!(
         "    undeclared is an observation here rather than a gap: a saved form carries \n\

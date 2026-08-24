@@ -514,11 +514,15 @@ pub struct SavedClass {
     )]
     pub powers: Vec<u16>,
     /// Remaining casts per level from `SpellsPerDayList` (`NumSpellsLeft`).
+    ///
+    /// Every element carries `0x4567`, a hand-picked marker rather than an
+    /// index, a count or anything derived from the element. What the engine
+    /// does with it is unexamined; what it writes is not in doubt.
     #[gff(
         SpellsPerDayList,
         not_a_constant,
         list = SavedSpellsPerDay,
-        element_id = 0,
+        element_id = 0x4567,
         manual_read,
         manual_write
     )]

@@ -193,6 +193,21 @@ pub struct Split {
 /// established with no spelling of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ElementId {
+    /// Nobody has established what an element carries here.
+    ///
+    /// What an entry declaring a label and modelling no element behind it gets.
+    /// There is no element schema to hang an id on and this layer writes no
+    /// element there, so an id would be a claim about a list we do not touch.
+    ///
+    /// The default rather than a fourth option nobody reaches. The axis used to
+    /// have no way of saying this and the derive picked [`Positional`] for every
+    /// such entry, which put an answer in ten slots where the question had never
+    /// been asked. A modelled list has to declare one and the derive refuses it
+    /// otherwise, so this variant means the entry models nothing rather than
+    /// that somebody forgot.
+    ///
+    /// [`Positional`]: Self::Positional
+    Unexamined,
     /// Every element carries this id.
     Fixed(i32),
     /// Each element carries its own index in the list.

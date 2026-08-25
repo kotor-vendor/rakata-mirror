@@ -227,7 +227,7 @@ define_resource_types! {
 ///
 /// This preserves unknown numeric IDs during parse/write roundtrips while still
 /// allowing access to known [`ResourceType`] values when possible.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ResourceTypeCode(u16);
 

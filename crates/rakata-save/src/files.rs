@@ -87,6 +87,9 @@ impl SaveFile {
     }
 }
 
+/// The archive every save folder is built around.
+pub(crate) const ARCHIVE_NAME: &str = "SAVEGAME.sav";
+
 /// Every file the engine itself writes into a save folder, in its own casing.
 ///
 /// `pifo.ifo` is written by the autosave path alone, and `Screen.tga` and
@@ -94,7 +97,7 @@ impl SaveFile {
 /// is ordinary rather than damaged.
 pub const fn known() -> &'static [(&'static str, SaveFileKind)] {
     &[
-        ("SAVEGAME.sav", SaveFileKind::Archive),
+        (ARCHIVE_NAME, SaveFileKind::Archive),
         ("savenfo.res", SaveFileKind::Sidecar),
         ("PARTYTABLE.res", SaveFileKind::Sidecar),
         ("GLOBALVARS.res", SaveFileKind::Sidecar),

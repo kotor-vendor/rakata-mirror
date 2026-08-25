@@ -26,10 +26,14 @@
 //! [`MountedSave::commit`] are the whole surface, and [`crate::commit`] has
 //! why each half is shaped that way.
 //!
-//! So far a whole loose file is the only thing that can be staged. A resource
-//! *inside* `SAVEGAME.sav` is a different job, since the archive has to be
-//! rebuilt around it rather than replaced, and it is not offered here until it
-//! works rather than offered as a half-answer.
+//! Three things can be staged: a whole loose file, a resource stored directly
+//! in `SAVEGAME.sav`, and a resource inside one module's nested archive. The
+//! last two mean rebuilding an archive around them rather than replacing a
+//! file, and only the nested archive that changed is rebuilt.
+//!
+//! Committing anything rereads the save. A rename replaces the archive rather
+//! than editing it, so the handle behind the mount would otherwise go on
+//! serving the bytes that were there when it was opened, without failing.
 //!
 //! Two file sets, because they answer different questions.
 //! [`MountedSave::files`] is what the save consists of, which is what a caller
@@ -74,7 +78,7 @@ use rakata_formats::{read_gff_from_bytes, Gff, GffBinaryError};
 use rakata_generics::{Fac, SavedCreature};
 
 use crate::commit::{CommitError, Staged};
-use crate::files::{self, SaveFile};
+use crate::files::{self, SaveFile, ARCHIVE_NAME};
 use crate::globalvars::GlobalVars;
 use crate::inventory::Inv;
 use crate::nfo::Nfo;
@@ -83,9 +87,6 @@ use crate::slot::SaveSlot;
 
 /// How many companion slots the engine writes, one per `npc.2da` row.
 const COMPANION_SLOTS: usize = 9;
-
-/// The archive every save folder is built around.
-const ARCHIVE_NAME: &str = "SAVEGAME.sav";
 
 /// The two sidecars this reads that [`SaveSlot`] does not.
 ///
@@ -431,6 +432,12 @@ impl MountedSave {
     /// file missing everything it did not know about. A caller holding a
     /// [`GffDocument`](rakata_formats::GffDocument) passes `document.save()?`,
     /// which is the whole file including what no view models.
+    ///
+    /// [`Staged::sidecar`](crate::Staged::sidecar) replaces a loose file,
+    /// [`session_resource`](crate::Staged::session_resource) one stored
+    /// directly in the archive, and
+    /// [`module_resource`](crate::Staged::module_resource) one belonging to a
+    /// module the player visited.
     pub fn stage(&mut self) -> &mut Staged {
         &mut self.staged
     }
@@ -443,31 +450,34 @@ impl MountedSave {
         self.staged.dirty_files(&self.folder)
     }
 
-    /// Writes every staged file back, and forgets the staging.
+    /// Writes every staged change back, and forgets the staging.
     ///
-    /// Nothing that was not staged is touched, read, or re-encoded. Each file
-    /// goes to a temp beside its target and every temp reaches the disk before
-    /// any of them is renamed, so a failure while writing leaves the save
-    /// exactly as it was.
+    /// Nothing that was not staged is touched, read, or re-encoded. A file
+    /// nothing staged is left alone entirely; an archive entry nothing staged
+    /// is copied byte for byte, which is why one this crate cannot parse comes
+    /// through a commit intact. Each file goes to a temp beside its target and
+    /// every temp reaches the disk before any of them is renamed, so a failure
+    /// while writing leaves the save exactly as it was.
+    ///
+    /// Replacing anything rereads the save, so what a caller reads back after
+    /// this is what was just written.
     ///
     /// Returns the files replaced, in the order they were replaced. Doing
     /// nothing when nothing is staged is deliberate rather than an
     /// optimisation: a commit that rewrote an untouched save would be the one
     /// thing this path exists to make impossible.
     ///
-    /// Replacing anything rereads the save, so what a caller reads back after
-    /// this is what was just written.
-    ///
     /// # Errors
     ///
-    /// [`CommitError::Write`] means the save is untouched.
+    /// Everything except the last two leaves the save untouched, the ones
+    /// naming an unresolvable target included.
     /// [`CommitError::Rename`] means some files are new and some are old, and
     /// says how many were replaced. The module docs on
     /// [`commit`](crate::commit) have why that window is not closed here.
     /// [`CommitError::Reopen`] means the write succeeded and this handle is
     /// stale.
     pub fn commit(&mut self) -> Result<Vec<PathBuf>, CommitError> {
-        let replaced = self.staged.commit_into(&self.folder)?;
+        let replaced = self.staged.commit_into(&self.folder, self.archive())?;
         self.staged.clear();
         if replaced.is_empty() {
             return Ok(replaced);
@@ -481,12 +491,12 @@ impl MountedSave {
     /// Rereads the save from disk, remounting the archive.
     ///
     /// A commit replaces whole files rather than editing them, so everything
-    /// this mount decoded describes the files it was opened with. Nothing
-    /// fails afterwards; the reads just answer from before the write. Staging
-    /// a sidecar and asking the same handle about it is the reachable version
-    /// of that, and once a resource inside the archive can be staged the same
-    /// staleness costs an edit: read, change, commit, read again, and the
-    /// second read hands back the version without the change.
+    /// this mount decoded describes the files it was opened with, and a rename
+    /// leaves the handle behind the archive serving bytes whose file is gone.
+    /// Nothing fails; the reads just answer from before the write. That is the
+    /// trap this closes: read a `GIT`, edit it, commit, read it again, and
+    /// without this the second read hands back the version without the edit,
+    /// so an edit built on it drops the first one.
     fn reread(&mut self) -> Result<(), MountedSaveError> {
         mount_archive(&self.folder, &mut self.vfs)?;
         self.slot = SaveSlot::read(&self.folder);

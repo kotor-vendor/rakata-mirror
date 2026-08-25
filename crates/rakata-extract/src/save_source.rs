@@ -66,7 +66,9 @@ const MODULE_ARCHIVE_TYPE: ResourceType = ResourceType::Sav;
 pub struct SaveSource {
     path: PathBuf,
     archive: ErfIndex<File>,
-    modules: HashMap<ResRef, ErfIndex<File>>,
+    /// Each nested archive with the outer table position it occupies, which
+    /// is what a rewrite needs to name the entry it is substituting.
+    modules: HashMap<ResRef, (usize, ErfIndex<File>)>,
     module_defects: Vec<SaveModuleDefect>,
 }
 
@@ -117,7 +119,7 @@ impl SaveSource {
                 // First entry wins on a duplicate module name, matching the
                 // archive's own first-match lookup.
                 Ok(index) => {
-                    modules.entry(entry.resref).or_insert(index);
+                    modules.entry(entry.resref).or_insert((position, index));
                 }
                 Err(source) => module_defects.push(SaveModuleDefect {
                     module: entry.resref,
@@ -170,7 +172,18 @@ impl SaveSource {
     /// The returned index carries the module's `IFO`, `ARE` and `GIT` as saved,
     /// which shadow the static versions shipped in the install.
     pub fn module(&self, module: &ResRef) -> Option<&ErfIndex<File>> {
-        self.modules.get(module)
+        self.modules.get(module).map(|(_, index)| index)
+    }
+
+    /// Returns where `module`'s nested archive sits in the outer entry table.
+    ///
+    /// What [`rewrite_erf`](rakata_formats::erf::rewrite_erf) takes to name
+    /// the entry it substitutes. Read off the mount rather than looked up
+    /// again by name, because the two can disagree: a defective entry is
+    /// skipped here and would still win a name lookup, and substituting it
+    /// would put the new archive over the wrong bytes.
+    pub fn module_position(&self, module: &ResRef) -> Option<usize> {
+        self.modules.get(module).map(|(position, _)| *position)
     }
 
     /// Returns whether the save holds state for `module`.

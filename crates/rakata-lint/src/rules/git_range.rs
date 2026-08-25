@@ -180,7 +180,11 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "GIT-006");
         assert_eq!(
-            diags[0].fields,
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
             vec!["CreatureList[0].TemplateResRef".to_string()]
         );
         assert!(diags[0].message.contains(".utc"));
@@ -215,7 +219,14 @@ mod tests {
         let ctx = LintContext::new(&resolver);
         let diags = lint(&git, &ctx);
         assert_eq!(diags.len(), 1);
-        assert_eq!(diags[0].fields, vec!["StoreList[0].ResRef".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["StoreList[0].ResRef".to_string()]
+        );
         assert!(diags[0].message.contains(".utm"));
     }
 
@@ -232,7 +243,14 @@ mod tests {
         let ctx = LintContext::new(&resolver);
         let diags = lint(&git, &ctx);
         assert_eq!(diags.len(), 1);
-        assert_eq!(diags[0].fields, vec!["List[0].TemplateResRef".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["List[0].TemplateResRef".to_string()]
+        );
         assert!(diags[0].message.contains(".uti"));
     }
 
@@ -255,7 +273,11 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "GIT-006");
         assert_eq!(
-            diags[0].fields,
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
             vec!["Door List[0].TemplateResRef".to_string()]
         );
         assert!(diags[0].message.contains(".utd"));

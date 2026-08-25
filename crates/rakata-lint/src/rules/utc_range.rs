@@ -10,7 +10,7 @@ use rakata_core::{ResourceType, ResourceTypeCode};
 use rakata_generics::Utc;
 
 use crate::context::LintContext;
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{at, path, LintDiagnostic, Severity};
 use crate::rules::range::{check_against_2da, check_portrait_id, check_resref_exists};
 
 /// Runs all Phase 2 range/reference rules for a typed UTC resource.
@@ -42,7 +42,7 @@ fn race_in_racialtypes(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnost
             if usize::from(utc.race_id) >= table.row_count() {
                 vec![LintDiagnostic {
                     rule_id: "UTC-008",
-                    fields: vec!["Race".to_string()],
+                    fields: vec![path("Race")],
                     severity: Severity::Error,
                     message: format!(
                     "Race id {} has no row in racialtypes.2da ({} rows); engine load crash 0x5f4",
@@ -83,7 +83,7 @@ fn class_ids_in_classes(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDiagnos
                 };
                 out_of_range.then(|| LintDiagnostic {
                     rule_id: "UTC-009",
-                    fields: vec![format!("ClassList[{i}].Class")],
+                    fields: vec![at("ClassList[].Class", &[i])],
                     severity: Severity::Error,
                     message: format!(
                         "Class id {} (entry {i}) has no row in classes.2da ({row_count} rows); engine load failure",
@@ -110,7 +110,7 @@ fn appearance_in_appearance(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDia
             if usize::from(utc.appearance_id) >= table.row_count() {
                 vec![LintDiagnostic {
                     rule_id: "UTC-010",
-                    fields: vec!["Appearance".to_string()],
+                    fields: vec![path("Appearance")],
                     severity: Severity::Error,
                     message: format!(
                         "Appearance id {} has no row in appearance.2da ({} rows); engine renders missing model",
@@ -287,7 +287,13 @@ mod tests {
         let diag = &diags[0];
         assert_eq!(diag.rule_id, "UTC-008");
         assert_eq!(diag.severity, Severity::Error);
-        assert_eq!(diag.fields, vec!["Race".to_string()]);
+        assert_eq!(
+            diag.fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Race".to_string()]
+        );
         assert!(diag.message.contains("99"));
         assert!(diag.message.contains("0x5f4"));
     }
@@ -413,7 +419,14 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "UTC-009");
         assert_eq!(diags[0].severity, Severity::Error);
-        assert_eq!(diags[0].fields, vec!["ClassList[0].Class".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["ClassList[0].Class".to_string()]
+        );
         assert!(diags[0].message.contains("42"));
     }
 
@@ -438,8 +451,22 @@ mod tests {
         let diags = lint(&utc, &mut ctx);
         let utc_009: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTC-009").collect();
         assert_eq!(utc_009.len(), 2);
-        assert_eq!(utc_009[0].fields, vec!["ClassList[1].Class".to_string()]);
-        assert_eq!(utc_009[1].fields, vec!["ClassList[2].Class".to_string()]);
+        assert_eq!(
+            utc_009[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["ClassList[1].Class".to_string()]
+        );
+        assert_eq!(
+            utc_009[1]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["ClassList[2].Class".to_string()]
+        );
     }
 
     #[test]
@@ -541,7 +568,14 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "UTC-010");
         assert_eq!(diags[0].severity, Severity::Error);
-        assert_eq!(diags[0].fields, vec!["Appearance".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Appearance".to_string()]
+        );
         assert!(diags[0].message.contains("9999"));
     }
 
@@ -564,7 +598,14 @@ mod tests {
         let diags = lint(&utc, &mut ctx);
         let utc_012: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTC-012").collect();
         assert_eq!(utc_012.len(), 1);
-        assert_eq!(utc_012[0].fields, vec!["Conversation".to_string()]);
+        assert_eq!(
+            utc_012[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Conversation".to_string()]
+        );
         assert!(utc_012[0].message.contains(".dlg"));
     }
 
@@ -585,7 +626,11 @@ mod tests {
         let utc_012: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTC-012").collect();
         assert_eq!(utc_012.len(), 1);
         assert_eq!(
-            utc_012[0].fields,
+            utc_012[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
             vec!["ItemList[0].InventoryRes".to_string()]
         );
         assert!(utc_012[0].message.contains(".uti"));

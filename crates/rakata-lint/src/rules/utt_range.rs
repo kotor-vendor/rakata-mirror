@@ -170,7 +170,14 @@ mod tests {
         let diags = lint(&utt, &mut ctx);
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "UTT-009");
-        assert_eq!(diags[0].fields, vec!["OnEnter".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["OnEnter".to_string()]
+        );
         assert!(diags[0].message.contains(".ncs"));
     }
 
@@ -186,7 +193,14 @@ mod tests {
         let mut ctx = LintContext::new(&resolver);
         let diags = lint(&utt, &mut ctx);
         assert_eq!(diags.len(), 1);
-        assert_eq!(diags[0].fields, vec!["Portrait".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Portrait".to_string()]
+        );
         assert!(diags[0].message.contains(".tga"));
     }
 }

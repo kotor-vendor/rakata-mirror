@@ -88,7 +88,14 @@ mod tests {
         let diags = lint(&ute, &ctx);
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "UTE-005");
-        assert_eq!(diags[0].fields, vec!["OnEntered".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["OnEntered".to_string()]
+        );
         assert!(diags[0].message.contains(".ncs"));
     }
 
@@ -106,7 +113,14 @@ mod tests {
         let diags = lint(&ute, &ctx);
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "UTE-005");
-        assert_eq!(diags[0].fields, vec!["CreatureList[0].ResRef".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["CreatureList[0].ResRef".to_string()]
+        );
         assert!(diags[0].message.contains(".utc"));
     }
 

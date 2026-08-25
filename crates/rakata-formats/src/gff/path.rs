@@ -111,6 +111,13 @@ impl GffPath {
         self.segments.is_empty()
     }
 
+    /// Extends this path by one step, which is how a walk builds one.
+    pub fn then(&self, segment: GffPathSegment) -> Self {
+        let mut segments = self.segments.clone();
+        segments.push(segment);
+        Self { segments }
+    }
+
     /// Renders the path up to and including `upto` segments.
     ///
     /// Used so an error names where the walk stopped rather than the whole

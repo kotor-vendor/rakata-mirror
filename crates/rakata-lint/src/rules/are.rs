@@ -1,4 +1,4 @@
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{path, LintDiagnostic, Severity};
 use rakata_generics::Are;
 
 /// Phase 1 lint rules for `.are` (area) files.
@@ -10,7 +10,7 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
         if are.chance_rain > 0 {
             diagnostics.push(LintDiagnostic {
                 rule_id: "ARE-001",
-                fields: vec!["ChanceRain".to_string(), "Flags".to_string()],
+                fields: vec![path("ChanceRain"), path("Flags")],
                 severity: Severity::Warning,
                 message: "weather rain is set, but area is flagged interior and the engine will discard it".into(),
             });
@@ -19,7 +19,7 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
         if are.chance_snow > 0 {
             diagnostics.push(LintDiagnostic {
                 rule_id: "ARE-001",
-                fields: vec!["ChanceSnow".to_string(), "Flags".to_string()],
+                fields: vec![path("ChanceSnow"), path("Flags")],
                 severity: Severity::Warning,
                 message: "weather snow is set, but area is flagged interior and the engine will discard it".into(),
             });
@@ -28,7 +28,7 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
         if are.chance_lightning > 0 {
             diagnostics.push(LintDiagnostic {
                 rule_id: "ARE-001",
-                fields: vec!["ChanceLightning".to_string(), "Flags".to_string()],
+                fields: vec![path("ChanceLightning"), path("Flags")],
                 severity: Severity::Warning,
                 message: "weather lightning is set, but area is flagged interior and the engine will discard it".into(),
             });
@@ -37,7 +37,7 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
         if are.wind_power > 0 {
             diagnostics.push(LintDiagnostic {
                 rule_id: "ARE-001",
-                fields: vec!["WindPower".to_string(), "Flags".to_string()],
+                fields: vec![path("WindPower"), path("Flags")],
                 severity: Severity::Warning,
                 message:
                     "wind power is set, but area is flagged interior and the engine will discard it"
@@ -50,7 +50,7 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
     if are.chance_rain > 255 {
         diagnostics.push(LintDiagnostic {
             rule_id: "ARE-002",
-            fields: vec!["ChanceRain".to_string()],
+            fields: vec![path("ChanceRain")],
             severity: Severity::Warning,
             message: "ChanceRain is an INT in GFF but truncated to a byte at runtime; values > 255 wrap around".into(),
         });
@@ -59,7 +59,7 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
     if are.chance_snow > 255 {
         diagnostics.push(LintDiagnostic {
             rule_id: "ARE-002",
-            fields: vec!["ChanceSnow".to_string()],
+            fields: vec![path("ChanceSnow")],
             severity: Severity::Warning,
             message: "ChanceSnow is an INT in GFF but truncated to a byte at runtime; values > 255 wrap around".into(),
         });
@@ -68,7 +68,7 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
     if are.chance_lightning > 255 {
         diagnostics.push(LintDiagnostic {
             rule_id: "ARE-002",
-            fields: vec!["ChanceLightning".to_string()],
+            fields: vec![path("ChanceLightning")],
             severity: Severity::Warning,
             message: "ChanceLightning is an INT in GFF but truncated to a byte at runtime; values > 255 wrap around".into(),
         });
@@ -77,7 +77,7 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
     if are.wind_power > 255 {
         diagnostics.push(LintDiagnostic {
             rule_id: "ARE-002",
-            fields: vec!["WindPower".to_string()],
+            fields: vec![path("WindPower")],
             severity: Severity::Warning,
             message: "WindPower is an INT in GFF but truncated to a byte at runtime; values > 255 wrap around".into(),
         });
@@ -89,10 +89,10 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
         diagnostics.push(LintDiagnostic {
             rule_id: "ARE-003",
             fields: vec![
-                "MoonFogNear".to_string(),
-                "MoonFogFar".to_string(),
-                "SunFogNear".to_string(),
-                "SunFogFar".to_string(),
+                path("MoonFogNear"),
+                path("MoonFogFar"),
+                path("SunFogNear"),
+                path("SunFogFar"),
             ],
             severity: Severity::Warning,
             message: "fog distances < 0.0 are clamped to 0.0 by the engine".into(),
@@ -103,7 +103,7 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
     if are.tag.chars().any(|c| c.is_uppercase()) {
         diagnostics.push(LintDiagnostic {
             rule_id: "ARE-004",
-            fields: vec!["Tag".to_string()],
+            fields: vec![path("Tag")],
             severity: Severity::Warning,
             message: "Tag contains uppercase characters, but the engine lowercases area tags upon loading".into(),
         });
@@ -112,16 +112,16 @@ pub fn lint(are: &Are) -> Vec<LintDiagnostic> {
     // ARE-005: Identify toolset/K2-only fields.
     let mut toolset_fields = Vec::new();
     if are.disable_transit {
-        toolset_fields.push("DisableTransit".to_string());
+        toolset_fields.push(path("DisableTransit"));
     }
     if are.no_hang_back {
-        toolset_fields.push("NoHangBack".to_string());
+        toolset_fields.push(path("NoHangBack"));
     }
     if are.player_only {
-        toolset_fields.push("PlayerOnly".to_string());
+        toolset_fields.push(path("PlayerOnly"));
     }
     if are.player_vs_player != 0 {
-        toolset_fields.push("PlayerVsPlayer".to_string());
+        toolset_fields.push(path("PlayerVsPlayer"));
     }
 
     if !toolset_fields.is_empty() {

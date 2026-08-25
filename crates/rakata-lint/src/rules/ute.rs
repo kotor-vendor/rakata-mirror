@@ -1,4 +1,4 @@
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{path, LintDiagnostic, Severity};
 use rakata_generics::Ute;
 
 /// Phase 1 lint rules for `.ute` (encounter) files.
@@ -9,7 +9,7 @@ pub fn lint(ute: &Ute) -> Vec<LintDiagnostic> {
     if ute.difficulty > 0 && ute.difficulty_index >= 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTE-001",
-            fields: vec!["Difficulty".to_string(), "DifficultyIndex".to_string()],
+            fields: vec![path("Difficulty"), path("DifficultyIndex")],
             severity: Severity::Warning,
             message: "Difficulty is statically defined but will be ignored by the engine in favor of DifficultyIndex".into(),
         });
@@ -19,7 +19,7 @@ pub fn lint(ute: &Ute) -> Vec<LintDiagnostic> {
     if ute.active && ute.creatures.is_empty() {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTE-002",
-            fields: vec!["Active".to_string(), "CreatureList".to_string()],
+            fields: vec![path("Active"), path("CreatureList")],
             severity: Severity::Warning,
             message: "Encounter is marked Active but contains no entries in CreatureList".into(),
         });
@@ -28,13 +28,13 @@ pub fn lint(ute: &Ute) -> Vec<LintDiagnostic> {
     // UTE-003: Dead Field Evaluation
     let mut dead_fields = Vec::new();
     if !ute.template_resref.is_blank() {
-        dead_fields.push("TemplateResRef".to_string());
+        dead_fields.push(path("TemplateResRef"));
     }
     if !ute.comment.is_empty() {
-        dead_fields.push("Comment".to_string());
+        dead_fields.push(path("Comment"));
     }
     if ute.palette_id != 0 {
-        dead_fields.push("PaletteID".to_string());
+        dead_fields.push(path("PaletteID"));
     }
     if !dead_fields.is_empty() {
         diagnostics.push(LintDiagnostic {
@@ -51,7 +51,7 @@ pub fn lint(ute: &Ute) -> Vec<LintDiagnostic> {
     if ute.geometry.is_empty() {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTE-004",
-            fields: vec!["Geometry".to_string()],
+            fields: vec![path("Geometry")],
             severity: Severity::Warning,
             message: "Geometry has 0 vertices; if the list is explicitly defined in the GFF structure, the engine will crash on load".into(),
         });

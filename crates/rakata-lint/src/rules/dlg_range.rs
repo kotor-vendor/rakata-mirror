@@ -128,7 +128,14 @@ mod tests {
         let diags = lint(&dlg, &ctx);
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "DLG-006");
-        assert_eq!(diags[0].fields, vec!["EndConversation".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["EndConversation".to_string()]
+        );
         assert!(diags[0].message.contains(".ncs"));
     }
 
@@ -142,7 +149,14 @@ mod tests {
         let ctx = LintContext::new(&resolver);
         let diags = lint(&dlg, &ctx);
         assert_eq!(diags.len(), 1);
-        assert_eq!(diags[0].fields, vec!["CameraModel".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["CameraModel".to_string()]
+        );
         assert!(diags[0].message.contains(".mdl"));
     }
 
@@ -162,12 +176,12 @@ mod tests {
         let resolver = GameVfs::new();
         let ctx = LintContext::new(&resolver);
         let diags = lint(&dlg, &ctx);
-        let fields: Vec<&str> = diags
+        let fields: Vec<String> = diags
             .iter()
-            .flat_map(|d| d.fields.iter().map(String::as_str))
+            .flat_map(|d| d.fields.iter().map(ToString::to_string))
             .collect();
-        assert!(fields.contains(&"EntryList[0].Sound"));
-        assert!(fields.contains(&"EntryList[0].Links[0].Active"));
+        assert!(fields.iter().any(|f| *f == "EntryList[0].Sound"));
+        assert!(fields.iter().any(|f| *f == "EntryList[0].Links[0].Active"));
     }
 
     #[test]
@@ -183,7 +197,14 @@ mod tests {
         let ctx = LintContext::new(&resolver);
         let diags = lint(&dlg, &ctx);
         assert_eq!(diags.len(), 1);
-        assert_eq!(diags[0].fields, vec!["StuntList[0].StuntModel".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["StuntList[0].StuntModel".to_string()]
+        );
         assert!(diags[0].message.contains(".mdl"));
     }
 

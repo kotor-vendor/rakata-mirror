@@ -1,4 +1,4 @@
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{path, LintDiagnostic, Severity};
 use rakata_formats::{GffStruct, GffValue};
 use rakata_generics::{Git, GitObjects};
 
@@ -53,7 +53,7 @@ pub fn lint(git: &Git, root: &GffStruct) -> Vec<LintDiagnostic> {
     if git.current_weather != 0xFF || git.weather_started {
         diagnostics.push(LintDiagnostic {
             rule_id: "GIT-001",
-            fields: vec!["CurrentWeather".to_string(), "WeatherStarted".to_string()],
+            fields: vec![path("CurrentWeather"), path("WeatherStarted")],
             severity: Severity::Info,
             message: "If this is an interior area, the engine will forcibly override CurrentWeather to 0xFF and WeatherStarted to 0".into(),
         });
@@ -63,7 +63,7 @@ pub fn lint(git: &Git, root: &GffStruct) -> Vec<LintDiagnostic> {
     if git.cameras.len() >= 51 {
         diagnostics.push(LintDiagnostic {
             rule_id: "GIT-002",
-            fields: vec!["CameraList".to_string()],
+            fields: vec![path("CameraList")],
             severity: Severity::Error,
             message: "CameraList contains 51 or more entries, which triggers an immediate engine load failure".into(),
         });
@@ -74,7 +74,7 @@ pub fn lint(git: &Git, root: &GffStruct) -> Vec<LintDiagnostic> {
         if props.stealth_xp_current > props.stealth_xp_max {
             diagnostics.push(LintDiagnostic {
                 rule_id: "GIT-003",
-                fields: vec!["StealthXPCurrent".to_string(), "StealthXPMax".to_string()],
+                fields: vec![path("StealthXPCurrent"), path("StealthXPMax")],
                 severity: Severity::Warning,
                 message:
                     "StealthXPCurrent exceeds StealthXPMax; the engine will natively clamp this value"
@@ -86,7 +86,7 @@ pub fn lint(git: &Git, root: &GffStruct) -> Vec<LintDiagnostic> {
         if props.ambient_snd_day_vol > 255 || props.ambient_snd_day_vol < 0 {
             diagnostics.push(LintDiagnostic {
                 rule_id: "GIT-004",
-                fields: vec!["AmbientSndDayVol".to_string()],
+                fields: vec![path("AmbientSndDayVol")],
                 severity: Severity::Warning,
                 message: "AmbientSndDayVol exceeds 8-bit bounds (0-255); the engine will truncate and wrap this value".into(),
             });
@@ -95,7 +95,7 @@ pub fn lint(git: &Git, root: &GffStruct) -> Vec<LintDiagnostic> {
         if props.ambient_snd_nit_vol > 255 || props.ambient_snd_nit_vol < 0 {
             diagnostics.push(LintDiagnostic {
                 rule_id: "GIT-004",
-                fields: vec!["AmbientSndNitVol".to_string()],
+                fields: vec![path("AmbientSndNitVol")],
                 severity: Severity::Warning,
                 message: "AmbientSndNitVol exceeds 8-bit bounds (0-255); the engine will truncate and wrap this value".into(),
             });
@@ -112,7 +112,7 @@ pub fn lint(git: &Git, root: &GffStruct) -> Vec<LintDiagnostic> {
     if generated_type_truncation {
         diagnostics.push(LintDiagnostic {
             rule_id: "GIT-005",
-            fields: vec!["GeneratedType".to_string()],
+            fields: vec![path("GeneratedType")],
             severity: Severity::Warning,
             message: "A sound's GeneratedType exceeds 255; the engine will truncate and wrap this value to an 8-bit byte on save".into(),
         });
@@ -180,7 +180,7 @@ fn placement_struct_ids(root: &GffStruct) -> Vec<LintDiagnostic> {
 fn mismatch(field: String, found: i32, expected: i32) -> LintDiagnostic {
     LintDiagnostic {
         rule_id: "GIT-007",
-        fields: vec![field],
+        fields: vec![path(&field)],
         severity: Severity::Error,
         message: format!(
             "element carries struct id {found}, but the engine tests every element of this list against {expected} and skips any that differs, so this object is silently left out of the area"
@@ -213,7 +213,16 @@ mod tests {
     fn findings(root: &GffStruct) -> Vec<(String, String)> {
         placement_struct_ids(root)
             .into_iter()
-            .map(|d| (d.fields.join(","), d.message))
+            .map(|d| {
+                (
+                    d.fields
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join(","),
+                    d.message,
+                )
+            })
             .collect()
     }
 
@@ -221,6 +230,7 @@ mod tests {
         placement_struct_ids(root)
             .into_iter()
             .flat_map(|d| d.fields)
+            .map(|path| path.to_string())
             .collect()
     }
 
@@ -265,7 +275,14 @@ mod tests {
         assert_eq!(found.len(), 1, "{:?}", findings(&root));
         assert_eq!(found[0].rule_id, "GIT-007");
         assert_eq!(found[0].severity, Severity::Error);
-        assert_eq!(found[0].fields, vec!["Placeable List[1]".to_string()]);
+        assert_eq!(
+            found[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Placeable List[1]".to_string()]
+        );
         assert!(found[0].message.contains('8'), "{}", found[0].message);
         assert!(found[0].message.contains('9'), "{}", found[0].message);
     }

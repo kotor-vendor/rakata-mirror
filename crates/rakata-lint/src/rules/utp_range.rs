@@ -9,7 +9,7 @@ use rakata_core::{ResourceType, ResourceTypeCode};
 use rakata_generics::Utp;
 
 use crate::context::LintContext;
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{path, LintDiagnostic, Severity};
 use crate::rules::range::{check_against_2da, check_portrait_id, check_resref_exists};
 
 /// Runs all Phase 2 range/reference rules for a typed UTP resource.
@@ -110,7 +110,7 @@ fn appearance_in_placeables(utp: &Utp, ctx: &mut LintContext<'_>) -> Vec<LintDia
             if out_of_range {
                 vec![LintDiagnostic {
                     rule_id: "UTP-006",
-                    fields: vec!["Appearance".to_string()],
+                    fields: vec![path("Appearance")],
                     severity: Severity::Error,
                     message: format!(
                         "Appearance id {} has no row in placeables.2da ({row_count} rows); engine renders missing model",
@@ -186,7 +186,14 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "UTP-006");
         assert_eq!(diags[0].severity, Severity::Error);
-        assert_eq!(diags[0].fields, vec!["Appearance".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Appearance".to_string()]
+        );
         assert!(diags[0].message.contains("999"));
     }
 
@@ -264,7 +271,14 @@ mod tests {
         let diags = lint(&utp, &mut ctx);
         let utp_008: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTP-008").collect();
         assert_eq!(utp_008.len(), 1);
-        assert_eq!(utp_008[0].fields, vec!["Conversation".to_string()]);
+        assert_eq!(
+            utp_008[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Conversation".to_string()]
+        );
         assert!(utp_008[0].message.contains(".dlg"));
     }
 
@@ -288,7 +302,11 @@ mod tests {
         let utp_008: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTP-008").collect();
         assert_eq!(utp_008.len(), 1);
         assert_eq!(
-            utp_008[0].fields,
+            utp_008[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
             vec!["ItemList[0].InventoryRes".to_string()]
         );
         assert!(utp_008[0].message.contains(".uti"));

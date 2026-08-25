@@ -56,7 +56,11 @@ fn utw_unrecognized_fields_are_info() {
             d.severity,
             rakata_lint::Severity::Info,
             "unrecognized field '{}' should be Info",
-            d.fields.join(", ")
+            d.fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", ")
         );
     }
 }

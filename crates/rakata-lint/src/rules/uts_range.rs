@@ -94,7 +94,14 @@ mod tests {
         let diags = lint(&uts, &ctx);
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "UTS-006");
-        assert_eq!(diags[0].fields, vec!["Sounds[1].Sound".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Sounds[1].Sound".to_string()]
+        );
         assert!(diags[0].message.contains("absent"));
         assert!(diags[0].message.contains(".wav"));
     }

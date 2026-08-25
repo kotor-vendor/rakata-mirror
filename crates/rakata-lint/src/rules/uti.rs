@@ -1,4 +1,4 @@
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{at, path, LintDiagnostic, Severity};
 use rakata_formats::{GffStruct, GffValue};
 use rakata_generics::Uti;
 
@@ -31,7 +31,7 @@ pub fn lint(uti: &Uti, root: &GffStruct) -> Vec<LintDiagnostic> {
     if uti.model_variation == 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTI-001",
-            fields: vec!["ModelVariation".to_string()],
+            fields: vec![path("ModelVariation")],
             severity: Severity::Warning,
             message: "model variation is 0, but the engine forces this to 1 at runtime".into(),
         });
@@ -41,7 +41,7 @@ pub fn lint(uti: &Uti, root: &GffStruct) -> Vec<LintDiagnostic> {
     if uti.cost != 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTI-002",
-            fields: vec!["Cost".to_string()],
+            fields: vec![path("Cost")],
             severity: Severity::Info,
             message: "Cost is populated, but the engine strictly ignores this and computes the item's cost dynamically".into(),
         });
@@ -51,7 +51,7 @@ pub fn lint(uti: &Uti, root: &GffStruct) -> Vec<LintDiagnostic> {
     if uti.body_variation != 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTI-003",
-            fields: vec!["BodyVariation".to_string()],
+            fields: vec![path("BodyVariation")],
             severity: Severity::Info,
             message: "BodyVariation is populated, but the engine strictly ignores this and queries 'baseitems.2da' instead".into(),
         });
@@ -60,16 +60,16 @@ pub fn lint(uti: &Uti, root: &GffStruct) -> Vec<LintDiagnostic> {
     // UTI-004: Identify Toolset-only or dead fields
     let mut toolset_fields = Vec::new();
     if !uti.template_resref.is_empty() {
-        toolset_fields.push("TemplateResRef".to_string());
+        toolset_fields.push(path("TemplateResRef"));
     }
     if !uti.comment.is_empty() {
-        toolset_fields.push("Comment".to_string());
+        toolset_fields.push(path("Comment"));
     }
     if uti.palette_id != 0 {
-        toolset_fields.push("PaletteID".to_string());
+        toolset_fields.push(path("PaletteID"));
     }
     if uti.upgrade_level != 0 {
-        toolset_fields.push("UpgradeLevel".to_string());
+        toolset_fields.push(path("UpgradeLevel"));
     }
 
     if !toolset_fields.is_empty() {
@@ -85,7 +85,7 @@ pub fn lint(uti: &Uti, root: &GffStruct) -> Vec<LintDiagnostic> {
     if uti.texture_variation != 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTI-005",
-            fields: vec!["TextureVar".to_string()],
+            fields: vec![path("TextureVar")],
             severity: Severity::Info,
             message: "TextureVar is only evaluated conditionally if the item's 2DA 'model_type' is exactly 1".into(),
         });
@@ -122,7 +122,7 @@ fn lint_properties_list(root: &GffStruct) -> Vec<LintDiagnostic> {
         if entry.fields.is_empty() {
             diagnostics.push(LintDiagnostic {
                 rule_id: "UTI-009",
-                fields: vec![format!("PropertiesList[{idx}]")],
+                fields: vec![at("PropertiesList[]", &[idx])],
                 severity: Severity::Error,
                 message: format!(
                     "PropertiesList[{idx}] is an empty struct; the engine counts it when sizing the property array and then skips it when populating, so the slot keeps uninitialized heap instead of the entry being dropped"
@@ -151,7 +151,7 @@ fn lint_properties_list(root: &GffStruct) -> Vec<LintDiagnostic> {
             .join(", ");
         diagnostics.push(LintDiagnostic {
             rule_id: "UTI-008",
-            fields: missing,
+            fields: missing.iter().map(|name| path(name)).collect(),
             severity: Severity::Error,
             message: format!(
                 "PropertiesList[{idx}] is partly specified, omitting {omitted}; each of these writes is gated on its own presence flag and the property array is never zeroed, so the engine uses whatever the heap held rather than 0"
@@ -216,7 +216,7 @@ mod tests {
         assert_eq!(d.rule_id, "UTI-008");
         assert_eq!(d.severity, Severity::Error);
         assert_eq!(
-            d.fields,
+            d.fields.iter().map(ToString::to_string).collect::<Vec<_>>(),
             vec![
                 "PropertiesList[0].CostValue".to_string(),
                 "PropertiesList[0].Param1".to_string(),
@@ -234,7 +234,10 @@ mod tests {
         let d = &diags[0];
         assert_eq!(d.rule_id, "UTI-009");
         assert_eq!(d.severity, Severity::Error);
-        assert_eq!(d.fields, vec!["PropertiesList[0]".to_string()]);
+        assert_eq!(
+            d.fields.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            vec!["PropertiesList[0]".to_string()]
+        );
     }
 
     #[test]
@@ -264,8 +267,9 @@ mod tests {
         assert_eq!(only(&diags, "UTI-008"), 1);
         assert_eq!(only(&diags, "UTI-009"), 1);
         // Index 0 is the healthy entry, so neither diagnostic may name it.
-        assert!(diags
+        assert!(diags.iter().all(|d| !d
+            .fields
             .iter()
-            .all(|d| !d.fields.iter().any(|f| f.starts_with("PropertiesList[0]"))));
+            .any(|f| f.to_string().starts_with("PropertiesList[0]"))));
     }
 }

@@ -8,7 +8,7 @@ use rakata_core::tables;
 use rakata_generics::Uti;
 
 use crate::context::LintContext;
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{at, path, LintDiagnostic, Severity};
 use crate::rules::range::check_against_2da;
 
 /// Runs all Phase 2 range/reference rules for a typed UTI resource.
@@ -42,7 +42,7 @@ fn base_item_in_baseitems(uti: &Uti, ctx: &mut LintContext<'_>) -> Vec<LintDiagn
             if out_of_range {
                 vec![LintDiagnostic {
                     rule_id: "UTI-006",
-                    fields: vec!["BaseItem".to_string()],
+                    fields: vec![path("BaseItem")],
                     severity: Severity::Error,
                     message: format!(
                         "BaseItem id {} has no row in baseitems.2da ({row_count} rows); engine load failure",
@@ -106,7 +106,7 @@ fn capability_bounds(uti: &Uti, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic
                 if row >= row_count {
                     diags.push(LintDiagnostic {
                         rule_id: "UTI-007",
-                        fields: vec![format!("PropertiesList[{idx}].PropertyName")],
+                        fields: vec![at("PropertiesList[].PropertyName", &[idx])],
                         severity: Severity::Error,
                         message: format!(
                             "PropertiesList[{idx}].PropertyName = {} has no row in itempropdef.2da ({row_count} rows); engine property dispatch would fail",
@@ -141,7 +141,7 @@ fn capability_bounds(uti: &Uti, ctx: &mut LintContext<'_>) -> Vec<LintDiagnostic
                 if usize::from(subtype) >= row_count {
                     vec![LintDiagnostic {
                         rule_id: "UTI-007",
-                        fields: vec![format!("PropertiesList[{idx}].Subtype")],
+                        fields: vec![at("PropertiesList[].Subtype", &[idx])],
                         severity: Severity::Error,
                         message: format!(
                             "PropertiesList[{idx}].Subtype = {subtype} has no row in {table_name}.2da ({row_count} rows); engine subtype lookup would fail"
@@ -219,7 +219,14 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "UTI-006");
         assert_eq!(diags[0].severity, Severity::Error);
-        assert_eq!(diags[0].fields, vec!["BaseItem".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["BaseItem".to_string()]
+        );
         assert!(diags[0].message.contains("999"));
     }
 
@@ -411,7 +418,11 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].severity, Severity::Error);
         assert_eq!(
-            diags[0].fields,
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
             vec!["PropertiesList[0].PropertyName".to_string()]
         );
         assert!(diags[0].message.contains("99"));
@@ -437,7 +448,11 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].severity, Severity::Error);
         assert_eq!(
-            diags[0].fields,
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
             vec!["PropertiesList[0].Subtype".to_string()]
         );
         assert!(diags[0].message.contains("99"));
@@ -543,12 +558,14 @@ mod tests {
             .filter(|d| d.rule_id == "UTI-007")
             .collect();
         assert_eq!(diags.len(), 2);
-        assert!(diags
-            .iter()
-            .any(|d| d.fields == vec!["PropertiesList[0].PropertyName".to_string()]));
-        assert!(diags
-            .iter()
-            .any(|d| d.fields == vec!["PropertiesList[2].Subtype".to_string()]));
+        assert!(diags.iter().any(
+            |d| d.fields.iter().map(ToString::to_string).collect::<Vec<_>>()
+                == vec!["PropertiesList[0].PropertyName".to_string()]
+        ));
+        assert!(diags.iter().any(
+            |d| d.fields.iter().map(ToString::to_string).collect::<Vec<_>>()
+                == vec!["PropertiesList[2].Subtype".to_string()]
+        ));
     }
 
     #[test]

@@ -49,7 +49,7 @@ pub use diagnostic::{LintDiagnostic, Severity};
 pub use rakata_formats::schema::Field;
 pub use rakata_formats::schema::GffType;
 
-use rakata_formats::gff::Gff;
+use rakata_formats::gff::{Gff, GffPath};
 use rakata_formats::schema::HasSchema;
 use rakata_generics::{
     are::Are, dlg::Dlg, fac::Fac, git::Git, ifo::Ifo, utc::Utc, utd::Utd, ute::Ute, uti::Uti,
@@ -96,7 +96,7 @@ fn schema_for(file_type: &[u8; 4]) -> Option<&'static [Field]> {
 /// view rather than the schema.
 pub fn lint(gff: &Gff) -> Vec<LintDiagnostic> {
     let mut diagnostics = match schema_for(&gff.file_type) {
-        Some(schema) => validate_schema(&gff.root, schema, ""),
+        Some(schema) => validate_schema(&gff.root, schema, &GffPath::default()),
         // Not silence. An empty result is what a clean file returns, so
         // returning it here would report a file nothing examined as a file
         // with nothing wrong. Say which of the two it is, and carry on to the

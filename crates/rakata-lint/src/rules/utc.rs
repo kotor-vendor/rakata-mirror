@@ -1,4 +1,4 @@
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{path, LintDiagnostic, Severity};
 use rakata_generics::Utc;
 use std::collections::HashSet;
 
@@ -10,7 +10,7 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
     if utc.appearance_head == 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTC-001",
-            fields: vec!["Appearance_Head".to_string()],
+            fields: vec![path("Appearance_Head")],
             severity: Severity::Warning,
             message: "appearance head is 0, but the engine forces this to 1 at runtime".into(),
         });
@@ -20,7 +20,7 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
     if utc.classes.len() > 2 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTC-002",
-            fields: vec!["ClassList".to_string()],
+            fields: vec![path("ClassList")],
             severity: Severity::Warning,
             message:
                 "creature has more than 2 classes; the engine ignores classes beyond the second"
@@ -34,7 +34,7 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
         if !class_ids.insert(curr_class.class_id) {
             diagnostics.push(LintDiagnostic {
                 rule_id: "UTC-003",
-                fields: vec!["ClassList".to_string()],
+                fields: vec![path("ClassList")],
                 severity: Severity::Error,
                 message: format!(
                     "duplicate class ID ({}) detected; this causes a fatal engine crash (0x5f7) upon loading",
@@ -48,7 +48,7 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
     if utc.save_will != 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTC-004",
-            fields: vec!["SaveWill".to_string()],
+            fields: vec![path("SaveWill")],
             severity: Severity::Info,
             message: "SaveWill is populated but KOTOR strictly ignores it (it actually reads 'willbonus' as the save modifier instead)".into(),
         });
@@ -57,7 +57,7 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
     if utc.save_fortitude != 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTC-004",
-            fields: vec!["SaveFortitude".to_string()],
+            fields: vec![path("SaveFortitude")],
             severity: Severity::Info,
             message: "SaveFortitude is populated but KOTOR strictly ignores it (it actually reads 'fortbonus' as the save modifier instead)".into(),
         });
@@ -67,7 +67,7 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
     if utc.gender_id > 4 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTC-005",
-            fields: vec!["Gender".to_string()],
+            fields: vec![path("Gender")],
             severity: Severity::Warning,
             message: format!(
                 "gender is set to {}, but the engine clamps this to a maximum of 4",
@@ -80,7 +80,7 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
     if utc.alignment > 100 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTC-006",
-            fields: vec!["GoodEvil".to_string()],
+            fields: vec![path("GoodEvil")],
             severity: Severity::Warning,
             message: format!(
                 "alignment (GoodEvil) is set to {}, but the engine clamps this to a maximum of 100",
@@ -92,46 +92,46 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
     // UTC-007: Identify Toolset-only or dead fields
     let mut toolset_fields = Vec::new();
     if !utc.comment.is_empty() {
-        toolset_fields.push("Comment".to_string());
+        toolset_fields.push(path("Comment"));
     }
     if utc.morale != 0 {
-        toolset_fields.push("Morale".to_string());
+        toolset_fields.push(path("Morale"));
     }
     if utc.morale_recovery != 0 {
-        toolset_fields.push("MoraleRecovery".to_string());
+        toolset_fields.push(path("MoraleRecovery"));
     }
     if utc.morale_breakpoint != 0 {
-        toolset_fields.push("MoraleBreakpoint".to_string());
+        toolset_fields.push(path("MoraleBreakpoint"));
     }
     if utc.palette_id != 0 {
-        toolset_fields.push("PaletteID".to_string());
+        toolset_fields.push(path("PaletteID"));
     }
     if utc.body_variation != 0 {
-        toolset_fields.push("BodyVariation".to_string());
+        toolset_fields.push(path("BodyVariation"));
     }
     if utc.texture_variation != 0 {
-        toolset_fields.push("TextureVar".to_string());
+        toolset_fields.push(path("TextureVar"));
     }
     if utc.blindspot != 0.0 {
-        toolset_fields.push("BlindSpot".to_string());
+        toolset_fields.push(path("BlindSpot"));
     }
     if utc.multiplier_set != 0 {
-        toolset_fields.push("MultiplierSet".to_string());
+        toolset_fields.push(path("MultiplierSet"));
     }
     if utc.no_perm_death {
-        toolset_fields.push("NoPermDeath".to_string());
+        toolset_fields.push(path("NoPermDeath"));
     }
     if utc.ignore_cre_path {
-        toolset_fields.push("IgnoreCrePath".to_string());
+        toolset_fields.push(path("IgnoreCrePath"));
     }
     if utc.hologram {
-        toolset_fields.push("Hologram".to_string());
+        toolset_fields.push(path("Hologram"));
     }
     if utc.will_not_render {
-        toolset_fields.push("WillNotRender".to_string());
+        toolset_fields.push(path("WillNotRender"));
     }
     if utc.lawfulness != 0 {
-        toolset_fields.push("LawfulChaotic".to_string());
+        toolset_fields.push(path("LawfulChaotic"));
     }
 
     if !toolset_fields.is_empty() {

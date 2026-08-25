@@ -1,4 +1,4 @@
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{path, LintDiagnostic, Severity};
 use rakata_generics::Utw;
 
 /// Phase 1 lint rules for `.utw` (waypoint) files.
@@ -11,7 +11,7 @@ pub fn lint(utw: &Utw) -> Vec<LintDiagnostic> {
         if utw.map_note_enabled {
             diagnostics.push(LintDiagnostic {
                 rule_id: "UTW-001",
-                fields: vec!["MapNoteEnabled".to_string(), "HasMapNote".to_string()],
+                fields: vec![path("MapNoteEnabled"), path("HasMapNote")],
                 severity: Severity::Warning,
                 message: "MapNoteEnabled is set, but HasMapNote is false; this data will be ignored by the engine".into(),
             });
@@ -20,7 +20,7 @@ pub fn lint(utw: &Utw) -> Vec<LintDiagnostic> {
         if utw.map_note.string_ref.is_valid() || !utw.map_note.substrings.is_empty() {
             diagnostics.push(LintDiagnostic {
                 rule_id: "UTW-001",
-                fields: vec!["MapNote".to_string(), "HasMapNote".to_string()],
+                fields: vec![path("MapNote"), path("HasMapNote")],
                 severity: Severity::Warning,
                 message: "MapNote is populated, but HasMapNote is false; this data will be ignored by the engine".into(),
             });
@@ -37,9 +37,9 @@ pub fn lint(utw: &Utw) -> Vec<LintDiagnostic> {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTW-002",
             fields: vec![
-                "XOrientation".to_string(),
-                "YOrientation".to_string(),
-                "ZOrientation".to_string(),
+                path("XOrientation"),
+                path("YOrientation"),
+                path("ZOrientation"),
             ],
             severity: Severity::Info,
             message: format!(

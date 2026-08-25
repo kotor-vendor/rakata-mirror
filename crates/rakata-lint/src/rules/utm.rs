@@ -1,4 +1,4 @@
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{path, LintDiagnostic, Severity};
 use rakata_generics::Utm;
 
 /// Phase 1 lint rules for `.utm` (merchant) files.
@@ -17,7 +17,7 @@ pub fn lint(utm: &Utm) -> Vec<LintDiagnostic> {
     if has_legacy_coords {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTM-001",
-            fields: vec!["Repos_PosX".to_string(), "Repos_PosY".to_string()],
+            fields: vec![path("Repos_PosX"), path("Repos_PosY")],
             severity: Severity::Info,
             message: "Inventory items contain legacy grid coordinates; the engine dynamically builds the UI and completely ignores these values".into(),
         });
@@ -27,7 +27,7 @@ pub fn lint(utm: &Utm) -> Vec<LintDiagnostic> {
     if utm.unknown_flag_bits() != 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTM-002",
-            fields: vec!["BuySellFlag".to_string()],
+            fields: vec![path("BuySellFlag")],
             severity: Severity::Warning,
             message: "BuySellFlag contains unrecognized active bits outside of the standard buy (bit 0) and sell (bit 1) toggles".into(),
         });
@@ -37,7 +37,7 @@ pub fn lint(utm: &Utm) -> Vec<LintDiagnostic> {
     if !utm.can_buy() && !utm.can_sell() && utm.unknown_flag_bits() == 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTM-003",
-            fields: vec!["BuySellFlag".to_string()],
+            fields: vec![path("BuySellFlag")],
             severity: Severity::Warning,
             message: "BuySellFlag is 0 (missing or empty); the engine will fall back to legacy UI behaviors, forcefully clamping MarkUp to 100.".into(),
         });

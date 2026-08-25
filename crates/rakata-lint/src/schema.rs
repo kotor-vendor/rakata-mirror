@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use rakata_formats::gff::{GffStruct, GffValue};
+use rakata_formats::gff::{GffLabel, GffPath, GffPathSegment, GffStruct, GffValue};
 use rakata_formats::schema::{gff_value_type, Constraint, Field, GffScalar, GffType, Life, Shape};
 
 use crate::diagnostic::{LintDiagnostic, Severity};
@@ -30,7 +30,7 @@ use crate::diagnostic::{LintDiagnostic, Severity};
 ///
 /// The `path` parameter builds dot-notation paths for nested diagnostics
 /// (e.g., `"ClassList[0].Class"`). Pass `""` for the root struct.
-pub fn validate_schema(root: &GffStruct, schema: &[Field], path: &str) -> Vec<LintDiagnostic> {
+pub fn validate_schema(root: &GffStruct, schema: &[Field], path: &GffPath) -> Vec<LintDiagnostic> {
     collapse_dead_fields(walk(root, &[schema], &[], path))
 }
 
@@ -119,7 +119,7 @@ fn walk(
     root: &GffStruct,
     parts: &[&[Field]],
     other_arm: &[&[Field]],
-    path: &str,
+    path: &GffPath,
 ) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
     let declared = |label: &str| {
@@ -136,11 +136,7 @@ fn walk(
     };
 
     for field in &root.fields {
-        let field_path = if path.is_empty() {
-            field.label.to_string()
-        } else {
-            format!("{path}.{}", field.label.as_str())
-        };
+        let field_path = path.then(GffPathSegment::Field(field.label));
 
         let Some(expected) = declared(field.label.as_str()) else {
             // A label the other arm declares is recognized, so SCHEMA-003 is
@@ -223,7 +219,7 @@ fn walk(
             (Shape::List { element, split, .. }, GffValue::List(elements)) => {
                 let (child, other) = element_parts(root, element, split.as_ref());
                 for (i, element) in elements.iter().enumerate() {
-                    let elem_path = format!("{field_path}[{i}]");
+                    let elem_path = field_path.then(GffPathSegment::Index(i));
                     diagnostics.extend(walk(element, &child, &other, &elem_path));
                 }
             }
@@ -235,11 +231,7 @@ fn walk(
 
     for entry in parts.iter().flat_map(|p| p.iter()) {
         if entry.required && root.field(entry.label.as_str()).is_none() {
-            let field_path = if path.is_empty() {
-                entry.label.to_string()
-            } else {
-                format!("{path}.{}", entry.label.as_str())
-            };
+            let field_path = path.then(GffPathSegment::Field(entry.label));
             diagnostics.push(LintDiagnostic {
                 rule_id: "SCHEMA-002",
                 fields: vec![field_path],
@@ -292,7 +284,8 @@ fn collapse_dead_fields(diagnostics: Vec<LintDiagnostic>) -> Vec<LintDiagnostic>
         let label = diagnostic
             .fields
             .first()
-            .map(|path| leaf_label(path).to_string())
+            .and_then(leaf_label)
+            .map(GffLabel::to_string)
             .unwrap_or_default();
         // The message carries the reason verbatim, so keying on it splits two
         // paths that share a label and differ in why they are dead.
@@ -315,13 +308,18 @@ fn collapse_dead_fields(diagnostics: Vec<LintDiagnostic>) -> Vec<LintDiagnostic>
     out
 }
 
-/// The label at the end of a dotted path, with any list index stripped.
-fn leaf_label(path: &str) -> &str {
-    let leaf = path.rsplit('.').next().unwrap_or(path);
-    match leaf.find('[') {
-        Some(i) => &leaf[..i],
-        None => leaf,
-    }
+/// The label a path ends at, ignoring any trailing list index.
+///
+/// Read off the segments rather than by splitting a rendered path, which is
+/// what an address being a value rather than a string buys.
+fn leaf_label(path: &GffPath) -> Option<&GffLabel> {
+    path.segments()
+        .iter()
+        .rev()
+        .find_map(|segment| match segment {
+            GffPathSegment::Field(label) => Some(label),
+            GffPathSegment::Index(_) => None,
+        })
 }
 
 /// **SCHEMA-005 (Dead Field):** what to say about a field the engine never
@@ -406,11 +404,18 @@ mod tests {
         }];
         // Put a DWORD where CExoString is expected.
         let root = make_struct(vec![("Tag", GffValue::UInt32(42))]);
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
 
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "SCHEMA-001");
-        assert_eq!(diags[0].fields, vec!["Tag".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Tag".to_string()]
+        );
         assert_eq!(diags[0].severity, Severity::Warning);
     }
 
@@ -420,7 +425,7 @@ mod tests {
             ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
         }];
         let root = make_struct(vec![("Tag", GffValue::String("hello".into()))]);
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
 
         assert!(diags.is_empty());
     }
@@ -432,11 +437,18 @@ mod tests {
             ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
         }];
         let root = make_struct(vec![]);
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
 
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "SCHEMA-002");
-        assert_eq!(diags[0].fields, vec!["Tag".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Tag".to_string()]
+        );
     }
 
     #[test]
@@ -445,7 +457,7 @@ mod tests {
             ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
         }];
         let root = make_struct(vec![]);
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
 
         assert!(diags.is_empty());
     }
@@ -470,7 +482,7 @@ mod tests {
             ("Tag", GffValue::String("mydoor".into())),
             ("ObjectId", GffValue::UInt32(4)),
         ]);
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
 
         assert_eq!(diags.len(), 2);
         for diagnostic in &diags {
@@ -528,7 +540,7 @@ mod tests {
         root.push_field(gff_label!("TriggerList"), GffValue::List(vec![element()]));
         root.push_field(gff_label!("WaypointList"), GffValue::List(vec![element()]));
 
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
         assert_eq!(
             diags.len(),
             2,
@@ -540,7 +552,11 @@ mod tests {
             .find(|d| d.message.contains(SHARED))
             .expect("the shared reason reports once");
         assert_eq!(
-            folded.fields,
+            folded
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
             vec![
                 "DoorList[0].Description".to_string(),
                 "DoorList[1].Description".to_string(),
@@ -555,7 +571,11 @@ mod tests {
             .find(|d| d.message.contains(OTHER))
             .expect("the different reason keeps its own diagnostic and its own text");
         assert_eq!(
-            split.fields,
+            split
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
             vec!["WaypointList[0].Description".to_string()]
         );
     }
@@ -606,11 +626,18 @@ mod tests {
             ])]),
         );
 
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
 
         assert_eq!(diags.len(), 1, "got {diags:?}");
         assert_eq!(diags[0].rule_id, "SCHEMA-005");
-        assert_eq!(diags[0].fields, vec!["Door List[0].Tag".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Door List[0].Tag".to_string()]
+        );
         assert!(
             diags[0].message.contains("other form of this list"),
             "the message has to say why: {}",
@@ -662,7 +689,7 @@ mod tests {
         );
 
         assert!(
-            validate_schema(&root, schema, "").is_empty(),
+            validate_schema(&root, schema, &GffPath::default()).is_empty(),
             "the chosen arm declares Tag, so there is nothing to report"
         );
     }
@@ -674,7 +701,7 @@ mod tests {
             ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
         }];
         let root = make_struct(vec![("Tag", GffValue::String("x".into()))]);
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
 
         assert_eq!(diags.len(), 1);
         assert!(!diags[0].message.contains("occurrences"));
@@ -686,7 +713,7 @@ mod tests {
             ..entry(gff_label!("Tag"), Shape::Scalar(GffType::String))
         }];
         let root = make_struct(vec![("Tag", GffValue::String("ok".into()))]);
-        assert!(validate_schema(&root, schema, "").is_empty());
+        assert!(validate_schema(&root, schema, &GffPath::default()).is_empty());
     }
 
     #[test]
@@ -698,11 +725,18 @@ mod tests {
             ("Tag", GffValue::String("ok".into())),
             ("UnknownField", GffValue::UInt8(1)),
         ]);
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
 
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "SCHEMA-003");
-        assert_eq!(diags[0].fields, vec!["UnknownField".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["UnknownField".to_string()]
+        );
         assert_eq!(diags[0].severity, Severity::Info);
     }
 
@@ -721,7 +755,7 @@ mod tests {
                 substrings: vec![],
             }),
         )]);
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
 
         assert!(diags.is_empty());
     }
@@ -742,7 +776,7 @@ mod tests {
             ("Appearance", GffValue::UInt32(999)),
             ("Bonus", GffValue::Int32(5)),
         ]);
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
 
         assert_eq!(diags.len(), 3);
         let rule_ids: Vec<&str> = diags.iter().map(|d| d.rule_id).collect();
@@ -788,10 +822,17 @@ mod tests {
         };
         let root = make_struct(vec![("Sounds", GffValue::List(vec![good_elem, bad_elem]))]);
 
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "SCHEMA-001");
-        assert_eq!(diags[0].fields, vec!["Sounds[1].Sound".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Sounds[1].Sound".to_string()]
+        );
     }
 
     #[test]
@@ -819,10 +860,17 @@ mod tests {
         };
         let root = make_struct(vec![("Map", GffValue::Struct(Box::new(inner)))]);
 
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "SCHEMA-001");
-        assert_eq!(diags[0].fields, vec!["Map.MapResX".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Map.MapResX".to_string()]
+        );
     }
 
     #[test]
@@ -853,10 +901,18 @@ mod tests {
         let root = make_struct(vec![("Geometry", GffValue::List(vec![elem]))]);
 
         // Validate with a non-empty prefix to test nesting.
-        let diags = validate_schema(&root, schema, "TriggerList[2]");
+        let diags = validate_schema(
+            &root,
+            schema,
+            &"TriggerList[2]".parse().expect("a literal path"),
+        );
         assert_eq!(diags.len(), 1);
         assert_eq!(
-            diags[0].fields,
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
             vec!["TriggerList[2].Geometry[0].X".to_string()]
         );
     }
@@ -889,13 +945,27 @@ mod tests {
             ("InvalidFloat", GffValue::Single(-2.0)),
         ]);
 
-        let diags = validate_schema(&root, schema, "");
+        let diags = validate_schema(&root, schema, &GffPath::default());
         assert_eq!(diags.len(), 2);
 
         assert_eq!(diags[0].rule_id, "SCHEMA-004");
-        assert_eq!(diags[0].fields, vec!["InvalidInt".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["InvalidInt".to_string()]
+        );
 
         assert_eq!(diags[1].rule_id, "SCHEMA-004");
-        assert_eq!(diags[1].fields, vec!["InvalidFloat".to_string()]);
+        assert_eq!(
+            diags[1]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["InvalidFloat".to_string()]
+        );
     }
 }

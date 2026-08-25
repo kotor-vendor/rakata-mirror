@@ -93,7 +93,14 @@ mod tests {
         let diags = lint(&are, &ctx);
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "ARE-006");
-        assert_eq!(diags[0].fields, vec!["OnEnter".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["OnEnter".to_string()]
+        );
         assert!(diags[0].message.contains(".ncs"));
     }
 
@@ -118,7 +125,11 @@ mod tests {
         let diags = lint(&are, &ctx);
         assert_eq!(diags.len(), 1);
         assert_eq!(
-            diags[0].fields,
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
             vec!["Rooms[0].PartSounds[0].Sound".to_string()]
         );
         assert!(diags[0].message.contains(".wav"));

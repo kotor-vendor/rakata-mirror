@@ -1,4 +1,4 @@
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{path, LintDiagnostic, Severity};
 use rakata_formats::GffStruct;
 use rakata_generics::Utp;
 
@@ -15,7 +15,7 @@ pub fn lint(utp: &Utp, root: &GffStruct) -> Vec<LintDiagnostic> {
     if utp.is_static && !utp.plot {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-001",
-            fields: vec!["Plot".to_string()],
+            fields: vec![path("Plot")],
             severity: Severity::Warning,
             message:
                 "Static is true, but Plot is false; the engine will force Plot to true at runtime"
@@ -27,7 +27,7 @@ pub fn lint(utp: &Utp, root: &GffStruct) -> Vec<LintDiagnostic> {
     if !utp.ground_pile {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-002",
-            fields: vec!["GroundPile".to_string()],
+            fields: vec![path("GroundPile")],
             severity: Severity::Info,
             message: "GroundPile is false; the engine will force this to true at runtime".into(),
         });
@@ -42,7 +42,7 @@ pub fn lint(utp: &Utp, root: &GffStruct) -> Vec<LintDiagnostic> {
     if on_fail_to_open_is_set {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-003",
-            fields: vec!["OnFailToOpen".to_string()],
+            fields: vec![path("OnFailToOpen")],
             severity: Severity::Info,
             message:
                 "OnFailToOpen script is set, but placeables do not use this event; it is dead data"
@@ -54,7 +54,7 @@ pub fn lint(utp: &Utp, root: &GffStruct) -> Vec<LintDiagnostic> {
     if utp.current_hp > utp.maximum_hp {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-004",
-            fields: vec!["CurrentHP".to_string(), "HP".to_string()],
+            fields: vec![path("CurrentHP"), path("HP")],
             severity: Severity::Error,
             message: format!(
                 "CurrentHP ({}) exceeds maximum HP ({}); the engine will clamp this to {} at runtime",
@@ -67,7 +67,7 @@ pub fn lint(utp: &Utp, root: &GffStruct) -> Vec<LintDiagnostic> {
     if utp.portrait_id < 0xFFFE && !utp.portrait.is_blank() {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTP-005",
-            fields: vec!["PortraitId".to_string(), "Portrait".to_string()],
+            fields: vec![path("PortraitId"), path("Portrait")],
             severity: Severity::Warning,
             message: format!(
                 "PortraitId is {} (< 0xFFFE), so the engine will completely shadow and ignore the Portrait resref '{}'",

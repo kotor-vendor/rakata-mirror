@@ -108,7 +108,14 @@ mod tests {
         let diags = lint(&utm, &ctx);
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "UTM-004");
-        assert_eq!(diags[0].fields, vec!["OnOpenStore".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["OnOpenStore".to_string()]
+        );
         assert!(diags[0].message.contains(".ncs"));
     }
 
@@ -123,7 +130,11 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "UTM-004");
         assert_eq!(
-            diags[0].fields,
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
             vec!["ItemList[1].InventoryRes".to_string()]
         );
         assert!(diags[0].message.contains(".uti"));

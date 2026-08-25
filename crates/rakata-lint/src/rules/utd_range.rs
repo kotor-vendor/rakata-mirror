@@ -9,7 +9,7 @@ use rakata_core::{ResourceType, ResourceTypeCode};
 use rakata_generics::Utd;
 
 use crate::context::LintContext;
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{path, LintDiagnostic, Severity};
 use crate::rules::range::{check_against_2da, check_portrait_id, check_resref_exists};
 
 /// Runs all Phase 2 range/reference rules for a typed UTD resource.
@@ -93,7 +93,7 @@ fn generic_type_in_genericdoors(utd: &Utd, ctx: &mut LintContext<'_>) -> Vec<Lin
             if usize::from(utd.appearance_id) >= table.row_count() {
                 vec![LintDiagnostic {
                     rule_id: "UTD-004",
-                    fields: vec!["GenericType".to_string()],
+                    fields: vec![path("GenericType")],
                     severity: Severity::Error,
                     message: format!(
                         "GenericType id {} has no row in genericdoors.2da ({} rows); engine renders missing model",
@@ -199,7 +199,14 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "UTD-004");
         assert_eq!(diags[0].severity, Severity::Error);
-        assert_eq!(diags[0].fields, vec!["GenericType".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["GenericType".to_string()]
+        );
         assert!(diags[0].message.contains("99"));
     }
 
@@ -277,7 +284,14 @@ mod tests {
         let diags = lint(&utd, &mut ctx);
         let utd_006: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTD-006").collect();
         assert_eq!(utd_006.len(), 1);
-        assert_eq!(utd_006[0].fields, vec!["Conversation".to_string()]);
+        assert_eq!(
+            utd_006[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Conversation".to_string()]
+        );
         assert!(utd_006[0].message.contains(".dlg"));
     }
 
@@ -294,7 +308,14 @@ mod tests {
         let diags = lint(&utd, &mut ctx);
         let utd_006: Vec<_> = diags.iter().filter(|d| d.rule_id == "UTD-006").collect();
         assert_eq!(utd_006.len(), 1);
-        assert_eq!(utd_006[0].fields, vec!["OnOpen".to_string()]);
+        assert_eq!(
+            utd_006[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["OnOpen".to_string()]
+        );
         assert!(utd_006[0].message.contains(".ncs"));
     }
 }

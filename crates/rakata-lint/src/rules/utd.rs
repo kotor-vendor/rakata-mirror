@@ -1,4 +1,4 @@
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{path, LintDiagnostic, Severity};
 use rakata_generics::Utd;
 
 /// Phase 1 lint rules for `.utd` (door) files.
@@ -9,7 +9,7 @@ pub fn lint(utd: &Utd) -> Vec<LintDiagnostic> {
     if utd.is_static && !utd.plot {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTD-001",
-            fields: vec!["Plot".to_string()],
+            fields: vec![path("Plot")],
             severity: Severity::Warning,
             message:
                 "Static is true, but Plot is false; the engine will force Plot to true at runtime"
@@ -21,7 +21,7 @@ pub fn lint(utd: &Utd) -> Vec<LintDiagnostic> {
     if utd.current_hp > utd.maximum_hp {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTD-002",
-            fields: vec!["CurrentHP".to_string(), "HP".to_string()],
+            fields: vec![path("CurrentHP"), path("HP")],
             severity: Severity::Error,
             message: format!(
                 "CurrentHP ({}) exceeds maximum HP ({}); the engine will clamp this to {} at runtime",
@@ -34,7 +34,7 @@ pub fn lint(utd: &Utd) -> Vec<LintDiagnostic> {
     if utd.portrait_id < 0xFFFE && !utd.portrait.is_blank() {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTD-003",
-            fields: vec!["PortraitId".to_string(), "Portrait".to_string()],
+            fields: vec![path("PortraitId"), path("Portrait")],
             severity: Severity::Warning,
             message: format!(
                 "PortraitId is {} (< 0xFFFE), so the engine will completely shadow and ignore the Portrait resref '{}'",

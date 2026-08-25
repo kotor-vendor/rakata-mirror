@@ -104,7 +104,14 @@ mod tests {
         let diags = lint(&ifo, &ctx);
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "IFO-006");
-        assert_eq!(diags[0].fields, vec!["Mod_Entry_Area".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Mod_Entry_Area".to_string()]
+        );
         assert!(diags[0].message.contains(".are"));
     }
 
@@ -122,7 +129,11 @@ mod tests {
         let diags = lint(&ifo, &ctx);
         assert_eq!(diags.len(), 1);
         assert_eq!(
-            diags[0].fields,
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
             vec!["Mod_Area_list[0].Area_Name".to_string()]
         );
     }
@@ -137,7 +148,14 @@ mod tests {
         let ctx = LintContext::new(&resolver);
         let diags = lint(&ifo, &ctx);
         assert_eq!(diags.len(), 1);
-        assert_eq!(diags[0].fields, vec!["Mod_OnModStart".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Mod_OnModStart".to_string()]
+        );
         assert!(diags[0].message.contains(".ncs"));
     }
 

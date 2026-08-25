@@ -12,7 +12,7 @@ use rakata_extract::TwoDaCacheError;
 use rakata_formats::twoda::TwoDa;
 
 use crate::context::LintContext;
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{path, LintDiagnostic, Severity};
 
 /// Checks that a `ResRef` field resolves to a real resource through
 /// the [`LintContext`]'s resolver.
@@ -48,13 +48,13 @@ pub(super) fn check_resref_exists(
         .known_type()
         .map(|t| t.extension().to_string())
         .unwrap_or_else(|| format!("type {}", expected.raw_id()));
-    let field_name = field_name.into();
+    let field_name: String = field_name.into();
     Some(LintDiagnostic {
         rule_id,
         message: format!(
             "{field_name} resref `{resref}` does not resolve to a `.{kind_label}` resource in any configured source"
         ),
-        fields: vec![field_name],
+        fields: vec![path(&field_name)],
         severity: Severity::Warning,
     })
 }
@@ -80,7 +80,7 @@ pub(super) fn check_portrait_id(
         if usize::from(portrait_id) >= table.row_count() {
             vec![LintDiagnostic {
                 rule_id,
-                fields: vec!["PortraitId".to_string()],
+                fields: vec![path("PortraitId")],
                 severity: Severity::Error,
                 message: format!(
                     "PortraitId {portrait_id} has no row in portraits.2da ({} rows); engine renders missing portrait",
@@ -127,13 +127,13 @@ where
         Err(TwoDaCacheError::Missing { .. }) => Vec::new(),
         Err(TwoDaCacheError::Parse { name, source }) => vec![LintDiagnostic {
             rule_id: "LINT-CTX-001",
-            fields: vec![skip_field],
+            fields: vec![path(&skip_field)],
             severity: Severity::Warning,
             message: format!("skipped {rule_label}: 2DA `{name}` failed to parse: {source}"),
         }],
         Err(TwoDaCacheError::InvalidName { name, source }) => vec![LintDiagnostic {
             rule_id: "LINT-CTX-001",
-            fields: vec![skip_field],
+            fields: vec![path(&skip_field)],
             severity: Severity::Warning,
             message: format!("skipped {rule_label}: invalid 2DA name `{name}`: {source}"),
         }],
@@ -195,7 +195,13 @@ mod tests {
         let diag = &diagnostics[0];
         assert_eq!(diag.rule_id, "LINT-CTX-001");
         assert_eq!(diag.severity, Severity::Warning);
-        assert_eq!(diag.fields, vec!["Race".to_string()]);
+        assert_eq!(
+            diag.fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["Race".to_string()]
+        );
         assert!(diag.message.contains("UTC-008 (test)"));
         assert!(diag.message.contains("broken"));
     }
@@ -282,7 +288,13 @@ mod tests {
             .expect("must produce a diagnostic for unresolved resref");
         assert_eq!(diag.rule_id, "TEST-001");
         assert_eq!(diag.severity, Severity::Warning);
-        assert_eq!(diag.fields, vec!["OnHeartbeat".to_string()]);
+        assert_eq!(
+            diag.fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["OnHeartbeat".to_string()]
+        );
         assert!(diag.message.contains("k_missing"));
         assert!(diag.message.contains(".ncs"));
     }
@@ -331,7 +343,14 @@ mod tests {
         assert_eq!(diags.len(), 1);
         assert_eq!(diags[0].rule_id, "TEST-PORTRAIT");
         assert_eq!(diags[0].severity, Severity::Error);
-        assert_eq!(diags[0].fields, vec!["PortraitId".to_string()]);
+        assert_eq!(
+            diags[0]
+                .fields
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>(),
+            vec!["PortraitId".to_string()]
+        );
         assert!(diags[0].message.contains("9000"));
     }
 
@@ -353,7 +372,7 @@ mod tests {
             assert_eq!(table.row_count(), 1);
             vec![LintDiagnostic {
                 rule_id: "TEST-RULE",
-                fields: vec!["Field".to_string()],
+                fields: vec![path("Field")],
                 severity: Severity::Info,
                 message: "callback ran".into(),
             }]

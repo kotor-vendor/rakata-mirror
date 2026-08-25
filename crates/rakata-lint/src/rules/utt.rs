@@ -1,4 +1,4 @@
-use crate::diagnostic::{LintDiagnostic, Severity};
+use crate::diagnostic::{path, LintDiagnostic, Severity};
 use rakata_generics::Utt;
 
 /// Phase 1 lint rules for `.utt` (trigger) files.
@@ -15,10 +15,10 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-001",
             fields: vec![
-                "Type".to_string(),
-                "LinkedTo".to_string(),
-                "LinkedToModule".to_string(),
-                "TransitionDestin".to_string(),
+                path("Type"),
+                path("LinkedTo"),
+                path("LinkedToModule"),
+                path("TransitionDestin"),
             ],
             severity: Severity::Warning,
             message: "Trigger is a transition (Type=1) but has no destination configured".into(),
@@ -30,7 +30,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
     if utt.trap_detect_dc != 0 || utt.trap_disarm_dc != 0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-002",
-            fields: vec!["TrapDetectDC".to_string(), "DisarmDC".to_string()],
+            fields: vec![path("TrapDetectDC"), path("DisarmDC")],
             severity: Severity::Info,
             message: "Trigger trap DCs are ignored by the engine; it derives them from traps.2da"
                 .into(),
@@ -39,7 +39,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
     if utt.is_trap && utt.type_id != 2 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-002",
-            fields: vec!["TrapFlag".to_string(), "Type".to_string()],
+            fields: vec![path("TrapFlag"), path("Type")],
             severity: Severity::Warning,
             message: "Trigger has TrapFlag=1 but Type is not 2 (Trap); the engine will not treat this as a trap".into(),
         });
@@ -49,7 +49,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
     if utt.geometry.len() < 3 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-003",
-            fields: vec!["Geometry".to_string()],
+            fields: vec![path("Geometry")],
             severity: Severity::Warning,
             message: format!(
                 "Trigger geometry has only {} vertices; valid polygons require at least 3",
@@ -63,7 +63,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
     if utt.type_id == 0 && !utt.on_click.is_blank() {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-004",
-            fields: vec!["OnClick".to_string(), "Type".to_string()],
+            fields: vec![path("OnClick"), path("Type")],
             severity: Severity::Info,
             message: "OnClick script is set on a Generic trigger; this event only fires for Transition triggers"
                 .into(),
@@ -74,7 +74,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
     if utt.highlight_height <= 0.0 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-005",
-            fields: vec!["HighlightHeight".to_string()],
+            fields: vec![path("HighlightHeight")],
             severity: Severity::Info,
             message: "HighlightHeight is <= 0.0; the engine will ignore this and default to 0.1"
                 .into(),
@@ -85,7 +85,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
     if utt.portrait_id < 0xFFFE && !utt.portrait.is_blank() {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-006",
-            fields: vec!["PortraitId".to_string(), "Portrait".to_string()],
+            fields: vec![path("PortraitId"), path("Portrait")],
             severity: Severity::Warning,
             message: format!(
                 "PortraitId is {} (< 0xFFFE), so the engine will completely shadow and ignore the Portrait resref '{}'",
@@ -98,7 +98,7 @@ pub fn lint(utt: &Utt) -> Vec<LintDiagnostic> {
     if utt.party_required {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTT-007",
-            fields: vec!["PartyRequired".to_string()],
+            fields: vec![path("PartyRequired")],
             severity: Severity::Info,
             message: "PartyRequired is set but is never read by the K1 engine (dead data)".into(),
         });

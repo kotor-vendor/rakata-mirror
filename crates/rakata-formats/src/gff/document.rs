@@ -598,6 +598,36 @@ mod tests {
         assert_eq!(keys, vec!["RakataList".to_owned()]);
     }
 
+    /// The gap `insert`'s scalar bound leaves, stated as a test so it is
+    /// visible rather than latent.
+    ///
+    /// A creature with no `ItemList` at all cannot be given one: `insert`
+    /// takes a scalar, and a list is not one, so the call cannot even be
+    /// written. `push_element` is no way round it, because there is nothing
+    /// to append to. This asserts the second half, which is the half that has
+    /// a runtime answer, and the day somebody needs the first is the day
+    /// `insert` should take a [`GffValue`].
+    #[test]
+    fn a_list_that_is_not_there_cannot_be_created_or_appended_to() {
+        let mut document = open();
+        assert!(
+            document.get("ItemList").is_err(),
+            "the fixture is supposed to carry no such list"
+        );
+
+        let refused = document
+            .push_element("ItemList", element(1))
+            .expect_err("there is no list to append to");
+        assert!(matches!(refused, GffDocumentError::Path(_)), "{refused}");
+        // Held twice over: the funnel returns before recording when the
+        // mutation fails, and nothing changed at the address either way, so
+        // the equality drop would catch it even if the early return went.
+        assert!(
+            !document.is_edited(),
+            "a refused append left the document looking edited"
+        );
+    }
+
     /// One mutation to run against a document.
     type Step = Box<dyn Fn(&mut GffDocument)>;
 

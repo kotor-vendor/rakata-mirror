@@ -463,6 +463,16 @@ pub enum OmitWhen {
 pub trait HasSchema {
     /// The root field schema for this resource type.
     fn schema() -> &'static [Field];
+
+    /// The same schema in parts, own fields first.
+    ///
+    /// A type that flattens a shared block holds those fields in a later part
+    /// rather than in [`schema`](Self::schema), so a walk wanting everything
+    /// the type declares reads this instead. No view flattens at its root
+    /// today, which is why the two agree; one that did would leave a walk
+    /// built on `schema` quietly short of a block, and every nested descent
+    /// already goes through parts.
+    fn parts() -> &'static [&'static [Field]];
 }
 
 /// Reads a typed view out of a parsed container.
@@ -480,6 +490,9 @@ pub trait FromGff: Sized {
     /// Reads the view. Anything the view does not model stays in `gff`.
     fn from_gff(gff: &Gff) -> Result<Self, Self::Error>;
 }
+
+mod route;
+pub use route::{routes_in, routes_under, FieldRoute, RouteError, RouteParseError, RouteStep};
 
 mod wire;
 

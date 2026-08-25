@@ -303,6 +303,10 @@ pub fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
             fn schema() -> &'static [::rakata_formats::schema::Field] {
                 &Self::SCHEMA
             }
+
+            fn parts() -> &'static [&'static [::rakata_formats::schema::Field]] {
+                Self::PARTS
+            }
         }
     })
 }

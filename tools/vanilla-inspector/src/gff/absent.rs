@@ -43,6 +43,7 @@
 use std::path::Path;
 
 use rakata_core::{ResRef, ResourceType};
+use rakata_formats::erf::ErfIndex;
 use rakata_formats::gff::read_gff_from_bytes;
 use rakata_formats::gff_compare::{AbsenceCensus, AbsenceRate, SchemaShape};
 use rakata_formats::schema::{Absent, Field, HasSchema, Shape, Silence};
@@ -385,24 +386,42 @@ fn sweep_saves(saves_dir: &Path, kind: ResourceType) -> Sweep {
     };
     for entry in entries.flatten() {
         let archive = entry.path().join("SAVEGAME.sav");
-        let Ok(bytes) = std::fs::read(&archive) else {
+        if !archive.is_file() {
             continue;
-        };
-        let Ok(outer) = rakata_formats::erf::read_erf_from_bytes(&bytes) else {
+        }
+        let Ok(outer) = ErfIndex::open(&archive) else {
             sweep.unparsed += 1;
             continue;
         };
         // A save holds one nested ERF per visited module, and the resources
-        // are inside those rather than at the top level.
-        for module in &outer.resources {
-            let Ok(inner) = rakata_formats::erf::read_erf_from_bytes(&module.data) else {
+        // are inside those rather than at the top level. Each is indexed
+        // through a window over the outer archive, so neither the save nor a
+        // module archive is ever held whole: the corpus runs to hundreds of
+        // megabytes and this wants one resource at a time.
+        //
+        // Every top-level entry is tried, and the flat session resources are
+        // the ones that fail to index. They carry their own magic rather than
+        // an ERF signature, so nothing here has to know which is which.
+        for position in 0..outer.len() {
+            let Some(section) = outer.entry_section(position) else {
                 continue;
             };
-            for resource in &inner.resources {
+            let Ok(inner) = ErfIndex::new(section) else {
+                continue;
+            };
+            for (at, resource) in inner.entries().iter().enumerate() {
                 if resource.resource_type != kind.into() {
                     continue;
                 }
-                match read_gff_from_bytes(&resource.data) {
+                // A resource the archive claims and cannot hand over counts
+                // as one this could not read, beside one that read and would
+                // not parse. Dropping it would report a corpus this never
+                // finished looking at.
+                let Ok(bytes) = inner.read_entry(at) else {
+                    sweep.unparsed += 1;
+                    continue;
+                };
+                match read_gff_from_bytes(&bytes) {
                     Ok(gff) => {
                         sweep.files += 1;
                         sweep.census.observe(&gff.root);

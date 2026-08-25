@@ -53,6 +53,7 @@ use thiserror::Error;
 use rakata_core::fs::find_case_insensitive_file;
 
 use crate::files::{self, SaveFile};
+use crate::mounted::MountedSaveError;
 
 /// Suffix marking a file this library is part-way through writing.
 pub(crate) const TEMP_SUFFIX: &str = ".rakata-new";
@@ -98,6 +99,16 @@ pub enum CommitError {
         renamed: usize,
         /// Why it failed.
         source: std::io::Error,
+    },
+    /// The save was written and the handle could not be brought up to date.
+    ///
+    /// The commit itself succeeded and every staged file is on disk. What
+    /// failed is re-reading the folder afterwards, so what this reports is a
+    /// handle that must not be used again rather than a save that was damaged.
+    #[error("the save was written and could not be re-read: {source}")]
+    Reopen {
+        /// Why the save would not re-open.
+        source: Box<MountedSaveError>,
     },
 }
 

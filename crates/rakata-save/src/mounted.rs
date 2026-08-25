@@ -350,33 +350,22 @@ impl MountedSave {
     /// [`Self::defects`].
     pub fn open(folder: impl AsRef<Path>, mut vfs: GameVfs) -> Result<Self, MountedSaveError> {
         let folder = folder.as_ref();
-        let archive = find_case_insensitive_file(folder, ARCHIVE_NAME)
-            .ok()
-            .flatten()
-            .ok_or_else(|| MountedSaveError::NoArchive {
-                folder: folder.to_path_buf(),
-            })?;
-        vfs.mount_save(&archive)?;
-
-        let mut defects = Vec::new();
-        let slot = SaveSlot::read(folder);
-        let party_table = read_sidecar(folder, SIDECARS[0].0, SIDECARS[0].1, &mut defects);
-        let globals = read_sidecar(folder, SIDECARS[1].0, SIDECARS[1].1, &mut defects);
+        mount_archive(folder, &mut vfs)?;
 
         let mut save = Self {
             folder: folder.to_path_buf(),
             vfs,
-            slot,
-            party_table: party_table.map(|gff| PartyTable::from_gff(&gff.root)),
-            globals: globals.map(|gff| GlobalVars::from_gff(&gff.root)),
+            slot: SaveSlot::read(folder),
+            party_table: None,
+            globals: None,
             factions: None,
             companions: vec![None; COMPANION_SLOTS],
             stash: None,
-            files: files::walk(folder),
+            files: Vec::new(),
             staged: Staged::default(),
-            defects,
+            defects: Vec::new(),
         };
-        save.decode_session_resources();
+        save.read_contents();
         Ok(save)
     }
 
@@ -466,17 +455,60 @@ impl MountedSave {
     /// optimisation: a commit that rewrote an untouched save would be the one
     /// thing this path exists to make impossible.
     ///
+    /// Replacing anything rereads the save, so what a caller reads back after
+    /// this is what was just written.
+    ///
     /// # Errors
     ///
     /// [`CommitError::Write`] means the save is untouched.
     /// [`CommitError::Rename`] means some files are new and some are old, and
     /// says how many were replaced. The module docs on
     /// [`commit`](crate::commit) have why that window is not closed here.
+    /// [`CommitError::Reopen`] means the write succeeded and this handle is
+    /// stale.
     pub fn commit(&mut self) -> Result<Vec<PathBuf>, CommitError> {
         let replaced = self.staged.commit_into(&self.folder)?;
         self.staged.clear();
-        self.files = files::walk(&self.folder);
+        if replaced.is_empty() {
+            return Ok(replaced);
+        }
+        self.reread().map_err(|source| CommitError::Reopen {
+            source: Box::new(source),
+        })?;
         Ok(replaced)
+    }
+
+    /// Rereads the save from disk, remounting the archive.
+    ///
+    /// A commit replaces whole files rather than editing them, so everything
+    /// this mount decoded describes the files it was opened with. Nothing
+    /// fails afterwards; the reads just answer from before the write. Staging
+    /// a sidecar and asking the same handle about it is the reachable version
+    /// of that, and once a resource inside the archive can be staged the same
+    /// staleness costs an edit: read, change, commit, read again, and the
+    /// second read hands back the version without the change.
+    fn reread(&mut self) -> Result<(), MountedSaveError> {
+        mount_archive(&self.folder, &mut self.vfs)?;
+        self.slot = SaveSlot::read(&self.folder);
+        self.read_contents();
+        Ok(())
+    }
+
+    /// Reads the sidecars and the archive's flat resources into this mount.
+    ///
+    /// Everything here is derived from what is on disk now, so it is what a
+    /// commit invalidates and what [`Self::reread`] redoes. The mount and the
+    /// slot sit outside it because [`Self::open`] needs both before it has a
+    /// value to call this on; each of the two callers refreshes them itself.
+    fn read_contents(&mut self) {
+        let mut defects = Vec::new();
+        let party_table = read_sidecar(&self.folder, SIDECARS[0].0, SIDECARS[0].1, &mut defects);
+        let globals = read_sidecar(&self.folder, SIDECARS[1].0, SIDECARS[1].1, &mut defects);
+        self.party_table = party_table.map(|gff| PartyTable::from_gff(&gff.root));
+        self.globals = globals.map(|gff| GlobalVars::from_gff(&gff.root));
+        self.files = files::walk(&self.folder);
+        self.defects = defects;
+        self.decode_session_resources();
     }
 
     /// The folder-level view of this save, sidecars included.
@@ -641,6 +673,18 @@ impl MountedSave {
             }
         }
     }
+}
+
+/// Mounts the archive `folder` is built around into `vfs`.
+fn mount_archive(folder: &Path, vfs: &mut GameVfs) -> Result<(), MountedSaveError> {
+    let archive = find_case_insensitive_file(folder, ARCHIVE_NAME)
+        .ok()
+        .flatten()
+        .ok_or_else(|| MountedSaveError::NoArchive {
+            folder: folder.to_path_buf(),
+        })?;
+    vfs.mount_save(&archive)?;
+    Ok(())
 }
 
 /// Reads and parses one loose sidecar, recording why it could not be.

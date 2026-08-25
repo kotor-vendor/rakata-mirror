@@ -257,3 +257,34 @@ fn a_write_that_fails_leaves_every_file_as_it_was() {
     );
     assert_eq!(snapshot(&folder), before, "the save was modified anyway");
 }
+
+/// A commit replaces whole files, and this mount went on describing the ones
+/// it was opened with: nothing failed, the reads just answered from before the
+/// write.
+#[test]
+fn a_committed_sidecar_is_what_the_same_handle_reports() {
+    let (_temp, folder) = workspace("000007 - Game6");
+    let mut save = mount(&folder);
+    assert!(save.globals().is_some(), "the fixture carries globals");
+    assert!(!save.is_damaged());
+
+    save.stage()
+        .sidecar("GLOBALVARS.res", b"deliberately not a GFF".to_vec());
+    save.commit().expect("the commit succeeds");
+
+    assert!(
+        save.globals().is_none(),
+        "the mount still holds the globals it opened"
+    );
+    assert!(
+        save.defects().iter().any(|defect| matches!(
+            defect,
+            rakata_save::SaveResourceDefect::SidecarWrongShape {
+                name: "GLOBALVARS.res",
+                ..
+            }
+        )),
+        "{:?}",
+        save.defects()
+    );
+}

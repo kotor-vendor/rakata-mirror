@@ -36,12 +36,35 @@
 //! above it. A consumer holding a resolved route holds the field's whole
 //! entry, which is how a panel knows what it is allowed to write.
 //!
+//! # Two kinds of ambiguity, and they are unrelated
+//!
+//! **Schema-side**: one location, two declarations. Both arms of a split can
+//! declare a label, as `List[].TemplateResRef` is declared by the templated
+//! arm and by the saved one with different write rules.
+//! [`FieldRoute::entries_in`] hands back both and
+//! [`FieldRoute::field_in`] narrows to one. This is a fact about the
+//! declarations.
+//!
+//! **File-side**: one label, two fields in an actual struct. Every `.dlg`
+//! node carries `SoundExists` six times and nothing on record says why, so
+//! `GffStruct::set` refuses the path outright. This is a fact about one file.
+//!
+//! Neither implies the other. A route resolving to two entries says nothing
+//! about whether `set` will refuse the path it produces, and a struct
+//! carrying a label twice says nothing about how many entries declare it. The
+//! two are checked in different places against different things, and folding
+//! them together would make each answer a question it cannot see.
+//!
 //! # This layer knows about schemas and [`GffPath`] does not
 //!
 //! Deliberately, and the split is the same one `set` already draws.
 //! `GffStruct::set` refuses a type change and an ambiguous label and asks no
 //! schema, so it edits a file nobody has modelled. Resolution belongs here
 //! instead, where a caller opts into it by naming a view.
+//!
+//! The rule, so it survives a tidy-up: **schema-free addressing below,
+//! schema-aware routing above.** Anything needing a schema to resolve cannot
+//! live beside `set`, which is why this is not in `gff`.
 
 use std::fmt;
 use std::str::FromStr;

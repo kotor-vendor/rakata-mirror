@@ -186,7 +186,7 @@ pub fn run(game_dir: &Path, saves: Option<&Path>) {
     let install_files: usize = files_by_type.values().sum();
 
     if let Some(dir) = saves {
-        crate::save::gffs::for_each(dir, None, |resource_type, bytes| {
+        crate::save::gffs::for_each(dir, None, |_, resource_type, bytes| {
             let kind = format!("{resource_type:?}");
             observe(&kind, bytes, &mut census, &mut files_by_type, &mut unparsed);
         });

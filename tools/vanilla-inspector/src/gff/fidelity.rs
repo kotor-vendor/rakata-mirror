@@ -43,7 +43,6 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use rakata_core::{ResRef, ResourceType};
-use rakata_formats::erf::ErfIndex;
 use rakata_formats::gff::{read_gff_from_bytes, write_gff_to_vec};
 
 use crate::common::{make_corpus, open_game};
@@ -365,50 +364,20 @@ fn report(corpus: &str, tallies: &[(ResourceType, Tally)]) {
 /// level in rather than at the top.
 fn sweep_saves(saves_dir: &Path) -> Vec<(ResourceType, Tally)> {
     let mut per_kind: BTreeMap<u16, (ResourceType, Tally)> = BTreeMap::new();
-    let Ok(entries) = std::fs::read_dir(saves_dir) else {
-        return Vec::new();
-    };
-    for entry in entries.flatten() {
-        let Ok(outer) = ErfIndex::open(entry.path().join("SAVEGAME.sav")) else {
-            continue;
-        };
-        // Each module archive is indexed through a window over the outer one,
-        // so neither is held whole. Every top-level entry is tried and the
-        // flat session resources are the ones that fail to index, which is
-        // why nothing here has to know which entry is an archive.
-        for position in 0..outer.len() {
-            let Some(section) = outer.entry_section(position) else {
-                continue;
-            };
-            let Ok(inner) = ErfIndex::new(section) else {
-                continue;
-            };
-            for (at, resource) in inner.entries().iter().enumerate() {
-                let Some(kind) = resource.resource_type.known_type() else {
-                    continue;
-                };
-                if !ResourceType::GFF_BACKED.contains(&kind) {
-                    continue;
-                }
-                let tally = &mut per_kind
-                    .entry(kind.type_id())
-                    .or_insert_with(|| (kind, Tally::default()))
-                    .1;
-                // A resource the archive claims and cannot hand over is
-                // recorded rather than skipped. A sweep that drops what it
-                // could not read reports a corpus it never finished.
-                let Ok(bytes) = inner.read_entry(at) else {
-                    tally.record(&resource.resref, Outcome::Unparsed);
-                    continue;
-                };
-                let (outcome, resized) = classify(&bytes);
-                tally.record(&resource.resref, outcome);
-                for block in resized {
-                    tally.record(&resource.resref, Outcome::Resized(block));
-                }
-            }
+    crate::save::gffs::for_each(saves_dir, None, |resref, kind, bytes| {
+        if !ResourceType::GFF_BACKED.contains(&kind) {
+            return;
         }
-    }
+        let (outcome, resized) = classify(bytes);
+        let tally = &mut per_kind
+            .entry(kind.type_id())
+            .or_insert_with(|| (kind, Tally::default()))
+            .1;
+        tally.record(&resref, outcome);
+        for block in resized {
+            tally.record(&resref, Outcome::Resized(block));
+        }
+    });
     per_kind.into_values().collect()
 }
 

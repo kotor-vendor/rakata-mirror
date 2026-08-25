@@ -217,7 +217,7 @@ where
     let mut saves_unparsed = 0_usize;
     let mut saves_changed = BTreeSet::new();
     if let Some(dir) = saves {
-        crate::save::gffs::for_each(dir, Some(kind), |_, bytes| {
+        crate::save::gffs::for_each(dir, Some(kind), |_, _, bytes| {
             match read_gff_from_bytes(bytes).ok().and_then(|gff| {
                 let rewritten = read(&gff).map(|value| write(&value))?;
                 Some((gff.root, rewritten.root))

@@ -28,7 +28,7 @@ use rakata_extract::SaveSource;
 pub fn for_each(
     dir: &Path,
     kind: Option<ResourceType>,
-    mut visit: impl FnMut(ResourceType, &[u8]),
+    mut visit: impl FnMut(ResRef, ResourceType, &[u8]),
 ) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         eprintln!("Cannot read save directory: {}", dir.display());
@@ -61,7 +61,7 @@ pub fn for_each(
             .collect();
         for (resref, code) in flat {
             if let (Some(found), Ok(Some(bytes))) = (wanted(code), save.resolve(&resref, code)) {
-                visit(found, &bytes);
+                visit(resref, found, &bytes);
             }
         }
 
@@ -80,7 +80,7 @@ pub fn for_each(
                 if let (Some(found), Ok(Some(bytes))) =
                     (wanted(code), nested.resolve(&resref, code))
                 {
-                    visit(found, &bytes);
+                    visit(resref, found, &bytes);
                 }
             }
         }

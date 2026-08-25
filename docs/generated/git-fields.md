@@ -138,9 +138,6 @@ Whether the engine reads these has not been established, which is not the same a
 | `AreaEffectList[].Shape` | BYTE | stamps `0` |
 | `AreaEffectList[].Radius` | FLOAT | not one constant; we substitute `0.0` |
 | `AreaEffectList[].Length` | FLOAT | not one constant; we substitute `0.0` |
-| `AreaEffectList[].Shape` | BYTE | stamps `0` |
-| `AreaEffectList[].Radius` | FLOAT | not one constant; we substitute `0.0` |
-| `AreaEffectList[].Length` | FLOAT | not one constant; we substitute `0.0` |
 | `AreaEffectList[].Width` | FLOAT | not one constant; we substitute `0.0` |
 | `AreaProperties` | Struct | **NOT EXAMINED**; the field holds the absence |
 | `AreaProperties.Unescapable` | BYTE | **NOT EXAMINED**; we substitute `0` |

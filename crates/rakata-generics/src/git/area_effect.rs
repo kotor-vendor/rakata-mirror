@@ -64,9 +64,6 @@ impl Default for GitAreaEffectShape {
 /// real data. A test asserts the lists are still empty, so a corpus that
 /// grows one fails loudly instead of quietly going unchecked.
 #[derive(Debug, Clone, PartialEq, GffModel)]
-#[gff_entry(Shape, wire = u8, stamped)]
-#[gff_entry(Radius, wire = f32, not_a_constant)]
-#[gff_entry(Length, wire = f32, not_a_constant)]
 pub struct GitAreaEffect {
     /// The effect's footprint, as whichever shape the file describes.
     #[gff(flatten = GitAreaEffectShapeLabels, manual_read, manual_write)]

@@ -97,8 +97,17 @@ struct Tally {
     /// whatever moved.
     resized: BTreeMap<usize, usize>,
     /// A few names per outcome, so a finding can be reproduced by hand.
+    ///
+    /// The lowest by name rather than the first seen. The install sweep runs
+    /// on several threads, so "first three" differs between two runs of the
+    /// same binary, and a report that changes when nothing did cannot be
+    /// diffed against an earlier one. Duplicates are kept: three files sharing
+    /// a resref is itself worth seeing.
     examples: BTreeMap<&'static str, Vec<String>>,
 }
+
+/// How many names each outcome carries in the report.
+const EXAMPLES_PER_OUTCOME: usize = 3;
 
 impl Tally {
     fn record(&mut self, resref: &ResRef, outcome: Outcome) {
@@ -133,9 +142,10 @@ impl Tally {
             Outcome::Resized(_) => unreachable!("a resized block returns early"),
         };
         let names = self.examples.entry(label).or_default();
-        if names.len() < 3 {
-            names.push(resref.to_string());
-        }
+        let name = resref.to_string();
+        let at = names.partition_point(|kept| kept <= &name);
+        names.insert(at, name);
+        names.truncate(EXAMPLES_PER_OUTCOME);
     }
 }
 

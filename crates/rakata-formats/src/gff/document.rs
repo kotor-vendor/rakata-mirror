@@ -44,12 +44,13 @@
 //! deciding which format it thinks the file is, which it cannot do for a mod's
 //! own label and should not do for anyone's.
 
+use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use thiserror::Error;
 
 use super::{read_gff_from_bytes, write_gff_to_vec, Gff, GffBinaryError, GffStruct, GffValue};
-use super::{GffPath, GffPathError, GffPathParseError};
+use super::{GffPath, GffPathError, GffPathParseError, GffPathSegment};
 use crate::schema::{FromGff, GffScalar};
 
 /// A path that does not parse, or does not name one field of this tree.
@@ -63,12 +64,28 @@ pub enum GffDocumentError {
     Path(#[from] GffPathError),
 }
 
-/// One open GFF file: its bytes, its tree, and whether the two still agree.
+/// What happened at one address, from open until now.
+///
+/// `before` is what was there when the document was opened, not what was there
+/// last time. An editor's review pane shows a user what saving would do to the
+/// file they opened, and a chain of intermediate values is not that.
+///
+/// `None` on either side means the address held nothing: absent before an
+/// insert, absent after a remove.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Change {
+    /// What the opened file held there.
+    pub before: Option<GffValue>,
+    /// What it holds there now.
+    pub current: Option<GffValue>,
+}
+
+/// One open GFF file: its bytes, its tree, and what has happened to it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GffDocument {
     source: Vec<u8>,
     gff: Gff,
-    edited: bool,
+    changes: BTreeMap<GffPath, Change>,
 }
 
 impl GffDocument {
@@ -82,7 +99,7 @@ impl GffDocument {
         Ok(Self {
             gff: read_gff_from_bytes(source)?,
             source: source.to_vec(),
-            edited: false,
+            changes: BTreeMap::new(),
         })
     }
 
@@ -91,10 +108,33 @@ impl GffDocument {
         &self.gff
     }
 
-    /// Whether an edit has landed, and so whether [`save`](Self::save) will
-    /// re-serialise rather than hand back the bytes it was opened with.
+    /// Whether the tree differs from the file this was opened from.
+    ///
+    /// Whether the content differs, not whether a mutator ran. Setting a field
+    /// to the value it already held leaves this `false`, which matters because
+    /// a UI binding a text field writes the unchanged value on every redraw and
+    /// [`save`](Self::save) re-serialises whenever this is `true`.
     pub fn is_edited(&self) -> bool {
-        self.edited
+        !self.changes.is_empty()
+    }
+
+    /// Every address whose content differs from the opened file, in path
+    /// order.
+    ///
+    /// Recorded as the edits are made rather than derived by comparing trees.
+    /// This document is the only thing that can change its own tree, so a map
+    /// it keeps cannot fall behind: [`gff`](Self::gff) lends the tree for
+    /// reading, [`view`](Self::view) hands back an owned projection, and the
+    /// four mutators all funnel through one recording point. The drift that
+    /// makes an event log untrustworthy is a hazard for something *observing*
+    /// mutations, not for the one making them.
+    ///
+    /// An address that has come back to what it held is not in here. Setting a
+    /// field and setting it back leaves nothing, appending an element and
+    /// removing it again leaves nothing, and setting one field twice leaves one
+    /// entry against the value the file was opened with.
+    pub fn changes(&self) -> &BTreeMap<GffPath, Change> {
+        &self.changes
     }
 
     /// Reads this file as a typed view.
@@ -137,9 +177,8 @@ impl GffDocument {
     /// than once, or stores a different width.
     pub fn set(&mut self, path: &str, value: impl GffScalar) -> Result<GffValue, GffDocumentError> {
         let path = GffPath::from_str(path)?;
-        let previous = self.gff.root.set(&path, value.to_gff_value())?;
-        self.edited = true;
-        Ok(previous)
+        let value = value.to_gff_value();
+        Ok(self.edit(path.clone(), |root| root.set(&path, value))?)
     }
 
     /// Adds the field `path` names, which must not already be there.
@@ -161,9 +200,8 @@ impl GffDocument {
     /// label is already there.
     pub fn insert(&mut self, path: &str, value: impl GffScalar) -> Result<(), GffDocumentError> {
         let path = GffPath::from_str(path)?;
-        self.gff.root.insert(&path, value.to_gff_value())?;
-        self.edited = true;
-        Ok(())
+        let value = value.to_gff_value();
+        Ok(self.edit(path.clone(), |root| root.insert(&path, value))?)
     }
 
     /// Removes what `path` names, returning it.
@@ -182,9 +220,8 @@ impl GffDocument {
     /// more than once, or indexes past the end of a list.
     pub fn remove(&mut self, path: &str) -> Result<GffValue, GffDocumentError> {
         let path = GffPath::from_str(path)?;
-        let removed = self.gff.root.remove(&path)?;
-        self.edited = true;
-        Ok(removed)
+        let at = Self::changed_node(&path);
+        Ok(self.edit(at, |root| root.remove(&path))?)
     }
 
     /// Appends `element` to the list `path` names, returning its index.
@@ -204,9 +241,58 @@ impl GffDocument {
         element: GffStruct,
     ) -> Result<usize, GffDocumentError> {
         let path = GffPath::from_str(path)?;
-        let at = self.gff.root.push_element(&path, element)?;
-        self.edited = true;
-        Ok(at)
+        Ok(self.edit(path.clone(), |root| root.push_element(&path, element))?)
+    }
+
+    /// The address a mutation on `path` is recorded against.
+    ///
+    /// The path itself, except for a list element: removing `ItemList[1]`
+    /// shifts every sibling after it, so `ItemList[1]` now holds what
+    /// `ItemList[2]` did and recording against it would describe a change
+    /// nobody made. The list is the shallowest node whose content actually
+    /// differs, so that is where it lands.
+    fn changed_node(path: &GffPath) -> GffPath {
+        match path.segments().last() {
+            Some(GffPathSegment::Index(_)) => path
+                .parent()
+                .expect("a path with a last segment has a parent"),
+            _ => path.clone(),
+        }
+    }
+
+    /// Applies one mutation and records what it did.
+    ///
+    /// The only place the tree is mutated. `apply` gets the root, and the
+    /// value at `at` is read either side of it, so a mutator added later
+    /// cannot record nothing: it has no other way to reach a `&mut GffStruct`.
+    ///
+    /// A recording that comes back to what the file held is dropped rather
+    /// than kept as a no-change row, which is what collapses a set-and-set-back
+    /// and an append-then-remove to nothing at all.
+    fn edit<T>(
+        &mut self,
+        at: GffPath,
+        apply: impl FnOnce(&mut super::GffStruct) -> Result<T, GffPathError>,
+    ) -> Result<T, GffPathError> {
+        let before = self.gff.root.get(&at).ok().cloned();
+        let outcome = apply(&mut self.gff.root)?;
+        let current = self.gff.root.get(&at).ok().cloned();
+
+        match self.changes.entry(at) {
+            std::collections::btree_map::Entry::Occupied(mut entry) => {
+                // `before` stays what the file held; only the near side moves.
+                entry.get_mut().current = current;
+                if entry.get().before == entry.get().current {
+                    entry.remove();
+                }
+            }
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                if before != current {
+                    entry.insert(Change { before, current });
+                }
+            }
+        }
+        Ok(outcome)
     }
 
     /// The file to write back.
@@ -220,7 +306,7 @@ impl GffDocument {
     /// a tree read out of a file and edited through these mutators cannot
     /// reach: everything they store is a value this crate can encode.
     pub fn save(&self) -> Result<Vec<u8>, GffBinaryError> {
-        if self.edited {
+        if self.is_edited() {
             write_gff_to_vec(&self.gff)
         } else {
             Ok(self.source.clone())
@@ -312,10 +398,26 @@ mod tests {
             *b"UTW ",
             GffStruct {
                 struct_id: -1,
-                fields: vec![GffField {
-                    label: gff_label!("RakataList"),
-                    value: GffValue::List(Vec::new()),
-                }],
+                fields: vec![
+                    GffField {
+                        label: gff_label!("Mark"),
+                        value: GffValue::UInt32(5),
+                    },
+                    GffField {
+                        label: gff_label!("RakataList"),
+                        value: GffValue::List(Vec::new()),
+                    },
+                    GffField {
+                        label: gff_label!("Nested"),
+                        value: GffValue::Struct(Box::new(GffStruct {
+                            struct_id: 0,
+                            fields: vec![GffField {
+                                label: gff_label!("Inner"),
+                                value: GffValue::UInt32(7),
+                            }],
+                        })),
+                    },
+                ],
             },
         );
         let bytes = write_gff_to_vec(&gff).expect("a list of nothing encodes");
@@ -413,5 +515,227 @@ mod tests {
         removed.remove(&first).expect("remove");
         assert!(removed.is_edited());
         assert_ne!(removed.save().expect("encode"), UTW);
+    }
+
+    // ------------------------------------------------------------------
+    // What the document records, which is #101.
+    // ------------------------------------------------------------------
+
+    /// The bug this replaced. `set` flagged the file edited whenever it ran,
+    /// so a UI writing back the value already in a text field made `save`
+    /// re-serialise a file nothing had changed — and re-serialising is not
+    /// byte-faithful for most of the corpus.
+    #[test]
+    fn writing_back_the_value_a_field_already_held_is_not_an_edit() {
+        let mut document = with_a_list();
+        let untouched = document.save().expect("nothing changed yet");
+
+        document.set("Mark", 5_u32).expect("Mark is a UInt32");
+
+        assert!(
+            !document.is_edited(),
+            "a value written back unchanged left the file counting as edited"
+        );
+        assert!(document.changes().is_empty());
+        assert_eq!(document.save().expect("still nothing changed"), untouched);
+    }
+
+    #[test]
+    fn setting_twice_records_one_row_against_what_the_file_held() {
+        let mut document = with_a_list();
+        document.set("Mark", 111_u32).expect("set");
+        document.set("Mark", 222_u32).expect("set again");
+
+        assert_eq!(document.changes().len(), 1);
+        let change = document.changes().values().next().expect("one row");
+        assert_eq!(change.before, Some(GffValue::UInt32(5)));
+        assert_eq!(change.current, Some(GffValue::UInt32(222)));
+    }
+
+    #[test]
+    fn setting_a_field_back_to_what_it_held_drops_the_row() {
+        let mut document = with_a_list();
+        document.set("Mark", 99_u32).expect("set");
+        assert_eq!(document.changes().len(), 1);
+
+        document.set("Mark", 5_u32).expect("set back");
+        assert!(document.changes().is_empty(), "the row survived the undo");
+        assert!(!document.is_edited());
+    }
+
+    #[test]
+    fn appending_an_element_and_removing_it_again_nets_to_nothing() {
+        let mut document = with_a_list();
+        let at = document
+            .push_element("RakataList", element(1))
+            .expect("the list is there");
+        assert_eq!(document.changes().len(), 1);
+
+        document
+            .remove(&format!("RakataList[{at}]"))
+            .expect("the element is there");
+        assert!(document.changes().is_empty(), "the list did not come back");
+        assert!(!document.is_edited());
+    }
+
+    /// A list mutation records against the list rather than the index the
+    /// caller named: removing an element shifts its siblings, so the index no
+    /// longer holds what it did and a row against it would describe a change
+    /// nobody made.
+    #[test]
+    fn a_list_mutation_is_recorded_against_the_list() {
+        let mut document = with_a_list();
+        for mark in 1..=3 {
+            document
+                .push_element("RakataList", element(mark))
+                .expect("the list is there");
+        }
+        document
+            .remove("RakataList[0]")
+            .expect("the element is there");
+
+        let keys: Vec<String> = document.changes().keys().map(ToString::to_string).collect();
+        assert_eq!(keys, vec!["RakataList".to_owned()]);
+    }
+
+    /// One mutation to run against a document.
+    type Step = Box<dyn Fn(&mut GffDocument)>;
+
+    /// Every way the API can mutate a document, as sequences to run against
+    /// one. Named so a failure says which program disagreed.
+    fn programs() -> Vec<(&'static str, Vec<Step>)> {
+        fn set(path: &'static str, to: u32) -> Step {
+            Box::new(move |d: &mut GffDocument| {
+                d.set(path, to).expect("the field is there");
+            })
+        }
+        fn push(mark: u8) -> Step {
+            Box::new(move |d: &mut GffDocument| {
+                d.push_element("RakataList", element(mark))
+                    .expect("the list is there");
+            })
+        }
+        fn drop_at(path: &'static str) -> Step {
+            Box::new(move |d: &mut GffDocument| {
+                d.remove(path).expect("it is there");
+            })
+        }
+        fn add(path: &'static str) -> Step {
+            Box::new(move |d: &mut GffDocument| {
+                d.insert(path, 1_u32).expect("it is not there yet");
+            })
+        }
+
+        vec![
+            ("nothing", vec![]),
+            ("one scalar", vec![set("Mark", 9)]),
+            ("scalar twice", vec![set("Mark", 9), set("Mark", 10)]),
+            ("scalar and back", vec![set("Mark", 9), set("Mark", 5)]),
+            ("nested scalar", vec![set("Nested.Inner", 8)]),
+            (
+                "nested and back",
+                vec![set("Nested.Inner", 8), set("Nested.Inner", 7)],
+            ),
+            ("insert", vec![add("Fresh")]),
+            ("insert then remove", vec![add("Fresh"), drop_at("Fresh")]),
+            ("remove a field", vec![drop_at("Mark")]),
+            ("push one", vec![push(1)]),
+            ("push and pop", vec![push(1), drop_at("RakataList[0]")]),
+            (
+                "push three, drop the first",
+                vec![push(1), push(2), push(3), drop_at("RakataList[0]")],
+            ),
+            (
+                "everything at once",
+                vec![
+                    set("Mark", 9),
+                    set("Nested.Inner", 8),
+                    add("Fresh"),
+                    push(1),
+                ],
+            ),
+            (
+                "everything, then undone",
+                vec![
+                    set("Mark", 9),
+                    set("Nested.Inner", 8),
+                    add("Fresh"),
+                    push(1),
+                    set("Mark", 5),
+                    set("Nested.Inner", 7),
+                    drop_at("Fresh"),
+                    drop_at("RakataList[0]"),
+                ],
+            ),
+        ]
+    }
+
+    /// The addresses at which two trees differ, computed the slow way.
+    ///
+    /// Reports the shallowest node whose content differs: a changed scalar
+    /// inside a nested struct is reported at the scalar, and a list that
+    /// gained or lost an element is reported at the list rather than at each
+    /// shifted index.
+    fn diff_trees(before: &Gff, after: &Gff) -> Vec<String> {
+        fn walk(before: &GffStruct, after: &GffStruct, at: &GffPath, out: &mut Vec<String>) {
+            let mut labels: Vec<_> = before
+                .fields
+                .iter()
+                .chain(after.fields.iter())
+                .map(|field| field.label)
+                .collect();
+            labels.sort();
+            labels.dedup();
+
+            for label in labels {
+                let here = at.then(GffPathSegment::Field(label));
+                let find = |s: &GffStruct| {
+                    s.fields
+                        .iter()
+                        .find(|field| field.label == label)
+                        .map(|field| field.value.clone())
+                };
+                match (find(before), find(after)) {
+                    (Some(was), Some(now)) if was == now => {}
+                    (Some(GffValue::Struct(was)), Some(GffValue::Struct(now))) => {
+                        walk(&was, &now, &here, out);
+                    }
+                    (None, None) => {}
+                    _ => out.push(here.to_string()),
+                }
+            }
+        }
+
+        let mut out = Vec::new();
+        walk(&before.root, &after.root, &GffPath::default(), &mut out);
+        out.sort();
+        out
+    }
+
+    /// The guard. Whatever the recording says, a diff computed by reparsing
+    /// the bytes this was opened from and walking both trees has to say the
+    /// same thing.
+    ///
+    /// That derived diff is exactly what recording exists to avoid running on
+    /// every redraw. Keeping it as a check rather than as the implementation
+    /// is what catches a mutator that forgets to record.
+    #[test]
+    fn the_recorded_changes_match_a_diff_of_the_two_trees() {
+        for (name, steps) in programs() {
+            let mut document = with_a_list();
+            for step in &steps {
+                step(&mut document);
+            }
+            let opened = read_gff_from_bytes(&document.source).expect("the source parses");
+            let derived = diff_trees(&opened, &document.gff);
+            let recorded: Vec<String> =
+                document.changes().keys().map(ToString::to_string).collect();
+            assert_eq!(recorded, derived, "`{name}`: recorded and derived disagree");
+            assert_eq!(
+                document.is_edited(),
+                !derived.is_empty(),
+                "`{name}`: is_edited disagrees with the tree"
+            );
+        }
     }
 }

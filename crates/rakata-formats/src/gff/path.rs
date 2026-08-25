@@ -77,7 +77,7 @@ use super::{GffField, GffStruct, GffValue};
 use crate::schema::gff_value_type;
 
 /// One step of a [`GffPath`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum GffPathSegment {
     /// Name a field of the struct currently in hand.
     Field(GffLabel),
@@ -90,7 +90,7 @@ pub enum GffPathSegment {
 /// Rendering gives the same dot notation `rakata-lint` already prints in
 /// `LintDiagnostic.fields`, so a consumer wanting to navigate to a finding
 /// rather than display it has one address type to use for both.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct GffPath {
     segments: Vec<GffPathSegment>,
 }
@@ -109,6 +109,18 @@ impl GffPath {
     /// Whether this path names nothing.
     pub fn is_empty(&self) -> bool {
         self.segments.is_empty()
+    }
+
+    /// This path with its last step dropped, or `None` when it has none.
+    ///
+    /// What a list mutation records against: appending to or removing from a
+    /// list changes the list, and the index the caller named is not where the
+    /// change is once the siblings have shifted.
+    pub fn parent(&self) -> Option<Self> {
+        let (_, rest) = self.segments.split_last()?;
+        Some(Self {
+            segments: rest.to_vec(),
+        })
     }
 
     /// Extends this path by one step, which is how a walk builds one.

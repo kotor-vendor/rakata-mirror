@@ -225,7 +225,7 @@ pub(super) fn describe_block_change(
         // that kind at all, which is what an empty block decodes to.
         None => was_root.fields.retain(|field| field.label != label),
     }
-    let was = GlobalVars::from_gff(&was_root);
+    let was = GlobalVars::from_root(&was_root);
 
     Some(
         GlobalVars::differences(&was, &now)
@@ -388,7 +388,7 @@ mod tests {
             "a party table decoded as a globals table"
         );
         // And off the root it does exactly what the check exists to prevent.
-        let unchecked = GlobalVars::from_gff(&document.gff().root);
+        let unchecked = GlobalVars::from_root(&document.gff().root);
         assert!(
             unchecked.booleans.is_empty() && unchecked.numbers.is_empty(),
             "the unchecked read found globals in a party table, so this test proves nothing"

@@ -19,6 +19,19 @@
 //! served by a named accessor nor treated as damage; they reach a caller
 //! through [`MountedSave::archive`].
 //!
+//! # Every typed view here describes the file as it was opened
+//!
+//! Nothing on this type re-reads. The views below are decoded once when the
+//! save is mounted and again after a commit, so they answer for the bytes on
+//! disk rather than for edits somebody is part way through making.
+//!
+//! That matters to anything editing. A caller holding a
+//! [`GffDocument`](rakata_formats::GffDocument) over one of these files has
+//! two readings of it, and only the document's is current. Binding a control
+//! to the value read here produces one that visibly ignores what is typed into
+//! it: the edit lands in the document, the next redraw reads the mount, and the
+//! old value comes back.
+//!
 //! # Writing is explicit and partial
 //!
 //! Nothing is written that a caller did not stage, and staging takes bytes
@@ -555,8 +568,8 @@ impl MountedSave {
         let mut defects = Vec::new();
         let party_table = read_sidecar(&self.folder, SIDECARS[0].0, SIDECARS[0].1, &mut defects);
         let globals = read_sidecar(&self.folder, SIDECARS[1].0, SIDECARS[1].1, &mut defects);
-        self.party_table = party_table.map(|gff| PartyTable::from_gff(&gff.root));
-        self.globals = globals.map(|gff| GlobalVars::from_gff(&gff.root));
+        self.party_table = party_table.map(|gff| PartyTable::from_root(&gff.root));
+        self.globals = globals.map(|gff| GlobalVars::from_root(&gff.root));
         self.files = files::walk(&self.folder);
         self.defects = defects;
         self.decode_session_resources();
@@ -567,22 +580,23 @@ impl MountedSave {
         &self.slot
     }
 
-    /// The load-menu metadata block, from the slot rather than read again.
+    /// The load-menu metadata block as opened, from the slot rather than read
+    /// again.
     pub fn nfo(&self) -> Option<&Nfo> {
         self.slot.nfo.as_ref()
     }
 
-    /// The party table sidecar.
+    /// The party table sidecar, as opened.
     pub fn party_table(&self) -> Option<&PartyTable> {
         self.party_table.as_ref()
     }
 
-    /// The campaign globals sidecar.
+    /// The campaign globals sidecar, as opened.
     pub fn globals(&self) -> Option<&GlobalVars> {
         self.globals.as_ref()
     }
 
-    /// The whole-session faction table (`REPUTE`).
+    /// The whole-session faction table (`REPUTE`), as opened.
     ///
     /// One per save rather than one per module: the engine rewrites the entire
     /// table whenever it stores a module.
@@ -590,12 +604,13 @@ impl MountedSave {
         self.factions.as_ref()
     }
 
-    /// The party's shared item stash (`INVENTORY`).
+    /// The party's shared item stash (`INVENTORY`), as opened.
     pub fn stash(&self) -> Option<&Inv> {
         self.stash.as_ref()
     }
 
-    /// The recruited companion in `npc.2da` row `slot`, when the save holds one.
+    /// The recruited companion in `npc.2da` row `slot` as opened, when the save
+    /// holds one.
     ///
     /// A slot never recruited has no file at all, so an early-game save
     /// answers `None` for most of them. Returns `None` for a slot past the
@@ -604,7 +619,8 @@ impl MountedSave {
         self.companions.get(slot)?.as_ref()
     }
 
-    /// Every companion snapshot the save holds, with the slot it sits in.
+    /// Every companion snapshot the save holds as opened, with the slot it sits
+    /// in.
     pub fn companions(&self) -> impl Iterator<Item = (usize, &SavedCreature)> {
         self.companions
             .iter()
@@ -772,7 +788,7 @@ impl MountedSave {
 
         self.stash = self
             .flat_gff("INVENTORY", &mut defects)
-            .map(|(_, gff)| Inv::from_gff(&gff.root));
+            .map(|(_, gff)| Inv::from_root(&gff.root));
 
         for slot in 0..COMPANION_SLOTS {
             let name = format!("AVAILNPC{slot}");

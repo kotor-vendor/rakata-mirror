@@ -389,7 +389,7 @@ fn stash_plan() -> Plan {
         kind: ResourceType::Gff,
         want,
         filtered,
-        round_trip: |gff| Some(Gff::new(*b"INV ", Inv::from_gff(&gff.root).to_gff())),
+        round_trip: |gff| Some(Gff::new(*b"INV ", Inv::from_root(&gff.root).to_gff())),
         obs: BTreeMap::new(),
         files: 0,
     }

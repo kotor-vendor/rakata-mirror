@@ -220,7 +220,7 @@ impl Nfo {
     ///
     /// Infallible: every label is optional and every absence has an audited
     /// answer, so there is nothing for a caller to handle.
-    pub fn from_gff(root: &GffStruct) -> Self {
+    pub fn from_root(root: &GffStruct) -> Self {
         Self::read_declared(root)
     }
 
@@ -251,7 +251,7 @@ mod tests {
     fn nfo_at(folder: &str) -> Nfo {
         let bytes = fs::read(format!("{SAVES}/{folder}/savenfo.res")).expect("fixture reads");
         let gff = rakata_formats::read_gff_from_bytes(&bytes).expect("fixture parses");
-        Nfo::from_gff(&gff.root)
+        Nfo::from_root(&gff.root)
     }
 
     /// The `default()` ruling, stated as an assertion rather than a claim.
@@ -269,7 +269,7 @@ mod tests {
     /// `round_trip_symmetry` losing its subject, in miniature.
     #[test]
     fn nfo_default_equals_reading_an_empty_struct() {
-        assert_eq!(Nfo::from_gff(&GffStruct::new(-1)), Nfo::default());
+        assert_eq!(Nfo::from_root(&GffStruct::new(-1)), Nfo::default());
     }
 
     #[test]
@@ -283,7 +283,7 @@ mod tests {
         // ignored the distinction.
         let mut present_and_empty = GffStruct::new(-1);
         present_and_empty.push_field(gff_label!("SAVEGAMENAME"), GffValue::String(String::new()));
-        assert_eq!(Nfo::from_gff(&present_and_empty).save_name, "");
+        assert_eq!(Nfo::from_root(&present_and_empty).save_name, "");
     }
 
     #[test]
@@ -348,14 +348,14 @@ mod tests {
             }),
         };
 
-        assert_eq!(Nfo::from_gff(&populated.to_gff()), populated);
+        assert_eq!(Nfo::from_root(&populated.to_gff()), populated);
     }
 
     #[test]
     fn a_default_round_trips_too() {
         // The empty case separately, since the populated one above cannot
         // exercise the absent-struct branch of the writer.
-        assert_eq!(Nfo::from_gff(&Nfo::default().to_gff()), Nfo::default());
+        assert_eq!(Nfo::from_root(&Nfo::default().to_gff()), Nfo::default());
     }
 
     #[test]

@@ -59,8 +59,9 @@ impl fmt::Display for Fourcc {
 /// Points the trait at the inherent reader of each sidecar named, behind a
 /// check that the container is the one that view belongs to.
 ///
-/// An inherent associated function wins the name against a trait's, so the
-/// body is the inherent `from_gff` and not the recursion it reads as.
+/// The inherent reader is `from_root` rather than a second `from_gff`. Two
+/// functions differing only in argument type, one checking the container and
+/// one unable to, is a distinction invisible at a call site holding both.
 macro_rules! reads_from_root {
     ($($view:ty => $file_type:expr),+ $(,)?) => {$(
         impl FromGff for $view {
@@ -73,7 +74,7 @@ macro_rules! reads_from_root {
                         found: gff.file_type,
                     });
                 }
-                Ok(<$view>::from_gff(&gff.root))
+                Ok(<$view>::from_root(&gff.root))
             }
         }
     )+};
@@ -128,7 +129,7 @@ mod tests {
             .expect("and it is a PT");
         assert_eq!(
             party,
-            PartyTable::from_gff(&read_gff_from_bytes(PARTYTABLE).expect("parse").root)
+            PartyTable::from_root(&read_gff_from_bytes(PARTYTABLE).expect("parse").root)
         );
 
         let globals: GlobalVars = GffDocument::open(GLOBALVARS)
@@ -137,7 +138,7 @@ mod tests {
             .expect("and it is a GVT");
         assert_eq!(
             globals,
-            GlobalVars::from_gff(&read_gff_from_bytes(GLOBALVARS).expect("parse").root)
+            GlobalVars::from_root(&read_gff_from_bytes(GLOBALVARS).expect("parse").root)
         );
     }
 
@@ -177,6 +178,6 @@ mod tests {
             .expect("parse")
             .view()
             .expect("a `GFF ` container is still readable");
-        assert_eq!(nfo, Nfo::from_gff(&gff.root));
+        assert_eq!(nfo, Nfo::from_root(&gff.root));
     }
 }

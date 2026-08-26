@@ -260,7 +260,7 @@ impl SaveSlot {
             },
             folder_suffix,
             content,
-            nfo: root.as_ref().map(Nfo::from_gff),
+            nfo: root.as_ref().map(Nfo::from_root),
             corrupt_marker: exists_case_insensitively(folder, "CORRUPT.res"),
             defects,
         }

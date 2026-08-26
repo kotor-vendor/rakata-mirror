@@ -310,7 +310,7 @@ impl PartyTable {
     ///
     /// Infallible: every label is optional and every absence has an audited
     /// answer, so there is nothing for a caller to handle.
-    pub fn from_gff(root: &GffStruct) -> Self {
+    pub fn from_root(root: &GffStruct) -> Self {
         let mut table = Self::read_declared(root);
 
         table.played_seconds = get_u32(root, "PT_PLAYEDSECONDS").unwrap_or_else(|| {
@@ -406,7 +406,7 @@ mod tests {
     fn table_at(folder: &str) -> PartyTable {
         let bytes = fs::read(format!("{SAVES}/{folder}/PARTYTABLE.res")).expect("fixture reads");
         let gff = rakata_formats::read_gff_from_bytes(&bytes).expect("fixture parses");
-        PartyTable::from_gff(&gff.root)
+        PartyTable::from_root(&gff.root)
     }
 
     #[test]
@@ -429,7 +429,7 @@ mod tests {
     #[test]
     fn reading_an_empty_struct_gives_the_default() {
         assert_eq!(
-            PartyTable::from_gff(&GffStruct::new(-1)),
+            PartyTable::from_root(&GffStruct::new(-1)),
             PartyTable::default()
         );
     }
@@ -441,7 +441,7 @@ mod tests {
     /// like a typo.
     #[test]
     fn an_absent_availability_list_leaves_the_two_flags_at_opposite_states() {
-        let table = PartyTable::from_gff(&GffStruct::new(-1));
+        let table = PartyTable::from_root(&GffStruct::new(-1));
         for slot in &table.available_npcs {
             assert_eq!(slot.available, 0);
             assert_eq!(slot.selectable, 1);
@@ -462,7 +462,7 @@ mod tests {
         present.push_field(gff_label!("PT_NPC_SELECT"), GffValue::UInt8(0));
         root.push_field(gff_label!("PT_AVAIL_NPCS"), GffValue::List(vec![present]));
 
-        let table = PartyTable::from_gff(&root);
+        let table = PartyTable::from_root(&root);
         assert_eq!(table.available_npcs.len(), AVAILABLE_NPC_SLOTS);
         assert_eq!(table.available_npcs[0].available, 1);
         assert_eq!(table.available_npcs[0].selectable, 0);
@@ -474,7 +474,7 @@ mod tests {
     /// it, which is the opposite of what the availability list does.
     #[test]
     fn an_absent_pazaak_list_reads_back_as_zeroes() {
-        let table = PartyTable::from_gff(&GffStruct::new(-1));
+        let table = PartyTable::from_root(&GffStruct::new(-1));
         assert!(table.pazaak_cards.iter().all(|card| card.count == 0));
         assert!(table.pazaak_side_deck.iter().all(|card| card.card == 0));
     }
@@ -498,7 +498,7 @@ mod tests {
         elements.push(stowaway);
         root.push_field(gff_label!("PT_PAZAAKCARDS"), GffValue::List(elements));
 
-        let table = PartyTable::from_gff(&root);
+        let table = PartyTable::from_root(&root);
         assert_eq!(table.pazaak_cards.len(), PAZAAK_CARD_SLOTS);
         assert_eq!(table.pazaak_cards[17].count, 17);
 
@@ -514,12 +514,12 @@ mod tests {
     fn played_seconds_falls_back_to_played_minutes() {
         let mut root = GffStruct::new(-1);
         root.push_field(gff_label!("PT_PLAYEDMINUTES"), GffValue::UInt32(7));
-        assert_eq!(PartyTable::from_gff(&root).played_seconds, 420);
+        assert_eq!(PartyTable::from_root(&root).played_seconds, 420);
 
         // And the seconds field wins when it is there, so this does not pass
         // against a reader that only ever consults the minutes.
         root.push_field(gff_label!("PT_PLAYEDSECONDS"), GffValue::UInt32(11));
-        assert_eq!(PartyTable::from_gff(&root).played_seconds, 11);
+        assert_eq!(PartyTable::from_root(&root).played_seconds, 11);
     }
 
     #[test]
@@ -586,7 +586,7 @@ mod tests {
             ..PartyTable::default()
         };
 
-        assert_eq!(PartyTable::from_gff(&populated.to_gff()), populated);
+        assert_eq!(PartyTable::from_root(&populated.to_gff()), populated);
     }
 
     /// The three shortened labels are the ones a real file carries.
@@ -618,7 +618,7 @@ mod tests {
         ] {
             let table = table_at(folder);
             assert_eq!(
-                PartyTable::from_gff(&table.to_gff()),
+                PartyTable::from_root(&table.to_gff()),
                 table,
                 "{folder} did not round trip"
             );

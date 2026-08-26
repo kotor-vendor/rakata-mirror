@@ -40,7 +40,7 @@ impl Inv {
     /// stash, so there is nothing for a caller to handle. Whether the engine
     /// agrees about the absent case is unexamined, and no save measured omits
     /// the label.
-    pub fn from_gff(root: &GffStruct) -> Self {
+    pub fn from_root(root: &GffStruct) -> Self {
         Self::read_declared(root)
     }
 
@@ -94,7 +94,7 @@ mod tests {
             let gff = read_gff_from_bytes(&bytes).expect("the stash is a GFF");
             assert_eq!(&gff.file_type, b"INV ", "{slot}");
 
-            let stash = Inv::from_gff(&gff.root);
+            let stash = Inv::from_root(&gff.root);
             assert!(!stash.items.is_empty(), "{slot} read an empty stash");
 
             // Against the tree rather than a constant: the count is that
@@ -156,8 +156,8 @@ mod tests {
     fn a_stash_round_trips_through_the_view() {
         for slot in SLOTS {
             let gff = read_gff_from_bytes(&stash_bytes(slot)).expect("parse");
-            let stash = Inv::from_gff(&gff.root);
-            assert_eq!(Inv::from_gff(&stash.to_gff()), stash, "{slot}");
+            let stash = Inv::from_root(&gff.root);
+            assert_eq!(Inv::from_root(&stash.to_gff()), stash, "{slot}");
         }
     }
 }

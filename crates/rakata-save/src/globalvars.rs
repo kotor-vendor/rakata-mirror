@@ -515,7 +515,7 @@ impl GlobalVars {
     ///
     /// Infallible: a missing or short value block reads as the engine's own
     /// zero baseline rather than as an error.
-    pub fn from_gff(root: &GffStruct) -> Self {
+    pub fn from_root(root: &GffStruct) -> Self {
         Self {
             booleans: Self::read_booleans(root),
             numbers: Self::read_numbers(root),
@@ -690,13 +690,13 @@ mod tests {
     fn globals_at(folder: &str) -> GlobalVars {
         let bytes = fs::read(format!("{SAVES}/{folder}/GLOBALVARS.res")).expect("fixture reads");
         let gff = rakata_formats::read_gff_from_bytes(&bytes).expect("fixture parses");
-        GlobalVars::from_gff(&gff.root)
+        GlobalVars::from_root(&gff.root)
     }
 
     #[test]
     fn an_empty_struct_reads_as_no_globals_at_all() {
         assert_eq!(
-            GlobalVars::from_gff(&GffStruct::new(-1)),
+            GlobalVars::from_root(&GffStruct::new(-1)),
             GlobalVars::default()
         );
         assert!(GlobalVars::default().booleans.is_empty());
@@ -717,11 +717,11 @@ mod tests {
         );
         root.push_field(gff_label!("CatBoolean"), GffValue::List(vec![entry]));
 
-        assert!(GlobalVars::from_gff(&root).booleans.is_empty());
+        assert!(GlobalVars::from_root(&root).booleans.is_empty());
 
         // And with the block there, the same catalogue does produce one.
         root.push_field(gff_label!("ValBoolean"), GffValue::Binary(vec![0]));
-        assert_eq!(GlobalVars::from_gff(&root).booleans.len(), 1);
+        assert_eq!(GlobalVars::from_root(&root).booleans.len(), 1);
     }
 
     #[test]
@@ -740,7 +740,7 @@ mod tests {
             panic!("the boolean block was not written");
         };
         assert_eq!(bits.as_slice(), &[0b1000_0000, 0b1000_0000]);
-        assert_eq!(GlobalVars::from_gff(&root), globals);
+        assert_eq!(GlobalVars::from_root(&root), globals);
     }
 
     #[test]
@@ -764,7 +764,7 @@ mod tests {
             block[LOCATION_SLOT_BYTES..].iter().all(|byte| *byte == 0),
             "the unused slots are not zero"
         );
-        assert_eq!(GlobalVars::from_gff(&root), globals);
+        assert_eq!(GlobalVars::from_root(&root), globals);
     }
 
     /// The ceiling slot round-trips, so the block is sized for the last slot
@@ -785,7 +785,7 @@ mod tests {
             locations,
             ..GlobalVars::default()
         };
-        assert_eq!(GlobalVars::from_gff(&globals.to_gff()), globals);
+        assert_eq!(GlobalVars::from_root(&globals.to_gff()), globals);
     }
 
     #[test]
@@ -799,7 +799,7 @@ mod tests {
                 .collect(),
             ..GlobalVars::default()
         };
-        let reread = GlobalVars::from_gff(&globals.to_gff());
+        let reread = GlobalVars::from_root(&globals.to_gff());
         assert_eq!(reread.strings.len(), STRING_CAP);
         assert_eq!(reread.strings[STRING_CAP - 1].value, "v4");
     }
@@ -821,7 +821,7 @@ mod tests {
             ],
             ..GlobalVars::default()
         };
-        let reread = GlobalVars::from_gff(&globals.to_gff());
+        let reread = GlobalVars::from_root(&globals.to_gff());
         assert_eq!(reread, globals);
         assert_eq!(reread.numbers[1].value, 9);
     }
@@ -837,7 +837,7 @@ mod tests {
             let globals = globals_at(folder);
             assert!(globals.booleans.len() > 1, "{folder} decoded no booleans");
             assert_eq!(
-                GlobalVars::from_gff(&globals.to_gff()),
+                GlobalVars::from_root(&globals.to_gff()),
                 globals,
                 "{folder} did not round trip"
             );
@@ -934,7 +934,7 @@ mod tests {
             globals
                 .set(kind, &name, GlobalValue::Boolean(!flag))
                 .expect("the name came out of the catalogue");
-            let reread = GlobalVars::from_gff(&globals.to_gff());
+            let reread = GlobalVars::from_root(&globals.to_gff());
             assert_eq!(
                 reread.value(kind, &name),
                 Some(GlobalValue::Boolean(!flag)),

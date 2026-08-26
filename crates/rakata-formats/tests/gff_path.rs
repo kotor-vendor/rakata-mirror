@@ -491,3 +491,66 @@ fn insert_still_reports_a_repeated_label_as_already_there() {
         Err(GffPathError::AlreadyExists { .. })
     ));
 }
+
+/// Every descendant of a path sorts contiguously after it, with nothing able to
+/// sort between an ancestor and its own subtree.
+///
+/// The property a change map is queried by: "does any field under this
+/// container have an unsaved change" is `range(prefix..)` and one
+/// `starts_with` on the first entry, rather than a scan. Asserted here because
+/// two panels are about to depend on it and nothing else states it.
+///
+/// The case that matters is `Foo` against `FooBar`. A string prefix match
+/// would call `FooBar` a descendant of `Foo`, since `"FooBar".starts_with(
+/// "Foo")`. Ordering over segments does not, and it also has to keep `FooBar`
+/// from sorting *between* `Foo` and `Foo.Bar`, which is what would break the
+/// range query rather than merely the predicate.
+#[test]
+fn a_paths_descendants_sort_contiguously_after_it() {
+    use std::collections::BTreeMap;
+
+    let mut map: BTreeMap<GffPath, ()> = BTreeMap::new();
+    for text in [
+        "Alpha",
+        "Foo",
+        "Foo.Bar",
+        "Foo.Bar.Deep",
+        "Foo[0].Bar",
+        "Foo[1].Bar",
+        "FooBar",
+        "FooBar.Inner",
+        "Zeta",
+    ] {
+        map.insert(path(text), ());
+    }
+
+    let prefix = path("Foo");
+    let under: Vec<String> = map
+        .range(prefix.clone()..)
+        .take_while(|(candidate, _)| candidate.segments().starts_with(prefix.segments()))
+        .map(|(candidate, _)| candidate.to_string())
+        .collect();
+
+    assert_eq!(
+        under,
+        ["Foo", "Foo.Bar", "Foo.Bar.Deep", "Foo[0].Bar", "Foo[1].Bar"],
+        "the range either stopped early or swept in a sibling"
+    );
+
+    // The sibling a string prefix would have claimed is outside the range, and
+    // it sorts after the whole subtree rather than into the middle of it.
+    let order: Vec<String> = map.keys().map(GffPath::to_string).collect();
+    let foo = order.iter().position(|p| p == "Foo").expect("Foo is in");
+    let foobar = order
+        .iter()
+        .position(|p| p == "FooBar")
+        .expect("FooBar is in");
+    let deepest = order
+        .iter()
+        .position(|p| p == "Foo[1].Bar")
+        .expect("the last descendant is in");
+    assert!(
+        foo < deepest && deepest < foobar,
+        "FooBar sorted into Foo's subtree: {order:?}"
+    );
+}

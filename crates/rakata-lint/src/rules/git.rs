@@ -1,4 +1,4 @@
-use crate::diagnostic::{path, LintDiagnostic, Severity};
+use crate::diagnostic::{at, path, LintDiagnostic, Severity};
 use rakata_formats::{GffStruct, GffValue};
 use rakata_generics::{Git, GitObjects};
 
@@ -108,14 +108,28 @@ pub fn lint(git: &Git, root: &GffStruct) -> Vec<LintDiagnostic> {
     // GIT-005: GeneratedType Truncation on sounds. Both forms of the list
     // carry the field, so unlike the template-resolution rules this one has
     // something to check in a savegame GIT too.
-    let generated_type_truncation = match &git.sounds {
-        GitObjects::Static(sounds) => sounds.iter().any(|s| s.common.generated_type > 255),
-        GitObjects::Saved(sounds) => sounds.iter().any(|s| s.common.generated_type > 255),
+    // One finding carrying every sound that truncates, rather than one per
+    // sound: it is one thing wrong with the file, and a caller wants to step
+    // through where it shows up. The two arms repeat the predicate for the
+    // same reason they did before, their element types differing.
+    let generated_type_truncation: Vec<_> = match &git.sounds {
+        GitObjects::Static(sounds) => sounds
+            .iter()
+            .enumerate()
+            .filter(|(_, sound)| sound.common.generated_type > 255)
+            .map(|(index, _)| at("SoundList[].GeneratedType", &[index]))
+            .collect(),
+        GitObjects::Saved(sounds) => sounds
+            .iter()
+            .enumerate()
+            .filter(|(_, sound)| sound.common.generated_type > 255)
+            .map(|(index, _)| at("SoundList[].GeneratedType", &[index]))
+            .collect(),
     };
-    if generated_type_truncation {
+    if !generated_type_truncation.is_empty() {
         diagnostics.push(LintDiagnostic {
             rule_id: "GIT-005",
-            fields: vec![path("SoundList")],
+            fields: generated_type_truncation,
             severity: Severity::Warning,
             message: "A sound's GeneratedType exceeds 255; the engine will truncate and wrap this value to an 8-bit byte on save".into(),
         });

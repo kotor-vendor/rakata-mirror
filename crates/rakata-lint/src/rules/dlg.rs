@@ -1,4 +1,5 @@
-use crate::diagnostic::{path, LintDiagnostic, Severity};
+use crate::diagnostic::{at, path, LintDiagnostic, Severity};
+use rakata_formats::gff::GffPath;
 use rakata_generics::Dlg;
 
 /// Where one link index sits relative to the list it targets.
@@ -45,17 +46,29 @@ pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
     let mut diagnostics = Vec::new();
 
     // DLG-001: Camera Angle Compliance. CameraID is forced to -1 unless CameraAngle is 6.
-    let mut camera_compliance = false;
-    for node in dlg.entries.iter().chain(dlg.replies.iter()) {
-        if node.camera_id != -1 && node.camera_angle != 6 {
-            camera_compliance = true;
-            break;
+    //
+    // One finding carrying every node that offends, rather than one finding
+    // per node: it is one thing wrong with the file, and a caller wants to
+    // step through where it shows up. The two lists are walked apart because
+    // a node's address says which one it came from.
+    let mut camera_compliance = Vec::new();
+    for (in_entries, nodes) in [(true, &dlg.entries), (false, &dlg.replies)] {
+        for (index, node) in nodes.iter().enumerate() {
+            if node.camera_id != -1 && node.camera_angle != 6 {
+                if in_entries {
+                    camera_compliance.push(at("EntryList[].CameraID", &[index]));
+                    camera_compliance.push(at("EntryList[].CameraAngle", &[index]));
+                } else {
+                    camera_compliance.push(at("ReplyList[].CameraID", &[index]));
+                    camera_compliance.push(at("ReplyList[].CameraAngle", &[index]));
+                }
+            }
         }
     }
-    if camera_compliance {
+    if !camera_compliance.is_empty() {
         diagnostics.push(LintDiagnostic {
             rule_id: "DLG-001",
-            fields: vec![path("EntryList"), path("ReplyList")],
+            fields: camera_compliance,
             severity: Severity::Warning,
             message: "CameraID is populated while CameraAngle is not 6; the engine will ignore the CameraID".into(),
         });
@@ -73,31 +86,33 @@ pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
     }
 
     // DLG-003: Ghost Delay Flags. Node delay is 0xFFFFFFFF, sound and vo_resref are blank, and fallback delay is 0.
-    let mut ghost_delay = false;
-    for node in dlg.entries.iter() {
+    //
+    // The entry and reply halves stay apart because they test different
+    // fallbacks, and now also because a node's address says which list it is
+    // in.
+    let mut ghost_delay = Vec::new();
+    for (index, node) in dlg.entries.iter().enumerate() {
         if node.delay == u32::MAX
             && node.sound.is_empty()
             && node.vo_resref.is_empty()
             && dlg.delay_entry == 0
         {
-            ghost_delay = true;
-            break;
+            ghost_delay.push(at("EntryList[].Delay", &[index]));
         }
     }
-    for node in dlg.replies.iter() {
+    for (index, node) in dlg.replies.iter().enumerate() {
         if node.delay == u32::MAX
             && node.sound.is_empty()
             && node.vo_resref.is_empty()
             && dlg.delay_reply == 0
         {
-            ghost_delay = true;
-            break;
+            ghost_delay.push(at("ReplyList[].Delay", &[index]));
         }
     }
-    if ghost_delay {
+    if !ghost_delay.is_empty() {
         diagnostics.push(LintDiagnostic {
             rule_id: "DLG-003",
-            fields: vec![path("EntryList"), path("ReplyList")],
+            fields: ghost_delay,
             severity: Severity::Warning,
             message: "Entry delay is maxed (0xFFFFFFFF) but sound execution fails and parent delay is 0, causing instantaneous termination".into(),
         });
@@ -118,59 +133,91 @@ pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
     let entries_len = dlg.entries.len();
     let replies_len = dlg.replies.len();
 
-    let mut past_end = false;
-    let mut at_end = false;
-    let bounds = dlg
-        .starting_list
-        .iter()
-        .map(|link| classify_link(link.index, entries_len))
-        .chain(dlg.entries.iter().flat_map(|node| {
-            node.links
-                .iter()
-                .map(|link| classify_link(link.index, replies_len))
-        }))
-        .chain(dlg.replies.iter().flat_map(|node| {
-            node.links
-                .iter()
-                .map(|link| classify_link(link.index, entries_len))
-        }));
-    for bound in bounds {
-        match bound {
-            LinkBound::InRange => {}
-            LinkBound::AtEnd => at_end = true,
-            LinkBound::PastEnd => past_end = true,
+    // Each link is placed as well as classified, so a finding names the links
+    // that fail rather than the lists they are somewhere inside.
+    let mut past_end = Vec::new();
+    let mut at_end = Vec::new();
+    let mut file = |bound: LinkBound, address: GffPath| match bound {
+        LinkBound::InRange => {}
+        LinkBound::AtEnd => at_end.push(address),
+        LinkBound::PastEnd => past_end.push(address),
+    };
+
+    for (index, link) in dlg.starting_list.iter().enumerate() {
+        file(
+            classify_link(link.index, entries_len),
+            at("StartingList[].Index", &[index]),
+        );
+    }
+    for (node_index, node) in dlg.entries.iter().enumerate() {
+        for (link_index, link) in node.links.iter().enumerate() {
+            file(
+                classify_link(link.index, replies_len),
+                at("EntryList[].RepliesList[].Index", &[node_index, link_index]),
+            );
+        }
+    }
+    for (node_index, node) in dlg.replies.iter().enumerate() {
+        for (link_index, link) in node.links.iter().enumerate() {
+            file(
+                classify_link(link.index, entries_len),
+                at("ReplyList[].EntriesList[].Index", &[node_index, link_index]),
+            );
         }
     }
 
-    if past_end {
+    if !past_end.is_empty() {
         diagnostics.push(LintDiagnostic {
             rule_id: "DLG-004",
-            fields: vec![path("EntryList"), path("ReplyList"), path("StartingList")],
+            fields: past_end,
             severity: Severity::Error,
             message: "Node link index is past the end of the list it targets, which will trigger a fatal engine load failure".into(),
         });
     }
 
-    if at_end {
+    if !at_end.is_empty() {
         diagnostics.push(LintDiagnostic {
             rule_id: "DLG-007",
-            fields: vec![path("EntryList"), path("ReplyList"), path("StartingList")],
+            fields: at_end,
             severity: Severity::Error,
             message: "Node link index equals the length of the list it targets; the engine's own bounds test admits this one value, so the file loads and the link reads one element past the end of the array during the conversation".into(),
         });
     }
 
     // DLG-005: Context Zeroing. FadeType is 0, but FadeDelay, FadeLength or FadeColor are set.
-    let context_zeroing = dlg.entries.iter().chain(dlg.replies.iter()).any(|node| {
-        node.fade_type == 0
-            && (node.fade_delay > 0.0
-                || node.fade_length > 0.0
-                || node.fade_color != [0.0, 0.0, 0.0])
-    });
-    if context_zeroing {
+    let mut context_zeroing = Vec::new();
+    for (in_entries, nodes) in [(true, &dlg.entries), (false, &dlg.replies)] {
+        for (index, node) in nodes.iter().enumerate() {
+            if node.fade_type != 0 {
+                continue;
+            }
+            if node.fade_delay > 0.0 {
+                context_zeroing.push(if in_entries {
+                    at("EntryList[].FadeDelay", &[index])
+                } else {
+                    at("ReplyList[].FadeDelay", &[index])
+                });
+            }
+            if node.fade_length > 0.0 {
+                context_zeroing.push(if in_entries {
+                    at("EntryList[].FadeLength", &[index])
+                } else {
+                    at("ReplyList[].FadeLength", &[index])
+                });
+            }
+            if node.fade_color != [0.0, 0.0, 0.0] {
+                context_zeroing.push(if in_entries {
+                    at("EntryList[].FadeColor", &[index])
+                } else {
+                    at("ReplyList[].FadeColor", &[index])
+                });
+            }
+        }
+    }
+    if !context_zeroing.is_empty() {
         diagnostics.push(LintDiagnostic {
             rule_id: "DLG-005",
-            fields: vec![path("EntryList"), path("ReplyList")],
+            fields: context_zeroing,
             severity: Severity::Warning,
             message: "Fade delay/length/color is configured but FadeType is 0, causing the engine to discard the timings".into(),
         });
@@ -287,5 +334,85 @@ mod tests {
         let ids = ids(&dlg);
         assert!(!ids.contains(&"DLG-007"), "{ids:?}");
         assert!(!ids.contains(&"DLG-004"), "{ids:?}");
+    }
+
+    /// Where a finding says it is, as text.
+    fn addresses(dlg: &Dlg, rule: &str) -> Vec<String> {
+        lint(dlg)
+            .into_iter()
+            .filter(|d| d.rule_id == rule)
+            .flat_map(|d| d.fields)
+            .map(|path| path.to_string())
+            .collect()
+    }
+
+    /// One finding, every offending link's own address, from all three walks
+    /// at once. The rule used to name the three lists and leave a reader to
+    /// search them.
+    #[test]
+    fn a_link_finding_names_every_link_that_failed() {
+        // Index 3 against a list of two is past the end; index 2 would be the
+        // value the engine's own bounds test lets through, which is DLG-007.
+        let mut dlg = conversation(2, 2);
+        dlg.starting_list = vec![link(0), link(3)];
+        dlg.entries[1].links = vec![link(3)];
+        dlg.replies[0].links = vec![link(0), link(3)];
+
+        assert_eq!(
+            addresses(&dlg, "DLG-004"),
+            vec![
+                "StartingList[1].Index".to_owned(),
+                "EntryList[1].RepliesList[0].Index".to_owned(),
+                "ReplyList[0].EntriesList[1].Index".to_owned(),
+            ]
+        );
+        assert_eq!(
+            lint(&dlg).iter().filter(|d| d.rule_id == "DLG-004").count(),
+            1,
+            "three bad links are one finding, not three"
+        );
+    }
+
+    /// The two node lists are told apart, which naming a bare label could not
+    /// do: the same index in each is a different place.
+    #[test]
+    fn a_node_finding_says_which_list_the_node_is_in() {
+        let mut dlg = conversation(2, 2);
+        for node in dlg.entries.iter_mut().chain(dlg.replies.iter_mut()) {
+            node.camera_id = 4;
+            node.camera_angle = 0;
+        }
+        assert_eq!(
+            addresses(&dlg, "DLG-001"),
+            vec![
+                "EntryList[0].CameraID".to_owned(),
+                "EntryList[0].CameraAngle".to_owned(),
+                "EntryList[1].CameraID".to_owned(),
+                "EntryList[1].CameraAngle".to_owned(),
+                "ReplyList[0].CameraID".to_owned(),
+                "ReplyList[0].CameraAngle".to_owned(),
+                "ReplyList[1].CameraID".to_owned(),
+                "ReplyList[1].CameraAngle".to_owned(),
+            ]
+        );
+    }
+
+    /// Only the fade fields that are actually set, rather than all three on
+    /// every node that has any of them.
+    #[test]
+    fn a_fade_finding_names_only_the_values_that_are_set() {
+        let mut dlg = conversation(2, 0);
+        dlg.entries[0].fade_type = 0;
+        dlg.entries[0].fade_length = 1.0;
+        dlg.entries[1].fade_type = 0;
+        dlg.entries[1].fade_color = [0.5, 0.0, 0.0];
+
+        assert_eq!(
+            addresses(&dlg, "DLG-005"),
+            vec![
+                "EntryList[0].FadeLength".to_owned(),
+                "EntryList[1].FadeColor".to_owned(),
+            ]
+        );
     }
 }

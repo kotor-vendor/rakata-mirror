@@ -6,7 +6,9 @@ This Wiki serves as the definitive reference manual for **KOTOR Formats and Engi
 
 ## Requirements
 
-- **Rust Version:** `1.85.0` or newer.
+- **Rust Version:** `1.88.0` or newer. The workspace resolves against
+  that floor rather than around it, so a dependency needing more than it
+  changes what cargo picks instead of quietly raising the real requirement.
 
 ## Documentation Domains
 
@@ -23,6 +25,7 @@ The workspace is organized into focused crates and tools. If you are developing 
 - **`rakata-extract`**: Tiered resource VFS (`GameVfs`) resolving mounted save, extra overrides, `Override/`, active module, then chitin/BIFs. The last three follow the engine's traced order; the first two are the crate's own. Plus composite module handling (`.mod` + `_s.rim` + `_dlg.erf`) and install-wide enumeration helpers.
 - **`rakata-lint`**: Comprehensive resource validation against engine-derived field schemas. Catches crash-causing mod errors across all formats before they hit the engine.
 - **`rakata-save`**: Save game parsing and modification logic.
+- **`rakata-install`**: Installation discovery. Reports candidates with what is needed to tell them apart, and never picks one. The only crate that touches OS-specific paths; nothing in core, formats or generics depends on it.
 - **`rakata`**: Facade crate re-exporting the ecosystem.
 
 ### Tools (`tools/`)

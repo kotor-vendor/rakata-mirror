@@ -10,7 +10,9 @@ Rakata is free and open-source software (FOSS), licensed under GPL-3.0-or-later.
 
 ## Requirements
 
-- **Rust Version:** `1.85.0` or newer.
+- **Rust Version:** `1.88.0` or newer. The workspace resolves against
+  that floor rather than around it, so a dependency needing more than it
+  changes what cargo picks instead of quietly raising the real requirement.
 
 ## Workspace Structure
 
@@ -24,6 +26,7 @@ The workspace is organized into focused crates and tools:
 - **`rakata-extract`**: Tiered resource VFS (`GameVfs`) that mirrors engine precedence across overrides, the active module, and chitin/BIFs; composite module handling (`.rim` + `_s.rim` + `_dlg.erf`); 2DA caching; and game-installation access.
 - **`rakata-lint`**: Resource validation against engine-derived field schemas. Catches crash-causing mod errors before they hit the engine.
 - **`rakata-save`**: K1 save-game model and read/write helpers for the canonical split-save layout.
+- **`rakata-install`**: Finds the game on this machine. Reports every installation it can see rather than choosing one, since a machine that has been modded holds several. The only crate that knows about operating systems.
 - **`rakata`**: Facade crate re-exporting `core`, `formats`, `generics`, and `extract` under one namespace.
 
 ### Tools (`tools/`)

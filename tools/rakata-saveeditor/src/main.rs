@@ -21,6 +21,7 @@ macro_rules! trace_debug {
 pub(crate) use trace_debug;
 
 mod app;
+mod session;
 
 #[cfg(feature = "tracing")]
 fn init_tracing() {

@@ -5,21 +5,23 @@ mod doors;
 mod globals;
 mod inventory;
 mod list_controls;
+mod overview;
 mod party_table;
-mod save_info;
 mod screenshot;
 mod validation;
 
 use egui::{TextureHandle, Ui};
 use rakata_save::{SaveEditorModel, SaveValidationReport};
+
+use crate::session::SaveSession;
 #[cfg(feature = "tracing")]
 use std::time::{Duration, Instant};
 
 /// Editor section selected by the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum EditorSection {
-    /// Save metadata (`savenfo`).
-    SaveInfo,
+    /// What save this is, and what about it can be edited.
+    Overview,
     /// Global variable tables.
     Globals,
     /// Party table.
@@ -37,7 +39,7 @@ pub(super) enum EditorSection {
 impl EditorSection {
     /// Ordered list of sections shown in the top tab strip.
     pub(super) const ALL: [Self; 7] = [
-        Self::SaveInfo,
+        Self::Overview,
         Self::Globals,
         Self::PartyTable,
         Self::Characters,
@@ -49,7 +51,7 @@ impl EditorSection {
     /// Human-readable section label.
     pub(super) const fn label(self) -> &'static str {
         match self {
-            Self::SaveInfo => "Save Info",
+            Self::Overview => "Overview",
             Self::Globals => "Globals",
             Self::PartyTable => "Party Table",
             Self::Characters => "Characters",
@@ -65,21 +67,22 @@ pub(super) fn render_section(
     ui: &mut Ui,
     section: EditorSection,
     model: &mut SaveEditorModel,
-    texture: Option<&TextureHandle>,
 ) -> bool {
     #[cfg(feature = "tracing")]
     let started = Instant::now();
 
     ui.heading(section.label());
     let changed = match section {
-        EditorSection::SaveInfo => save_info::render(ui, model, texture),
         EditorSection::Globals => globals::render(ui, model),
         EditorSection::PartyTable => party_table::render(ui, model),
         EditorSection::Characters => characters::render(ui, model),
         EditorSection::Inventory => inventory::render(ui, model),
         EditorSection::Doors => doors::render(ui, model),
-        // Handled by app-level orchestration via `render_validation_section`.
-        EditorSection::Validation => false,
+        // Both are handled by app-level orchestration, because they read
+        // through the session rather than through the flat projection this
+        // takes: `Overview` via `render_overview` and `Validation` via
+        // `render_validation_section`.
+        EditorSection::Overview | EditorSection::Validation => false,
     };
 
     #[cfg(feature = "tracing")]
@@ -101,6 +104,16 @@ pub(super) fn render_section(
     }
 
     changed
+}
+
+/// Render the overview, which reads and writes through the session.
+pub(super) fn render_overview(
+    ui: &mut Ui,
+    session: &mut SaveSession,
+    texture: Option<&TextureHandle>,
+) {
+    ui.heading(EditorSection::Overview.label());
+    overview::render(ui, session, texture);
 }
 
 /// Render validation controls and diagnostics panel.

@@ -16,11 +16,13 @@ use std::path::PathBuf;
 #[cfg(feature = "tracing")]
 use std::time::{Duration, Instant};
 
+use crate::session::SaveSession;
 #[cfg(feature = "tracing")]
 use egui::Vec2;
 use egui::{
     Align2, CentralPanel, Color32, Context, RichText, ScrollArea, TextureHandle, TopBottomPanel,
 };
+use rakata_extract::GameVfs;
 use rakata_save::{
     discover_saves, open_save, reload, save_in_place_with_backup, validate_opened_save, OpenedSave,
     SaveDiscoveryEntry, SaveLayoutKind, SaveValidationReport, SaveValidationSeverity,
@@ -54,6 +56,13 @@ struct SaveDiscoveryDialogState {
 /// Main GUI application state.
 pub(crate) struct SaveEditorApp {
     opened: Option<OpenedSave>,
+    /// The mounted save and the documents panels edit through.
+    ///
+    /// The ported half's own state, opened beside the flat projection above
+    /// rather than derived from it. The two are independent: this holds no
+    /// reference into `opened`, and the projection is what the panels that
+    /// have not moved across yet still read.
+    session: Option<SaveSession>,
     dirty: bool,
     status: String,
     last_error: Option<String>,
@@ -72,11 +81,12 @@ impl Default for SaveEditorApp {
     fn default() -> Self {
         Self {
             opened: None,
+            session: None,
             dirty: false,
             status: DEFAULT_STATUS.to_string(),
             last_error: None,
             screenshot_texture: None,
-            selected_section: EditorSection::SaveInfo,
+            selected_section: EditorSection::Overview,
             pending_unsaved_action: None,
             discovery_dialog: None,
             validation_report: None,
@@ -99,6 +109,7 @@ impl SaveEditorApp {
             self.status = format!("Loaded {}", opened.path.display());
             self.last_error = None;
             self.dirty = false;
+            self.session = Self::mount(&opened.path);
             self.opened = Some(opened);
             self.screenshot_texture = None;
             self.discovery_dialog = None;
@@ -140,6 +151,15 @@ impl SaveEditorApp {
         }
     }
 
+    /// Mounts `folder` for the ported half of the editor.
+    ///
+    /// With an empty resolver, so a save opens whether or not an install has
+    /// been found. What that costs a user is the degradation the panel plan
+    /// tabulates, and none of it stops the save being edited.
+    fn mount(folder: &Path) -> Option<SaveSession> {
+        SaveSession::open(folder, GameVfs::new()).ok()
+    }
+
     fn open_path(&mut self, path: &Path) {
         match open_save(path) {
             Ok(opened) => {
@@ -147,6 +167,7 @@ impl SaveEditorApp {
                 self.status = format!("Loaded {}", opened.path.display());
                 self.last_error = None;
                 self.dirty = false;
+                self.session = Self::mount(&opened.path);
                 self.opened = Some(opened);
                 self.screenshot_texture = None;
                 self.discovery_dialog = None;
@@ -479,6 +500,22 @@ impl eframe::App for SaveEditorApp {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("Status:").strong());
                     ui.monospace(self.status.as_str());
+                    // The count a user needs at all times. The worst failure
+                    // a review surface can have is not saying anything changed.
+                    let changes: usize = self
+                        .session
+                        .as_ref()
+                        .map(|session| {
+                            session
+                                .edited()
+                                .map(|(_, document)| document.changes().len())
+                                .sum()
+                        })
+                        .unwrap_or(0);
+                    if changes > 0 {
+                        ui.separator();
+                        ui.monospace(format!("{changes} changes"));
+                    }
                     if let Some(opened) = self.opened.as_ref() {
                         ui.separator();
                         ui.label("Save:");
@@ -522,7 +559,17 @@ impl eframe::App for SaveEditorApp {
             });
             ui.separator();
 
-            if selected_section == EditorSection::Validation {
+            if selected_section == EditorSection::Overview {
+                let Some(session) = self.session.as_mut() else {
+                    ui.label("This save did not mount, so nothing here can be edited.");
+                    return;
+                };
+                let texture = self.screenshot_texture.as_ref();
+                ScrollArea::vertical()
+                    .id_salt("editor-section-scroll")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| panels::render_overview(ui, session, texture));
+            } else if selected_section == EditorSection::Validation {
                 let mut run_requested = false;
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
@@ -542,12 +589,8 @@ impl eframe::App for SaveEditorApp {
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        let changed = panels::render_section(
-                            ui,
-                            selected_section,
-                            &mut opened.model,
-                            self.screenshot_texture.as_ref(),
-                        );
+                        let changed =
+                            panels::render_section(ui, selected_section, &mut opened.model);
                         if changed {
                             self.dirty = true;
                         }

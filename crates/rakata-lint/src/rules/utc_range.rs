@@ -110,7 +110,7 @@ fn appearance_in_appearance(utc: &Utc, ctx: &mut LintContext<'_>) -> Vec<LintDia
             if usize::from(utc.appearance_id) >= table.row_count() {
                 vec![LintDiagnostic {
                     rule_id: "UTC-010",
-                    fields: vec![path("Appearance")],
+                    fields: vec![path("Appearance_Type")],
                     severity: Severity::Error,
                     message: format!(
                         "Appearance id {} has no row in appearance.2da ({} rows); engine renders missing model",
@@ -574,7 +574,7 @@ mod tests {
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>(),
-            vec!["Appearance".to_string()]
+            vec!["Appearance_Type".to_string()]
         );
         assert!(diags[0].message.contains("9999"));
     }

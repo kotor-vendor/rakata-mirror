@@ -17,7 +17,7 @@ pub fn lint(utm: &Utm) -> Vec<LintDiagnostic> {
     if has_legacy_coords {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTM-001",
-            fields: vec![path("Repos_PosX"), path("Repos_PosY")],
+            fields: vec![path("ItemList")],
             severity: Severity::Info,
             message: "Inventory items contain legacy grid coordinates; the engine dynamically builds the UI and completely ignores these values".into(),
         });

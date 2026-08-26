@@ -74,7 +74,10 @@ pub fn lint(git: &Git, root: &GffStruct) -> Vec<LintDiagnostic> {
         if props.stealth_xp_current > props.stealth_xp_max {
             diagnostics.push(LintDiagnostic {
                 rule_id: "GIT-003",
-                fields: vec![path("StealthXPCurrent"), path("StealthXPMax")],
+                fields: vec![
+                    path("AreaProperties.StealthXPCurrent"),
+                    path("AreaProperties.StealthXPMax"),
+                ],
                 severity: Severity::Warning,
                 message:
                     "StealthXPCurrent exceeds StealthXPMax; the engine will natively clamp this value"
@@ -86,7 +89,7 @@ pub fn lint(git: &Git, root: &GffStruct) -> Vec<LintDiagnostic> {
         if props.ambient_snd_day_vol > 255 || props.ambient_snd_day_vol < 0 {
             diagnostics.push(LintDiagnostic {
                 rule_id: "GIT-004",
-                fields: vec![path("AmbientSndDayVol")],
+                fields: vec![path("AreaProperties.AmbientSndDayVol")],
                 severity: Severity::Warning,
                 message: "AmbientSndDayVol exceeds 8-bit bounds (0-255); the engine will truncate and wrap this value".into(),
             });
@@ -95,7 +98,7 @@ pub fn lint(git: &Git, root: &GffStruct) -> Vec<LintDiagnostic> {
         if props.ambient_snd_nit_vol > 255 || props.ambient_snd_nit_vol < 0 {
             diagnostics.push(LintDiagnostic {
                 rule_id: "GIT-004",
-                fields: vec![path("AmbientSndNitVol")],
+                fields: vec![path("AreaProperties.AmbientSndNitVol")],
                 severity: Severity::Warning,
                 message: "AmbientSndNitVol exceeds 8-bit bounds (0-255); the engine will truncate and wrap this value".into(),
             });
@@ -112,7 +115,7 @@ pub fn lint(git: &Git, root: &GffStruct) -> Vec<LintDiagnostic> {
     if generated_type_truncation {
         diagnostics.push(LintDiagnostic {
             rule_id: "GIT-005",
-            fields: vec![path("GeneratedType")],
+            fields: vec![path("SoundList")],
             severity: Severity::Warning,
             message: "A sound's GeneratedType exceeds 255; the engine will truncate and wrap this value to an 8-bit byte on save".into(),
         });

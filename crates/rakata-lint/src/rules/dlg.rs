@@ -55,7 +55,7 @@ pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
     if camera_compliance {
         diagnostics.push(LintDiagnostic {
             rule_id: "DLG-001",
-            fields: vec![path("CameraID"), path("CameraAngle")],
+            fields: vec![path("EntryList"), path("ReplyList")],
             severity: Severity::Warning,
             message: "CameraID is populated while CameraAngle is not 6; the engine will ignore the CameraID".into(),
         });
@@ -97,7 +97,7 @@ pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
     if ghost_delay {
         diagnostics.push(LintDiagnostic {
             rule_id: "DLG-003",
-            fields: vec![path("Delay")],
+            fields: vec![path("EntryList"), path("ReplyList")],
             severity: Severity::Warning,
             message: "Entry delay is maxed (0xFFFFFFFF) but sound execution fails and parent delay is 0, causing instantaneous termination".into(),
         });
@@ -145,7 +145,7 @@ pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
     if past_end {
         diagnostics.push(LintDiagnostic {
             rule_id: "DLG-004",
-            fields: vec![path("Index")],
+            fields: vec![path("EntryList"), path("ReplyList"), path("StartingList")],
             severity: Severity::Error,
             message: "Node link index is past the end of the list it targets, which will trigger a fatal engine load failure".into(),
         });
@@ -154,7 +154,7 @@ pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
     if at_end {
         diagnostics.push(LintDiagnostic {
             rule_id: "DLG-007",
-            fields: vec![path("Index")],
+            fields: vec![path("EntryList"), path("ReplyList"), path("StartingList")],
             severity: Severity::Error,
             message: "Node link index equals the length of the list it targets; the engine's own bounds test admits this one value, so the file loads and the link reads one element past the end of the array during the conversation".into(),
         });
@@ -170,7 +170,7 @@ pub fn lint(dlg: &Dlg) -> Vec<LintDiagnostic> {
     if context_zeroing {
         diagnostics.push(LintDiagnostic {
             rule_id: "DLG-005",
-            fields: vec![path("FadeDelay"), path("FadeLength"), path("FadeColor")],
+            fields: vec![path("EntryList"), path("ReplyList")],
             severity: Severity::Warning,
             message: "Fade delay/length/color is configured but FadeType is 0, causing the engine to discard the timings".into(),
         });

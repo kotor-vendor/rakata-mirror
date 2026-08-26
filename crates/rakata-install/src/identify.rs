@@ -35,10 +35,11 @@ const SEARCH_DEPTH: usize = 7;
 /// all the work went. The budget is for those: a candidate that has not
 /// answered by now is not going to.
 ///
-/// It leaves room the real layouts do not need. The deepest that answers here
-/// does so almost immediately, and the deepest on record is a macOS bundle
-/// nobody has run this against, which is the reason to re-measure when macOS
-/// lands rather than trust the number.
+/// It leaves room the installations measured here do not need, and rather less
+/// than that over a bundle: the wrapped macOS layout in `tests/examine.rs`
+/// spends most of it before the key turns up. That bundle is built to what the
+/// layout is documented to be rather than copied off a real one, which is the
+/// reason to re-measure when macOS lands rather than trust the number.
 const SEARCH_BUDGET: usize = 64;
 
 /// The Steam application ids for the two games.

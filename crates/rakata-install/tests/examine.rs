@@ -195,8 +195,11 @@ fn the_shallowest_root_is_the_one_reported() {
 /// The depth the deepest layout on record needs. A Cider-wrapped build on
 /// macOS is a Windows installation inside a Mac bundle, and its key sits seven
 /// directories below the candidate.
+///
+/// Bare chains on both sides, so what stops the second one is the depth and
+/// cannot be the budget.
 #[test]
-fn a_root_seven_directories_down_is_still_found() {
+fn a_root_seven_directories_down_is_still_found_and_eight_is_not() {
     let temp = tempfile::TempDir::new().expect("tempdir");
     let wrapped = temp
         .path()
@@ -211,6 +214,85 @@ fn a_root_seven_directories_down_is_still_found() {
 
     let install = examine_directory(temp.path()).expect("seven down is within reach");
     assert_eq!(install.root, wrapped);
+    assert_eq!(install.game(), Game::KOTOR2);
+
+    // The other side of the bound, without which seven is only a floor.
+    let beyond = tempfile::TempDir::new().expect("tempdir");
+    let mut chain = beyond.path().to_path_buf();
+    for name in ["a", "b", "c", "d", "e", "f", "g", "h"] {
+        chain = chain.join(name);
+    }
+    root_at(&chain, &["streamwaves"]);
+    assert!(
+        examine_directory(beyond.path()).is_none(),
+        "eight down was reached, so the depth is not the bound it is written as"
+    );
+    // The same key, the same tree, one directory closer to the candidate.
+    assert!(examine_directory(beyond.path().join("a")).is_some());
+}
+
+/// The deepest layout on record, with company at every level.
+///
+/// The two bounds are tested one at a time above and each of those tests makes
+/// the other bound inert: a bare chain never spends the budget, and a wide
+/// shallow tree never reaches the depth. Between them the configuration the
+/// raise to seven was actually made for goes untested, which is depth with
+/// siblings all the way down. That is the only shape a wrapped bundle has.
+///
+/// Getting to the key here spends most of the budget, so lowering either
+/// constant takes this red.
+///
+/// Cost is linear in the branching rather than exponential, which is why a
+/// populated `windows` matters and an empty sibling does not: a barren
+/// directory costs one dequeue and enqueues nothing.
+///
+/// Built from what the layout is documented to be. Nobody here has run this
+/// against a real bundle, which is the re-measure the note on the budget asks
+/// for.
+#[test]
+fn a_wrapped_bundle_is_found_with_both_bounds_in_play() {
+    let temp = tempfile::TempDir::new().expect("tempdir");
+    let make = |relative: &str| {
+        fs::create_dir_all(temp.path().join(relative)).expect("build the bundle");
+    };
+
+    // Other bundles beside the game's, so the top two levels are not a chain.
+    for other in ["Another.app", "Zed.app"] {
+        make(&format!("{other}/Contents/MacOS"));
+    }
+
+    // The bundle's own frameworks, which are the bulk of what is walked before
+    // the wrapped drive is reached. Each is deep in its own right and none of
+    // them holds a key.
+    for framework in ["Alpha", "Beta", "Delta", "Gamma"] {
+        make(&format!(
+            "Game.app/Contents/Frameworks/{framework}.framework/Versions/A/Resources"
+        ));
+    }
+    make("Game.app/Contents/MacOS");
+    for locale in ["en.lproj", "fr.lproj"] {
+        make(&format!("Game.app/Contents/Resources/{locale}"));
+    }
+
+    // The wrapped drive. `users` and `windows` sit beside the directory holding
+    // the game and sort after it, and both are walked before anything at the
+    // game's own depth is reached.
+    let drive = "Game.app/Contents/Resources/transgaming/c_drive";
+    make(&format!("{drive}/Program Files/Common Files"));
+    make(&format!("{drive}/users/wineuser"));
+    make(&format!("{drive}/windows/system32"));
+    make("Game.app/Contents/Resources/transgaming/c_drive_dist/Program Files");
+    make("Game.app/Contents/Resources/transgaming/c_drive_dist/windows");
+
+    let game = temp
+        .path()
+        .join(drive)
+        .join("Program Files")
+        .join("SWKotOR2");
+    root_at(&game, &["modules", "streamvoice"]);
+
+    let install = examine_directory(temp.path()).expect("a wrapped bundle is still reachable");
+    assert_eq!(install.root, game);
     assert_eq!(install.game(), Game::KOTOR2);
 }
 

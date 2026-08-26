@@ -8,6 +8,7 @@
 //! ## Scope
 //! This UI targets canonical K1 split-save layout editing via `rakata-save`.
 
+mod decorate;
 mod dirty;
 mod panels;
 mod review;
@@ -69,6 +70,10 @@ pub(crate) struct SaveEditorApp {
     review: Option<(Option<Hazard>, bool)>,
     /// The globals panel's find box, kept across redraws.
     globals_filter: String,
+    /// The inventory panel's find box, kept across redraws.
+    inventory_filter: String,
+    /// Names resolved out of the installation, looked up once each.
+    names: decorate::Names,
     dirty: bool,
     status: String,
     last_error: Option<String>,
@@ -89,6 +94,8 @@ impl Default for SaveEditorApp {
             session: None,
             review: None,
             globals_filter: String::new(),
+            inventory_filter: String::new(),
+            names: decorate::Names::default(),
             dirty: false,
             status: DEFAULT_STATUS.to_string(),
             last_error: None,
@@ -117,6 +124,7 @@ impl SaveEditorApp {
             self.dirty = false;
             self.session = Self::mount(&opened.path);
             self.review = None;
+            self.names.clear();
             self.opened = Some(opened);
             self.screenshot_texture = None;
             self.discovery_dialog = None;
@@ -707,6 +715,18 @@ impl eframe::App for SaveEditorApp {
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| panels::render_globals(ui, session, filter));
+            } else if selected_section == EditorSection::Inventory {
+                let Some(session) = self.session.as_mut() else {
+                    ui.label("This save did not mount, so nothing here can be read.");
+                    return;
+                };
+                let (names, filter) = (&mut self.names, &mut self.inventory_filter);
+                ScrollArea::vertical()
+                    .id_salt("editor-section-scroll")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        panels::render_inventory(ui, session, names, filter)
+                    });
             } else if selected_section == EditorSection::Validation {
                 let mut run_requested = false;
                 ScrollArea::vertical()

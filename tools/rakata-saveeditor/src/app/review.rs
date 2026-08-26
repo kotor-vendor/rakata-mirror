@@ -153,8 +153,8 @@ fn rows(ui: &mut Ui, session: &SaveSession) -> Option<Revert> {
         .max_height(360.0)
         .show(ui, |ui| {
             for (id, document) in session.edited() {
-                let DocumentId::Sidecar(name) = id;
-                ui.heading(name);
+                let name = id.to_string();
+                ui.heading(&name);
                 egui::Grid::new(format!("review-{name}"))
                     .num_columns(4)
                     .striped(true)
@@ -163,7 +163,7 @@ fn rows(ui: &mut Ui, session: &SaveSession) -> Option<Revert> {
                             // A packed block is one row in the map and many
                             // changes to a user, so it is decoded rather than
                             // reported as a blob becoming another blob.
-                            if let Some(moved) = packed_rows(name, document, path, change) {
+                            if let Some(moved) = packed_rows(&name, document, path, change) {
                                 for line in moved {
                                     ui.label("changed");
                                     ui.monospace(path.to_string());

@@ -78,7 +78,6 @@ pub(super) fn render_section(
     let changed = match section {
         EditorSection::PartyTable => party_table::render(ui, model),
         EditorSection::Characters => characters::render(ui, model),
-        EditorSection::Inventory => inventory::render(ui, model),
         EditorSection::Doors => doors::render(ui, model),
         // Both are handled by app-level orchestration, because they read
         // through the session rather than through the flat projection this
@@ -87,6 +86,7 @@ pub(super) fn render_section(
         EditorSection::Overview
         | EditorSection::Journal
         | EditorSection::Globals
+        | EditorSection::Inventory
         | EditorSection::Validation => false,
     };
 
@@ -141,6 +141,17 @@ pub(super) fn describe_globals_change(
 pub(super) fn render_globals(ui: &mut Ui, session: &mut SaveSession, filter: &mut String) {
     ui.heading(EditorSection::Globals.label());
     globals::render(ui, session, filter);
+}
+
+/// Render the inventory, which reads and writes through the session.
+pub(super) fn render_inventory(
+    ui: &mut Ui,
+    session: &mut SaveSession,
+    names: &mut crate::app::decorate::Names,
+    filter: &mut String,
+) {
+    ui.heading(EditorSection::Inventory.label());
+    inventory::render(ui, session, names, filter);
 }
 
 /// Render validation controls and diagnostics panel.

@@ -1,0 +1,259 @@
+//! Turning an identifier a save carries into something a person recognises.
+//!
+//! # The identifier is the truth
+//!
+//! A save stores `g_w_blstrpstl01`. `Blaster Pistol` is a name looked up in the
+//! player's installation, and it is a decoration layered over the identifier
+//! rather than a replacement for it. With an install, the name with the
+//! identifier beside it; without, the identifier alone in the space the name
+//! would have taken. Nothing ever shows only a name, because only the
+//! identifier is a fact about the save.
+//!
+//! Item names, journal stage text, portraits and soundset names all go missing
+//! together for the same reason, across panels that otherwise share nothing.
+//! One idiom, learned once.
+//!
+//! # Absent and unreadable are not the same answer
+//!
+//! A tier walk answers `None` both for a resource nothing in the install has
+//! and for one that every holder failed to read, and those want opposite
+//! responses. A save naming an item this install does not ship is a finding: it
+//! is what a modded save opened against vanilla looks like, and rendering it
+//! the same as "no install" throws away the thing the user most needs to know.
+//!
+//! So the reporting walk is used rather than the plain one, and the defects it
+//! carries are read rather than discarded.
+
+use std::collections::HashMap;
+
+use rakata_core::{ResRef, ResourceTypeCode};
+use rakata_extract::GameVfs;
+
+/// What is known about one identifier, and how it should read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Decoration {
+    /// No installation is resolving anything.
+    ///
+    /// The identifier alone, and not flagged: nothing is wrong, there is just
+    /// nothing to look it up in.
+    NoInstall,
+    /// Resolved cleanly.
+    Named(String),
+    /// Resolved, and a tier that holds it could not be read.
+    ///
+    /// Somebody whose override is damaged is being served a lower tier's copy
+    /// without knowing. This is the only place the editor would ever notice.
+    NamedOverDamage(String),
+    /// The installation does not have it.
+    ///
+    /// A save referencing content the current install does not ship, which is
+    /// what a modded save opened against vanilla looks like.
+    Missing,
+    /// The installation has it and it will not read.
+    Unreadable,
+}
+
+impl Decoration {
+    /// Whether this wants the user's attention rather than just rendering.
+    pub(super) const fn is_flagged(&self) -> bool {
+        match self {
+            Self::NoInstall | Self::Named(_) => false,
+            Self::NamedOverDamage(_) | Self::Missing | Self::Unreadable => true,
+        }
+    }
+
+    /// The name to show, when there is one.
+    pub(super) fn name(&self) -> Option<&str> {
+        match self {
+            Self::Named(name) | Self::NamedOverDamage(name) => Some(name),
+            Self::NoInstall | Self::Missing | Self::Unreadable => None,
+        }
+    }
+
+    /// The sentence explaining a flag, or `None` when there is nothing to say.
+    pub(super) const fn why(&self) -> Option<&'static str> {
+        match self {
+            Self::NoInstall | Self::Named(_) => None,
+            Self::NamedOverDamage(_) => {
+                Some("a damaged tier holds this too, so a lower one answered")
+            }
+            Self::Missing => Some("this installation does not have it"),
+            Self::Unreadable => Some("this installation has it and it will not read"),
+        }
+    }
+}
+
+/// Names already looked up, so a redraw costs nothing.
+///
+/// The walk allocates a defect vector per call, so asking it once per rendered
+/// row per frame is the shape that makes a list of a few hundred items feel
+/// slow for no reason. Keyed by identifier and type together, because the same
+/// name under two types is two resources.
+#[derive(Debug, Default)]
+pub(super) struct Names {
+    known: HashMap<(ResRef, ResourceTypeCode), Decoration>,
+}
+
+impl Names {
+    /// What to show for one identifier, computed once and remembered.
+    ///
+    /// `name_of` extracts the display name from the resolved bytes, which
+    /// differs per resource: an item's is a localised string in its GFF, a
+    /// journal entry's is a row of text. Passing it in keeps this ignorant of
+    /// every format it decorates.
+    pub(super) fn of(
+        &mut self,
+        vfs: &GameVfs,
+        resref: ResRef,
+        resource_type: ResourceTypeCode,
+        name_of: impl FnOnce(&[u8]) -> Option<String>,
+    ) -> &Decoration {
+        self.known
+            .entry((resref, resource_type))
+            .or_insert_with(|| decorate(vfs, &resref, resource_type, name_of))
+    }
+
+    /// Forgets everything, for when the installation being resolved against
+    /// changes.
+    pub(super) fn clear(&mut self) {
+        self.known.clear();
+    }
+}
+
+/// The five states, read off one reporting walk.
+fn decorate(
+    vfs: &GameVfs,
+    resref: &ResRef,
+    resource_type: ResourceTypeCode,
+    name_of: impl FnOnce(&[u8]) -> Option<String>,
+) -> Decoration {
+    // Asked first, because with no installation every other answer below would
+    // be "missing", which would flag every identifier in the save as a finding
+    // when the truth is that nothing was looked in.
+    if vfs.game_root().is_none() {
+        return Decoration::NoInstall;
+    }
+
+    let resolution = vfs.resolve_reporting(resref, resource_type);
+    let damaged = !resolution.defects.is_empty();
+    let name = resolution.hit.as_ref().and_then(|hit| name_of(&hit.data));
+    classify(resolution.hit.is_some(), damaged, name)
+}
+
+/// The state a walk's outcome lands in.
+///
+/// Split from the walk so the table can be read and tested as a table. The
+/// three inputs are independent and the combinations are few, which is exactly
+/// the shape where an arm gets written wrong once and nobody notices.
+fn classify(hit: bool, damaged: bool, name: Option<String>) -> Decoration {
+    match (hit, damaged, name) {
+        (true, false, Some(name)) => Decoration::Named(name),
+        (true, true, Some(name)) => Decoration::NamedOverDamage(name),
+        // Resolved, and the bytes would not yield a name. The installation
+        // does have it, so calling this missing would be a false statement
+        // about the installation rather than a vague one.
+        (true, _, None) => Decoration::Unreadable,
+        (false, false, _) => Decoration::Missing,
+        (false, true, _) => Decoration::Unreadable,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Without an installation nothing is flagged, because nothing was looked
+    /// in. Flagging here would mark every identifier in the save as a finding.
+    #[test]
+    fn no_installation_is_not_a_finding() {
+        let vfs = GameVfs::new();
+        let mut names = Names::default();
+        let found = names.of(
+            &vfs,
+            ResRef::new("g_w_blstrpstl01").expect("a resref"),
+            rakata_core::ResourceType::Uti.into(),
+            |_| Some("Blaster Pistol".to_owned()),
+        );
+        assert_eq!(found, &Decoration::NoInstall);
+        assert!(!found.is_flagged());
+        assert!(found.name().is_none(), "there is nothing to name it with");
+        assert!(found.why().is_none());
+    }
+
+    /// The two ways of having no name are different findings and read
+    /// differently, which is the whole reason the reporting walk is used.
+    #[test]
+    fn absent_and_unreadable_say_different_things() {
+        assert_ne!(Decoration::Missing.why(), Decoration::Unreadable.why());
+        assert!(Decoration::Missing.is_flagged());
+        assert!(Decoration::Unreadable.is_flagged());
+
+        // A clean hit is the only named state that is not flagged, so a user
+        // is not warned about the ordinary case.
+        let named = Decoration::Named("Blaster Pistol".to_owned());
+        assert!(!named.is_flagged());
+        assert_eq!(named.name(), Some("Blaster Pistol"));
+
+        // A hit over a damaged tier still names the thing, and still says so.
+        let over = Decoration::NamedOverDamage("Blaster Pistol".to_owned());
+        assert_eq!(over.name(), Some("Blaster Pistol"));
+        assert!(over.is_flagged(), "silently serving a lower tier");
+    }
+
+    /// Every combination of the three inputs, because the table is small
+    /// enough to state and the arms are easy to write the wrong way round.
+    ///
+    /// The row that earns this is a hit whose bytes yield no name. The
+    /// installation demonstrably has the resource, so the answer cannot be the
+    /// one that says it does not.
+    #[test]
+    fn the_table_says_what_is_true_of_the_installation() {
+        let name = || Some("Blaster Pistol".to_owned());
+        assert_eq!(
+            classify(true, false, name()),
+            Decoration::Named("Blaster Pistol".to_owned())
+        );
+        assert_eq!(
+            classify(true, true, name()),
+            Decoration::NamedOverDamage("Blaster Pistol".to_owned())
+        );
+        assert_eq!(
+            classify(true, false, None),
+            Decoration::Unreadable,
+            "a resolved resource was reported as one the installation lacks"
+        );
+        assert_eq!(classify(true, true, None), Decoration::Unreadable);
+        assert_eq!(classify(false, false, name()), Decoration::Missing);
+        assert_eq!(classify(false, true, name()), Decoration::Unreadable);
+        assert_eq!(classify(false, false, None), Decoration::Missing);
+        assert_eq!(classify(false, true, None), Decoration::Unreadable);
+    }
+
+    /// Looking one up twice runs the walk once. The walk allocates per call,
+    /// and a list redraws every frame.
+    #[test]
+    fn a_name_is_looked_up_once() {
+        let vfs = GameVfs::new();
+        let mut names = Names::default();
+        let resref = ResRef::new("g_w_blstrpstl01").expect("a resref");
+        let uti = rakata_core::ResourceType::Uti.into();
+
+        let mut calls = 0;
+        for _ in 0..3 {
+            names.of(&vfs, resref, uti, |_| {
+                calls += 1;
+                None
+            });
+        }
+        // Zero rather than one: with no installation the walk is never reached
+        // at all, which is the cheap path a machine with no game takes.
+        assert_eq!(calls, 0);
+
+        names.clear();
+        assert_eq!(
+            names.known.len(),
+            0,
+            "changing installation has to forget the old one's answers"
+        );
+    }
+}

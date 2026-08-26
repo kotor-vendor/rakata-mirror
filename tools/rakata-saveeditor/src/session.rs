@@ -30,23 +30,54 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use rakata_core::ResRef;
 use rakata_extract::GameVfs;
 #[cfg(test)]
 use rakata_formats::schema::GffScalar;
 use rakata_formats::{GffBinaryError, GffDocument};
 use rakata_save::mounted::{MountedSave, MountedSaveError};
-use rakata_save::CommitError;
+use rakata_save::{CommitError, StagedTarget};
 
 /// Which file of a save a document was opened from.
 ///
-/// One variant for now, because one is all a panel edits. The archive's own
-/// resources get theirs with the write path, mirroring
-/// [`StagedTarget`](rakata_save::StagedTarget) so a document has one target to
-/// be written back to and no mapping step in between.
+/// Mirrors [`StagedTarget`], so a document has one
+/// target to be written back to and no mapping step in between.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DocumentId {
     /// A loose file beside the archive, by the engine's name for it.
     Sidecar(String),
+    /// A resource stored directly in `SAVEGAME.sav`, by name alone.
+    ///
+    /// Without a resource type, which is how the engine reads these and the
+    /// only key the flat set shares: the party's stash is filed under the
+    /// generic type rather than one of its own, so a lookup by type would miss
+    /// it.
+    Session(ResRef),
+}
+
+impl std::fmt::Display for DocumentId {
+    /// What a user calls this file.
+    ///
+    /// A sidecar is its filename and an archive resource is its name, which is
+    /// what the engine calls each of them and what a review surface heading
+    /// should say. Nothing here renders the distinction, because a user
+    /// editing a save does not care which of the two a value came out of.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Sidecar(name) => f.write_str(name),
+            Self::Session(resref) => write!(f, "{resref}"),
+        }
+    }
+}
+
+impl DocumentId {
+    /// Where a commit writes this document back to.
+    fn target(&self) -> StagedTarget {
+        match self {
+            Self::Sidecar(name) => StagedTarget::Sidecar(name.clone()),
+            Self::Session(resref) => StagedTarget::Session(*resref),
+        }
+    }
 }
 
 /// A file named by a [`DocumentId`] that could not be turned into a document.
@@ -62,6 +93,14 @@ pub enum DocumentError {
         path: PathBuf,
         /// Why.
         source: std::io::Error,
+    },
+    /// An archive entry is there and its bytes would not come out.
+    #[error("{id:?} could not be read out of the archive: {detail}")]
+    ArchiveUnreadable {
+        /// What was being read.
+        id: DocumentId,
+        /// What the archive reported.
+        detail: String,
     },
     /// The bytes are there and are not a GFF.
     #[error("{0:?} is not a GFF: {1}")]
@@ -158,20 +197,26 @@ impl SaveSession {
     /// [`CommitError`] from the save's own commit, whose docs say which
     /// failures leave the folder untouched and which do not.
     pub fn commit(&mut self) -> Result<Vec<PathBuf>, CommitError> {
-        let staged: Vec<(String, Vec<u8>)> = self
+        let staged: Vec<(StagedTarget, Vec<u8>)> = self
             .documents
             .iter()
             .filter(|(_, document)| document.is_edited())
-            .filter_map(|(id, document)| {
-                let DocumentId::Sidecar(name) = id;
-                Some((name.clone(), document.save().ok()?))
-            })
+            .filter_map(|(id, document)| Some((id.target(), document.save().ok()?)))
             .collect();
         if staged.is_empty() {
             return Ok(Vec::new());
         }
-        for (name, bytes) in staged {
-            self.save.stage().sidecar(name, bytes);
+        for (target, bytes) in staged {
+            match target {
+                StagedTarget::Sidecar(name) => self.save.stage().sidecar(name, bytes),
+                StagedTarget::Session(resref) => {
+                    self.save.stage().session_resource(resref, bytes);
+                }
+                // No panel edits a module's saved state yet, and the id that
+                // would name one does not exist, so this is unreachable rather
+                // than unhandled.
+                StagedTarget::Module { .. } => {}
+            }
         }
         let replaced = self.save.commit()?;
         // Every document describes bytes that have been replaced, so the
@@ -187,19 +232,45 @@ impl SaveSession {
     /// this out would make the one-document-per-file invariant a convention
     /// rather than a property of the type.
     fn read(&self, id: &DocumentId) -> Result<Vec<u8>, DocumentError> {
-        let DocumentId::Sidecar(name) = id;
-        // Off the disclosed file set rather than by joining a name to the
-        // folder, so the spelling that is on disk is the one read.
-        let file = self
-            .save
-            .files()
-            .iter()
-            .find(|file| file.name().eq_ignore_ascii_case(name))
-            .ok_or_else(|| DocumentError::NoSuchFile(id.clone()))?;
-        std::fs::read(&file.path).map_err(|source| DocumentError::Unreadable {
-            path: file.path.clone(),
-            source,
-        })
+        match id {
+            DocumentId::Sidecar(name) => {
+                // Off the disclosed file set rather than by joining a name to
+                // the folder, so the spelling that is on disk is the one read.
+                let file = self
+                    .save
+                    .files()
+                    .iter()
+                    .find(|file| file.name().eq_ignore_ascii_case(name))
+                    .ok_or_else(|| DocumentError::NoSuchFile(id.clone()))?;
+                std::fs::read(&file.path).map_err(|source| DocumentError::Unreadable {
+                    path: file.path.clone(),
+                    source,
+                })
+            }
+            DocumentId::Session(resref) => {
+                // By name alone, matching how the engine reads the flat set:
+                // the stash is filed under the generic resource type, so the
+                // name is the only key it shares with its neighbours.
+                //
+                // Plain equality rather than a case-insensitive compare.
+                // `ResRef` lowercases on construction, so two spellings of one
+                // name are already the same value, and folding again would
+                // allocate twice per entry to re-answer a question the type
+                // has closed.
+                let archive = self.save.archive().archive();
+                let at = archive
+                    .entries()
+                    .iter()
+                    .position(|entry| entry.resref == *resref)
+                    .ok_or_else(|| DocumentError::NoSuchFile(id.clone()))?;
+                archive
+                    .read_entry(at)
+                    .map_err(|source| DocumentError::ArchiveUnreadable {
+                        id: id.clone(),
+                        detail: source.to_string(),
+                    })
+            }
+        }
     }
 }
 

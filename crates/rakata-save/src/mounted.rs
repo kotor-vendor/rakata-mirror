@@ -74,7 +74,9 @@ use rakata_core::fs::find_case_insensitive_file;
 use rakata_core::{ResRef, ResourceType};
 use rakata_extract::{GameVfs, GameVfsError, SaveSource};
 use rakata_formats::erf::{ErfBinaryError, ErfIndex};
-use rakata_formats::{read_gff_from_bytes, read_tga_from_bytes, Gff, GffBinaryError, Tga};
+use rakata_formats::{
+    read_gff_from_bytes, read_tga_from_bytes, Gff, GffBinaryError, GffStruct, GffValue, Tga,
+};
 use rakata_generics::{Fac, SavedCreature};
 
 use crate::commit::{CommitError, Staged};
@@ -87,6 +89,16 @@ use crate::slot::SaveSlot;
 
 /// How many companion slots the engine writes, one per `npc.2da` row.
 const COMPANION_SLOTS: usize = 9;
+
+/// The label a party roster sits under, wherever the roster is.
+///
+/// One spelling, and only this one. `Mod_PlayerList` is the label `ifo.md` and
+/// `save_deep_dive.md` both name, and the one every committed fixture files its
+/// module roster under; a bare `PlayerList` is in neither page and in none of
+/// those saves. Tolerating one on read would cost little on its own, but the
+/// spelling a reader accepts is the spelling a writer reaches for, and writing
+/// a label no engine reads puts a roster somewhere the game will not look.
+const ROSTER: &str = "Mod_PlayerList";
 
 /// The two sidecars this reads that [`SaveSlot`] does not.
 ///
@@ -273,6 +285,35 @@ impl<'a> SavedModule<'a> {
     /// read, or they are not a GFF.
     pub fn git(&self) -> Result<Gff, SavedModuleError> {
         self.read(ResourceType::Git, "GIT")
+    }
+
+    /// The party members standing in this module (`Mod_PlayerList`).
+    ///
+    /// One struct per member. The engine's `SavePlayers` puts a community
+    /// name, the primary-player flag, first and last names, an object id and
+    /// the member's whole creature serialization into each.
+    ///
+    /// The list rather than a typed view, for the reason the three resource
+    /// accessors hand back trees: what a roster entry models is unsettled. It
+    /// is a `.bic`-shaped header wrapped around a creature snapshot, which is
+    /// not the shape a companion snapshot has, and deciding that is a question
+    /// for the schema rather than for a caller in a hurry.
+    ///
+    /// Empty when the `IFO` carries no such list. The engine treats an absent
+    /// container as a skip rather than a clear, which is a fact a writer has
+    /// to respect and changes nothing here: either way this file names no
+    /// member.
+    ///
+    /// This is one of the two places a save keeps a roster. The other is
+    /// [`MountedSave::pifo_roster`], and which of them holds the party depends
+    /// on how the save was taken. Nothing here picks between them.
+    ///
+    /// # Errors
+    ///
+    /// [`SavedModuleError`] when the archive carries no `IFO`, its bytes will
+    /// not read, or they are not a GFF.
+    pub fn roster(&self) -> Result<Vec<GffStruct>, SavedModuleError> {
+        Ok(roster_in(&self.ifo()?))
     }
 
     /// The one entry of `resource_type`, with the resref it is filed under.
@@ -626,6 +667,50 @@ impl MountedSave {
         })
     }
 
+    /// The party staged in `pifo.ifo`, when the save carries one.
+    ///
+    /// A folder sidecar rather than anything inside the archive, and it could
+    /// not be otherwise: the autosave writer copies it in after the archive is
+    /// finished and torn down, so it arrives too late to be swept in even in
+    /// principle. Looking for `pifo` among the archive's resources finds
+    /// nothing, whatever the save.
+    ///
+    /// Written by that path alone. Crossing a module boundary stages the party
+    /// out to a scratch `pifo` on the way and reads it back on the way in, and
+    /// only the autosave writer keeps a copy, so `None` is what a manual save
+    /// answers rather than a sign anything is missing.
+    ///
+    /// Filed under the same `Mod_PlayerList` label a module roster uses, and
+    /// the entries beneath it are not the same shape. A module's are creature
+    /// snapshots wrapped in what `SavePlayers` adds: a community name, the
+    /// primary-player flag, first and last names, an object id. Both autosaves
+    /// this was checked against, the committed fixture and one on the vanilla
+    /// install, carry the bare snapshot and none of the five. Each holds a
+    /// single member, so nothing here says what a fuller party looks like.
+    ///
+    /// So this is a separate answer from a module roster rather than a copy of
+    /// one, and which of the two describes the party depends on when the save
+    /// was taken. Both are served and neither is preferred here; see
+    /// [`SavedModule::roster`].
+    ///
+    /// # Errors
+    ///
+    /// [`SaveResourceDefect`] when the sidecar is there and will not read off
+    /// disk or is not a GFF.
+    pub fn pifo_roster(&self) -> Result<Option<Vec<GffStruct>>, SaveResourceDefect> {
+        let Some(bytes) = self.sidecar_bytes(files::PIFO_NAME)? else {
+            return Ok(None);
+        };
+        let gff = read_gff_from_bytes(&bytes).map_err(|source| {
+            SaveResourceDefect::SidecarWrongShape {
+                name: files::PIFO_NAME,
+                view: "a GFF",
+                detail: source.to_string(),
+            }
+        })?;
+        Ok(Some(roster_in(&gff)))
+    }
+
     /// One loose sidecar's bytes, or `None` when the folder holds no such file.
     ///
     /// For the two sidecars nothing reads at open. The three that are read
@@ -749,6 +834,22 @@ fn mount_archive(folder: &Path, vfs: &mut GameVfs) -> Result<(), MountedSaveErro
     Ok(())
 }
 
+/// The `Mod_PlayerList` a roster-carrying `IFO` holds.
+///
+/// Cloned rather than borrowed because both callers read the tree to get here
+/// and neither keeps it.
+///
+/// Empty covers three cases a reader cannot usefully tell apart: no such
+/// field, an empty list, and a `Mod_PlayerList` that is not a list at all.
+/// None of the three names a party member, and the last is not something any
+/// writer produces.
+fn roster_in(gff: &Gff) -> Vec<GffStruct> {
+    match gff.root.field(ROSTER) {
+        Some(GffValue::List(members)) => members.clone(),
+        Some(_) | None => Vec::new(),
+    }
+}
+
 /// Reads and parses one loose sidecar, recording why it could not be.
 ///
 /// A missing sidecar is not recorded. `SaveSlot` already reports a missing
@@ -781,5 +882,53 @@ fn read_sidecar(
             });
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rakata_formats::gff_label;
+
+    fn roster_of(label: &str) -> Gff {
+        let mut root = GffStruct::new(0xFFFF_FFFF_u32.cast_signed());
+        root.push_field(
+            rakata_formats::gff::GffLabel::new(label).expect("a label short enough to fit"),
+            GffValue::List(vec![GffStruct::new(0)]),
+        );
+        Gff {
+            file_type: *b"IFO ",
+            root,
+        }
+    }
+
+    /// A roster is read under the documented label and no other.
+    ///
+    /// The bare `PlayerList` is what the code this replaced also accepted. It
+    /// is in no documentation page and in none of the saves on this machine,
+    /// and the read side is where a write side would learn the habit.
+    #[test]
+    fn only_the_documented_spelling_names_a_roster() {
+        assert_eq!(roster_in(&roster_of(ROSTER)).len(), 1);
+        assert!(roster_in(&roster_of("PlayerList")).is_empty());
+    }
+
+    /// The engine reads an absent container as an empty count, so a file
+    /// carrying no list and one carrying an empty list name the same party.
+    #[test]
+    fn a_roster_that_is_not_there_reads_as_no_members() {
+        let mut root = GffStruct::new(0);
+        assert!(roster_in(&Gff {
+            file_type: *b"IFO ",
+            root: root.clone(),
+        })
+        .is_empty());
+
+        root.push_field(gff_label!("Mod_PlayerList"), GffValue::List(Vec::new()));
+        assert!(roster_in(&Gff {
+            file_type: *b"IFO ",
+            root,
+        })
+        .is_empty());
     }
 }

@@ -90,6 +90,10 @@ impl SaveFile {
 /// The archive every save folder is built around.
 pub(crate) const ARCHIVE_NAME: &str = "SAVEGAME.sav";
 
+/// The party staged out at a module boundary, which only the autosave path
+/// leaves in the folder.
+pub(crate) const PIFO_NAME: &str = "pifo.ifo";
+
 /// The load-menu screenshot.
 pub(crate) const SCREENSHOT_NAME: &str = "Screen.tga";
 
@@ -104,7 +108,7 @@ pub const fn known() -> &'static [(&'static str, SaveFileKind)] {
         ("savenfo.res", SaveFileKind::Sidecar),
         ("PARTYTABLE.res", SaveFileKind::Sidecar),
         ("GLOBALVARS.res", SaveFileKind::Sidecar),
-        ("pifo.ifo", SaveFileKind::Sidecar),
+        (PIFO_NAME, SaveFileKind::Sidecar),
         (SCREENSHOT_NAME, SaveFileKind::Sidecar),
         ("CORRUPT.res", SaveFileKind::Marker),
     ]

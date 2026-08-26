@@ -14,6 +14,7 @@ use std::path::PathBuf;
 
 use rakata_core::ResRef;
 use rakata_extract::GameVfs;
+use rakata_formats::GffValue;
 use rakata_generics::Git;
 use rakata_save::{MountedSave, SaveFileKind};
 
@@ -272,6 +273,85 @@ fn the_screenshot_decodes_where_a_writer_left_one() {
         );
     }
     assert_eq!(decoded, 3, "the manual saves each carry a screenshot");
+}
+
+/// The roster in the module the player was standing in, which every save has.
+///
+/// Asserted through the five fields `SavePlayers` wraps a creature snapshot
+/// in, because a list of anything at all would satisfy a length check.
+#[test]
+fn the_module_roster_names_the_party_standing_in_it() {
+    for (slot, _) in SLOTS {
+        let save = mount(slot);
+        let module = save
+            .active_module()
+            .unwrap_or_else(|| panic!("{slot} has an active module"));
+        let roster = module
+            .roster()
+            .unwrap_or_else(|error| panic!("{slot}: {error}"));
+
+        assert!(
+            !roster.is_empty(),
+            "{slot} names nobody in {}",
+            module.module()
+        );
+        for member in &roster {
+            for label in [
+                "Mod_CommntyName",
+                "Mod_FirstName",
+                "Mod_IsPrimaryPlr",
+                "Mod_LastName",
+                "ObjectId",
+            ] {
+                assert!(member.field(label).is_some(), "{slot}: no {label}");
+            }
+        }
+        assert!(
+            roster.iter().any(|member| matches!(
+                member.field("Mod_IsPrimaryPlr"),
+                Some(GffValue::UInt8(flag)) if *flag != 0
+            )),
+            "{slot}: no member is the primary player"
+        );
+    }
+}
+
+/// `pifo.ifo` is the autosave writer's alone, so one committed save answers
+/// with a roster and the other three answer with none.
+///
+/// Its entries are not shaped like a module roster's. Both autosaves reachable
+/// from here, this fixture and one on the vanilla install, carry the bare
+/// creature snapshot without the five fields `SavePlayers` adds, and each
+/// holds one member. That is the reason nothing models a roster entry: one
+/// type would be wrong for one of the two places a roster lives.
+#[test]
+fn the_staged_roster_is_the_autosaves_alone_and_is_shaped_differently() {
+    for (slot, _) in SLOTS {
+        let save = mount(slot);
+        let staged = save
+            .pifo_roster()
+            .unwrap_or_else(|error| panic!("{slot}: {error}"));
+
+        let Some(staged) = staged else {
+            assert_ne!(slot, "000001 - AUTOSAVE", "the autosave carries a pifo");
+            continue;
+        };
+        assert_eq!(slot, "000001 - AUTOSAVE", "{slot} should carry no pifo");
+        assert!(!staged.is_empty(), "{slot}: a pifo naming nobody");
+
+        for member in &staged {
+            // A creature snapshot, so it has these.
+            assert!(member.field("FirstName").is_some(), "{slot}");
+            // And none of what the module roster wraps one in.
+            for label in ["Mod_CommntyName", "Mod_IsPrimaryPlr", "ObjectId"] {
+                assert!(
+                    member.field(label).is_none(),
+                    "{slot}: a staged entry carries {label}, so the two rosters \
+                     may share a shape after all"
+                );
+            }
+        }
+    }
 }
 
 /// A save is a folder, and the two committed shapes differ: an autosave

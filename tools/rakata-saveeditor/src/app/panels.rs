@@ -8,6 +8,7 @@ mod journal;
 mod list_controls;
 mod overview;
 mod party_table;
+mod raw;
 mod screenshot;
 mod validation;
 
@@ -34,13 +35,15 @@ pub(super) enum EditorSection {
     Inventory,
     /// Door states.
     Doors,
+    /// The tree, as the file holds it.
+    Raw,
     /// Validation diagnostics.
     Validation,
 }
 
 impl EditorSection {
     /// Ordered list of sections shown in the top tab strip.
-    pub(super) const ALL: [Self; 8] = [
+    pub(super) const ALL: [Self; 9] = [
         Self::Overview,
         Self::Journal,
         Self::Globals,
@@ -48,6 +51,7 @@ impl EditorSection {
         Self::Characters,
         Self::Inventory,
         Self::Doors,
+        Self::Raw,
         Self::Validation,
     ];
 
@@ -61,6 +65,7 @@ impl EditorSection {
             Self::Characters => "Characters",
             Self::Inventory => "Inventory",
             Self::Doors => "Doors",
+            Self::Raw => "Raw",
             Self::Validation => "Validation",
         }
     }
@@ -87,6 +92,7 @@ pub(super) fn render_section(
         | EditorSection::Journal
         | EditorSection::Globals
         | EditorSection::Inventory
+        | EditorSection::Raw
         | EditorSection::Validation => false,
     };
 
@@ -153,6 +159,14 @@ pub(super) fn render_inventory(
     ui.heading(EditorSection::Inventory.label());
     inventory::render(ui, session, names, filter);
 }
+
+/// Render the raw tree, which reads and writes through the session.
+pub(super) fn render_raw(ui: &mut Ui, session: &mut SaveSession, state: &mut raw::RawState) {
+    ui.heading(EditorSection::Raw.label());
+    raw::render_panel(ui, session, state);
+}
+
+pub(crate) use raw::RawState;
 
 /// Render validation controls and diagnostics panel.
 pub(super) fn render_validation_section(

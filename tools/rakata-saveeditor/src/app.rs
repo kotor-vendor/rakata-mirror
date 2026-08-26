@@ -74,6 +74,8 @@ pub(crate) struct SaveEditorApp {
     inventory_filter: String,
     /// Names resolved out of the installation, looked up once each.
     names: decorate::Names,
+    /// Which tree the raw section shows, and what is shut in it.
+    raw: panels::RawState,
     dirty: bool,
     status: String,
     last_error: Option<String>,
@@ -96,6 +98,7 @@ impl Default for SaveEditorApp {
             globals_filter: String::new(),
             inventory_filter: String::new(),
             names: decorate::Names::default(),
+            raw: panels::RawState::default(),
             dirty: false,
             status: DEFAULT_STATUS.to_string(),
             last_error: None,
@@ -727,6 +730,21 @@ impl eframe::App for SaveEditorApp {
                     .show(ui, |ui| {
                         panels::render_inventory(ui, session, names, filter)
                     });
+            } else if selected_section == EditorSection::Raw {
+                let Some(session) = self.session.as_mut() else {
+                    ui.label("This save did not mount, so nothing here can be read.");
+                    return;
+                };
+                // The tree opens on the metadata sidecar, which is the
+                // smallest file in the save and the one whose shape a user is
+                // most likely to already recognise.
+                let state = &mut self.raw;
+                if state.showing.is_none() {
+                    state.showing = Some(crate::session::DocumentId::Sidecar(
+                        "savenfo.res".to_owned(),
+                    ));
+                }
+                panels::render_raw(ui, session, state);
             } else if selected_section == EditorSection::Validation {
                 let mut run_requested = false;
                 ScrollArea::vertical()

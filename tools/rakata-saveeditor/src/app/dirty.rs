@@ -11,11 +11,13 @@
 //! map drops an entry when a value comes back to what the file held, so a field
 //! set and set back stops being marked with nobody doing any bookkeeping.
 //!
-//! # A field and a document are two different lookups
+//! # Three lookups, and none of them answers the others
 //!
-//! A change map belongs to one document, so "has this field changed" is a
-//! lookup in a map, and "has this file changed" is a question about the session
-//! that holds the maps. They read alike and neither answers the other.
+//! A field is an address in one map. A container is a range over that map, and
+//! it exists because a changed field inside a collapsed node is invisible
+//! exactly when it matters most. A whole document is a question about the
+//! session rather than about any map. They read alike and none substitutes for
+//! another.
 
 use rakata_formats::{Change, GffDocument, GffPath};
 
@@ -28,6 +30,25 @@ use crate::session::{DocumentId, SaveSession};
 /// what the file held and offer to put it back.
 pub(super) fn at<'a>(document: &'a GffDocument, path: &GffPath) -> Option<&'a Change> {
     document.changes().get(path)
+}
+
+/// Whether anything at or beneath this address differs from the opened file.
+///
+/// The container marker. A range rather than a scan: the change map is ordered
+/// by address, and an address's descendants sort contiguously after it with
+/// nothing able to sort between, so the first entry from the address onwards
+/// either lies under it or the whole subtree is clean.
+///
+/// Segment-wise rather than on the rendered text, which is the part that is
+/// easy to get wrong. `FooBar` starts with the string `Foo` and is not under
+/// it, and taking the text prefix would mark a container because of a sibling
+/// whose name happens to begin the same way.
+pub(super) fn under(document: &GffDocument, path: &GffPath) -> bool {
+    document
+        .changes()
+        .range(path.clone()..)
+        .next()
+        .is_some_and(|(candidate, _)| candidate.segments().starts_with(path.segments()))
 }
 
 /// Whether this file has anything waiting to be written.
@@ -97,6 +118,42 @@ mod tests {
             at(document, &path("SAVEGAMENAME")).is_none(),
             "the mark outlived the change"
         );
+    }
+
+    /// A container is marked by what is under it, and a sibling whose name
+    /// merely starts the same way does not count.
+    ///
+    /// The fixture's own tree is flat, so the shapes are built here. What is
+    /// under test is the lookup rather than the file.
+    #[test]
+    fn a_container_is_marked_by_its_descendants_and_not_by_a_namesake() {
+        use rakata_formats::{gff_label, GffStruct, GffValue};
+
+        let mut inner = GffStruct::new(0);
+        inner.push_field(gff_label!("Deep"), GffValue::UInt8(1));
+        let mut root = GffStruct::new(-1);
+        root.push_field(gff_label!("Foo"), GffValue::Struct(Box::new(inner)));
+        root.push_field(gff_label!("FooBar"), GffValue::UInt8(0));
+        let bytes = rakata_formats::write_gff_to_vec(&rakata_formats::Gff {
+            file_type: *b"IFO ",
+            root,
+        })
+        .expect("a tree this small encodes");
+        let mut document = GffDocument::open(&bytes).expect("it reads back");
+
+        assert!(!under(&document, &path("Foo")), "clean to start");
+
+        // Editing the namesake must not mark the container.
+        document.set("FooBar", 9_u8).expect("a field");
+        assert!(
+            !under(&document, &path("Foo")),
+            "a sibling that shares a prefix marked the container"
+        );
+
+        document.set("Foo.Deep", 9_u8).expect("a field under it");
+        assert!(under(&document, &path("Foo")), "a real descendant");
+        // And the container's own address is not itself a changed field.
+        assert!(at(&document, &path("Foo")).is_none());
     }
 
     /// A document is marked as a whole, which is a different lookup from the

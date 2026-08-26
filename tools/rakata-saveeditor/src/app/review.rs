@@ -160,6 +160,20 @@ fn rows(ui: &mut Ui, session: &SaveSession) -> Option<Revert> {
                     .striped(true)
                     .show(ui, |ui| {
                         for (path, change) in document.changes() {
+                            // A packed block is one row in the map and many
+                            // changes to a user, so it is decoded rather than
+                            // reported as a blob becoming another blob.
+                            if let Some(moved) = packed_rows(name, document, path, change) {
+                                for line in moved {
+                                    ui.label("changed");
+                                    ui.monospace(path.to_string());
+                                    ui.monospace(line);
+                                    ui.label("");
+                                    ui.end_row();
+                                }
+                                continue;
+                            }
+
                             let (verb, before, current) = describe(change);
                             ui.label(verb);
                             // The path stays visible even once there is a
@@ -176,6 +190,41 @@ fn rows(ui: &mut Ui, session: &SaveSession) -> Option<Revert> {
             }
         });
     revert
+}
+
+/// The rows a change to a packed block really represents.
+///
+/// `None` for every ordinary change, which is all of them outside one file.
+/// Some for a globals value block, where the map's single row covers as many
+/// changes as the user made and none of them is the blob.
+///
+/// No revert control on these rows: the map has one entry for the whole block,
+/// so reverting one global would mean re-encoding the rest, which is the panel's
+/// job rather than the pane's. Reverting the block row is not offered either,
+/// because a row that undid edits a user could not see itemised would be worse
+/// than no control at all.
+fn packed_rows(
+    file: &str,
+    document: &rakata_formats::GffDocument,
+    path: &GffPath,
+    change: &Change,
+) -> Option<Vec<String>> {
+    if file != "GLOBALVARS.res" {
+        return None;
+    }
+    let label = match path.segments() {
+        [rakata_formats::GffPathSegment::Field(label)] => label.as_str().to_owned(),
+        // A deeper address inside the file is an ordinary field.
+        _ => return None,
+    };
+    let moved = super::panels::describe_globals_change(document, &label, change.before.as_ref())?;
+    // An empty decode means the block changed and no named global did, which is
+    // a real thing worth seeing rather than a row to drop.
+    Some(if moved.is_empty() {
+        vec!["the block changed and no named global did".to_owned()]
+    } else {
+        moved
+    })
 }
 
 /// A row's verb and its two sides, rendered.

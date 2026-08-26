@@ -76,7 +76,6 @@ pub(super) fn render_section(
 
     ui.heading(section.label());
     let changed = match section {
-        EditorSection::Globals => globals::render(ui, model),
         EditorSection::PartyTable => party_table::render(ui, model),
         EditorSection::Characters => characters::render(ui, model),
         EditorSection::Inventory => inventory::render(ui, model),
@@ -85,7 +84,10 @@ pub(super) fn render_section(
         // through the session rather than through the flat projection this
         // takes: `Overview` via `render_overview` and `Validation` via
         // `render_validation_section`.
-        EditorSection::Overview | EditorSection::Journal | EditorSection::Validation => false,
+        EditorSection::Overview
+        | EditorSection::Journal
+        | EditorSection::Globals
+        | EditorSection::Validation => false,
     };
 
     {
@@ -122,6 +124,23 @@ pub(super) fn render_overview(
 pub(super) fn render_journal(ui: &mut Ui, session: &mut SaveSession) {
     ui.heading(EditorSection::Journal.label());
     journal::render(ui, session);
+}
+
+/// The globals a change to one packed block actually moved.
+///
+/// Re-exported for the review pane, which is where the decode is read.
+pub(super) fn describe_globals_change(
+    document: &rakata_formats::GffDocument,
+    label: &str,
+    before: Option<&rakata_formats::GffValue>,
+) -> Option<Vec<String>> {
+    globals::describe_block_change(document, label, before)
+}
+
+/// Render the globals, which read and write through the session.
+pub(super) fn render_globals(ui: &mut Ui, session: &mut SaveSession, filter: &mut String) {
+    ui.heading(EditorSection::Globals.label());
+    globals::render(ui, session, filter);
 }
 
 /// Render validation controls and diagnostics panel.

@@ -277,7 +277,10 @@ fn bit_at(block: &[u8], index: usize) -> bool {
 /// The four are separate namespaces. The engine registers each from its own
 /// catalogue and nothing stops one name appearing in two, so every lookup here
 /// says which it means rather than searching all four and taking the first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+///
+/// Ordered so a caller can sort by it. The order is the declaration's and
+/// carries no meaning beyond being stable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum GlobalKind {
     /// `CatBoolean`, a plot flag.
     Boolean,

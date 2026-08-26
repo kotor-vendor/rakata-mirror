@@ -67,6 +67,8 @@ pub(crate) struct SaveEditorApp {
     /// Carries whether the hazard ahead of the list has been answered, so the
     /// question is asked once per review rather than once per frame.
     review: Option<(Option<Hazard>, bool)>,
+    /// The globals panel's find box, kept across redraws.
+    globals_filter: String,
     dirty: bool,
     status: String,
     last_error: Option<String>,
@@ -86,6 +88,7 @@ impl Default for SaveEditorApp {
             opened: None,
             session: None,
             review: None,
+            globals_filter: String::new(),
             dirty: false,
             status: DEFAULT_STATUS.to_string(),
             last_error: None,
@@ -694,6 +697,16 @@ impl eframe::App for SaveEditorApp {
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| panels::render_journal(ui, session));
+            } else if selected_section == EditorSection::Globals {
+                let Some(session) = self.session.as_mut() else {
+                    ui.label("This save did not mount, so nothing here can be read.");
+                    return;
+                };
+                let filter = &mut self.globals_filter;
+                ScrollArea::vertical()
+                    .id_salt("editor-section-scroll")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| panels::render_globals(ui, session, filter));
             } else if selected_section == EditorSection::Validation {
                 let mut run_requested = false;
                 ScrollArea::vertical()

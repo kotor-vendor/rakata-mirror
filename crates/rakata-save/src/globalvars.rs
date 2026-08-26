@@ -36,6 +36,34 @@
 //!
 //! Field-by-field absent-value findings are on
 //! `docs/src/formats/save/globalvars.md` under "Absent-value behaviour".
+//!
+//! ## Editing a global is the one case that does not go through the document
+//!
+//! Everywhere else in this project an edit is `document.set(address, value)`,
+//! and the change map keyed by that address is what a review surface reads.
+//! **A global has no address.** Its identity is a position inside a `VOID`
+//! blob, so there is no path naming one, nothing for a change map to key on,
+//! and nothing a per-field revert could attach to. Setting one through the
+//! document means replacing a whole value block, and the change that records
+//! is `ValBoolean` going from one blob to another.
+//!
+//! So the shape here is deliberately different, and it is the exception rather
+//! than a second way of doing things:
+//!
+//! - The typed view is the editing surface. `GlobalVars::set` changes one
+//!   slot, and `GlobalVars::to_gff` re-encodes the file.
+//! - The write-back is one whole-block set through the document, so the file
+//!   still travels the one write path and a commit still sees it.
+//! - A review surface decodes both sides rather than reading a path.
+//!   `GlobalVars::differences` turns two readings into the named globals that
+//!   actually changed, which is what a user can audit. The rows are derived
+//!   from before and after every time they are shown; nothing records them,
+//!   because a second record of what changed is the thing the change map
+//!   exists to avoid.
+//!
+//! This applies to booleans, numbers and locations. `ValString` is an ordinary
+//! GFF list and its elements do have addresses, but it goes the same way as
+//! its three neighbours: one file, one editing surface.
 
 use rakata_formats::gff::GffLabel;
 use rakata_formats::gff::{get_binary, upsert_field};
@@ -244,7 +272,242 @@ fn bit_at(block: &[u8], index: usize) -> bool {
         .is_some_and(|byte| byte & (1u8 << (7 - (index & 7))) != 0)
 }
 
+/// Which catalogue a name belongs to.
+///
+/// The four are separate namespaces. The engine registers each from its own
+/// catalogue and nothing stops one name appearing in two, so every lookup here
+/// says which it means rather than searching all four and taking the first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum GlobalKind {
+    /// `CatBoolean`, a plot flag.
+    Boolean,
+    /// `CatNumber`, a small counter or stage.
+    Number,
+    /// `CatLocation`, a remembered spot.
+    Location,
+    /// `CatString`, a named text token.
+    String,
+}
+
+/// One global's value, whichever kind it is.
+#[derive(Debug, Clone, PartialEq)]
+pub enum GlobalValue {
+    /// A plot flag.
+    Boolean(bool),
+    /// A counter, which the file stores as one byte.
+    Number(u8),
+    /// A point and a facing.
+    Location(ScriptLocation),
+    /// A text token.
+    String(String),
+}
+
+impl GlobalValue {
+    /// Which catalogue a value of this shape belongs in.
+    pub const fn kind(&self) -> GlobalKind {
+        match self {
+            Self::Boolean(_) => GlobalKind::Boolean,
+            Self::Number(_) => GlobalKind::Number,
+            Self::Location(_) => GlobalKind::Location,
+            Self::String(_) => GlobalKind::String,
+        }
+    }
+}
+
+impl std::fmt::Display for GlobalValue {
+    /// How a person reads it, since these end up in a review row.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Boolean(value) => write!(f, "{value}"),
+            Self::Number(value) => write!(f, "{value}"),
+            Self::String(value) => write!(f, "\"{value}\""),
+            Self::Location(value) => {
+                let [x, y, z] = value.position;
+                write!(f, "({x}, {y}, {z})")
+            }
+        }
+    }
+}
+
+/// A slot that could not be written.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum GlobalSlotError {
+    /// No global of that kind carries that name.
+    ///
+    /// Refused rather than appended. A global's slot is its position, so
+    /// adding a name would shift every value after it, and the engine only
+    /// registers what its own catalogue already lists.
+    #[error("no {kind:?} global is named `{name}`")]
+    NoSuchName {
+        /// The catalogue that was searched.
+        kind: GlobalKind,
+        /// The name that was not in it.
+        name: String,
+    },
+    /// The value is not the shape that catalogue holds.
+    #[error("a {kind:?} global cannot hold {value}")]
+    WrongShape {
+        /// The catalogue that was addressed.
+        kind: GlobalKind,
+        /// What was offered.
+        value: GlobalValue,
+    },
+}
+
+/// One global that differs between two readings of the file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GlobalDifference {
+    /// Which catalogue it belongs to.
+    pub kind: GlobalKind,
+    /// The name scripts address it by.
+    pub name: String,
+    /// What the earlier reading held, or `None` when it did not have it.
+    pub before: Option<GlobalValue>,
+    /// What the later reading holds, or `None` when it no longer does.
+    pub after: Option<GlobalValue>,
+}
+
 impl GlobalVars {
+    /// One global's value, by catalogue and name.
+    ///
+    /// `None` when that catalogue lists no such name, which is how a save that
+    /// predates a mod's globals reads rather than an error.
+    pub fn value(&self, kind: GlobalKind, name: &str) -> Option<GlobalValue> {
+        match kind {
+            GlobalKind::Boolean => self
+                .booleans
+                .iter()
+                .find(|global| global.name == name)
+                .map(|global| GlobalValue::Boolean(global.value)),
+            GlobalKind::Number => self
+                .numbers
+                .iter()
+                .find(|global| global.name == name)
+                .map(|global| GlobalValue::Number(global.value)),
+            GlobalKind::Location => self
+                .locations
+                .iter()
+                .find(|global| global.name == name)
+                .map(|global| GlobalValue::Location(global.value)),
+            GlobalKind::String => self
+                .strings
+                .iter()
+                .find(|global| global.name == name)
+                .map(|global| GlobalValue::String(global.value.clone())),
+        }
+    }
+
+    /// Changes one global's value in place.
+    ///
+    /// The editing surface for this file, for the reason the module docs give:
+    /// a global has no address, so there is no `set` on a document that could
+    /// reach one.
+    ///
+    /// # Errors
+    ///
+    /// [`GlobalSlotError::NoSuchName`] when the catalogue does not list it, and
+    /// [`GlobalSlotError::WrongShape`] when the value is not what that
+    /// catalogue holds.
+    pub fn set(
+        &mut self,
+        kind: GlobalKind,
+        name: &str,
+        value: GlobalValue,
+    ) -> Result<(), GlobalSlotError> {
+        if value.kind() != kind {
+            return Err(GlobalSlotError::WrongShape { kind, value });
+        }
+        let missing = || GlobalSlotError::NoSuchName {
+            kind,
+            name: name.to_owned(),
+        };
+        match value {
+            GlobalValue::Boolean(new) => {
+                self.booleans
+                    .iter_mut()
+                    .find(|global| global.name == name)
+                    .ok_or_else(missing)?
+                    .value = new;
+            }
+            GlobalValue::Number(new) => {
+                self.numbers
+                    .iter_mut()
+                    .find(|global| global.name == name)
+                    .ok_or_else(missing)?
+                    .value = new;
+            }
+            GlobalValue::Location(new) => {
+                self.locations
+                    .iter_mut()
+                    .find(|global| global.name == name)
+                    .ok_or_else(missing)?
+                    .value = new;
+            }
+            GlobalValue::String(new) => {
+                self.strings
+                    .iter_mut()
+                    .find(|global| global.name == name)
+                    .ok_or_else(missing)?
+                    .value = new;
+            }
+        }
+        Ok(())
+    }
+
+    /// Every name this file carries, with the catalogue it is in.
+    pub fn names(&self) -> impl Iterator<Item = (GlobalKind, &str)> {
+        let booleans = self
+            .booleans
+            .iter()
+            .map(|global| (GlobalKind::Boolean, global.name.as_str()));
+        let numbers = self
+            .numbers
+            .iter()
+            .map(|global| (GlobalKind::Number, global.name.as_str()));
+        let locations = self
+            .locations
+            .iter()
+            .map(|global| (GlobalKind::Location, global.name.as_str()));
+        let strings = self
+            .strings
+            .iter()
+            .map(|global| (GlobalKind::String, global.name.as_str()));
+        booleans.chain(numbers).chain(locations).chain(strings)
+    }
+
+    /// The globals whose value differs between two readings of this file.
+    ///
+    /// What a review surface shows instead of "a blob changed". Derived from
+    /// the two readings every time it is asked for, so it cannot drift from
+    /// them the way a recorded list would.
+    ///
+    /// A name in one reading and not the other is reported with `None` on that
+    /// side rather than skipped. That only happens when the catalogue itself
+    /// changed, which is a bigger thing than a value moving and should not be
+    /// the one difference that renders as nothing.
+    pub fn differences(before: &Self, after: &Self) -> Vec<GlobalDifference> {
+        let mut found = Vec::new();
+        let mut seen: Vec<(GlobalKind, &str)> = Vec::new();
+
+        for (kind, name) in before.names().chain(after.names()) {
+            if seen.contains(&(kind, name)) {
+                continue;
+            }
+            seen.push((kind, name));
+            let was = before.value(kind, name);
+            let now = after.value(kind, name);
+            if was != now {
+                found.push(GlobalDifference {
+                    kind,
+                    name: name.to_owned(),
+                    before: was,
+                    after: now,
+                });
+            }
+        }
+        found
+    }
+
     /// Projects a `GLOBALVARS.res` root struct.
     ///
     /// Infallible: a missing or short value block reads as the engine's own
@@ -412,6 +675,14 @@ mod tests {
     use std::fs;
 
     const SAVES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
+
+    /// The committed saves, each of which carries a globals sidecar.
+    const FOLDERS: [&str; 4] = [
+        "000000 - QUICKSAVE",
+        "000001 - AUTOSAVE",
+        "000007 - Game6",
+        "000008 - Game7",
+    ];
 
     fn globals_at(folder: &str) -> GlobalVars {
         let bytes = fs::read(format!("{SAVES}/{folder}/GLOBALVARS.res")).expect("fixture reads");
@@ -633,5 +904,86 @@ mod tests {
         let mut reached = 0;
         check(GlobalVars::schema(), "", &mut reached);
         assert!(reached > 0, "the walk reached no entries");
+    }
+
+    /// A slot changes in place, and re-encoding puts it where the engine
+    /// reads it from rather than anywhere else.
+    ///
+    /// The round trip is the point: a value block is positional, so an edit
+    /// that wrote the right value into the wrong slot would still read back as
+    /// a valid file with a different global set.
+    #[test]
+    fn a_written_slot_survives_a_round_trip_and_moves_nothing_else() {
+        for folder in FOLDERS {
+            let mut globals = globals_at(folder);
+            let Some((kind, name)) = globals
+                .names()
+                .find(|(kind, _)| *kind == GlobalKind::Boolean)
+                .map(|(kind, name)| (kind, name.to_owned()))
+            else {
+                continue;
+            };
+            let was = globals.value(kind, &name).expect("it was just listed");
+            let GlobalValue::Boolean(flag) = was else {
+                unreachable!("the boolean catalogue holds booleans")
+            };
+
+            globals
+                .set(kind, &name, GlobalValue::Boolean(!flag))
+                .expect("the name came out of the catalogue");
+            let reread = GlobalVars::from_gff(&globals.to_gff());
+            assert_eq!(
+                reread.value(kind, &name),
+                Some(GlobalValue::Boolean(!flag)),
+                "{folder}: the slot did not survive re-encoding"
+            );
+
+            // And exactly one global moved.
+            let original = globals_at(folder);
+            let moved = GlobalVars::differences(&original, &reread);
+            assert_eq!(moved.len(), 1, "{folder}: {moved:?}");
+            assert_eq!(moved[0].name, name);
+            assert_eq!(moved[0].before, Some(GlobalValue::Boolean(flag)));
+            assert_eq!(moved[0].after, Some(GlobalValue::Boolean(!flag)));
+        }
+    }
+
+    /// A name the catalogue does not list is refused rather than appended.
+    ///
+    /// A global's slot is its position, so appending would shift every value
+    /// after it and quietly change globals nobody touched.
+    #[test]
+    fn a_name_the_file_does_not_carry_is_refused() {
+        let mut globals = globals_at(FOLDERS[0]);
+        let before = globals.booleans.len();
+
+        let refused = globals.set(
+            GlobalKind::Boolean,
+            "RAKATA_NOT_A_REAL_GLOBAL",
+            GlobalValue::Boolean(true),
+        );
+        assert!(matches!(refused, Err(GlobalSlotError::NoSuchName { .. })));
+        assert_eq!(globals.booleans.len(), before, "a slot was appended");
+
+        // And a value of the wrong shape is refused before the name is even
+        // looked for, so the two failures do not shadow each other.
+        let name = globals.booleans[0].name.clone();
+        assert!(matches!(
+            globals.set(GlobalKind::Boolean, &name, GlobalValue::Number(3)),
+            Err(GlobalSlotError::WrongShape { .. })
+        ));
+    }
+
+    /// Two readings of the same file differ in nothing.
+    ///
+    /// The row a review pane must never show is one that says something
+    /// changed when nothing did, and this file is decoded rather than
+    /// addressed, so nothing else would catch it.
+    #[test]
+    fn an_untouched_file_has_no_differences() {
+        for folder in FOLDERS {
+            let differences = GlobalVars::differences(&globals_at(folder), &globals_at(folder));
+            assert!(differences.is_empty(), "{folder}: {differences:?}");
+        }
     }
 }

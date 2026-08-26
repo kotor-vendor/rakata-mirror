@@ -4,6 +4,7 @@
 //! answered by finding `chitin.key`. And which game it holds, which is
 //! answered by whatever marker the thing that installed it left behind.
 
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
 use rakata_core::fs::{find_case_insensitive_directory, find_case_insensitive_file};
@@ -12,13 +13,33 @@ use crate::FoundBy;
 
 /// How deep beneath a candidate directory `chitin.key` is looked for.
 ///
-/// Four is what the layouts on record need. A Windows install keeps it at the
-/// root, Aspyr's Linux port one down under `steamassets`, a macOS bundle
-/// two or three down, and a wrapped Windows build inside a macOS bundle five.
-/// The last is out of reach at this depth and is a known limit rather than an
-/// oversight: macOS is not implemented, and raising the bound would make every
-/// candidate walk a subtree instead of a handful of directories.
-const SEARCH_DEPTH: usize = 4;
+/// Seven, because that is where the deepest layout on record puts it. A Cider
+/// wrapped build on macOS is a Windows installation inside a Mac bundle:
+/// `<name>.app/Contents/Resources/transgaming/c_drive/Program Files/SWKotOR2`
+/// is seven directories below the candidate, and the key sits in the last of
+/// them. Everything else is shallower. A Windows install has it at the root,
+/// Aspyr's Linux port one down under `steamassets`, an ordinary macOS bundle
+/// two or three.
+///
+/// Deliberately not scoped to bundles. Asking "is this a bundle" before
+/// searching deeply would put back the layout knowledge the `chitin.key` rule
+/// exists to remove, and it would be the thing that breaks when a porting
+/// studio renames a directory.
+const SEARCH_DEPTH: usize = 7;
+
+/// How many directories one candidate may be searched through.
+///
+/// Measured rather than picked. Over a Steam library, the installations in it
+/// answer within a handful of directories between them and everything else in
+/// it is walked exhaustively before being given up on, which is where nearly
+/// all the work went. The budget is for those: a candidate that has not
+/// answered by now is not going to.
+///
+/// It leaves room the real layouts do not need. The deepest that answers here
+/// does so almost immediately, and the deepest on record is a macOS bundle
+/// nobody has run this against, which is the reason to re-measure when macOS
+/// lands rather than trust the number.
+const SEARCH_BUDGET: usize = 64;
 
 /// The Steam application ids for the two games.
 ///
@@ -29,9 +50,9 @@ const STEAM_KOTOR2: &str = "208580";
 
 /// The GOG product ids, as they appear in `goggame-<id>.info`.
 ///
-/// The K2 id is confirmed against a copy on this machine, whose
-/// `goggame-1421404581.info` names the id in its own JSON. The K1 id is from
-/// the same reference and is not confirmed here.
+/// Each is confirmed by its own source rather than both resting on one. K2 is
+/// checked against a copy on this machine, whose `goggame-1421404581.info`
+/// names the id in its own JSON; K1 against GOG's product catalogue.
 const GOG_KOTOR1: &str = "1207666283";
 const GOG_KOTOR2: &str = "1421404581";
 
@@ -99,17 +120,38 @@ pub struct Identified {
 /// no `chitin.key` within [`SEARCH_DEPTH`], which is the whole test for
 /// whether a directory is an installation.
 pub(crate) fn game_root(directory: &Path) -> Option<PathBuf> {
-    fn search(directory: &Path, remaining: usize) -> Option<PathBuf> {
-        if find_case_insensitive_file(directory, "chitin.key")
+    // Breadth first, which is both the faster order and the right answer.
+    //
+    // Faster because every real installation answers within a few directories
+    // of the one it was found at, so a search that widens before it deepens
+    // stops almost at once, where one that deepens first walks a whole
+    // unrelated subtree before coming back up.
+    //
+    // Right because it finds the shallowest key. A directory holding both an
+    // installation and a copy of one inside it should resolve to the outer,
+    // and depth first would take whichever the filesystem happened to sort
+    // first.
+    let mut queue: VecDeque<(PathBuf, usize)> = VecDeque::new();
+    queue.push_back((directory.to_path_buf(), 0));
+    let mut budget = SEARCH_BUDGET;
+
+    while let Some((directory, depth)) = queue.pop_front() {
+        if budget == 0 {
+            return None;
+        }
+        budget -= 1;
+
+        if find_case_insensitive_file(&directory, "chitin.key")
             .ok()
             .flatten()
             .is_some()
         {
-            return Some(directory.to_path_buf());
+            return Some(directory);
         }
-        if remaining == 0 {
-            return None;
+        if depth == SEARCH_DEPTH {
+            continue;
         }
+
         // Sorted, so a directory holding two installations answers the same
         // way twice rather than however the filesystem felt like listing them.
         //
@@ -120,8 +162,10 @@ pub(crate) fn game_root(directory: &Path) -> Option<PathBuf> {
         // whatever else is on the disk: it reported a stray `chitin.key` in a
         // downloads folder as an installation. A symlink is never the only way
         // to reach a real install, so refusing to follow one costs nothing.
-        let mut children: Vec<PathBuf> = std::fs::read_dir(directory)
-            .ok()?
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            continue;
+        };
+        let mut children: Vec<PathBuf> = entries
             .flatten()
             .map(|entry| entry.path())
             .filter(|path| {
@@ -129,11 +173,11 @@ pub(crate) fn game_root(directory: &Path) -> Option<PathBuf> {
             })
             .collect();
         children.sort();
-        children
-            .into_iter()
-            .find_map(|child| search(&child, remaining - 1))
+        for child in children {
+            queue.push_back((child, depth + 1));
+        }
     }
-    search(directory, SEARCH_DEPTH)
+    None
 }
 
 /// Which game the root holds, asking the strongest marker first.

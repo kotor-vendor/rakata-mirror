@@ -123,9 +123,9 @@ fn a_root_the_fallback_cannot_read_is_left_unrecognised() {
     }
 }
 
-/// Casing varies by port and by what has edited the folder: measured across
-/// five installations, `Override` is capitalised on three and lowercase on two,
-/// and `StreamVoice` is capitalised on one copy and lowercase on another.
+/// Casing varies by port and by what has edited the folder: across the
+/// installations measured, `Override` is capitalised on some and lowercase on
+/// others, and `StreamVoice` differs between two copies of the same game.
 #[test]
 fn every_lookup_ignores_case() {
     let temp = tempfile::TempDir::new().expect("tempdir");
@@ -166,4 +166,73 @@ fn an_override_is_counted_whether_or_not_it_is_there() {
         0,
         "a root with no Override at all counts as none rather than refusing"
     );
+}
+
+/// The search widens before it deepens, so a shallower root wins over a deeper
+/// one. Depth first would take whichever the filesystem sorted first, which is
+/// not a decision anybody made.
+///
+/// Neither root is at the candidate itself: one at the top would be found
+/// first either way, and the test would prove nothing about the order.
+#[test]
+fn the_shallowest_root_is_the_one_reported() {
+    let temp = tempfile::TempDir::new().expect("tempdir");
+    // Sorts first, so a depth-first walk reaches the deeper one before it ever
+    // looks at the sibling holding the shallower.
+    let deeper = temp.path().join("aaa").join("nested");
+    root_at(&deeper, &["streamvoice"]);
+    let shallower = temp.path().join("zzz");
+    root_at(&shallower, &["streamwaves"]);
+
+    let install = examine_directory(temp.path()).expect("a root");
+    assert_eq!(
+        install.root, shallower,
+        "a deeper root was taken over a shallower"
+    );
+    assert_eq!(install.game(), Game::KOTOR1);
+}
+
+/// The depth the deepest layout on record needs. A Cider-wrapped build on
+/// macOS is a Windows installation inside a Mac bundle, and its key sits seven
+/// directories below the candidate.
+#[test]
+fn a_root_seven_directories_down_is_still_found() {
+    let temp = tempfile::TempDir::new().expect("tempdir");
+    let wrapped = temp
+        .path()
+        .join("Game.app")
+        .join("Contents")
+        .join("Resources")
+        .join("transgaming")
+        .join("c_drive")
+        .join("Program Files")
+        .join("SWKotOR2");
+    root_at(&wrapped, &["modules", "streamvoice"]);
+
+    let install = examine_directory(temp.path()).expect("seven down is within reach");
+    assert_eq!(install.root, wrapped);
+    assert_eq!(install.game(), Game::KOTOR2);
+}
+
+/// A candidate that has not answered within the budget is one that was not
+/// going to. Over a Steam library the installations answer at once and
+/// everything else is walked exhaustively, which is where the time went.
+#[test]
+fn a_candidate_that_does_not_answer_quickly_is_given_up_on() {
+    let temp = tempfile::TempDir::new().expect("tempdir");
+    // Wide rather than deep, which is the shape a depth cap cannot bound:
+    // siblings enough at one level to exhaust the budget, and the key past
+    // them.
+    for index in 0..100 {
+        fs::create_dir_all(temp.path().join(format!("filler{index:03}"))).expect("create");
+    }
+    root_at(&temp.path().join("zzz_last"), &["streamwaves"]);
+
+    assert!(
+        examine_directory(temp.path()).is_none(),
+        "the search kept going past the point where it was worth it"
+    );
+    // Named directly it is still an installation, so the budget is about how
+    // much looking is worth doing rather than about what counts as a game.
+    assert!(examine_directory(temp.path().join("zzz_last")).is_some());
 }

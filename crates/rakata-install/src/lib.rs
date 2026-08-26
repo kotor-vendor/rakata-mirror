@@ -14,20 +14,19 @@
 //!
 //! # It reports candidates, it does not choose
 //!
-//! [`discover`] returns a list. The machine this was written on carries five
-//! K1 installations and two of K2, which is ordinary rather than exotic:
-//! anyone who mods keeps a clean copy. A function returning "the installation"
-//! would have no correct answer, so each candidate carries enough to choose
-//! between and the choice belongs to the caller.
+//! [`discover`] returns a list. The machine this was written on carries
+//! several of each game, which is ordinary rather than exotic: anyone who mods
+//! keeps a clean copy. A function returning "the installation" would have no
+//! correct answer, so each candidate carries enough to choose between and the
+//! choice belongs to the caller.
 //!
 //! # It does not model layouts
 //!
-//! There are at least four, and the differences are not where a naive version
-//! looks. A Windows-layout install keeps `chitin.key` at its root. Aspyr's
-//! Linux port of K2 keeps it one directory down, under `steamassets`. A macOS
-//! bundle keeps it several down, and which subdirectory differs per title and
-//! per build; one macOS build is a wrapped Windows install nested five levels
-//! inside the bundle.
+//! They differ, and not where a naive version looks. A Windows-layout install
+//! keeps `chitin.key` at its root. Aspyr's Linux port of K2 keeps it one
+//! directory down, under `steamassets`. A macOS bundle keeps it several down,
+//! and which subdirectory differs per title and per build; one macOS build is
+//! a wrapped Windows install nested deep inside the bundle.
 //!
 //! So there is one rule instead of a table: **look for `chitin.key` beneath a
 //! candidate directory, and the game root is the directory holding it.** That
@@ -53,9 +52,10 @@
 //!
 //! Every lookup here is case insensitive, and this is not defensive
 //! programming. Across the installations measured, `Override` and
-//! `TexturePacks` are capitalised on three and lowercase on two, `StreamVoice`
-//! is capitalised on the GOG copy and lowercase on the Aspyr one. The
-//! difference has already produced one wrong conclusion in this project.
+//! `TexturePacks` are capitalised on some and lowercase on others, and
+//! `StreamVoice` is capitalised on the GOG copy and lowercase on the Aspyr
+//! one. The difference has already produced one wrong conclusion in this
+//! project.
 //!
 //! It follows that casing says nothing about whether an install is vanilla.
 //! Where it correlated, it correlated with what had edited the folder rather

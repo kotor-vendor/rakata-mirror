@@ -199,9 +199,13 @@ fn describe(change: &Change) -> (&'static str, String, String) {
 /// A value as a person reads it.
 ///
 /// `Display` where the type has one and a short shape where it does not, rather
-/// than `Debug` everywhere: a review pane is user-facing output and a blob
-/// printed as a byte array tells nobody anything.
-fn render_value(value: &GffValue) -> String {
+/// than `Debug` everywhere: this is user-facing output and a blob printed as a
+/// byte array tells nobody anything.
+///
+/// Shared with the field markers on the panels, which show the same thing in a
+/// tooltip. One renderer, so a value does not read two ways depending on which
+/// surface showed it.
+pub(super) fn render_value(value: &GffValue) -> String {
     match value {
         GffValue::UInt8(v) => v.to_string(),
         GffValue::Int8(v) => v.to_string(),

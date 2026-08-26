@@ -8,6 +8,7 @@
 //! ## Scope
 //! This UI targets canonical K1 split-save layout editing via `rakata-save`.
 
+mod dirty;
 mod panels;
 mod review;
 mod toolbar;
@@ -355,7 +356,22 @@ impl SaveEditorApp {
     fn render_section_tabs(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
             for section in EditorSection::ALL {
-                ui.selectable_value(&mut self.selected_section, section, section.label());
+                // A section whose file has unsaved changes says so on the tab,
+                // because a change made on a panel the user has since left is
+                // the one they are most likely to forget.
+                let marked = section == EditorSection::Overview
+                    && self.session.as_ref().is_some_and(|session| {
+                        dirty::in_document(
+                            session,
+                            &crate::session::DocumentId::Sidecar("savenfo.res".to_owned()),
+                        )
+                    });
+                let label = if marked {
+                    format!("{} *", section.label())
+                } else {
+                    section.label().to_owned()
+                };
+                ui.selectable_value(&mut self.selected_section, section, label);
             }
         });
     }

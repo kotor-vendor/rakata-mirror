@@ -5,10 +5,14 @@
 //! writes through the session's document, so an edit made here is one the
 //! review pane sees and a commit writes.
 
+use std::str::FromStr as _;
+
 use egui::{TextureHandle, Ui};
+use rakata_formats::GffPath;
 
 use rakata_save::slot::SlotRole;
 
+use crate::app::dirty;
 use crate::session::{DocumentId, SaveSession};
 
 /// The load-menu metadata, which is the file this panel edits.
@@ -134,8 +138,12 @@ fn editable(ui: &mut Ui, session: &mut SaveSession) {
         })
         .unwrap_or(false);
 
+    // Collected while the grid is drawn and applied after, because reverting
+    // mutates the map the marker is read out of.
+    let mut revert: Option<GffPath> = None;
+
     egui::Grid::new("overview-editable")
-        .num_columns(2)
+        .num_columns(3)
         .show(ui, |ui| {
             ui.label("Save name");
             if ui.text_edit_singleline(&mut name).changed() {
@@ -144,12 +152,59 @@ fn editable(ui: &mut Ui, session: &mut SaveSession) {
                 // costs one comparison rather than a change row.
                 let _ = document.set("SAVEGAMENAME", name.clone());
             }
+            marker(ui, document, "SAVEGAMENAME", &mut revert);
             ui.end_row();
 
             ui.label("Cheat used");
             if ui.checkbox(&mut cheated, "").changed() {
                 let _ = document.set("CHEATUSED", u8::from(cheated));
             }
+            marker(ui, document, "CHEATUSED", &mut revert);
             ui.end_row();
         });
+
+    if let Some(path) = revert {
+        if let Some(change) = document.changes().get(&path).cloned() {
+            let _ = match (change.before, change.current) {
+                (Some(before), Some(_)) => document.set_at(&path, before).map(|_| ()),
+                (None, Some(_)) => document.remove_at(&path).map(|_| ()),
+                (Some(before), None) => document.insert_at(&path, before),
+                (None, None) => Ok(()),
+            };
+        }
+    }
+}
+
+/// The mark beside a field that differs from the file it was opened from.
+///
+/// Read out of the document rather than out of a flag this panel keeps. A
+/// second record of what changed is the failure the change map exists to
+/// prevent, moved into the panel.
+///
+/// Nothing is drawn for a clean field, so the ordinary case is quiet and the
+/// mark means something when it appears.
+fn marker(
+    ui: &mut Ui,
+    document: &rakata_formats::GffDocument,
+    label: &str,
+    revert: &mut Option<GffPath>,
+) {
+    let Ok(path) = GffPath::from_str(label) else {
+        return;
+    };
+    let Some(change) = dirty::at(document, &path) else {
+        ui.label("");
+        return;
+    };
+    let was = change
+        .before
+        .as_ref()
+        .map_or_else(|| "(absent)".to_owned(), crate::app::review::render_value);
+    if ui
+        .button("revert")
+        .on_hover_text(format!("the file holds {was}"))
+        .clicked()
+    {
+        *revert = Some(path);
+    }
 }

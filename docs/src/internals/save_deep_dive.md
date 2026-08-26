@@ -71,9 +71,11 @@ When the engine stores a module, it also rewrites the whole-session faction tabl
 
 The active module's IFO carries the party roster in `Mod_PlayerList`: one full creature snapshot per member, written by `SavePlayers` (structure in [IFO](../formats/gff/ifo.md)).
 
-Between modules the party can also live in a transient `pifo` (party-info) file: a GFF tagged `IFO `, written to the working directory by `StorePlayerCharacters` with the same `Mod_PlayerList`-of-creatures shape as a module roster. Each player is stamped with the roster slot it was written to.
+Between modules the party can also live in a transient `pifo` (party-info) file: a GFF tagged `IFO `, written to the working directory by `StorePlayerCharacters`. It uses the same `Mod_PlayerList` container as a module roster, and its entries are not the same shape. Both hold the same creature serialization under struct id `48813`, but `SavePlayers` wraps a module-roster entry in [the header fields](../formats/gff/ifo.md#mod_playerlist) that `StorePlayerCharacters` never writes. A `pifo` entry is the bare snapshot.
 
-**The sentinel index `0xffffffff` is what selects `pifo`.** `LoadCharacterFromIFO` normally reads a slot out of the module's own `Module` IFO; that sentinel switches it to `pifo` and reads back each player's stamped slot. Its one call site is `LoadCharacterStart`, and the module-roster path passes a real slot index instead.
+Each player is stamped with the roster slot it was written to, on the live object rather than in the file. Nothing in a `pifo` entry records it, so the stamp does not outlive the session that made it.
+
+**The sentinel index `0xffffffff` is what selects `pifo`.** `LoadCharacterFromIFO` normally reads a slot out of the module's own `Module` IFO; that sentinel switches it to `pifo`. Its one call site is `LoadCharacterStart`, and the module-roster path passes a real slot index instead. The branch is reached only when the player object already carries a slot from an earlier write, which is why an ordinary manual load never takes it, and why [a manual save folder carries no `pifo.ifo`](#save-types-manual-quicksave-and-autosave) to read.
 
 So the party crosses a module boundary staged to `pifo` on the way out, restored from it on the way in before the destination module's roster exists, then rebuilt by `CreateParty`.
 

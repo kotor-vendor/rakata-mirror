@@ -1,12 +1,12 @@
 //! Editor panel composition.
 
-mod characters;
 mod doors;
 mod globals;
 mod inventory;
 mod journal;
 mod list_controls;
 mod overview;
+mod party;
 mod party_table;
 mod raw;
 mod screenshot;
@@ -29,8 +29,8 @@ pub(super) enum EditorSection {
     Globals,
     /// Party table.
     PartyTable,
-    /// Character summaries.
-    Characters,
+    /// The crew: who is recruited, who travels, and what they are.
+    Party,
     /// Inventory list.
     Inventory,
     /// Door states.
@@ -48,7 +48,7 @@ impl EditorSection {
         Self::Journal,
         Self::Globals,
         Self::PartyTable,
-        Self::Characters,
+        Self::Party,
         Self::Inventory,
         Self::Doors,
         Self::Raw,
@@ -62,7 +62,7 @@ impl EditorSection {
             Self::Journal => "Journal",
             Self::Globals => "Globals",
             Self::PartyTable => "Party Table",
-            Self::Characters => "Characters",
+            Self::Party => "Party",
             Self::Inventory => "Inventory",
             Self::Doors => "Doors",
             Self::Raw => "Raw",
@@ -82,7 +82,6 @@ pub(super) fn render_section(
     ui.heading(section.label());
     let changed = match section {
         EditorSection::PartyTable => party_table::render(ui, model),
-        EditorSection::Characters => characters::render(ui, model),
         EditorSection::Doors => doors::render(ui, model),
         // Both are handled by app-level orchestration, because they read
         // through the session rather than through the flat projection this
@@ -92,6 +91,7 @@ pub(super) fn render_section(
         | EditorSection::Journal
         | EditorSection::Globals
         | EditorSection::Inventory
+        | EditorSection::Party
         | EditorSection::Raw
         | EditorSection::Validation => false,
     };
@@ -167,6 +167,12 @@ pub(super) fn render_raw(ui: &mut Ui, session: &mut SaveSession, state: &mut raw
 }
 
 pub(crate) use raw::RawState;
+
+/// Render the party, which reads and writes through the session.
+pub(super) fn render_party(ui: &mut Ui, session: &mut SaveSession, selected: &mut usize) {
+    ui.heading(EditorSection::Party.label());
+    party::render(ui, session, selected);
+}
 
 /// Render validation controls and diagnostics panel.
 pub(super) fn render_validation_section(

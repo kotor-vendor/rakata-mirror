@@ -2889,6 +2889,7 @@ dependencies = [
  "rakata-core",
  "rakata-extract",
  "rakata-formats",
+ "rakata-generics",
  "rakata-save",
  "rfd",
  "tempfile",

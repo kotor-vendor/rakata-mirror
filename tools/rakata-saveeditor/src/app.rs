@@ -76,6 +76,8 @@ pub(crate) struct SaveEditorApp {
     names: decorate::Names,
     /// Which tree the raw section shows, and what is shut in it.
     raw: panels::RawState,
+    /// The companion slot the party section is showing.
+    party_slot: usize,
     dirty: bool,
     status: String,
     last_error: Option<String>,
@@ -99,6 +101,7 @@ impl Default for SaveEditorApp {
             inventory_filter: String::new(),
             names: decorate::Names::default(),
             raw: panels::RawState::default(),
+            party_slot: 0,
             dirty: false,
             status: DEFAULT_STATUS.to_string(),
             last_error: None,
@@ -730,6 +733,16 @@ impl eframe::App for SaveEditorApp {
                     .show(ui, |ui| {
                         panels::render_inventory(ui, session, names, filter)
                     });
+            } else if selected_section == EditorSection::Party {
+                let Some(session) = self.session.as_mut() else {
+                    ui.label("This save did not mount, so nothing here can be read.");
+                    return;
+                };
+                let slot = &mut self.party_slot;
+                ScrollArea::vertical()
+                    .id_salt("editor-section-scroll")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| panels::render_party(ui, session, slot));
             } else if selected_section == EditorSection::Raw {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be read.");

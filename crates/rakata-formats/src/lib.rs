@@ -250,6 +250,8 @@ pub use gff::GffPathSegment;
 pub use gff::GffStruct;
 /// In-memory GFF value type.
 pub use gff::GffValue;
+/// Every value in a GFF tree, with the address it sits at.
+pub use gff::GffWalk;
 /// Packs KEY `(bif_index, resource_index)` parts into `resource_id`.
 pub use key::pack_resource_id;
 /// Reads KEY binary data from a reader at the current stream position.

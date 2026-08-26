@@ -42,6 +42,7 @@ mod document;
 mod label;
 mod path;
 mod reader;
+mod walk;
 mod writer;
 
 pub use coerce::*;
@@ -49,6 +50,7 @@ pub use document::{GffDocument, GffDocumentError};
 pub use label::*;
 pub use path::{GffPath, GffPathError, GffPathParseError, GffPathSegment};
 pub use reader::{read_gff, read_gff_from_bytes};
+pub use walk::GffWalk;
 pub use writer::{write_gff, write_gff_to_vec};
 
 use num_enum::{IntoPrimitive, TryFromPrimitive};

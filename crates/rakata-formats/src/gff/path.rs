@@ -608,7 +608,7 @@ impl GffStruct {
         path: &GffPath,
         depth: usize,
     ) -> Result<&mut GffStruct, GffPathError> {
-        match self.walk(path, depth)? {
+        match self.descend_to(path, depth)? {
             Cursor::Struct(structure) => Ok(structure),
             Cursor::Value(value) => {
                 let actual = gff_value_type(value).name();
@@ -629,7 +629,7 @@ impl GffStruct {
         path: &GffPath,
         depth: usize,
     ) -> Result<&mut Vec<GffStruct>, GffPathError> {
-        match self.walk(path, depth)? {
+        match self.descend_to(path, depth)? {
             Cursor::Struct(_) => Err(GffPathError::NotAList {
                 at: path.prefix(depth),
                 actual: "a struct",
@@ -647,8 +647,11 @@ impl GffStruct {
         }
     }
 
-    /// Walks the first `depth` segments of `path`.
-    fn walk(&mut self, path: &GffPath, depth: usize) -> Result<Cursor<'_>, GffPathError> {
+    /// Descends the first `depth` segments of `path`.
+    ///
+    /// Not to be confused with [`walk`](Self::walk), which is the public
+    /// traversal of a whole tree. This positions a cursor for one edit.
+    fn descend_to(&mut self, path: &GffPath, depth: usize) -> Result<Cursor<'_>, GffPathError> {
         let mut cursor = Cursor::Struct(self);
 
         for (at, segment) in path.segments().iter().take(depth).enumerate() {

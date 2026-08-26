@@ -257,11 +257,9 @@ mod tests {
         // test would then be asserting against a commit that correctly did
         // nothing.
         let at = "ItemList[0].StackSize";
-        let rakata_formats::GffValue::UInt16(stack) =
-            *document.get(at).expect("a stash item carries a stack size")
-        else {
-            unreachable!("StackSize is a word")
-        };
+        let stack: u16 = document
+            .get_as(at)
+            .expect("a stash item carries a stack size");
         document
             .set(at, stack.wrapping_add(1))
             .expect("the address resolves");
@@ -280,8 +278,10 @@ mod tests {
         // rather than written somewhere the engine would not look.
         let reopened = session.document(&stash()).expect("the stash reopens");
         assert_eq!(
-            reopened.get(at).expect("the address still resolves"),
-            &rakata_formats::GffValue::UInt16(stack.wrapping_add(1)),
+            reopened
+                .get_as::<u16>(at)
+                .expect("the address still resolves"),
+            stack.wrapping_add(1),
             "the edit is not in the archive the save was rebuilt around"
         );
         assert!(

@@ -121,22 +121,8 @@ fn editable(ui: &mut Ui, session: &mut SaveSession) {
     // so what is drawn is what an edit will be measured against. Reading the
     // mount would show the value as it was when the save was opened and leave
     // a field that visibly ignores what was just typed into it.
-    let mut name = document
-        .get("SAVEGAMENAME")
-        .ok()
-        .and_then(|value| match value {
-            rakata_formats::GffValue::String(text) => Some(text.clone()),
-            _ => None,
-        })
-        .unwrap_or_default();
-    let mut cheated = document
-        .get("CHEATUSED")
-        .ok()
-        .and_then(|value| match value {
-            rakata_formats::GffValue::UInt8(flag) => Some(*flag != 0),
-            _ => None,
-        })
-        .unwrap_or(false);
+    let mut name: String = document.get_as("SAVEGAMENAME").unwrap_or_default();
+    let mut cheated: bool = document.get_as("CHEATUSED").unwrap_or(false);
 
     // Collected while the grid is drawn and applied after, because reverting
     // mutates the map the marker is read out of.

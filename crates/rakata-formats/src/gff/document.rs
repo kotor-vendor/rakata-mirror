@@ -62,6 +62,18 @@ pub enum GffDocumentError {
     /// The address does not resolve, or the tree will not take the edit.
     #[error(transparent)]
     Path(#[from] GffPathError),
+    /// The field is there and holds something the caller cannot read it as.
+    ///
+    /// Separate from the address not resolving, because those want different
+    /// answers: a missing field is often ordinary and a field of the wrong
+    /// width is a file that is not what it claimed to be.
+    #[error("`{at}` does not hold a {wanted}")]
+    WrongType {
+        /// The address that resolved.
+        at: String,
+        /// The type the caller asked for.
+        wanted: &'static str,
+    },
 }
 
 /// What happened at one address, from open until now.
@@ -160,6 +172,33 @@ impl GffDocument {
     pub fn get(&self, path: &str) -> Result<&GffValue, GffDocumentError> {
         let path = GffPath::from_str(path)?;
         Ok(self.gff.root.get(&path)?)
+    }
+
+    /// Reads the value at `path` as `T`.
+    ///
+    /// The typed counterpart to [`get`](Self::get), which hands back the wire
+    /// value and leaves the caller to match on its variant. Every field a
+    /// panel binds a control to goes through that unwrap, so it is written
+    /// here once instead of at each of them.
+    ///
+    /// Accepts every encoding the type can be read from, which is
+    /// [`GffScalar`]'s own tolerance rather than a second rule: a field
+    /// declared narrower than the caller's type still reads.
+    ///
+    /// # Errors
+    ///
+    /// [`GffDocumentError::Syntax`] when the text is not an address,
+    /// [`GffDocumentError::Path`] when it names no single field, and
+    /// [`GffDocumentError::WrongType`] when the field is there and holds
+    /// something else. The last is kept apart from the second because a field
+    /// that is absent and a field that is the wrong shape are different facts
+    /// about the file.
+    pub fn get_as<T: GffScalar>(&self, path: &str) -> Result<T, GffDocumentError> {
+        let value = self.get(path)?;
+        T::from_gff_value(value).ok_or_else(|| GffDocumentError::WrongType {
+            at: path.to_owned(),
+            wanted: T::GFF_TYPE.name(),
+        })
     }
 
     /// Replaces the value at `path`, returning what was there.
@@ -866,5 +905,37 @@ mod tests {
             UTW,
             "the bytes came back but not the original ones"
         );
+    }
+
+    /// A typed read distinguishes the three ways it can fail.
+    ///
+    /// Collapsing "no such field" into "wrong type" is the tempting
+    /// simplification and it is the one that makes a caller unable to tell an
+    /// ordinary absence from a file that is not what it claimed to be.
+    #[test]
+    fn a_typed_read_keeps_absent_and_wrong_apart() {
+        let document = open();
+
+        // The fixture's tag is a string, and reads as one.
+        let tag: String = document.get_as("Tag").expect("the fixture carries a tag");
+        assert!(!tag.is_empty());
+
+        // A label the file does not carry is a path failure.
+        assert!(matches!(
+            document.get_as::<String>("RakataMissing"),
+            Err(GffDocumentError::Path(_))
+        ));
+
+        // A label it does carry, read as something it is not.
+        assert!(matches!(
+            document.get_as::<[f32; 4]>("Tag"),
+            Err(GffDocumentError::WrongType { .. })
+        ));
+
+        // And text that is not an address at all is a third thing again.
+        assert!(matches!(
+            document.get_as::<String>("Tag["),
+            Err(GffDocumentError::Syntax(_))
+        ));
     }
 }

@@ -685,6 +685,15 @@ impl eframe::App for SaveEditorApp {
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| panels::render_overview(ui, session, texture));
+            } else if selected_section == EditorSection::Journal {
+                let Some(session) = self.session.as_mut() else {
+                    ui.label("This save did not mount, so nothing here can be read.");
+                    return;
+                };
+                ScrollArea::vertical()
+                    .id_salt("editor-section-scroll")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| panels::render_journal(ui, session));
             } else if selected_section == EditorSection::Validation {
                 let mut run_requested = false;
                 ScrollArea::vertical()

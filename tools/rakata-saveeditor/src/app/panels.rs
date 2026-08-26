@@ -4,6 +4,7 @@ mod characters;
 mod doors;
 mod globals;
 mod inventory;
+mod journal;
 mod list_controls;
 mod overview;
 mod party_table;
@@ -21,6 +22,8 @@ use std::time::{Duration, Instant};
 pub(super) enum EditorSection {
     /// What save this is, and what about it can be edited.
     Overview,
+    /// Quests, which the file keeps on the party table.
+    Journal,
     /// Global variable tables.
     Globals,
     /// Party table.
@@ -37,8 +40,9 @@ pub(super) enum EditorSection {
 
 impl EditorSection {
     /// Ordered list of sections shown in the top tab strip.
-    pub(super) const ALL: [Self; 7] = [
+    pub(super) const ALL: [Self; 8] = [
         Self::Overview,
+        Self::Journal,
         Self::Globals,
         Self::PartyTable,
         Self::Characters,
@@ -51,6 +55,7 @@ impl EditorSection {
     pub(super) const fn label(self) -> &'static str {
         match self {
             Self::Overview => "Overview",
+            Self::Journal => "Journal",
             Self::Globals => "Globals",
             Self::PartyTable => "Party Table",
             Self::Characters => "Characters",
@@ -80,7 +85,7 @@ pub(super) fn render_section(
         // through the session rather than through the flat projection this
         // takes: `Overview` via `render_overview` and `Validation` via
         // `render_validation_section`.
-        EditorSection::Overview | EditorSection::Validation => false,
+        EditorSection::Overview | EditorSection::Journal | EditorSection::Validation => false,
     };
 
     {
@@ -111,6 +116,12 @@ pub(super) fn render_overview(
 ) {
     ui.heading(EditorSection::Overview.label());
     overview::render(ui, session, texture);
+}
+
+/// Render the journal, which reads and writes through the session.
+pub(super) fn render_journal(ui: &mut Ui, session: &mut SaveSession) {
+    ui.heading(EditorSection::Journal.label());
+    journal::render(ui, session);
 }
 
 /// Render validation controls and diagnostics panel.

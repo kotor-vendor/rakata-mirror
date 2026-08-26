@@ -30,7 +30,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use rakata_core::ResRef;
+use rakata_core::{ResRef, ResourceTypeCode};
 use rakata_extract::GameVfs;
 #[cfg(test)]
 use rakata_formats::schema::GffScalar;
@@ -53,6 +53,17 @@ pub enum DocumentId {
     /// generic type rather than one of its own, so a lookup by type would miss
     /// it.
     Session(ResRef),
+    /// One resource of a module's saved state, inside its nested archive.
+    ///
+    /// By type rather than by name, because the `ARE` and `GIT` inside carry
+    /// the area's name and not the module's, and a nested archive holds one
+    /// resource of each type.
+    Module {
+        /// The module whose state it belongs to.
+        module: ResRef,
+        /// Which of its resources.
+        resource: ResourceTypeCode,
+    },
 }
 
 impl std::fmt::Display for DocumentId {
@@ -66,6 +77,7 @@ impl std::fmt::Display for DocumentId {
         match self {
             Self::Sidecar(name) => f.write_str(name),
             Self::Session(resref) => write!(f, "{resref}"),
+            Self::Module { module, resource } => write!(f, "{module} / {resource:?}"),
         }
     }
 }
@@ -76,6 +88,10 @@ impl DocumentId {
         match self {
             Self::Sidecar(name) => StagedTarget::Sidecar(name.clone()),
             Self::Session(resref) => StagedTarget::Session(*resref),
+            Self::Module { module, resource } => StagedTarget::Module {
+                module: *module,
+                resource: *resource,
+            },
         }
     }
 }
@@ -212,10 +228,9 @@ impl SaveSession {
                 StagedTarget::Session(resref) => {
                     self.save.stage().session_resource(resref, bytes);
                 }
-                // No panel edits a module's saved state yet, and the id that
-                // would name one does not exist, so this is unreachable rather
-                // than unhandled.
-                StagedTarget::Module { .. } => {}
+                StagedTarget::Module { module, resource } => {
+                    self.save.stage().module_resource(module, resource, bytes);
+                }
             }
         }
         let replaced = self.save.commit()?;
@@ -264,6 +279,27 @@ impl SaveSession {
                     .position(|entry| entry.resref == *resref)
                     .ok_or_else(|| DocumentError::NoSuchFile(id.clone()))?;
                 archive
+                    .read_entry(at)
+                    .map_err(|source| DocumentError::ArchiveUnreadable {
+                        id: id.clone(),
+                        detail: source.to_string(),
+                    })
+            }
+            DocumentId::Module { module, resource } => {
+                // By type. The `ARE` and `GIT` inside carry the area's name,
+                // which the module's name does not give, so a lookup by name
+                // would have to know the area first.
+                let saved = self
+                    .save
+                    .module(module)
+                    .ok_or_else(|| DocumentError::NoSuchFile(id.clone()))?;
+                let index = saved.index();
+                let at = index
+                    .entries()
+                    .iter()
+                    .position(|entry| entry.resource_type == *resource)
+                    .ok_or_else(|| DocumentError::NoSuchFile(id.clone()))?;
+                index
                     .read_entry(at)
                     .map_err(|source| DocumentError::ArchiveUnreadable {
                         id: id.clone(),

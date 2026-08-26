@@ -78,6 +78,8 @@ pub(crate) struct SaveEditorApp {
     raw: panels::RawState,
     /// The companion slot the party section is showing.
     party_slot: usize,
+    /// Which module the world section is showing, and which list is open.
+    world: panels::WorldState,
     dirty: bool,
     status: String,
     last_error: Option<String>,
@@ -102,6 +104,7 @@ impl Default for SaveEditorApp {
             names: decorate::Names::default(),
             raw: panels::RawState::default(),
             party_slot: 0,
+            world: panels::WorldState::default(),
             dirty: false,
             status: DEFAULT_STATUS.to_string(),
             last_error: None,
@@ -743,6 +746,13 @@ impl eframe::App for SaveEditorApp {
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| panels::render_party(ui, session, slot));
+            } else if selected_section == EditorSection::World {
+                let Some(session) = self.session.as_mut() else {
+                    ui.label("This save did not mount, so nothing here can be read.");
+                    return;
+                };
+                let state = &mut self.world;
+                panels::render_world(ui, session, state);
             } else if selected_section == EditorSection::Raw {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be read.");

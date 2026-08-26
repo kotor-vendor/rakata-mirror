@@ -1,6 +1,5 @@
 //! Editor panel composition.
 
-mod doors;
 mod globals;
 mod inventory;
 mod journal;
@@ -11,6 +10,7 @@ mod party_table;
 mod raw;
 mod screenshot;
 mod validation;
+mod world;
 
 use egui::{TextureHandle, Ui};
 use rakata_save::{SaveEditorModel, SaveValidationReport};
@@ -33,8 +33,8 @@ pub(super) enum EditorSection {
     Party,
     /// Inventory list.
     Inventory,
-    /// Door states.
-    Doors,
+    /// Every visited module and what stands in it.
+    World,
     /// The tree, as the file holds it.
     Raw,
     /// Validation diagnostics.
@@ -50,7 +50,7 @@ impl EditorSection {
         Self::PartyTable,
         Self::Party,
         Self::Inventory,
-        Self::Doors,
+        Self::World,
         Self::Raw,
         Self::Validation,
     ];
@@ -64,7 +64,7 @@ impl EditorSection {
             Self::PartyTable => "Party Table",
             Self::Party => "Party",
             Self::Inventory => "Inventory",
-            Self::Doors => "Doors",
+            Self::World => "World",
             Self::Raw => "Raw",
             Self::Validation => "Validation",
         }
@@ -82,7 +82,6 @@ pub(super) fn render_section(
     ui.heading(section.label());
     let changed = match section {
         EditorSection::PartyTable => party_table::render(ui, model),
-        EditorSection::Doors => doors::render(ui, model),
         // Both are handled by app-level orchestration, because they read
         // through the session rather than through the flat projection this
         // takes: `Overview` via `render_overview` and `Validation` via
@@ -93,6 +92,7 @@ pub(super) fn render_section(
         | EditorSection::Inventory
         | EditorSection::Party
         | EditorSection::Raw
+        | EditorSection::World
         | EditorSection::Validation => false,
     };
 
@@ -173,6 +173,14 @@ pub(super) fn render_party(ui: &mut Ui, session: &mut SaveSession, selected: &mu
     ui.heading(EditorSection::Party.label());
     party::render(ui, session, selected);
 }
+
+/// Render the world, which reads through the session.
+pub(super) fn render_world(ui: &mut Ui, session: &mut SaveSession, state: &mut world::WorldState) {
+    ui.heading(EditorSection::World.label());
+    world::render(ui, session, state);
+}
+
+pub(crate) use world::WorldState;
 
 /// Render validation controls and diagnostics panel.
 pub(super) fn render_validation_section(

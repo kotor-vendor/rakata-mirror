@@ -149,17 +149,13 @@ pub(super) fn render(
                             continue;
                         }
                         // The name is decoration and the identifier is the
-                        // truth, so the identifier is always in its own
-                        // column rather than replaced by whatever resolved.
+                        // truth, so the identifier keeps its own column rather
+                        // than being replaced by whatever resolved. An item's
+                        // name lives under `LocalizedName` in its blueprint,
+                        // which is a fact about items rather than about
+                        // resolution, so the label is named here.
                         let decoration =
-                            names.of(vfs, row.resref, ResourceType::Uti.into(), |_| {
-                                // Reading a name out of an item blueprint wants the
-                                // install's string table, which is not wired up
-                                // yet. Until it is, a resolved item has no name to
-                                // show and says so the same way an unresolved one
-                                // does.
-                                None
-                            });
+                            names.of(vfs, row.resref, ResourceType::Uti.into(), "LocalizedName");
                         // A flagged identifier is the finding this column
                         // exists for: an item the installation does not have
                         // is what a modded save opened against vanilla looks

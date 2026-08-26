@@ -27,7 +27,8 @@
 use std::collections::HashMap;
 
 use rakata_core::{ResRef, ResourceTypeCode};
-use rakata_extract::GameVfs;
+use rakata_extract::{GameVfs, InstallContent};
+use rakata_formats::content_source::ContentSource as _;
 
 /// What is known about one identifier, and how it should read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,20 +98,20 @@ pub(super) struct Names {
 impl Names {
     /// What to show for one identifier, computed once and remembered.
     ///
-    /// `name_of` extracts the display name from the resolved bytes, which
-    /// differs per resource: an item's is a localised string in its GFF, a
-    /// journal entry's is a row of text. Passing it in keeps this ignorant of
-    /// every format it decorates.
+    /// `label` is the field the name lives under, which is the caller's
+    /// because there is no single one: items and triggers carry
+    /// `LocalizedName`, placeables and doors carry `LocName`, and a creature
+    /// has two name fields and no field holding both.
     pub(super) fn of(
         &mut self,
         vfs: &GameVfs,
         resref: ResRef,
         resource_type: ResourceTypeCode,
-        name_of: impl FnOnce(&[u8]) -> Option<String>,
+        label: &str,
     ) -> &Decoration {
         self.known
             .entry((resref, resource_type))
-            .or_insert_with(|| decorate(vfs, &resref, resource_type, name_of))
+            .or_insert_with(|| decorate(vfs, &resref, resource_type, label))
     }
 
     /// Forgets everything, for when the installation being resolved against
@@ -125,7 +126,7 @@ fn decorate(
     vfs: &GameVfs,
     resref: &ResRef,
     resource_type: ResourceTypeCode,
-    name_of: impl FnOnce(&[u8]) -> Option<String>,
+    label: &str,
 ) -> Decoration {
     // Asked first, because with no installation every other answer below would
     // be "missing", which would flag every identifier in the save as a finding
@@ -136,8 +137,17 @@ fn decorate(
 
     let resolution = vfs.resolve_reporting(resref, resource_type);
     let damaged = !resolution.defects.is_empty();
-    let name = resolution.hit.as_ref().and_then(|hit| name_of(&hit.data));
-    classify(resolution.hit.is_some(), damaged, name)
+    let hit = resolution.hit.is_some();
+    drop(resolution);
+
+    // A second walk rather than reading the bytes in hand: the content source
+    // owns the talk table this needs, and handing it bytes would mean this
+    // knowing how a blueprint carries its name. The answer is cached, so the
+    // walk happens once per identifier.
+    let name = hit
+        .then(|| InstallContent::new(vfs).localized(resref, resource_type, label))
+        .flatten();
+    classify(hit, damaged, name)
 }
 
 /// The state a walk's outcome lands in.
@@ -172,7 +182,7 @@ mod tests {
             &vfs,
             ResRef::new("g_w_blstrpstl01").expect("a resref"),
             rakata_core::ResourceType::Uti.into(),
-            |_| Some("Blaster Pistol".to_owned()),
+            "LocalizedName",
         );
         assert_eq!(found, &Decoration::NoInstall);
         assert!(!found.is_flagged());
@@ -238,16 +248,14 @@ mod tests {
         let resref = ResRef::new("g_w_blstrpstl01").expect("a resref");
         let uti = rakata_core::ResourceType::Uti.into();
 
-        let mut calls = 0;
         for _ in 0..3 {
-            names.of(&vfs, resref, uti, |_| {
-                calls += 1;
-                None
-            });
+            names.of(&vfs, resref, uti, "LocalizedName");
         }
-        // Zero rather than one: with no installation the walk is never reached
-        // at all, which is the cheap path a machine with no game takes.
-        assert_eq!(calls, 0);
+        assert_eq!(
+            names.known.len(),
+            1,
+            "three asks for one identifier remembered more than one answer"
+        );
 
         names.clear();
         assert_eq!(

@@ -46,6 +46,7 @@ rakata               (facade: re-exports all library crates)
 *   **`rakata-core`**: The absolute basics (`ResRef`, IDs) and core utilities like file streams and text encoding.
 *   **`rakata-formats`**: Our massive library of parsers and writers (GFF, ERF, BIF, MDL, TPC, etc.). This parses bytes into objects, but doesn't know anything about how the game actually uses them.
 *   **`rakata-audio`** *(planned)*: Audio streaming and decoding for the engine's various sound formats (WAV, ADPCM, MP3). Not yet created; WAV reading currently lives in `rakata-formats`.
+*   **`rakata-formats-derive`**: The proc macro behind `#[derive(GffModel)]`. Only `rakata-formats` depends on it, but it is where a field's declaration is turned into a reader, a writer and a schema entry at once, and where several contracts are enforced as build errors rather than as tests.
 *   **`rakata-generics`**: Strongly-typed Rust models for all the different GFF files (like Doors, Items, Characters).
 *   **`rakata-extract`**: The logic for hunting down actual game files in the wild. It knows how to look inside ERFs, check the Override folder, and resolve files just like the engine does.
 *   **`rakata-lint`**: Our rule engine for scanning modded files and checking them against vanilla schema constraints.

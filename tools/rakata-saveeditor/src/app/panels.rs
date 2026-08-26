@@ -14,7 +14,6 @@ use egui::{TextureHandle, Ui};
 use rakata_save::{SaveEditorModel, SaveValidationReport};
 
 use crate::session::SaveSession;
-#[cfg(feature = "tracing")]
 use std::time::{Duration, Instant};
 
 /// Editor section selected by the user.
@@ -68,7 +67,6 @@ pub(super) fn render_section(
     section: EditorSection,
     model: &mut SaveEditorModel,
 ) -> bool {
-    #[cfg(feature = "tracing")]
     let started = Instant::now();
 
     ui.heading(section.label());
@@ -85,7 +83,6 @@ pub(super) fn render_section(
         EditorSection::Overview | EditorSection::Validation => false,
     };
 
-    #[cfg(feature = "tracing")]
     {
         let elapsed = started.elapsed();
         let interacting = ui.input(|input| {
@@ -95,7 +92,7 @@ pub(super) fn render_section(
         });
         let threshold_ms = if cfg!(debug_assertions) { 40 } else { 20 };
         if interacting && elapsed >= Duration::from_millis(threshold_ms) {
-            crate::trace_debug!(
+            tracing::debug!(
                 section = section.label(),
                 elapsed_ms = elapsed.as_secs_f64() * 1000.0,
                 "slow panel render"

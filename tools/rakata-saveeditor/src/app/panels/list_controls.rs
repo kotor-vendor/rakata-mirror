@@ -1,7 +1,6 @@
 //! Shared search + pagination controls for large editable lists.
 
 use egui::{Id, Ui};
-#[cfg(feature = "tracing")]
 use std::time::Instant;
 
 /// Stateful controls for filtering and paging a long list.
@@ -127,7 +126,6 @@ impl FilterCache {
         F: FnOnce() -> Vec<usize>,
     {
         if self.dirty || self.query != query || self.source_len != source_len {
-            #[cfg(feature = "tracing")]
             let started = Instant::now();
 
             self.indices = build();
@@ -136,8 +134,7 @@ impl FilterCache {
             self.source_len = source_len;
             self.dirty = false;
 
-            #[cfg(feature = "tracing")]
-            crate::trace_debug!(
+            tracing::debug!(
                 query = query,
                 source_len = source_len,
                 filtered_len = self.indices.len(),

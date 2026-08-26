@@ -14,12 +14,10 @@ mod toolbar;
 
 use std::path::Path;
 use std::path::PathBuf;
-#[cfg(feature = "tracing")]
 use std::time::{Duration, Instant};
 
 use crate::saveflow::{self, Hazard};
 use crate::session::SaveSession;
-#[cfg(feature = "tracing")]
 use egui::Vec2;
 use egui::{
     Align2, CentralPanel, Color32, Context, RichText, ScrollArea, TextureHandle, TopBottomPanel,
@@ -37,9 +35,7 @@ use toolbar::{render_toolbar, ToolbarAction};
 const DEFAULT_STATUS: &str = "Load a save directory to begin.";
 const EMPTY_STATE_DESCRIPTION: &str =
     "Load a KotOR split save directory to edit savenfo, globalvars, and partytable fields.";
-#[cfg(feature = "tracing")]
 const SLOW_FRAME_LOG_THRESHOLD_MS: u64 = if cfg!(debug_assertions) { 33 } else { 16 };
-#[cfg(feature = "tracing")]
 const SLOW_FRAME_LOG_MIN_INTERVAL_MS: u64 = 750;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,7 +76,6 @@ pub(crate) struct SaveEditorApp {
     validation_report: Option<SaveValidationReport>,
     validate_before_save: bool,
     last_backup_path: Option<PathBuf>,
-    #[cfg(feature = "tracing")]
     last_slow_frame_log: Option<Instant>,
 }
 
@@ -100,7 +95,6 @@ impl Default for SaveEditorApp {
             validation_report: None,
             validate_before_save: true,
             last_backup_path: None,
-            #[cfg(feature = "tracing")]
             last_slow_frame_log: None,
         }
     }
@@ -124,7 +118,7 @@ impl SaveEditorApp {
             self.discovery_dialog = None;
             self.validation_report = Some(report);
             self.last_backup_path = None;
-            crate::trace_debug!(path = %root.display(), "loaded save");
+            tracing::debug!(path = %root.display(), "loaded save");
             return;
         }
 
@@ -168,7 +162,25 @@ impl SaveEditorApp {
     /// install, and every one of them has a raw identifier underneath that is
     /// present either way. Nothing about editing the save needs one.
     fn mount(folder: &Path) -> Option<SaveSession> {
-        SaveSession::open(folder, GameVfs::new()).ok()
+        match SaveSession::open(folder, GameVfs::new()) {
+            Ok(session) => {
+                tracing::info!(
+                    save = %folder.display(),
+                    slot = ?session.save().slot().role,
+                    damaged = session.save().is_damaged(),
+                    defects = session.save().defects().len(),
+                    // No install is resolved yet, so every run says so rather
+                    // than leaving a reader to infer it from an absence.
+                    install = "none",
+                    "opened a save"
+                );
+                Some(session)
+            }
+            Err(error) => {
+                tracing::error!(save = %folder.display(), %error, "the save would not mount");
+                None
+            }
+        }
     }
 
     fn open_path(&mut self, path: &Path) {
@@ -185,7 +197,7 @@ impl SaveEditorApp {
                 self.discovery_dialog = None;
                 self.validation_report = Some(report);
                 self.last_backup_path = None;
-                crate::trace_debug!(path = %path.display(), "loaded save");
+                tracing::debug!(path = %path.display(), "loaded save");
             }
             Err(error) => {
                 self.status = "Open failed".into();
@@ -202,7 +214,6 @@ impl SaveEditorApp {
         match reload(current) {
             Ok(reloaded) => {
                 let report = validate_opened_save(&reloaded);
-                #[cfg(feature = "tracing")]
                 let reloaded_path = reloaded.path.display().to_string();
                 self.status = format!("Reloaded {}", reloaded.path.display());
                 self.last_error = None;
@@ -212,8 +223,7 @@ impl SaveEditorApp {
                 self.discovery_dialog = None;
                 self.validation_report = Some(report);
                 self.last_backup_path = None;
-                #[cfg(feature = "tracing")]
-                crate::trace_debug!(path = %reloaded_path, "reloaded save");
+                tracing::debug!(path = %reloaded_path, "reloaded save");
             }
             Err(error) => {
                 self.status = "Reload failed".into();
@@ -246,7 +256,7 @@ impl SaveEditorApp {
                 self.last_error = None;
                 self.dirty = false;
                 self.last_backup_path = Some(backup.clone());
-                crate::trace_debug!(backup = %backup.display(), "saved in place with backup");
+                tracing::debug!(backup = %backup.display(), "saved in place with backup");
             }
             Err(error) => {
                 self.status = "Save failed".into();
@@ -388,14 +398,23 @@ impl SaveEditorApp {
                 );
                 self.last_error = None;
                 self.last_backup_path = Some(written.backup.path.clone());
-                crate::trace_debug!(
+                // The two facts a report needs first: what the copy is called
+                // and which files stopped being what they were.
+                tracing::info!(
                     backup = %written.backup.path.display(),
-                    replaced = written.replaced.len(),
-                    "saved through the session"
+                    backup_bytes = written.backup.bytes,
+                    pruned = written.backup.pruned.len(),
+                    "took a backup"
                 );
+                for path in &written.replaced {
+                    tracing::info!(file = %path.display(), "replaced");
+                }
             }
             Err(error) => {
                 self.status = "Save failed".into();
+                // Logged as well as shown. The label goes away when the next
+                // one replaces it and this does not.
+                tracing::error!(%error, "the save failed");
                 self.last_error = Some(error.to_string());
             }
         }
@@ -433,14 +452,14 @@ impl SaveEditorApp {
 
         if cancel {
             self.pending_unsaved_action = None;
-            crate::trace_debug!("cancelled unsaved-changes action");
+            tracing::debug!("cancelled unsaved-changes action");
             return;
         }
 
         if discard_and_continue {
             self.pending_unsaved_action = None;
             self.run_pending_unsaved_action(action);
-            crate::trace_debug!(action = ?action, "confirmed unsaved-changes action");
+            tracing::debug!(action = ?action, "confirmed unsaved-changes action");
         }
     }
 
@@ -544,7 +563,6 @@ impl SaveEditorApp {
 
 impl eframe::App for SaveEditorApp {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
-        #[cfg(feature = "tracing")]
         let frame_started = Instant::now();
 
         TopBottomPanel::top("toolbar").show(ctx, |ui| {
@@ -575,6 +593,20 @@ impl eframe::App for SaveEditorApp {
                                 .sum()
                         })
                         .unwrap_or(0);
+                    // The log's path, where a person filing a report will
+                    // look for it: beside the status rather than in a menu
+                    // they would have to already know about.
+                    if let Some(log) = crate::logging::file() {
+                        ui.separator();
+                        if ui
+                            .button("Copy log path")
+                            .on_hover_text(log.display().to_string())
+                            .clicked()
+                        {
+                            ui.ctx().copy_text(log.display().to_string());
+                            self.status = "Copied the log path to the clipboard".into();
+                        }
+                    }
                     if changes > 0 {
                         ui.separator();
                         // The count is the control, so the review is one click
@@ -670,7 +702,6 @@ impl eframe::App for SaveEditorApp {
         self.render_unsaved_changes_dialog(ctx);
         self.render_discovery_dialog(ctx);
 
-        #[cfg(feature = "tracing")]
         {
             let elapsed = frame_started.elapsed();
             let interacting = ctx.input(|input| {
@@ -685,7 +716,7 @@ impl eframe::App for SaveEditorApp {
                         >= Duration::from_millis(SLOW_FRAME_LOG_MIN_INTERVAL_MS)
                 });
                 if can_log {
-                    crate::trace_debug!(
+                    tracing::debug!(
                         section = self.selected_section.label(),
                         dirty = self.dirty,
                         elapsed_ms = elapsed.as_secs_f64() * 1000.0,

@@ -6,41 +6,21 @@
 //!
 //! This crate is UI-only and consumes `rakata-save` as its backend.
 
-#[cfg(feature = "tracing")]
-macro_rules! trace_debug {
-    ($($arg:tt)*) => {
-        tracing::debug!($($arg)*);
-    };
-}
-
-#[cfg(not(feature = "tracing"))]
-macro_rules! trace_debug {
-    ($($arg:tt)*) => {};
-}
-
-pub(crate) use trace_debug;
-
 mod app;
 mod backup;
+mod logging;
 mod saveflow;
 mod session;
 
-#[cfg(feature = "tracing")]
-fn init_tracing() {
-    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("rakata_saveeditor=debug"));
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_target(false)
-        .try_init();
-}
-
-#[cfg(not(feature = "tracing"))]
-fn init_tracing() {}
-
 /// Launches the native `eframe` application.
 fn main() -> eframe::Result<()> {
-    init_tracing();
+    let log = logging::start();
+    match &log {
+        Some(path) => tracing::info!(log = %path.display(), "rakata-saveeditor starting"),
+        // Said out loud rather than swallowed. A tool that could not open its
+        // own log should report that before it writes to a save, not after.
+        None => tracing::warn!("no log file could be opened; this run leaves no record on disk"),
+    }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_app_id("rakata-saveeditor")

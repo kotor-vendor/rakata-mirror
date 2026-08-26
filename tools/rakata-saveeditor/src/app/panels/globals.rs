@@ -54,7 +54,17 @@ pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, filter: &mut String
         ui.label("This save carries no globals sidecar, so it records no plot state.");
         return;
     };
-    let globals = GlobalVars::from_gff(&document.gff().root);
+    // Through the view rather than off the root struct. The trait impl checks
+    // the container's own magic, so a file that is not a globals table is
+    // refused here instead of decoding to an empty set of globals and looking
+    // like a save that has none.
+    let globals = match document.view::<GlobalVars>() {
+        Ok(globals) => globals,
+        Err(error) => {
+            ui.colored_label(egui::Color32::from_rgb(0xC0, 0x50, 0x30), error.to_string());
+            return;
+        }
+    };
 
     ui.horizontal(|ui| {
         ui.label("Find");
@@ -204,7 +214,7 @@ pub(super) fn describe_block_change(
     // The file as it now stands, and the same file with this one block put
     // back to what it held. Decoding both gives the names on either side
     // without this panel knowing how a block is laid out.
-    let now = GlobalVars::from_gff(&document.gff().root);
+    let now = document.view::<GlobalVars>().ok()?;
     let mut was_root = document.gff().root.clone();
     match before {
         Some(value) => {
@@ -275,7 +285,7 @@ mod tests {
     fn an_edit_reads_back_as_the_global_that_moved() {
         let mut session = session("000008 - Game7");
         let document = session.document(&document()).expect("a globals sidecar");
-        let globals = GlobalVars::from_gff(&document.gff().root);
+        let globals = document.view::<GlobalVars>().expect("a globals table");
 
         let name = globals
             .booleans
@@ -330,7 +340,7 @@ mod tests {
     fn setting_a_global_back_leaves_no_change() {
         let mut session = session("000008 - Game7");
         let document = session.document(&document()).expect("a globals sidecar");
-        let start = GlobalVars::from_gff(&document.gff().root);
+        let start = document.view::<GlobalVars>().expect("a globals table");
         let name = start.booleans[0].name.clone();
         let GlobalValue::Boolean(was) = start.value(GlobalKind::Boolean, &name).expect("listed")
         else {
@@ -346,7 +356,7 @@ mod tests {
         );
         assert_eq!(document.changes().len(), 1);
 
-        let now = GlobalVars::from_gff(&document.gff().root);
+        let now = document.view::<GlobalVars>().expect("a globals table");
         apply(
             document,
             now,
@@ -358,6 +368,30 @@ mod tests {
             document.changes().is_empty(),
             "a round trip left {:?}",
             document.changes().keys().collect::<Vec<_>>()
+        );
+    }
+
+    /// A file that is not a globals table is refused rather than decoded to an
+    /// empty set of globals.
+    ///
+    /// Reading off the root struct cannot tell: a root says nothing about
+    /// which file it came from, so a party table would come back with no
+    /// globals at all and read as a save that has none.
+    #[test]
+    fn another_sidecar_is_refused_rather_than_read_as_empty() {
+        let mut session = session("000008 - Game7");
+        let party = DocumentId::Sidecar("PARTYTABLE.res".to_owned());
+        let document = session.document(&party).expect("a party table");
+
+        assert!(
+            document.view::<GlobalVars>().is_err(),
+            "a party table decoded as a globals table"
+        );
+        // And off the root it does exactly what the check exists to prevent.
+        let unchecked = GlobalVars::from_gff(&document.gff().root);
+        assert!(
+            unchecked.booleans.is_empty() && unchecked.numbers.is_empty(),
+            "the unchecked read found globals in a party table, so this test proves nothing"
         );
     }
 }

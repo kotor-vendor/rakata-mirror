@@ -32,21 +32,44 @@ fn entry_path(index: usize, label: &str) -> String {
     format!("JNL_Entries[{index}].{label}")
 }
 
+/// The quests as the file now stands, or `None` once a reason has been drawn.
+///
+/// Through the document rather than the mount. The mount describes the save as
+/// it was opened and never re-reads, so binding a control to it shows the value
+/// before the edit on the very next frame.
+fn entries(session: &mut SaveSession) -> Result<Vec<(String, i32)>, String> {
+    let document = session
+        .document(&party_table())
+        .map_err(|error| error.to_string())?;
+    let table = document
+        .view::<rakata_save::partytable::PartyTable>()
+        .map_err(|error| error.to_string())?;
+    Ok(table
+        .journal
+        .into_iter()
+        .map(|entry| (entry.plot_id, entry.state))
+        .collect())
+}
+
+/// [`entries`], with a reason drawn in place of a list.
+///
+/// Absent is not broken and broken is not absent: a save carrying no party
+/// table records no quests, and one whose party table will not read is a
+/// different thing that says so.
+fn entries_or_message(ui: &mut Ui, session: &mut SaveSession) -> Option<Vec<(String, i32)>> {
+    match entries(session) {
+        Ok(entries) => Some(entries),
+        Err(reason) => {
+            ui.label(reason);
+            None
+        }
+    }
+}
+
 /// Draws the journal.
 pub(super) fn render(ui: &mut Ui, session: &mut SaveSession) {
-    let entries: Vec<(String, i32)> = match session.save().party_table() {
-        Some(table) => table
-            .journal
-            .iter()
-            .map(|entry| (entry.plot_id.clone(), entry.state))
-            .collect(),
-        None => {
-            // Absent is not broken, and neither is broken absent: the mount
-            // reports a sidecar it could not read, and this panel does not
-            // pretend the save simply has no quests.
-            ui.label("This save carries no party table, so it records no quests.");
-            return;
-        }
+    let Some(entries) = entries_or_message(ui, session) else {
+        return;
     };
 
     if entries.is_empty() {
@@ -205,5 +228,36 @@ mod tests {
             let expected = if index == 1 { 42 } else { *was };
             assert_eq!(found, &GffValue::Int32(expected), "entry {index}");
         }
+    }
+
+    /// What the panel would draw after an edit is the edited value.
+    ///
+    /// The mount describes the file as opened and never re-reads, so a control
+    /// bound to it shows the old value on the next redraw: the edit lands in
+    /// the document, the frame after reads the mount, and the control springs
+    /// back. Nothing about that fails, which is why it wants a test.
+    #[test]
+    fn a_stage_that_was_just_changed_is_the_one_shown() {
+        let mut session = SaveSession::open(
+            PathBuf::from(FIXTURES).join("000000 - QUICKSAVE"),
+            GameVfs::new(),
+        )
+        .expect("the fixture mounts");
+
+        let before = entries(&mut session).expect("a party table");
+        assert!(!before.is_empty(), "the fixture records quests");
+        let moved = before[0].1.wrapping_add(1);
+
+        session
+            .document(&party_table())
+            .expect("a party table")
+            .set(&entry_path(0, "JNL_State"), moved)
+            .expect("the address resolves");
+
+        assert_eq!(
+            entries(&mut session).expect("a party table")[0].1,
+            moved,
+            "the panel would redraw the value the file was opened with"
+        );
     }
 }

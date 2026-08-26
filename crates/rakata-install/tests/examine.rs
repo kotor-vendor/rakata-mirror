@@ -239,8 +239,13 @@ fn a_root_seven_directories_down_is_still_found_and_eight_is_not() {
 /// raise to seven was actually made for goes untested, which is depth with
 /// siblings all the way down. That is the only shape a wrapped bundle has.
 ///
-/// Getting to the key here spends most of the budget, so lowering either
-/// constant takes this red.
+/// It pins the depth exactly. Seven is what the layout needs, and the test
+/// above refuses eight.
+///
+/// It pins the budget from below only. This tree reaches the key with room to
+/// spare, so a tightening that stayed above what it costs would still pass
+/// here and could still starve a real bundle. How far a real one sits above
+/// this floor is not known, because nobody here has run against one.
 ///
 /// Cost is linear in the branching rather than exponential, which is why a
 /// populated `windows` matters and an empty sibling does not: a barren

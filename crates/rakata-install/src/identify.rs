@@ -37,9 +37,11 @@ const SEARCH_DEPTH: usize = 7;
 ///
 /// It leaves room the installations measured here do not need, and rather less
 /// than that over a bundle: the wrapped macOS layout in `tests/examine.rs`
-/// spends most of it before the key turns up. That bundle is built to what the
-/// layout is documented to be rather than copied off a real one, which is the
-/// reason to re-measure when macOS lands rather than trust the number.
+/// reaches the key with room to spare rather than only just. That bundle is a
+/// floor and not a bound. It is built to what the layout is documented to be
+/// rather than copied off a real one, so how much a real bundle costs is not
+/// known, and tightening this without measuring one would be guessing at the
+/// margin rather than trimming it.
 const SEARCH_BUDGET: usize = 64;
 
 /// The Steam application ids for the two games.

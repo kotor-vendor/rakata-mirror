@@ -224,6 +224,51 @@ impl GffDocument {
         Ok(self.edit(at, |root| root.remove(&path))?)
     }
 
+    /// Replaces the value at `at`, taking the address and the value as they
+    /// stand.
+    ///
+    /// The typed counterpart to [`set`](Self::set), for a caller that already
+    /// holds both. Reverting a change-review row is the case this exists for:
+    /// [`changes`](Self::changes) is keyed by [`GffPath`] and hands back a
+    /// [`GffValue`], so rendering that address back to text and picking a
+    /// Rust type to put the value through would be undoing work twice.
+    ///
+    /// # Errors
+    ///
+    /// [`GffPathError`] when the field is absent, is carried more than once,
+    /// or stores a different width.
+    pub fn set_at(&mut self, at: &GffPath, value: GffValue) -> Result<GffValue, GffPathError> {
+        self.edit(at.clone(), |root| root.set(at, value))
+    }
+
+    /// Adds the field `at` names, taking the value as it stands.
+    ///
+    /// The typed counterpart to [`insert`](Self::insert), and the other half
+    /// of reverting a row: a change whose `before` was `None` reverts by
+    /// removing, and one whose `current` is `None` reverts by inserting what
+    /// was there.
+    ///
+    /// # Errors
+    ///
+    /// [`GffPathError`] when the parent does not resolve or the label is
+    /// already there.
+    pub fn insert_at(&mut self, at: &GffPath, value: GffValue) -> Result<(), GffPathError> {
+        self.edit(at.clone(), |root| root.insert(at, value))
+    }
+
+    /// Removes what `at` names, returning it.
+    ///
+    /// The typed counterpart to [`remove`](Self::remove).
+    ///
+    /// # Errors
+    ///
+    /// [`GffPathError`] when it names nothing, names a field carried more than
+    /// once, or indexes past the end of a list.
+    pub fn remove_at(&mut self, at: &GffPath) -> Result<GffValue, GffPathError> {
+        let node = Self::changed_node(at);
+        self.edit(node, |root| root.remove(at))
+    }
+
     /// Appends `element` to the list `path` names, returning its index.
     ///
     /// The element carries its own struct id and choosing it is the caller's,
@@ -767,5 +812,59 @@ mod tests {
                 "`{name}`: is_edited disagrees with the tree"
             );
         }
+    }
+
+    /// The revert control the change-review pane needs, done with the values
+    /// and addresses the pane already holds.
+    ///
+    /// Reverting every row has to leave the document exactly as opened, which
+    /// is the property that makes the pane trustworthy: the map empties rather
+    /// than filling with rows that cancel out.
+    #[test]
+    fn every_row_reverts_through_the_address_it_is_keyed_by() {
+        let mut document = open();
+        document
+            .set("Tag", "edited".to_owned())
+            .expect("the fixture carries a Tag");
+        document
+            .insert("RakataMarker", 7_u32)
+            .expect("a label the file does not carry");
+        let removed_from = "LocalizedName";
+        document
+            .remove(removed_from)
+            .expect("the fixture carries a localized name");
+
+        let rows: Vec<(GffPath, Change)> = document
+            .changes()
+            .iter()
+            .map(|(path, change)| (path.clone(), change.clone()))
+            .collect();
+        assert_eq!(rows.len(), 3, "one row per address touched");
+
+        for (path, change) in rows {
+            match (change.before, change.current) {
+                (Some(before), Some(_)) => {
+                    document.set_at(&path, before).expect("changed reverts");
+                }
+                (None, Some(_)) => {
+                    document.remove_at(&path).expect("added reverts");
+                }
+                (Some(before), None) => {
+                    document.insert_at(&path, before).expect("removed reverts");
+                }
+                (None, None) => panic!("`{path}` is a row that cannot occur"),
+            }
+        }
+
+        assert!(
+            !document.is_edited(),
+            "reverting every row left {:?}",
+            document.changes()
+        );
+        assert_eq!(
+            document.save().expect("nothing to encode"),
+            UTW,
+            "the bytes came back but not the original ones"
+        );
     }
 }

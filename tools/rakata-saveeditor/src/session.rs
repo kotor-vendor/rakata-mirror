@@ -11,16 +11,31 @@
 //! failures reports itself.
 //!
 //! So a panel cannot open a document. It asks for one by
-//! [`DocumentId`](DocumentId) and gets a borrow of the one this session holds,
+//! [`DocumentId`] and gets a borrow of the one this session holds,
 //! opened on first ask. There is deliberately no method here handing out the
 //! bytes a panel could open for itself.
+//!
+//! # Staleness after a commit
+//!
+//! [`MountedSave::commit`] replaces whole files by rename and rereads itself
+//! afterwards, so the mount is current. The documents are not: each still holds
+//! the bytes it was opened from and a baseline describing them, and a second
+//! edit built on that would be measured against a file no longer on disk.
+//!
+//! They are dropped rather than refreshed, so the next ask reopens from the
+//! save as it now stands. Refreshing in place would mean deciding what an
+//! outstanding change to a rewritten file means, and there is no answer to that
+//! a user would want.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use rakata_extract::GameVfs;
+#[cfg(test)]
+use rakata_formats::schema::GffScalar;
 use rakata_formats::{GffBinaryError, GffDocument};
 use rakata_save::mounted::{MountedSave, MountedSaveError};
+use rakata_save::CommitError;
 
 /// Which file of a save a document was opened from.
 ///
@@ -119,6 +134,53 @@ impl SaveSession {
             .filter(|(_, document)| document.is_edited())
     }
 
+    /// Whether anything is waiting to be written.
+    ///
+    /// The cheap form for a status bar, which asks every frame. Content rather
+    /// than mutator calls, so a text field rewriting its own value on every
+    /// redraw does not make a save look dirty.
+    pub fn is_edited(&self) -> bool {
+        self.documents.values().any(GffDocument::is_edited)
+    }
+
+    /// Writes every edited document back, and forgets what was open.
+    ///
+    /// Stages each edited document at its own file, commits once, and drops
+    /// the documents so the next ask reopens from what is now on disk. Doing
+    /// nothing when nothing is edited is deliberate rather than an
+    /// optimisation: a commit that rewrote an untouched save is the one thing
+    /// this path exists to make impossible.
+    ///
+    /// Returns the files replaced, in the order they were replaced.
+    ///
+    /// # Errors
+    ///
+    /// [`CommitError`] from the save's own commit, whose docs say which
+    /// failures leave the folder untouched and which do not.
+    pub fn commit(&mut self) -> Result<Vec<PathBuf>, CommitError> {
+        let staged: Vec<(String, Vec<u8>)> = self
+            .documents
+            .iter()
+            .filter(|(_, document)| document.is_edited())
+            .filter_map(|(id, document)| {
+                let DocumentId::Sidecar(name) = id;
+                Some((name.clone(), document.save().ok()?))
+            })
+            .collect();
+        if staged.is_empty() {
+            return Ok(Vec::new());
+        }
+        for (name, bytes) in staged {
+            self.save.stage().sidecar(name, bytes);
+        }
+        let replaced = self.save.commit()?;
+        // Every document describes bytes that have been replaced, so the
+        // baselines are stale even for a file this commit did not touch: the
+        // mount behind them was rebuilt.
+        self.documents.clear();
+        Ok(replaced)
+    }
+
     /// The bytes behind one document id.
     ///
     /// Private, and the reason a panel cannot open its own document. Handing
@@ -155,6 +217,71 @@ mod tests {
 
     fn open(folder: impl AsRef<Path>) -> SaveSession {
         SaveSession::open(folder, GameVfs::new()).expect("the fixture mounts")
+    }
+
+    /// A writable copy, since a commit replaces files and the fixtures are
+    /// committed.
+    fn scratch() -> (tempfile::TempDir, PathBuf) {
+        let temp = tempfile::TempDir::new().expect("tempdir");
+        let folder = temp.path().join("000000 - QUICKSAVE");
+        std::fs::create_dir_all(&folder).expect("create the slot");
+        let source = Path::new(FIXTURES).join("000000 - QUICKSAVE");
+        for entry in std::fs::read_dir(&source)
+            .expect("read the fixture")
+            .flatten()
+        {
+            std::fs::copy(entry.path(), folder.join(entry.file_name())).expect("copy");
+        }
+        (temp, folder)
+    }
+
+    /// A commit writes what was staged and leaves nothing open, so the next
+    /// ask measures against the file that is now on disk rather than the one
+    /// that was replaced.
+    #[test]
+    fn a_commit_writes_the_edit_and_reopens_against_it() {
+        let (_temp, folder) = scratch();
+        let mut session = open(&folder);
+        session
+            .document(&credits())
+            .expect("a party table")
+            .set("PT_GOLD", 50_000_u32)
+            .expect("the purse is a field");
+
+        let replaced = session.commit().expect("the commit lands");
+        assert_eq!(replaced.len(), 1, "one file was edited");
+        assert!(!session.is_edited(), "the documents outlived the commit");
+        assert_eq!(session.edited().count(), 0);
+
+        // The value is the edited one and the document says nothing changed,
+        // which together mean it was reopened rather than kept.
+        let reopened = session.document(&credits()).expect("a party table");
+        assert_eq!(
+            reopened.get("PT_GOLD").expect("a purse"),
+            &50_000_u32.to_gff_value()
+        );
+        assert!(reopened.changes().is_empty(), "a stale baseline survived");
+    }
+
+    /// Committing an untouched save writes nothing at all. A tool that
+    /// rewrote a save the user only looked at is the failure the whole commit
+    /// path is shaped to avoid.
+    #[test]
+    fn a_save_nobody_edited_is_not_written() {
+        let (_temp, folder) = scratch();
+        let archive = folder.join("SAVEGAME.sav");
+        let before = std::fs::metadata(&archive).expect("an archive").len();
+
+        let mut session = open(&folder);
+        session.document(&credits()).expect("opened, not edited");
+        assert_eq!(
+            session.commit().expect("nothing to do"),
+            Vec::<PathBuf>::new()
+        );
+        assert_eq!(
+            std::fs::metadata(&archive).expect("an archive").len(),
+            before
+        );
     }
 
     /// The invariant, asserted rather than trusted: two asks for one file are

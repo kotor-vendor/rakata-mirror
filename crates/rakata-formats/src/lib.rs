@@ -224,6 +224,8 @@ pub use gff::read_gff_from_bytes;
 pub use gff::write_gff;
 /// Serializes GFF binary data into a byte vector.
 pub use gff::write_gff_to_vec;
+/// What happened at one address of a document, from open until now.
+pub use gff::Change;
 /// In-memory GFF container type.
 pub use gff::Gff;
 /// GFF binary parsing/serialization error type.

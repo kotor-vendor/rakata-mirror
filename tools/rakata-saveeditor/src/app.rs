@@ -9,6 +9,7 @@
 //! This UI targets canonical K1 split-save layout editing via `rakata-save`.
 
 mod panels;
+mod review;
 mod toolbar;
 
 use std::path::Path;
@@ -16,6 +17,7 @@ use std::path::PathBuf;
 #[cfg(feature = "tracing")]
 use std::time::{Duration, Instant};
 
+use crate::saveflow::{self, Hazard};
 use crate::session::SaveSession;
 #[cfg(feature = "tracing")]
 use egui::Vec2;
@@ -63,6 +65,11 @@ pub(crate) struct SaveEditorApp {
     /// reference into `opened`, and the projection is what the panels that
     /// have not moved across yet still read.
     session: Option<SaveSession>,
+    /// The review the save button opened, if one is up.
+    ///
+    /// Carries whether the hazard ahead of the list has been answered, so the
+    /// question is asked once per review rather than once per frame.
+    review: Option<(Option<Hazard>, bool)>,
     dirty: bool,
     status: String,
     last_error: Option<String>,
@@ -82,6 +89,7 @@ impl Default for SaveEditorApp {
         Self {
             opened: None,
             session: None,
+            review: None,
             dirty: false,
             status: DEFAULT_STATUS.to_string(),
             last_error: None,
@@ -110,6 +118,7 @@ impl SaveEditorApp {
             self.last_error = None;
             self.dirty = false;
             self.session = Self::mount(&opened.path);
+            self.review = None;
             self.opened = Some(opened);
             self.screenshot_texture = None;
             self.discovery_dialog = None;
@@ -154,8 +163,10 @@ impl SaveEditorApp {
     /// Mounts `folder` for the ported half of the editor.
     ///
     /// With an empty resolver, so a save opens whether or not an install has
-    /// been found. What that costs a user is the degradation the panel plan
-    /// tabulates, and none of it stops the save being edited.
+    /// been found. What that costs is decoration rather than access: item and
+    /// creature names, journal stage text and portraits all resolve out of the
+    /// install, and every one of them has a raw identifier underneath that is
+    /// present either way. Nothing about editing the save needs one.
     fn mount(folder: &Path) -> Option<SaveSession> {
         SaveSession::open(folder, GameVfs::new()).ok()
     }
@@ -168,6 +179,7 @@ impl SaveEditorApp {
                 self.last_error = None;
                 self.dirty = false;
                 self.session = Self::mount(&opened.path);
+                self.review = None;
                 self.opened = Some(opened);
                 self.screenshot_texture = None;
                 self.discovery_dialog = None;
@@ -336,6 +348,57 @@ impl SaveEditorApp {
                 ui.selectable_value(&mut self.selected_section, section, section.label());
             }
         });
+    }
+
+    /// Opens the review. Saving is never silent, so this is the only way in.
+    fn action_review_and_save(&mut self) {
+        let Some(session) = self.session.as_ref() else {
+            return;
+        };
+        self.review = Some((saveflow::hazard(session), false));
+    }
+
+    /// Draws the review, and writes the save if it was confirmed.
+    fn render_review(&mut self, ctx: &Context) {
+        let (Some((hazard, confirmed)), Some(session)) =
+            (self.review.as_mut(), self.session.as_mut())
+        else {
+            return;
+        };
+        let outcome = review::render(ctx, session, *hazard, confirmed);
+        match outcome {
+            review::Outcome::Pending => return,
+            review::Outcome::Cancelled => {
+                self.review = None;
+                return;
+            }
+            review::Outcome::Confirmed => {}
+        }
+        self.review = None;
+
+        match saveflow::save(session) {
+            Ok(written) if written.replaced.is_empty() => {
+                self.status = "Nothing to write".into();
+            }
+            Ok(written) => {
+                self.status = format!(
+                    "Saved {} file(s). Backup at {}",
+                    written.replaced.len(),
+                    written.backup.path.display()
+                );
+                self.last_error = None;
+                self.last_backup_path = Some(written.backup.path.clone());
+                crate::trace_debug!(
+                    backup = %written.backup.path.display(),
+                    replaced = written.replaced.len(),
+                    "saved through the session"
+                );
+            }
+            Err(error) => {
+                self.status = "Save failed".into();
+                self.last_error = Some(error.to_string());
+            }
+        }
     }
 
     fn render_unsaved_changes_dialog(&mut self, ctx: &Context) {
@@ -514,7 +577,12 @@ impl eframe::App for SaveEditorApp {
                         .unwrap_or(0);
                     if changes > 0 {
                         ui.separator();
-                        ui.monospace(format!("{changes} changes"));
+                        // The count is the control, so the review is one click
+                        // from wherever the change was made rather than
+                        // somewhere a user has to go.
+                        if ui.button(format!("{changes} changes")).clicked() {
+                            self.action_review_and_save();
+                        }
                     }
                     if let Some(opened) = self.opened.as_ref() {
                         ui.separator();
@@ -598,6 +666,7 @@ impl eframe::App for SaveEditorApp {
             }
         });
 
+        self.render_review(ctx);
         self.render_unsaved_changes_dialog(ctx);
         self.render_discovery_dialog(ctx);
 

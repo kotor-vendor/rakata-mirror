@@ -21,6 +21,8 @@ macro_rules! trace_debug {
 pub(crate) use trace_debug;
 
 mod app;
+mod backup;
+mod saveflow;
 mod session;
 
 #[cfg(feature = "tracing")]

@@ -87,6 +87,7 @@ use rakata_core::fs::find_case_insensitive_file;
 use rakata_core::{ResRef, ResourceType};
 use rakata_extract::{GameVfs, GameVfsError, SaveSource};
 use rakata_formats::erf::{ErfBinaryError, ErfIndex};
+use rakata_formats::schema::FromGff;
 use rakata_formats::{
     read_gff_from_bytes, read_tga_from_bytes, Gff, GffBinaryError, GffStruct, GffValue, Tga,
 };
@@ -568,8 +569,12 @@ impl MountedSave {
         let mut defects = Vec::new();
         let party_table = read_sidecar(&self.folder, SIDECARS[0].0, SIDECARS[0].1, &mut defects);
         let globals = read_sidecar(&self.folder, SIDECARS[1].0, SIDECARS[1].1, &mut defects);
-        self.party_table = party_table.map(|gff| PartyTable::from_root(&gff.root));
-        self.globals = globals.map(|gff| GlobalVars::from_root(&gff.root));
+        // Through the view, which checks the container's own magic. Reading
+        // off the root cannot: a root struct carries no fourcc, so a folder
+        // whose sidecars have been swapped would decode each as a table of
+        // defaults and report nothing wrong with the save.
+        self.party_table = party_table.and_then(|gff| checked(SIDECARS[0], &gff, &mut defects));
+        self.globals = globals.and_then(|gff| checked(SIDECARS[1], &gff, &mut defects));
         self.files = files::walk(&self.folder);
         self.defects = defects;
         self.decode_session_resources();
@@ -788,7 +793,17 @@ impl MountedSave {
 
         self.stash = self
             .flat_gff("INVENTORY", &mut defects)
-            .map(|(_, gff)| Inv::from_root(&gff.root));
+            .and_then(|(resref, gff)| match Inv::from_gff(&gff) {
+                Ok(stash) => Some(stash),
+                Err(source) => {
+                    defects.push(SaveResourceDefect::WrongShape {
+                        resref,
+                        view: "Inv",
+                        detail: source.to_string(),
+                    });
+                    None
+                }
+            });
 
         for slot in 0..COMPANION_SLOTS {
             let name = format!("AVAILNPC{slot}");
@@ -863,6 +878,34 @@ fn roster_in(gff: &Gff) -> Vec<GffStruct> {
     match gff.root.field(ROSTER) {
         Some(GffValue::List(members)) => members.clone(),
         Some(_) | None => Vec::new(),
+    }
+}
+
+/// Reads one sidecar as its view, recording a container that belongs to
+/// something else.
+///
+/// The check the root-taking reader cannot do. A `PARTYTABLE.res` holding a
+/// globals table is a folder somebody rearranged, and decoding it anyway
+/// produces a view full of defaults that reads as an ordinary empty save.
+fn checked<T: FromGff>(
+    sidecar: (&'static str, &'static str),
+    gff: &Gff,
+    defects: &mut Vec<SaveResourceDefect>,
+) -> Option<T>
+where
+    T::Error: std::fmt::Display,
+{
+    let (name, view) = sidecar;
+    match T::from_gff(gff) {
+        Ok(read) => Some(read),
+        Err(source) => {
+            defects.push(SaveResourceDefect::SidecarWrongShape {
+                name,
+                view,
+                detail: source.to_string(),
+            });
+            None
+        }
     }
 }
 

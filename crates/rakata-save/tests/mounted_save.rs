@@ -447,3 +447,39 @@ fn a_file_no_engine_wrote_is_still_part_of_the_save() {
     assert_eq!(stray.kind, SaveFileKind::Unrecognised);
     assert!(!save.is_damaged(), "an unknown file is not damage");
 }
+
+/// A folder whose sidecars have been swapped is reported rather than decoded.
+///
+/// Reading a view off a root struct cannot tell: a root carries no fourcc, so
+/// a party table put where the globals belong decodes to a table of defaults
+/// and the save reads as one that simply records no plot state. That is the
+/// worst shape available, because nothing about it looks wrong.
+#[test]
+fn a_sidecar_holding_another_file_is_a_defect_rather_than_an_empty_view() {
+    let temp = tempfile::TempDir::new().expect("tempdir");
+    let folder = temp.path().join("000000 - QUICKSAVE");
+    std::fs::create_dir_all(&folder).expect("create the slot");
+    for entry in std::fs::read_dir(fixture("000000 - QUICKSAVE"))
+        .expect("read the fixture")
+        .flatten()
+    {
+        std::fs::copy(entry.path(), folder.join(entry.file_name())).expect("copy");
+    }
+    // The party table put where the globals belong, which is what a save
+    // manager or a hand-copied folder produces.
+    std::fs::copy(folder.join("PARTYTABLE.res"), folder.join("GLOBALVARS.res")).expect("swap them");
+
+    let save = MountedSave::open(&folder, GameVfs::new()).expect("it still mounts");
+    assert!(save.globals().is_none(), "a party table decoded as globals");
+    assert!(
+        save.defects().iter().any(|defect| matches!(
+            defect,
+            rakata_save::mounted::SaveResourceDefect::SidecarWrongShape { name, .. }
+                if *name == "GLOBALVARS.res"
+        )),
+        "nothing was reported: {:?}",
+        save.defects()
+    );
+    // The neighbour is unaffected, so the refusal is about the one file.
+    assert!(save.party_table().is_some());
+}

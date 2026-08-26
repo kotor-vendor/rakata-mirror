@@ -241,6 +241,39 @@ fn a_damaged_sidecar_is_reported_and_the_archive_still_serves() {
 
 // -- The file set a caller needs before editing --
 
+/// The screenshot the load menu draws, which three of the four committed saves
+/// carry and the autosave does not. That split is the writer's rather than
+/// damage: the autosave path leaves none.
+#[test]
+fn the_screenshot_decodes_where_a_writer_left_one() {
+    let mut decoded = 0;
+    for (slot, _) in SLOTS {
+        let save = mount(slot);
+        let Some(screenshot) = save
+            .screenshot()
+            .unwrap_or_else(|error| panic!("{slot}: {error}"))
+        else {
+            assert_eq!(
+                slot, "000001 - AUTOSAVE",
+                "{slot} should carry a screenshot"
+            );
+            continue;
+        };
+        decoded += 1;
+        // Against the header rather than against a literal, so this asserts
+        // the pixels match the picture rather than that both are 256.
+        let width = usize::from(screenshot.header.width);
+        let height = usize::from(screenshot.header.height);
+        assert!(width > 0 && height > 0, "{slot} decoded to nothing");
+        assert_eq!(
+            screenshot.rgba_pixels.len(),
+            width * height * 4,
+            "{slot}: {width}x{height} did not fill its buffer"
+        );
+    }
+    assert_eq!(decoded, 3, "the manual saves each carry a screenshot");
+}
+
 /// A save is a folder, and the two committed shapes differ: an autosave
 /// carries `pifo.ifo` and a manual save carries `Screen.tga`. Both have to
 /// come back whole, or a backup built from this misses whichever the caller

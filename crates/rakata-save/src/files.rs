@@ -90,6 +90,9 @@ impl SaveFile {
 /// The archive every save folder is built around.
 pub(crate) const ARCHIVE_NAME: &str = "SAVEGAME.sav";
 
+/// The load-menu screenshot.
+pub(crate) const SCREENSHOT_NAME: &str = "Screen.tga";
+
 /// Every file the engine itself writes into a save folder, in its own casing.
 ///
 /// `pifo.ifo` is written by the autosave path alone, and `Screen.tga` and
@@ -102,7 +105,7 @@ pub const fn known() -> &'static [(&'static str, SaveFileKind)] {
         ("PARTYTABLE.res", SaveFileKind::Sidecar),
         ("GLOBALVARS.res", SaveFileKind::Sidecar),
         ("pifo.ifo", SaveFileKind::Sidecar),
-        ("Screen.tga", SaveFileKind::Sidecar),
+        (SCREENSHOT_NAME, SaveFileKind::Sidecar),
         ("CORRUPT.res", SaveFileKind::Marker),
     ]
 }

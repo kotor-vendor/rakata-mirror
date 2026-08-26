@@ -74,7 +74,7 @@ use rakata_core::fs::find_case_insensitive_file;
 use rakata_core::{ResRef, ResourceType};
 use rakata_extract::{GameVfs, GameVfsError, SaveSource};
 use rakata_formats::erf::{ErfBinaryError, ErfIndex};
-use rakata_formats::{read_gff_from_bytes, Gff, GffBinaryError};
+use rakata_formats::{read_gff_from_bytes, read_tga_from_bytes, Gff, GffBinaryError, Tga};
 use rakata_generics::{Fac, SavedCreature};
 
 use crate::commit::{CommitError, Staged};
@@ -592,6 +592,58 @@ impl MountedSave {
     /// Every module the save holds state for, in unspecified order.
     pub fn modules(&self) -> impl Iterator<Item = &ResRef> + '_ {
         self.archive().modules()
+    }
+
+    /// The load-menu screenshot (`Screen.tga`), decoded.
+    ///
+    /// A loose sidecar, so the load menu can draw a save list without opening
+    /// megabytes of archive per slot. Decoded on the way out rather than at
+    /// open, because a caller listing saves wants the metadata and none of the
+    /// pictures.
+    ///
+    /// Hands back [`Tga`] itself. Width, height and the RGBA pixels are all
+    /// already on it, and a struct carrying copies of the three would be a
+    /// copy and nothing else.
+    ///
+    /// `Ok(None)` is a save with no screenshot, which is ordinary: the
+    /// autosave writer places none, and every committed autosave fixture is
+    /// without one.
+    ///
+    /// # Errors
+    ///
+    /// [`SaveResourceDefect`] when the file is there and will not read off
+    /// disk or will not decode.
+    pub fn screenshot(&self) -> Result<Option<Tga>, SaveResourceDefect> {
+        let Some(bytes) = self.sidecar_bytes(files::SCREENSHOT_NAME)? else {
+            return Ok(None);
+        };
+        read_tga_from_bytes(&bytes).map(Some).map_err(|source| {
+            SaveResourceDefect::SidecarWrongShape {
+                name: files::SCREENSHOT_NAME,
+                view: "a TGA",
+                detail: source.to_string(),
+            }
+        })
+    }
+
+    /// One loose sidecar's bytes, or `None` when the folder holds no such file.
+    ///
+    /// For the two sidecars nothing reads at open. The three that are read
+    /// there go through [`read_sidecar`], which records why one failed instead
+    /// of handing the reason back.
+    fn sidecar_bytes(&self, name: &'static str) -> Result<Option<Vec<u8>>, SaveResourceDefect> {
+        let Some(path) = find_case_insensitive_file(&self.folder, name)
+            .ok()
+            .flatten()
+        else {
+            return Ok(None);
+        };
+        fs::read(&path)
+            .map(Some)
+            .map_err(|source| SaveResourceDefect::SidecarUnreadable {
+                name,
+                detail: source.to_string(),
+            })
     }
 
     /// What could not be turned into its typed form.

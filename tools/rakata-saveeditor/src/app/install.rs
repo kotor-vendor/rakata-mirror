@@ -140,6 +140,29 @@ pub(super) const fn unusable(install: &Install) -> Option<&'static str> {
     }
 }
 
+/// The row that should start highlighted, when any of them can be used.
+///
+/// Not simply the first. The list is ordered by path, so index zero is
+/// whichever installation sorts first, and on a Steam library that is
+/// routinely one this editor refuses: `Knights of the Old Republic II` sorts
+/// ahead of `swkotor` because an upper-case `K` precedes a lower-case `s`.
+/// Landing there leaves the button disabled over a highlight nobody chose.
+///
+/// The installation already in use wins where it is still listed, so opening
+/// the chooser to look does not quietly point somewhere else.
+fn preferred(found: &[Install], current: Option<&Path>) -> Option<usize> {
+    let usable = |install: &Install| unusable(install).is_none();
+    if let Some(current) = current {
+        let in_use = found
+            .iter()
+            .position(|install| install.root == current && usable(install));
+        if in_use.is_some() {
+            return in_use;
+        }
+    }
+    found.iter().position(usable)
+}
+
 /// Draws the list of candidates, answering one if it was chosen.
 ///
 /// Shared by the landing page and the footer's chooser so a session pays for
@@ -172,6 +195,17 @@ pub(super) fn render_list(
     if discovery.is_settled() && found.is_empty() {
         ui.label("No installation was found on this machine.");
         return None;
+    }
+
+    // Moved off a row this editor cannot use, every frame, so the button below
+    // is never greyed out over a highlight the user did not choose.
+    if found
+        .get(*selected)
+        .is_none_or(|install| unusable(install).is_some())
+    {
+        if let Some(at) = preferred(found, current) {
+            *selected = at;
+        }
     }
 
     let mut chosen = None;
@@ -297,6 +331,56 @@ mod tests {
             "the wrong game and an unidentified one are different situations"
         );
         assert!(k2.contains("KOTOR II"), "{k2}");
+    }
+
+    /// The highlight skips past installations this editor refuses.
+    ///
+    /// Discovery orders by path, and on a Steam library that really does put
+    /// KOTOR II first: `Knights of the Old Republic II` sorts ahead of
+    /// `swkotor` on an upper-case `K`. Taking index zero left the button
+    /// disabled over a row nobody picked.
+    #[test]
+    fn the_highlight_skips_a_game_this_editor_will_not_open() {
+        let found = [
+            install("/steam/Knights of the Old Republic II", Game::KOTOR2),
+            install("/steam/swkotor", Game::KOTOR1),
+            install("/steam/swkotor.orig", Game::KOTOR1),
+        ];
+        assert_eq!(
+            preferred(&found, None),
+            Some(1),
+            "the first row is one that cannot be used, so it must not be the default"
+        );
+    }
+
+    /// The installation in use keeps the highlight, so opening the chooser to
+    /// look does not quietly point somewhere else.
+    #[test]
+    fn the_one_already_in_use_keeps_the_highlight() {
+        let found = [
+            install("/steam/swkotor", Game::KOTOR1),
+            install("/steam/swkotor.orig", Game::KOTOR1),
+        ];
+        assert_eq!(
+            preferred(&found, Some(Path::new("/steam/swkotor.orig"))),
+            Some(1)
+        );
+
+        // One that is no longer listed falls back to the first usable row
+        // rather than to nothing.
+        assert_eq!(preferred(&found, Some(Path::new("/gone"))), Some(0));
+    }
+
+    /// A list with nothing usable in it highlights nothing, rather than
+    /// settling on a row the button would refuse anyway.
+    #[test]
+    fn a_list_of_refusals_highlights_nothing() {
+        let found = [
+            install("/steam/k2", Game::KOTOR2),
+            install("/steam/mystery", Game::Unrecognised),
+        ];
+        assert_eq!(preferred(&found, None), None);
+        assert_eq!(preferred(&[], None), None);
     }
 
     /// Two installations of one game are told apart by where they came from,

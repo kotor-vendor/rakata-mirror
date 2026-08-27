@@ -7,7 +7,7 @@
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
-use rakata_core::fs::{find_case_insensitive_directory, find_case_insensitive_file};
+use rakata_core::fs::find_case_insensitive_directory;
 
 use crate::FoundBy;
 
@@ -144,11 +144,40 @@ pub(crate) fn game_root(directory: &Path) -> Option<PathBuf> {
         }
         budget -= 1;
 
-        if find_case_insensitive_file(&directory, "chitin.key")
-            .ok()
-            .flatten()
-            .is_some()
-        {
+        // One listing answers both questions. Asking whether the key is here
+        // and then asking what the children are used to read the directory
+        // twice, and the second read is over exactly the entries the first one
+        // already had in hand. On a Steam library that doubling is most of the
+        // cost, because almost every directory visited is some other game's.
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            continue;
+        };
+        let mut children: Vec<PathBuf> = Vec::new();
+        let mut holds_key = false;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            // Symlinked children are not descended into. A compatibility
+            // prefix keeps a `dosdevices` directory whose entries map drive
+            // letters onto real paths, and on this machine one of them maps
+            // `x:` to the whole home directory. Following it walks out of the
+            // prefix and finds whatever else is on the disk: it reported a
+            // stray `chitin.key` in a downloads folder as an installation. A
+            // symlink is never the only way to reach a real install, so
+            // refusing to follow one costs nothing.
+            let Ok(meta) = std::fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if meta.file_type().is_dir() {
+                children.push(path);
+            } else if entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name.eq_ignore_ascii_case("chitin.key"))
+            {
+                holds_key = true;
+            }
+        }
+        if holds_key {
             return Some(directory);
         }
         if depth == SEARCH_DEPTH {
@@ -157,24 +186,6 @@ pub(crate) fn game_root(directory: &Path) -> Option<PathBuf> {
 
         // Sorted, so a directory holding two installations answers the same
         // way twice rather than however the filesystem felt like listing them.
-        //
-        // Symlinked children are not descended into. A compatibility prefix
-        // keeps a `dosdevices` directory whose entries map drive letters onto
-        // real paths, and on this machine one of them maps `x:` to the whole
-        // home directory. Following it walks out of the prefix and finds
-        // whatever else is on the disk: it reported a stray `chitin.key` in a
-        // downloads folder as an installation. A symlink is never the only way
-        // to reach a real install, so refusing to follow one costs nothing.
-        let Ok(entries) = std::fs::read_dir(&directory) else {
-            continue;
-        };
-        let mut children: Vec<PathBuf> = entries
-            .flatten()
-            .map(|entry| entry.path())
-            .filter(|path| {
-                std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_dir())
-            })
-            .collect();
         children.sort();
         for child in children {
             queue.push_back((child, depth + 1));

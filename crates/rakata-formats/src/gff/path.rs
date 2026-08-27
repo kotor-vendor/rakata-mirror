@@ -47,7 +47,7 @@
 //! whose id is wrong and which value is right is per-format knowledge. See the
 //! GIT and PTH pages in `docs/src/formats/gff/` for the ones that matter.
 //!
-//! # There is no insert-at-index, on purpose
+//! # A list element cannot be inserted at an index, on purpose
 //!
 //! Appending is the only way to add a list element here. Inserting into the
 //! middle would shift every later index, and DLG links address their targets by
@@ -57,6 +57,14 @@
 //!
 //! So the omission is a decision. Adding it later as an obvious convenience
 //! would be adding a footgun.
+//!
+//! A struct's *fields* are the opposite case, which is why
+//! [`insert_at_position`] exists beside this. Nothing addresses a field by its
+//! position, so putting one back where it was breaks nothing, and the writer
+//! emits fields in the order the struct holds them: restoring a removed field
+//! on the end rewrites the file from the hole onwards for no reason.
+//!
+//! [`insert_at_position`]: GffStruct::insert_at_position
 //!
 //! # Every walker here is private, and that is load-bearing
 //!
@@ -456,14 +464,60 @@ impl GffStruct {
     /// encoded shape. Nothing here has to arrange that: the writer picks the
     /// shape from the field count when it encodes.
     pub fn insert(&mut self, path: &GffPath, value: GffValue) -> Result<(), GffPathError> {
+        self.insert_at_position(path, value, usize::MAX)
+    }
+
+    /// Adds a field among its siblings rather than after them.
+    ///
+    /// `position` is clamped to the end, so `usize::MAX` appends and a position
+    /// from a struct that has since lost fields still lands somewhere valid.
+    ///
+    /// This exists because putting a field back is not the same operation as
+    /// adding one. A GFF struct stores its fields in order and the writer emits
+    /// them in that order, so restoring a removed field by appending produces a
+    /// file that differs from the original everywhere after the hole, which is
+    /// what an undo of a deletion did before.
+    pub fn insert_at_position(
+        &mut self,
+        path: &GffPath,
+        value: GffValue,
+        position: usize,
+    ) -> Result<(), GffPathError> {
         let (structure, label) = self.field_parent_mut(path, "insert")?;
         if structure.fields.iter().any(|field| field.label == label) {
             return Err(GffPathError::AlreadyExists {
                 at: path.to_string(),
             });
         }
-        structure.fields.push(GffField { label, value });
+        let position = position.min(structure.fields.len());
+        structure.fields.insert(position, GffField { label, value });
         Ok(())
+    }
+
+    /// Where the field `path` names sits among its siblings.
+    ///
+    /// `None` when the parent does not resolve, the path does not end in a
+    /// label, or no such field is there.
+    pub fn position(&self, path: &GffPath) -> Option<usize> {
+        let segments = path.segments();
+        let GffPathSegment::Field(label) = segments.last()? else {
+            return None;
+        };
+        let structure = if segments.len() == 1 {
+            // A one-segment path names a field of this struct itself, and
+            // there is no parent address to resolve.
+            self
+        } else {
+            let parent = GffPath::new(segments[..segments.len() - 1].to_vec());
+            match self.get(&parent) {
+                Ok(GffValue::Struct(nested)) => nested.as_ref(),
+                _ => return None,
+            }
+        };
+        structure
+            .fields
+            .iter()
+            .position(|field| field.label == *label)
     }
 
     /// Removes what a path names, returning it.

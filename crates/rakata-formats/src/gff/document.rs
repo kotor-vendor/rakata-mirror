@@ -354,8 +354,26 @@ impl GffDocument {
     ///
     /// [`GffPathError`] when the parent does not resolve or the label is
     /// already there.
+    ///
+    /// A field the opened file carried goes back where the file had it. A
+    /// struct stores its fields in order and the writer emits them in that
+    /// order, so putting one back on the end would rewrite the file from the
+    /// hole onwards. A field the file never had is appended, there being no
+    /// position to restore.
     pub fn insert_at(&mut self, at: &GffPath, value: GffValue) -> Result<(), GffPathError> {
-        self.edit(at.clone(), Subtree::Replaced, |root| root.insert(at, value))
+        let position = self.position_in_source(at).unwrap_or(usize::MAX);
+        self.edit(at.clone(), Subtree::Replaced, |root| {
+            root.insert_at_position(at, value, position)
+        })
+    }
+
+    /// Where the opened file kept the field `at` names.
+    ///
+    /// Reparses, which costs a parse of the whole document. Only inserts pay
+    /// it, and an insert is a thing somebody clicked rather than something a
+    /// frame does.
+    fn position_in_source(&self, at: &GffPath) -> Option<usize> {
+        Self::open(&self.source).ok()?.gff.root.position(at)
     }
 
     /// Removes what `at` names, returning it.
@@ -585,6 +603,88 @@ mod tests {
             .iter()
             .map(|field| field.label.to_string())
             .collect()
+    }
+
+    /// A field the file carried goes back where the file had it.
+    ///
+    /// A struct stores its fields in order and the writer emits them in that
+    /// order, so restoring one by appending rewrites the file from the hole
+    /// onwards. That is what undoing a deletion in the editor produced, and
+    /// what reverting a removed row produced, both of them through here.
+    #[test]
+    fn a_removed_field_goes_back_where_it_was() {
+        let mut document = open();
+        let order = labels(&document);
+        let middle = order.len() / 2;
+        let at = GffPath::from_str(&order[middle]).expect("a label is an address");
+
+        let held = document.remove_at(&at).expect("the field is there");
+        assert_ne!(labels(&document), order, "nothing was removed");
+
+        document.insert_at(&at, held).expect("it goes back");
+        assert_eq!(
+            labels(&document),
+            order,
+            "a restored field landed somewhere else"
+        );
+    }
+
+    /// And the bytes agree, which is the claim that actually matters: what the
+    /// editor writes after an undo has to be what it would have written without
+    /// the round trip.
+    ///
+    /// Measured against a second document carrying only the unrelated edit,
+    /// rather than against the file. A removal and its undo cancel out in the
+    /// change map, so on their own they leave the document unedited and `save`
+    /// hands back the source without encoding anything: comparing that to the
+    /// file passes whatever the field order is. The unrelated edit is what
+    /// forces the writer to run.
+    #[test]
+    fn a_field_removed_and_put_back_encodes_where_it_started() {
+        let order = labels(&open());
+        let moved = GffPath::from_str(&order[1]).expect("a label is an address");
+        let elsewhere = GffPath::from_str(&order[order.len() - 1]).expect("an address");
+
+        let dirty = |document: &mut GffDocument| {
+            let held = document.get_at(&elsewhere).expect("it is there").clone();
+            document
+                .remove_at(&elsewhere)
+                .expect("something to make this document encode");
+            held
+        };
+
+        let mut untouched = open();
+        dirty(&mut untouched);
+
+        let mut round_tripped = open();
+        dirty(&mut round_tripped);
+        let held = round_tripped.remove_at(&moved).expect("the field is there");
+        round_tripped.insert_at(&moved, held).expect("it goes back");
+
+        assert!(round_tripped.is_edited(), "nothing would be encoded");
+        assert_eq!(
+            round_tripped.save().expect("it encodes"),
+            untouched.save().expect("it encodes"),
+            "a removal and its undo did not cancel out in the bytes"
+        );
+    }
+
+    /// A field the file never had has no position to restore, so it goes on
+    /// the end. This is the add-a-field case rather than the undo case.
+    #[test]
+    fn a_field_the_file_never_had_is_appended() {
+        let mut document = open();
+        let at = GffPath::from_str("RakataMarker").expect("an address");
+
+        document
+            .insert_at(&at, GffValue::UInt32(7))
+            .expect("it is new");
+
+        assert_eq!(
+            labels(&document).last().map(String::as_str),
+            Some("RakataMarker"),
+            "a new field did not go on the end"
+        );
     }
 
     #[test]

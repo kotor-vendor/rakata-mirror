@@ -47,6 +47,7 @@ type Revert = (DocumentId, GffPath, Change);
 pub(super) fn render(
     ctx: &Context,
     session: &mut SaveSession,
+    editor: &mut crate::app::edit::Editor,
     hazard: Option<Hazard>,
     confirmed_hazard: &mut bool,
 ) -> Outcome {
@@ -109,7 +110,7 @@ pub(super) fn render(
         });
 
     if let Some((id, path, change)) = revert {
-        apply_revert(session, &id, &path, &change);
+        apply_revert(session, editor, &id, &path, &change);
     }
     if sweep {
         for path in saveflow::leftovers(session) {
@@ -364,7 +365,13 @@ pub(super) fn values_in(value: &GffValue) -> usize {
 /// to what the file held, an added one is removed, a removed one is inserted.
 /// The document prunes the recording when the value matches again, so the row
 /// disappears rather than becoming a no-change entry.
-fn apply_revert(session: &mut SaveSession, id: &DocumentId, path: &GffPath, change: &Change) {
+fn apply_revert(
+    session: &mut SaveSession,
+    editor: &mut crate::app::edit::Editor,
+    id: &DocumentId,
+    path: &GffPath,
+    change: &Change,
+) {
     let document = match session.document(id) {
         Ok(document) => document,
         Err(error) => {
@@ -372,17 +379,11 @@ fn apply_revert(session: &mut SaveSession, id: &DocumentId, path: &GffPath, chan
             return;
         }
     };
-    let outcome = match (&change.before, &change.current) {
-        (Some(before), Some(_)) => document.set_at(path, before.clone()).map(|_| ()),
-        (None, Some(_)) => document.remove_at(path).map(|_| ()),
-        (Some(before), None) => document.insert_at(path, before.clone()),
-        (None, None) => Ok(()),
-    };
-    // The row stays on screen when this fails, which reads as a button that
-    // did nothing. The log is the only place that says why.
-    if let Err(error) = outcome {
-        tracing::error!(%id, %path, %error, "a revert did not apply");
-    }
+    // Through the editor, so it is one action the undo stack can take back and
+    // a refusal is kept rather than logged. Undoing a revert re-applies the
+    // change, which is what the user asked for both times. A stack with a hole
+    // in it is worse than none: they cannot predict what the key does.
+    editor.revert_at(id, document, path, change);
 }
 
 #[cfg(test)]
@@ -439,13 +440,25 @@ mod tests {
             "the three arms were not all exercised: {verbs:?}"
         );
 
+        let mut history = crate::app::history::History::default();
+        let mut failures = crate::app::edit::Failures::default();
         for (path, change) in rows {
-            apply_revert(&mut session, &nfo(), &path, &change);
+            let mut editor = crate::app::edit::Editor::new(&mut history, &mut failures);
+            apply_revert(&mut session, &mut editor, &nfo(), &path, &change);
         }
         assert!(
             !session.is_edited(),
             "reverting every row left {:?}",
             session.document(&nfo()).map(|d| d.changes().len())
+        );
+
+        // And every one of them is on the stack, which is the half a revert
+        // used to skip: a row put back was not something ctrl-Z could undo.
+        history.end_frame(&mut session, false);
+        history.end_frame(&mut session, false);
+        assert!(
+            history.next_undo().is_some(),
+            "reverting a row left nothing to take back"
         );
     }
 

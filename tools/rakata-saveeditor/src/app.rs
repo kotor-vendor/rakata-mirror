@@ -644,7 +644,8 @@ impl SaveEditorApp {
         else {
             return;
         };
-        let outcome = review::render(ctx, session, *hazard, confirmed);
+        let editor = &mut edit::Editor::new(&mut self.history, &mut self.failures);
+        let outcome = review::render(ctx, session, editor, *hazard, confirmed);
         match outcome {
             review::Outcome::Pending => return,
             review::Outcome::Cancelled => {

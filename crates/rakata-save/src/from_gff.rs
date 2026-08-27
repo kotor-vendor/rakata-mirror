@@ -19,16 +19,16 @@ use crate::nfo::Nfo;
 use crate::partytable::PartyTable;
 
 /// The magic `GLOBALVARS.res` carries.
-const GVT_FILE_TYPE: [u8; 4] = *b"GVT ";
+pub(crate) const GVT_FILE_TYPE: [u8; 4] = *b"GVT ";
 /// The magic `INVENTORY` carries. It appears on nothing else.
-const INV_FILE_TYPE: [u8; 4] = *b"INV ";
+pub(crate) const INV_FILE_TYPE: [u8; 4] = *b"INV ";
 /// The magic `savenfo.res` carries.
 pub(crate) const NFO_FILE_TYPE: [u8; 4] = *b"NFO ";
 /// The magic `PARTYTABLE.res` carries.
-const PT_FILE_TYPE: [u8; 4] = *b"PT  ";
+pub(crate) const PT_FILE_TYPE: [u8; 4] = *b"PT  ";
 
 /// The untyped container every GFF reader in the workspace also accepts.
-const GENERIC_FILE_TYPE: [u8; 4] = *b"GFF ";
+pub(crate) const GENERIC_FILE_TYPE: [u8; 4] = *b"GFF ";
 
 /// A sidecar view read out of a container belonging to something else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]

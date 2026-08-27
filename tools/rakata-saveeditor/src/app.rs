@@ -26,8 +26,8 @@ use egui::{
 };
 use rakata_extract::GameVfs;
 use rakata_save::{
-    discover_saves, open_save, reload, save_in_place_with_backup, validate_opened_save, OpenedSave,
-    SaveDiscoveryEntry, SaveLayoutKind, SaveValidationReport, SaveValidationSeverity,
+    discover_saves, open_save, reload, validate_opened_save, OpenedSave, SaveDiscoveryEntry,
+    SaveLayoutKind, SaveValidationReport,
 };
 use rfd::FileDialog;
 
@@ -88,7 +88,6 @@ pub(crate) struct SaveEditorApp {
     pending_unsaved_action: Option<PendingUnsavedAction>,
     discovery_dialog: Option<SaveDiscoveryDialogState>,
     validation_report: Option<SaveValidationReport>,
-    validate_before_save: bool,
     last_backup_path: Option<PathBuf>,
     last_slow_frame_log: Option<Instant>,
 }
@@ -113,7 +112,6 @@ impl Default for SaveEditorApp {
             pending_unsaved_action: None,
             discovery_dialog: None,
             validation_report: None,
-            validate_before_save: true,
             last_backup_path: None,
             last_slow_frame_log: None,
         }
@@ -254,63 +252,6 @@ impl SaveEditorApp {
         }
     }
 
-    fn action_save(&mut self) {
-        let Some(opened) = self.opened.as_mut() else {
-            return;
-        };
-        if self.validate_before_save {
-            let report = validate_opened_save(opened);
-            let has_errors = report.has_errors();
-            self.validation_report = Some(report);
-            if has_errors {
-                self.status = "Validation failed; save blocked".into();
-                self.last_error = Some(
-                    "Validation reported one or more errors. Open the Validation tab to review diagnostics."
-                        .to_string(),
-                );
-                return;
-            }
-        }
-        match save_in_place_with_backup(opened) {
-            Ok(backup) => {
-                self.status = format!("Saved. Backup created at {}", backup.display());
-                self.last_error = None;
-                self.dirty = false;
-                self.last_backup_path = Some(backup.clone());
-                tracing::debug!(backup = %backup.display(), "saved in place with backup");
-            }
-            Err(error) => {
-                self.status = "Save failed".into();
-                self.last_error = Some(error.to_string());
-            }
-        }
-    }
-
-    fn action_validate_now(&mut self) {
-        let Some(opened) = self.opened.as_ref() else {
-            self.status = "Validation unavailable".into();
-            self.last_error = Some("No save is currently loaded.".into());
-            return;
-        };
-        let report = validate_opened_save(opened);
-        let error_count = report
-            .diagnostics
-            .iter()
-            .filter(|diagnostic| diagnostic.severity == SaveValidationSeverity::Error)
-            .count();
-        let warning_count = report
-            .diagnostics
-            .iter()
-            .filter(|diagnostic| diagnostic.severity == SaveValidationSeverity::Warning)
-            .count();
-        self.status = format!(
-            "Validation complete: {} errors, {} warnings",
-            error_count, warning_count
-        );
-        self.last_error = None;
-        self.validation_report = Some(report);
-    }
-
     fn handle_toolbar_action(&mut self, action: ToolbarAction) {
         if self.pending_unsaved_action.is_some() || self.discovery_dialog.is_some() {
             return;
@@ -319,7 +260,7 @@ impl SaveEditorApp {
         match action {
             ToolbarAction::LoadSave => self.request_load_save(),
             ToolbarAction::Reload => self.request_reload(),
-            ToolbarAction::Save => self.action_save(),
+            ToolbarAction::Save => self.action_review_and_save(),
         }
     }
 
@@ -695,7 +636,16 @@ impl eframe::App for SaveEditorApp {
             });
             ui.separator();
 
-            if selected_section == EditorSection::Overview {
+            if selected_section == EditorSection::Diagnostics {
+                let Some(session) = self.session.as_ref() else {
+                    ui.label("This save did not mount, so nothing here can be read.");
+                    return;
+                };
+                ScrollArea::vertical()
+                    .id_salt("editor-section-scroll")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| panels::render_diagnostics(ui, session));
+            } else if selected_section == EditorSection::Overview {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be edited.");
                     return;
@@ -768,21 +718,6 @@ impl eframe::App for SaveEditorApp {
                     ));
                 }
                 panels::render_raw(ui, session, state);
-            } else if selected_section == EditorSection::Validation {
-                let mut run_requested = false;
-                ScrollArea::vertical()
-                    .id_salt("editor-section-scroll")
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        run_requested = panels::render_validation_section(
-                            ui,
-                            self.validation_report.as_ref(),
-                            &mut self.validate_before_save,
-                        );
-                    });
-                if run_requested {
-                    self.action_validate_now();
-                }
             } else if let Some(opened) = self.opened.as_mut() {
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
@@ -915,18 +850,5 @@ mod tests {
         assert_eq!(app.status, "unchanged");
         assert!(app.pending_unsaved_action.is_none());
         assert!(app.discovery_dialog.is_some());
-    }
-
-    #[test]
-    fn validate_now_without_opened_save_reports_error() {
-        let mut app = SaveEditorApp::default();
-
-        app.action_validate_now();
-
-        assert_eq!(app.status, "Validation unavailable");
-        assert_eq!(
-            app.last_error.as_deref(),
-            Some("No save is currently loaded.")
-        );
     }
 }

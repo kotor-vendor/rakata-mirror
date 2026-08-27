@@ -1,5 +1,6 @@
 //! Editor panel composition.
 
+mod diagnostics;
 mod globals;
 mod inventory;
 mod journal;
@@ -9,11 +10,10 @@ mod party;
 mod party_table;
 mod raw;
 mod screenshot;
-mod validation;
 mod world;
 
 use egui::{TextureHandle, Ui};
-use rakata_save::{SaveEditorModel, SaveValidationReport};
+use rakata_save::SaveEditorModel;
 
 use crate::session::SaveSession;
 use std::time::{Duration, Instant};
@@ -37,8 +37,8 @@ pub(super) enum EditorSection {
     World,
     /// The tree, as the file holds it.
     Raw,
-    /// Validation diagnostics.
-    Validation,
+    /// What is wrong with this save, structural and by rule.
+    Diagnostics,
 }
 
 impl EditorSection {
@@ -52,7 +52,7 @@ impl EditorSection {
         Self::Inventory,
         Self::World,
         Self::Raw,
-        Self::Validation,
+        Self::Diagnostics,
     ];
 
     /// Human-readable section label.
@@ -66,7 +66,7 @@ impl EditorSection {
             Self::Inventory => "Inventory",
             Self::World => "World",
             Self::Raw => "Raw",
-            Self::Validation => "Validation",
+            Self::Diagnostics => "Diagnostics",
         }
     }
 }
@@ -93,7 +93,7 @@ pub(super) fn render_section(
         | EditorSection::Party
         | EditorSection::Raw
         | EditorSection::World
-        | EditorSection::Validation => false,
+        | EditorSection::Diagnostics => false,
     };
 
     {
@@ -182,11 +182,8 @@ pub(super) fn render_world(ui: &mut Ui, session: &mut SaveSession, state: &mut w
 
 pub(crate) use world::WorldState;
 
-/// Render validation controls and diagnostics panel.
-pub(super) fn render_validation_section(
-    ui: &mut Ui,
-    report: Option<&SaveValidationReport>,
-    validate_before_save: &mut bool,
-) -> bool {
-    validation::render(ui, report, validate_before_save)
+/// Render the diagnostics, which read through the session.
+pub(super) fn render_diagnostics(ui: &mut Ui, session: &SaveSession) {
+    ui.heading(EditorSection::Diagnostics.label());
+    diagnostics::render(ui, session);
 }

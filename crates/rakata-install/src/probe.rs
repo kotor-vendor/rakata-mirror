@@ -2,6 +2,26 @@
 //!
 //! Everything downstream takes a directory and asks what is in it, so adding a
 //! platform means adding candidates here and nothing else.
+//!
+//! # On Linux this is Steam, and deliberately nothing else
+//!
+//! Steam is the one storefront on Linux that puts games somewhere predictable:
+//! a handful of known roots plus whatever `libraryfolders.vdf` names. Every
+//! other Linux layout is a place somebody chose rather than a place an
+//! installer put things, whether that is Heroic, Lutris, Bottles, a Wine prefix
+//! or a folder made by hand, and that list has no end and no way to test it.
+//! A path guessed at here is a promise nobody checks and nobody notices
+//! breaking.
+//!
+//! So a caller whose game is somewhere else points at it, through
+//! [`examine_directory`](crate::examine_directory) or the environment variable.
+//! That covers the same user in a second and promises nothing.
+//!
+//! Windows is a different mechanism rather than a harder version of this one:
+//! the registry names exact directories and the game root is at depth zero, so
+//! none of the searching applies. macOS is the platform where a deep search
+//! would earn itself, since an app bundle holds the root several levels below
+//! `/Applications`.
 
 use std::path::{Path, PathBuf};
 
@@ -71,27 +91,6 @@ fn linux() -> Vec<(PathBuf, FoundBy)> {
         }
     }
 
-    // Where an installation that Steam did not make tends to sit. Each is
-    // searched one level down rather than recursively: the depth that finds a
-    // game root is applied later, and walking a whole home directory to find a
-    // game is not a trade anybody asked for.
-    for relative in [
-        "GOG Games",
-        "Games",
-        ".wine/drive_c/GOG Games",
-        ".wine/drive_c/Program Files (x86)/LucasArts",
-        ".wine/drive_c/Program Files/LucasArts",
-    ] {
-        let searched = home.join(relative);
-        for directory in children(&searched) {
-            found.push((
-                directory,
-                FoundBy::Folder {
-                    searched: searched.clone(),
-                },
-            ));
-        }
-    }
     found
 }
 

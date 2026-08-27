@@ -10,6 +10,7 @@
 
 mod decorate;
 mod dirty;
+mod install;
 mod panels;
 mod review;
 mod toolbar;
@@ -18,6 +19,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use crate::config::{self, Config};
 use crate::saveflow::{self, Hazard};
 use crate::session::SaveSession;
 use egui::Vec2;
@@ -114,6 +116,11 @@ pub(crate) struct SaveEditorApp {
     selected_section: EditorSection,
     pending_unsaved_action: Option<PendingUnsavedAction>,
     browser: Option<SaveBrowser>,
+    /// The chooser for which installation names resolve against, while it is
+    /// up.
+    install_picker: Option<install::Picker>,
+    /// What the last run chose, and what this run will write back.
+    config: Config,
     last_backup_path: Option<PathBuf>,
     last_slow_frame_log: Option<Instant>,
 }
@@ -135,6 +142,8 @@ impl Default for SaveEditorApp {
             selected_section: EditorSection::Overview,
             pending_unsaved_action: None,
             browser: None,
+            install_picker: None,
+            config: Config::default(),
             last_backup_path: None,
             last_slow_frame_log: None,
         }
@@ -142,6 +151,92 @@ impl Default for SaveEditorApp {
 }
 
 impl SaveEditorApp {
+    /// The app as the last run left it.
+    ///
+    /// Separate from [`Default`] so tests get a program that reads nothing
+    /// from the machine it runs on, while the real entry point gets the
+    /// installation somebody chose.
+    pub(crate) fn restored() -> Self {
+        let config = config::load();
+        match config.install.as_ref() {
+            Some(install) => {
+                tracing::info!(install = %install.display(), "installation from config")
+            }
+            None => tracing::info!("no installation chosen; identifiers will not resolve to names"),
+        }
+        Self {
+            config,
+            ..Self::default()
+        }
+    }
+
+    /// The resolver a save mounts against.
+    ///
+    /// Falls back to serving the save alone when there is no installation or
+    /// the one recorded will not mount. That is a working editor rather than a
+    /// failure: what is lost is the names layered over the identifiers, and a
+    /// tool that refused to open a save because a game folder moved would be
+    /// worse than one that opens it and says so.
+    fn vfs(&self) -> GameVfs {
+        let Some(root) = self.config.install.as_ref() else {
+            return GameVfs::new();
+        };
+        match GameVfs::from_game_root(root) {
+            Ok(vfs) => vfs,
+            Err(error) => {
+                tracing::error!(
+                    install = %root.display(),
+                    %error,
+                    "the chosen installation would not mount; names will not resolve"
+                );
+                GameVfs::new()
+            }
+        }
+    }
+
+    /// Records a newly chosen installation and reopens against it.
+    ///
+    /// The save is reopened rather than patched because the resolver is handed
+    /// to the mount and is not swappable afterwards. Any staged edit would be
+    /// lost, so the caller asks first.
+    fn use_install(&mut self, chosen: &rakata_install::Install) {
+        self.config.install = Some(chosen.root.clone());
+        self.names.clear();
+        // Said once, at the moment of choosing. The picker labels each row, but
+        // a label in a window somebody has closed is not something they were
+        // told.
+        self.last_error = install::misgiving(chosen);
+        tracing::info!(
+            install = %chosen.root.display(),
+            game = install::game_word(chosen.game()),
+            "installation chosen"
+        );
+        match config::store(&self.config) {
+            Ok(path) => tracing::info!(config = %path.display(), "recorded the installation"),
+            // Said out loud: a choice that silently fails to stick is one the
+            // user makes again every session without being told why.
+            Err(error) => {
+                self.last_error = Some(format!(
+                    "The installation was not remembered for next time: {error}"
+                ));
+                tracing::error!(%error, "the configuration would not write");
+            }
+        }
+
+        let Some(folder) = self
+            .session
+            .as_ref()
+            .map(|session| session.save().folder().to_path_buf())
+        else {
+            self.status = "Installation set".into();
+            return;
+        };
+        if let Err(error) = self.open_path(&folder) {
+            self.status = "Reopen failed".into();
+            self.last_error = Some(error.to_string());
+        }
+    }
+
     fn action_load_save(&mut self) {
         let Some(root) = FileDialog::new().pick_folder() else {
             return;
@@ -200,15 +295,21 @@ impl SaveEditorApp {
     /// Whatever stopped the folder mounting. Nothing is replaced when it
     /// fails, so the previously open save stays open.
     fn open_path(&mut self, folder: &Path) -> Result<(), MountedSaveError> {
-        let session = SaveSession::open(folder, GameVfs::new())?;
+        let vfs = self.vfs();
+        let resolving = vfs.game_root().map(Path::to_path_buf);
+        let session = SaveSession::open(folder, vfs)?;
         tracing::info!(
             save = %folder.display(),
             slot = ?session.save().slot().role,
             damaged = session.save().is_damaged(),
             defects = session.save().defects().len(),
-            // No install is resolved yet, so every run says so rather than
-            // leaving a reader to infer it from an absence.
-            install = "none",
+            // Named on every open, because "the item names are all missing" is
+            // answered by which installation this mounted against and by
+            // nothing else in the log.
+            install = resolving.as_ref().map_or_else(
+                || "none".to_owned(),
+                |root| root.display().to_string()
+            ),
             "opened a save"
         );
 
@@ -588,6 +689,42 @@ impl SaveEditorApp {
             self.last_error = None;
         }
     }
+
+    /// The installation line, and the click that changes it.
+    ///
+    /// Always shown, including when nothing is chosen. "Every item in this
+    /// save reads as missing" is answered by which installation is mounted,
+    /// and a line that only appeared once one was set would hide the answer in
+    /// exactly the case somebody needs it.
+    fn render_install_line(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new("Installation:").strong());
+        match self.config.install.as_ref() {
+            Some(root) => {
+                ui.monospace(root.display().to_string());
+            }
+            None => {
+                ui.weak("none, so names will not resolve");
+            }
+        }
+        if ui.button("Change...").clicked() {
+            self.install_picker = Some(install::Picker::discover());
+        }
+    }
+
+    /// Draws the installation chooser and acts on what it answers.
+    fn render_install_picker(&mut self, ctx: &Context) {
+        let Some(picker) = self.install_picker.as_mut() else {
+            return;
+        };
+        match picker.render(ctx, self.config.install.as_deref()) {
+            install::Choice::Pending => {}
+            install::Choice::Dismissed => self.install_picker = None,
+            install::Choice::Use(chosen) => {
+                self.install_picker = None;
+                self.use_install(&chosen);
+            }
+        }
+    }
 }
 
 impl eframe::App for SaveEditorApp {
@@ -618,6 +755,8 @@ impl eframe::App for SaveEditorApp {
                                 .sum()
                         })
                         .unwrap_or(0);
+                    ui.separator();
+                    self.render_install_line(ui);
                     // The log's path, where a person filing a report will
                     // look for it: beside the status rather than in a menu
                     // they would have to already know about.
@@ -772,6 +911,7 @@ impl eframe::App for SaveEditorApp {
         self.render_review(ctx);
         self.render_unsaved_changes_dialog(ctx);
         self.render_browser(ctx);
+        self.render_install_picker(ctx);
 
         {
             let elapsed = frame_started.elapsed();

@@ -8,6 +8,7 @@
 
 mod app;
 mod backup;
+mod config;
 mod logging;
 mod saveflow;
 mod session;
@@ -31,6 +32,6 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "rakata-saveeditor",
         options,
-        Box::new(|_cc| Ok(Box::new(app::SaveEditorApp::default()))),
+        Box::new(|_cc| Ok(Box::new(app::SaveEditorApp::restored()))),
     )
 }

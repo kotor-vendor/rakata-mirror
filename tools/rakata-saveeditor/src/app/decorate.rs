@@ -2,7 +2,7 @@
 //!
 //! # The identifier is the truth
 //!
-//! A save stores `g_w_blstrpstl01`. `Blaster Pistol` is a name looked up in the
+//! A save stores `g_w_blstrpstl001`. `Blaster Pistol` is a name looked up in the
 //! player's installation, and it is a decoration layered over the identifier
 //! rather than a replacement for it. With an install, the name with the
 //! identifier beside it; without, the identifier alone in the space the name
@@ -180,7 +180,7 @@ mod tests {
         let mut names = Names::default();
         let found = names.of(
             &vfs,
-            ResRef::new("g_w_blstrpstl01").expect("a resref"),
+            ResRef::new("g_w_blstrpstl001").expect("a resref"),
             rakata_core::ResourceType::Uti.into(),
             "LocalizedName",
         );
@@ -239,13 +239,61 @@ mod tests {
         assert_eq!(classify(false, true, None), Decoration::Unreadable);
     }
 
+    /// An installation this machine holds, or `None` to skip.
+    ///
+    /// `RAKATA_K1_GAME_DIR` is the same variable the other tools take, so one
+    /// export covers the workspace. Skipping is reported rather than silent:
+    /// a test that quietly passes because it never ran is the one shape of
+    /// green that means nothing.
+    fn installed() -> Option<GameVfs> {
+        let Some(root) = std::env::var_os("RAKATA_K1_GAME_DIR") else {
+            eprintln!("SKIPPED: RAKATA_K1_GAME_DIR is not set, so no name was resolved");
+            return None;
+        };
+        match GameVfs::from_game_root(&root) {
+            Ok(vfs) => Some(vfs),
+            Err(error) => {
+                eprintln!("SKIPPED: {:?} would not mount: {error}", root);
+                None
+            }
+        }
+    }
+
+    /// A real installation turns an identifier into a name.
+    ///
+    /// The end of the path every panel's decoration runs through, and the one
+    /// thing the other tests here cannot show: they all run against an empty
+    /// resolver, where the answer is `NoInstall` whether the lookup works or
+    /// not.
+    #[test]
+    fn an_installed_game_resolves_an_identifier_to_a_name() {
+        let Some(vfs) = installed() else { return };
+        let mut names = Names::default();
+
+        let found = names.of(
+            &vfs,
+            ResRef::new("g_w_blstrpstl001").expect("a resref"),
+            rakata_core::ResourceType::Uti.into(),
+            "LocalizedName",
+        );
+
+        let named = found
+            .name()
+            .unwrap_or_else(|| panic!("the installation resolved nothing: {found:?}"));
+        assert!(!named.trim().is_empty(), "resolved to an empty name");
+        assert!(
+            !named.eq_ignore_ascii_case("g_w_blstrpstl001"),
+            "the identifier came back as its own name, so nothing was looked up"
+        );
+    }
+
     /// Looking one up twice runs the walk once. The walk allocates per call,
     /// and a list redraws every frame.
     #[test]
     fn a_name_is_looked_up_once() {
         let vfs = GameVfs::new();
         let mut names = Names::default();
-        let resref = ResRef::new("g_w_blstrpstl01").expect("a resref");
+        let resref = ResRef::new("g_w_blstrpstl001").expect("a resref");
         let uti = rakata_core::ResourceType::Uti.into();
 
         for _ in 0..3 {

@@ -13,7 +13,10 @@ default = []
 rakata-core = { workspace = true }
 rakata-extract = { workspace = true }
 rakata-formats = { workspace = true }
+rakata-install = { workspace = true }
 rakata-save = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 thiserror = { workspace = true }
 eframe = { version = "0.33", default-features = true }
 egui = "0.33"

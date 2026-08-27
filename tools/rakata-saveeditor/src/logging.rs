@@ -143,6 +143,10 @@ fn set_aside_if_large(path: &Path, previous: &Path) {
     if meta.len() < SIZE_CAP {
         return;
     }
+    // Discarded rather than reported, and this is the one place that is right:
+    // it runs before the subscriber is installed, so there is nowhere to report
+    // to. A rename that fails leaves the old log in place and the next start
+    // tries again.
     let _ = std::fs::rename(path, previous);
 }
 

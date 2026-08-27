@@ -219,7 +219,13 @@ pub(super) fn describe_block_change(
     match before {
         Some(value) => {
             let path = label_path(label);
-            let _ = was_root.set(&path, value.clone());
+            // A failure here would leave `was` decoding the current block, so
+            // every global in it would read as unchanged and the row would
+            // claim a hundred bytes moved and name none of them.
+            if let Err(error) = was_root.set(&path, value.clone()) {
+                tracing::error!(label, %error, "a globals block would not be put back to describe it");
+                return None;
+            }
         }
         // The block was absent before, so the earlier reading has no globals of
         // that kind at all, which is what an empty block decodes to.

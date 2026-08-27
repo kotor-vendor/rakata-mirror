@@ -113,7 +113,12 @@ pub(super) fn render(
     }
     if sweep {
         for path in saveflow::leftovers(session) {
-            let _ = std::fs::remove_file(path);
+            // A file that will not delete is still listed on the next frame,
+            // so the user sees that it did not go. Why it did not go is only
+            // here.
+            if let Err(error) = std::fs::remove_file(&path) {
+                tracing::error!(path = %path.display(), %error, "a leftover would not delete");
+            }
         }
     }
     outcome
@@ -284,15 +289,24 @@ pub(super) fn render_value(value: &GffValue) -> String {
 /// The document prunes the recording when the value matches again, so the row
 /// disappears rather than becoming a no-change entry.
 fn apply_revert(session: &mut SaveSession, id: &DocumentId, path: &GffPath, change: &Change) {
-    let Ok(document) = session.document(id) else {
-        return;
+    let document = match session.document(id) {
+        Ok(document) => document,
+        Err(error) => {
+            tracing::error!(%id, %path, %error, "a revert could not open its own document");
+            return;
+        }
     };
-    let _ = match (&change.before, &change.current) {
+    let outcome = match (&change.before, &change.current) {
         (Some(before), Some(_)) => document.set_at(path, before.clone()).map(|_| ()),
         (None, Some(_)) => document.remove_at(path).map(|_| ()),
         (Some(before), None) => document.insert_at(path, before.clone()),
         (None, None) => Ok(()),
     };
+    // The row stays on screen when this fails, which reads as a button that
+    // did nothing. The log is the only place that says why.
+    if let Err(error) = outcome {
+        tracing::error!(%id, %path, %error, "a revert did not apply");
+    }
 }
 
 #[cfg(test)]

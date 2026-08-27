@@ -938,6 +938,15 @@ impl GameVfs {
         self.chitin.as_ref()
     }
 
+    /// Returns the mounted save, when one is.
+    ///
+    /// The accessor the other tiers have. A caller wanting to enumerate what a
+    /// save holds rather than resolve one name out of it needs the index
+    /// itself, and asking the tier walk would answer for the install too.
+    pub fn save(&self) -> Option<&SaveSource> {
+        self.save.as_ref()
+    }
+
     /// Returns the `Override/` directory contents (empty when no
     /// directory was loaded).
     pub fn override_dir(&self) -> &OverrideSource {

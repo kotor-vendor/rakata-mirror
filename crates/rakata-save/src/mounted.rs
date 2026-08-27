@@ -84,7 +84,7 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 use rakata_core::fs::find_case_insensitive_file;
-use rakata_core::{ResRef, ResourceType};
+use rakata_core::{ResRef, ResourceType, ResourceTypeCode};
 use rakata_extract::{GameVfs, GameVfsError, SaveSource};
 use rakata_formats::erf::{ErfBinaryError, ErfIndex};
 use rakata_formats::schema::FromGff;
@@ -654,6 +654,31 @@ impl MountedSave {
     /// Every module the save holds state for, in unspecified order.
     pub fn modules(&self) -> impl Iterator<Item = &ResRef> + '_ {
         self.archive().modules()
+    }
+
+    /// Every resource stored flat in the archive, by name and type.
+    ///
+    /// The session tier: the companion snapshots, the party's stash, the
+    /// faction table, and whatever else a build of the engine put there. Named
+    /// rather than guessed, because which resources a save carries at this
+    /// level varies with how far the player has got and a list written here
+    /// would be a list of what one save happened to hold.
+    ///
+    /// A module's nested archive is not one of these. It sits at the same level
+    /// of the file and is a container rather than a resource: it holds the
+    /// per-module state [`Self::modules`] enumerates, and reading it as a
+    /// resource would hand a caller an archive where it expected a document.
+    ///
+    /// Read off the index, so this costs no archive reads. The order is the
+    /// archive's own.
+    pub fn session_resources(&self) -> impl Iterator<Item = (ResRef, ResourceTypeCode)> + '_ {
+        let nested = ResourceTypeCode::from(ResourceType::Sav);
+        self.archive()
+            .archive()
+            .entries()
+            .iter()
+            .filter(move |entry| entry.resource_type != nested)
+            .map(|entry| (entry.resref, entry.resource_type))
     }
 
     /// The load-menu screenshot (`Screen.tga`), decoded.

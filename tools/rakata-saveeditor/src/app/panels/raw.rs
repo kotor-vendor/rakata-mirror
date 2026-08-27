@@ -23,6 +23,7 @@ use std::collections::BTreeSet;
 
 use egui::Ui;
 
+use rakata_core::{ResRef, ResourceType};
 use rakata_formats::{GffDocument, GffPath, GffPathSegment, GffValue};
 
 use crate::app::dirty;
@@ -114,6 +115,60 @@ fn matches_here(document: &GffDocument, path: &GffPath, value: &GffValue, needle
                 && (label_of(&under).to_ascii_lowercase().contains(needle)
                     || render(value).to_ascii_lowercase().contains(needle))
         })
+}
+
+/// Every document in the save whose tree can be opened, grouped as a save is.
+///
+/// Three tiers, and the grouping is the save's own rather than a convenience:
+/// loose sidecars beside the archive, resources stored flat inside it, and the
+/// per-module state a visited module left behind. A user looking for "the
+/// thing I changed in that area" is looking in the third, which is also the
+/// largest and the one no typed panel models in full.
+///
+/// Only what parses as a GFF is listed. A save carries a screenshot and can
+/// carry a `CORRUPT.res`, and offering a tree over either would open on an
+/// error rather than on a tree.
+fn openable(session: &SaveSession) -> Vec<(String, DocumentId)> {
+    let save = session.save();
+    let mut found = Vec::new();
+
+    for file in save.files() {
+        let name = file.name();
+        // The archive is the container the other two tiers come out of, and
+        // the screenshot is an image. Neither is a tree.
+        if name.eq_ignore_ascii_case("SAVEGAME.sav") || name.eq_ignore_ascii_case("Screen.tga") {
+            continue;
+        }
+        found.push((
+            format!("sidecar  {name}"),
+            DocumentId::Sidecar(name.to_owned()),
+        ));
+    }
+
+    // By name alone, and deduplicated, because a session document is keyed by
+    // name alone: two archive entries sharing a resref are one document as far
+    // as anything here can address, and listing it twice would offer a choice
+    // that is not one.
+    let mut named = BTreeSet::new();
+    for (resref, _type) in save.session_resources() {
+        if named.insert(resref) {
+            found.push((format!("session  {resref}"), DocumentId::Session(resref)));
+        }
+    }
+
+    let modules: Vec<ResRef> = save.modules().copied().collect();
+    for module in modules {
+        for resource in [ResourceType::Ifo, ResourceType::Are, ResourceType::Git] {
+            found.push((
+                format!("{module}  {resource:?}"),
+                DocumentId::Module {
+                    module,
+                    resource: resource.into(),
+                },
+            ));
+        }
+    }
+    found
 }
 
 /// Draws a value as something that can be changed, answering the new one.
@@ -221,6 +276,43 @@ pub(super) fn render_panel(
     session: &mut SaveSession,
     state: &mut RawState,
 ) -> Option<(GffPath, GffValue)> {
+    let choices = openable(session);
+    ui.horizontal_wrapped(|ui| {
+        ui.label("File");
+        let shown = state
+            .showing
+            .as_ref()
+            .and_then(|open| {
+                choices
+                    .iter()
+                    .find(|(_, id)| id == open)
+                    .map(|(label, _)| label.clone())
+            })
+            .unwrap_or_else(|| "none".to_owned());
+        egui::ComboBox::from_id_salt("raw-file")
+            .selected_text(shown)
+            .width(320.0)
+            .show_ui(ui, |ui| {
+                for (label, id) in &choices {
+                    let picked = state.showing.as_ref() == Some(id);
+                    if ui.selectable_label(picked, label).clicked() {
+                        // The find and what is shut belong to the tree that
+                        // was open. Carried across they would hide rows of a
+                        // file they were never about.
+                        state.showing = Some(id.clone());
+                        state.collapsed.clear();
+                        state.find.clear();
+                    }
+                }
+            });
+        ui.label("Find");
+        ui.text_edit_singleline(&mut state.find);
+        if !state.find.is_empty() && ui.button("clear").clicked() {
+            state.find.clear();
+        }
+    });
+    ui.separator();
+
     let Some(id) = state.showing.clone() else {
         ui.label("Pick a file to open its tree.");
         return None;
@@ -229,15 +321,6 @@ pub(super) fn render_panel(
         ui.label("That file could not be opened.");
         return None;
     };
-
-    ui.horizontal(|ui| {
-        ui.label("Find");
-        ui.text_edit_singleline(&mut state.find);
-        if !state.find.is_empty() && ui.button("clear").clicked() {
-            state.find.clear();
-        }
-    });
-    ui.separator();
 
     let rows = rows(document, &state.collapsed, &state.find);
     if rows.is_empty() {
@@ -498,5 +581,55 @@ mod tests {
             refused.is_err(),
             "a field accepted a value of a different type"
         );
+    }
+
+    /// The picker reaches all three tiers of a save, not just the sidecars.
+    ///
+    /// The tree was pinned to `savenfo.res` with no way to change it, which
+    /// left the largest thing in a save unreachable: a visited module's `GIT`
+    /// is the dynamic state and no typed panel models it in full.
+    #[test]
+    fn every_tier_of_the_save_can_be_opened() {
+        let session = SaveSession::open(
+            PathBuf::from(FIXTURES).join("000000 - QUICKSAVE"),
+            GameVfs::new(),
+        )
+        .expect("the fixture mounts");
+
+        let choices = openable(&session);
+        let kinds =
+            |want: fn(&DocumentId) -> bool| choices.iter().filter(|(_, id)| want(id)).count();
+
+        assert!(
+            kinds(|id| matches!(id, DocumentId::Sidecar(_))) > 1,
+            "only one sidecar was offered, which is what the pinned tree already had"
+        );
+        assert!(
+            kinds(|id| matches!(id, DocumentId::Session(_))) > 0,
+            "no session resource was offered"
+        );
+        assert!(
+            kinds(|id| matches!(id, DocumentId::Module { .. })) > 0,
+            "no module state was offered"
+        );
+
+        // Neither the archive nor the screenshot is a tree, and offering one
+        // would open on an error.
+        assert!(
+            !choices.iter().any(|(label, _)| {
+                label.contains("SAVEGAME.sav") || label.contains("Screen.tga")
+            }),
+            "a file that is not a GFF was offered as a tree"
+        );
+
+        // And every choice opens. A picker listing something that cannot be
+        // read would be a menu of errors.
+        let mut session = session;
+        for (label, id) in &choices {
+            assert!(
+                session.document(id).is_ok(),
+                "`{label}` was offered and will not open"
+            );
+        }
     }
 }

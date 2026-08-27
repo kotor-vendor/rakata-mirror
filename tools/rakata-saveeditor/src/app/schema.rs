@@ -238,7 +238,7 @@ pub(super) fn new_element_id(document: &GffDocument, at: &GffPath) -> ElementIdC
 /// A path naming no list answers zero, matching the list the append would
 /// refuse anyway. Nothing is written on the strength of this alone.
 fn next_index(document: &GffDocument, at: &GffPath) -> i32 {
-    let length = match document.gff().root.get(at) {
+    let length = match document.get_at(at) {
         Ok(GffValue::List(elements)) => elements.len(),
         _ => 0,
     };
@@ -249,7 +249,7 @@ fn next_index(document: &GffDocument, at: &GffPath) -> i32 {
 
 /// The id the last element of the list carries, if it has one.
 fn last_element_id(document: &GffDocument, at: &GffPath) -> Option<i32> {
-    match document.gff().root.get(at) {
+    match document.get_at(at) {
         Ok(GffValue::List(elements)) => elements.last().map(|element| element.struct_id),
         _ => None,
     }
@@ -452,8 +452,7 @@ mod tests {
     fn an_equipment_slot_is_asked_for_and_never_guessed() {
         let document = creature();
         let at = path("Equip_ItemList");
-        let GffValue::List(elements) = document.gff().root.get(&at).expect("the list is there")
-        else {
+        let GffValue::List(elements) = document.get_at(&at).expect("the list is there") else {
             unreachable!("Equip_ItemList is a list")
         };
         assert!(
@@ -490,8 +489,7 @@ mod tests {
     fn a_positional_list_settles_on_the_index_the_element_will_have() {
         let document = creature();
         let at = path("ItemList");
-        let GffValue::List(elements) = document.gff().root.get(&at).expect("the list is there")
-        else {
+        let GffValue::List(elements) = document.get_at(&at).expect("the list is there") else {
             unreachable!("ItemList is a list")
         };
         let length = i32::try_from(elements.len()).expect("the fixture's inventory is small");

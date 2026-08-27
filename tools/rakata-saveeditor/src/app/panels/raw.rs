@@ -114,7 +114,7 @@ pub(super) fn rows(document: &GffDocument, collapsed: &BTreeSet<GffPath>, find: 
         // no state to keep in step.
         let hidden = collapsed
             .iter()
-            .any(|shut| path != *shut && path.segments().starts_with(shut.segments()));
+            .any(|shut| path != *shut && path.starts_with(shut));
         if hidden {
             continue;
         }
@@ -144,7 +144,7 @@ fn matches_here(document: &GffDocument, path: &GffPath, value: &GffValue, needle
     }
     expandable(value)
         && document.gff().root.walk().any(|(under, value)| {
-            under.segments().starts_with(path.segments())
+            under.starts_with(path)
                 && (label_of(&under).to_ascii_lowercase().contains(needle)
                     || render(value).to_ascii_lowercase().contains(needle))
         })
@@ -433,12 +433,12 @@ pub(super) fn render_panel(
                     // A container is described rather than edited; its
                     // contents are its own rows.
                     if row.expandable {
-                        if let Ok(value) = document.get(&row.path.to_string()) {
+                        if let Ok(value) = document.get_at(&row.path) {
                             ui.weak(render(value));
                         }
                         return;
                     }
-                    let Ok(value) = document.get(&row.path.to_string()) else {
+                    let Ok(value) = document.get_at(&row.path) else {
                         return;
                     };
                     if let Some(staged) = editor(ui, value) {
@@ -471,7 +471,7 @@ pub(super) fn render_panel(
             Decision::Pending => {}
             Decision::Cancelled => state.adding = None,
             Decision::Confirmed((at, element)) => {
-                match document.push_element(&at.to_string(), element) {
+                match document.push_element_at(&at, element) {
                     Ok(index) => {
                         // Opened, so the element the user just made is on screen
                         // rather than hidden inside the node they clicked.
@@ -910,9 +910,7 @@ mod tests {
             .clone();
         let under = open
             .iter()
-            .filter(|row| {
-                row.path != container && row.path.segments().starts_with(container.segments())
-            })
+            .filter(|row| row.path != container && row.path.starts_with(&container))
             .count();
         assert!(under > 0, "the container chosen holds nothing");
 
@@ -926,8 +924,9 @@ mod tests {
             "the collapsed node hid itself"
         );
         assert!(
-            !closed.iter().any(|row| row.path != container
-                && row.path.segments().starts_with(container.segments())),
+            !closed
+                .iter()
+                .any(|row| row.path != container && row.path.starts_with(&container)),
             "a descendant of a shut node is still drawn"
         );
     }
@@ -977,7 +976,7 @@ mod tests {
     fn a_shut_container_still_shows_that_something_under_it_changed() {
         let mut document = document_of("000000 - QUICKSAVE", "PARTYTABLE.res");
         let at = path("JNL_Entries[0].JNL_State");
-        let before = document.get(&at.to_string()).expect("a stage").clone();
+        let before = document.get_at(&at).expect("a stage").clone();
         let GffValue::Int32(stage) = before else {
             unreachable!("a stage is an int")
         };
@@ -1007,7 +1006,7 @@ mod tests {
     fn the_tree_edits_what_it_says_it_edits() {
         let mut document = document_of("000000 - QUICKSAVE", "savenfo.res");
         let at = path("TIMEPLAYED");
-        let before = document.get(&at.to_string()).expect("a playtime").clone();
+        let before = document.get_at(&at).expect("a playtime").clone();
         let GffValue::UInt32(seconds) = before else {
             unreachable!("playtime is a u32")
         };
@@ -1016,7 +1015,7 @@ mod tests {
             .set_at(&at, GffValue::UInt32(seconds + 60))
             .expect("the address resolves");
         assert_eq!(
-            document.get(&at.to_string()).expect("still there"),
+            document.get_at(&at).expect("still there"),
             &GffValue::UInt32(seconds + 60)
         );
         assert!(

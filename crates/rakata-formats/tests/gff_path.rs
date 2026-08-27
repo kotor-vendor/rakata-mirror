@@ -527,7 +527,7 @@ fn a_paths_descendants_sort_contiguously_after_it() {
     let prefix = path("Foo");
     let under: Vec<String> = map
         .range(prefix.clone()..)
-        .take_while(|(candidate, _)| candidate.segments().starts_with(prefix.segments()))
+        .take_while(|(candidate, _)| candidate.starts_with(&prefix))
         .map(|(candidate, _)| candidate.to_string())
         .collect();
 
@@ -553,4 +553,44 @@ fn a_paths_descendants_sort_contiguously_after_it() {
         foo < deepest && deepest < foobar,
         "FooBar sorted into Foo's subtree: {order:?}"
     );
+}
+
+/// `starts_with` compares segments, so a label that merely begins the same way
+/// is not a descendant.
+///
+/// The predicate half of the ordering property above. `Foo` against `FooBar` is
+/// the case: text would say yes, because `"FooBar".starts_with("Foo")`, and a
+/// tree deciding what a collapsed node hides would hide the wrong rows.
+#[test]
+fn a_prefix_is_matched_by_whole_segments_rather_than_by_text() {
+    let under = |path: &str, prefix: &str| self::path(path).starts_with(&self::path(prefix));
+
+    assert!(under("Foo.Bar", "Foo"));
+    assert!(under("Foo[0].Bar", "Foo"));
+    assert!(
+        !under("FooBar", "Foo"),
+        "a sibling sharing a text prefix was called a descendant"
+    );
+    assert!(
+        !under("FooBar.Inner", "Foo"),
+        "a sibling's own subtree was swept in with it"
+    );
+
+    // Reflexive, matching the slice method behind it. A caller wanting proper
+    // descendants excludes equality itself, which is what lets a collapsed
+    // node keep drawing its own row.
+    assert!(under("Foo.Bar", "Foo.Bar"));
+
+    // An index is a segment like any other, so one path is not under another
+    // that indexes differently.
+    assert!(!under("Foo[1].Bar", "Foo[0]"));
+    assert!(under("Foo[1].Bar", "Foo[1]"));
+
+    // Everything is under the root. The root is `GffPath::default()` rather
+    // than a parse of `""`, which is refused: an address written down has to
+    // name something.
+    let root = GffPath::default();
+    assert!(path("Foo.Bar").starts_with(&root));
+    assert!(root.starts_with(&root));
+    assert!(!root.starts_with(&path("Foo")));
 }

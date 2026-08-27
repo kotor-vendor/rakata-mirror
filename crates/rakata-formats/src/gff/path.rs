@@ -130,6 +130,28 @@ impl GffPath {
         Self { segments }
     }
 
+    /// Whether `prefix` names this node or one of its ancestors.
+    ///
+    /// Segment by segment rather than over the rendered text, and that is the
+    /// whole reason this is a method. `"ItemList".starts_with("ItemLis")` is
+    /// true and `ItemList` is not under `ItemLis`, so a prefix test written on
+    /// the strings answers yes for a sibling whose label merely begins the same
+    /// way. Comparing segments cannot make that mistake, because a label is
+    /// matched whole.
+    ///
+    /// Reflexive, matching the slice method it is built on: a path starts with
+    /// itself. Callers wanting proper descendants exclude equality themselves,
+    /// which is what the tree does when deciding whether a collapsed node hides
+    /// a row, since a collapsed node has to keep drawing itself.
+    ///
+    /// Ordering makes this cheap to use over a set. [`GffPath`] sorts by
+    /// segments, so every descendant of a path sorts contiguously after it with
+    /// nothing able to sort between; a `BTreeMap` of changes answers "anything
+    /// under here" with one `range` and this test on the first entry.
+    pub fn starts_with(&self, prefix: &Self) -> bool {
+        self.segments.starts_with(&prefix.segments)
+    }
+
     /// Renders the path up to and including `upto` segments.
     ///
     /// Used so an error names where the walk stopped rather than the whole

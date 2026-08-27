@@ -48,7 +48,7 @@ pub(super) fn under(document: &GffDocument, path: &GffPath) -> bool {
         .changes()
         .range(path.clone()..)
         .next()
-        .is_some_and(|(candidate, _)| candidate.segments().starts_with(path.segments()))
+        .is_some_and(|(candidate, _)| candidate.starts_with(path))
 }
 
 /// Whether this file has anything waiting to be written.

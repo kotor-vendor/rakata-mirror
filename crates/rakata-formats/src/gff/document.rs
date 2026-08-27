@@ -36,6 +36,24 @@
 //! projection, so nothing outside can change the tree without going through one
 //! of them.
 //!
+//! # The `_at` forms are the primary ones
+//!
+//! Every operation comes in two spellings: one taking `&str` in the dot
+//! notation `ClassList[0].Class`, and an `_at` one taking a [`GffPath`]. The
+//! text forms came first and read as the real API, and they are not. Each
+//! parses its argument and calls the `_at` form, so the address is what this
+//! document actually works in and the text is a convenience over it.
+//!
+//! Which matters at a call site holding a path already. A raw tree keeps a
+//! [`GffPath`] per row and a change map is keyed by one, so reading through the
+//! text form would render an address to a `String` and parse it back to reach
+//! the value it was already pointing at. Reach for `_at` unless the address
+//! genuinely arrived as text, from a config file, a lint rule or a user.
+//!
+//! Their error types differ for the same reason. The text forms answer
+//! [`GffDocumentError`], which has a syntax arm; the `_at` forms answer
+//! [`GffPathError`], because an address that already parsed cannot fail to.
+//!
 //! # No schema is consulted
 //!
 //! [`set`](GffDocument::set) takes whatever the caller's Rust type maps to and
@@ -180,6 +198,12 @@ impl GffDocument {
 
     /// Reads the value at `path`, in the dot notation `ClassList[0].Class`.
     ///
+    /// Parses the text and delegates to [`get_at`](Self::get_at). A caller that
+    /// already holds a [`GffPath`] wants that one instead: this renders nothing
+    /// and allocates nothing, but it does have to parse, and a caller looping
+    /// over addresses it already has would be paying for a round trip through
+    /// text it never needed.
+    ///
     /// # Errors
     ///
     /// [`GffDocumentError::Syntax`] when the text is not an address, and
@@ -187,7 +211,34 @@ impl GffDocument {
     /// this tree.
     pub fn get(&self, path: &str) -> Result<&GffValue, GffDocumentError> {
         let path = GffPath::from_str(path)?;
-        Ok(self.gff.root.get(&path)?)
+        Ok(self.get_at(&path)?)
+    }
+
+    /// Reads the value `at` names.
+    ///
+    /// # Errors
+    ///
+    /// [`GffPathError`] when the address does not name exactly one field of
+    /// this tree. There is no syntax error to report, which is the whole
+    /// difference between this family and the text one.
+    pub fn get_at(&self, at: &GffPath) -> Result<&GffValue, GffPathError> {
+        self.gff.root.get(at)
+    }
+
+    /// The struct id of the list element `at` names.
+    ///
+    /// The reader half of [`set_struct_id_at`](Self::set_struct_id_at), and the
+    /// only way to see an id without reaching past this document into the tree.
+    /// Several formats put meaning there and in no field: a UTC's equipment
+    /// slot **is** its `Equip_ItemList` element's id, so reading which slot an
+    /// item occupies is exactly this call.
+    ///
+    /// # Errors
+    ///
+    /// [`GffPathError`] when `at` does not end in a list index, or indexes past
+    /// the end of the list.
+    pub fn struct_id_at(&self, at: &GffPath) -> Result<i32, GffPathError> {
+        self.gff.root.struct_id(at)
     }
 
     /// Reads the value at `path` as `T`.
@@ -232,10 +283,7 @@ impl GffDocument {
     /// than once, or stores a different width.
     pub fn set(&mut self, path: &str, value: impl GffScalar) -> Result<GffValue, GffDocumentError> {
         let path = GffPath::from_str(path)?;
-        let value = value.to_gff_value();
-        Ok(self.edit(path.clone(), Subtree::Replaced, |root| {
-            root.set(&path, value)
-        })?)
+        Ok(self.set_at(&path, value.to_gff_value())?)
     }
 
     /// Adds the field `path` names, which must not already be there.
@@ -244,11 +292,10 @@ impl GffDocument {
     /// to preserve, which is why this takes what it is given where
     /// [`set`](Self::set) refuses a width change.
     ///
-    /// Scalars only, because nothing has needed to add a whole list or nested
-    /// struct through a document. [`GffStruct::insert`] takes a [`GffValue`]
-    /// if that changes.
-    ///
-    /// [`GffStruct::insert`]: super::GffStruct::insert
+    /// Scalars only, and that is this spelling's limit rather than the
+    /// document's: [`insert_at`](Self::insert_at) takes a [`GffValue`], so a
+    /// caller adding a list or a nested struct goes through that one. A raw
+    /// tree offering "add a field" does exactly that.
     ///
     /// # Errors
     ///
@@ -257,10 +304,7 @@ impl GffDocument {
     /// label is already there.
     pub fn insert(&mut self, path: &str, value: impl GffScalar) -> Result<(), GffDocumentError> {
         let path = GffPath::from_str(path)?;
-        let value = value.to_gff_value();
-        Ok(self.edit(path.clone(), Subtree::Replaced, |root| {
-            root.insert(&path, value)
-        })?)
+        Ok(self.insert_at(&path, value.to_gff_value())?)
     }
 
     /// Removes what `path` names, returning it.
@@ -279,8 +323,7 @@ impl GffDocument {
     /// more than once, or indexes past the end of a list.
     pub fn remove(&mut self, path: &str) -> Result<GffValue, GffDocumentError> {
         let path = GffPath::from_str(path)?;
-        let at = Self::changed_node(&path);
-        Ok(self.edit(at, Subtree::Replaced, |root| root.remove(&path))?)
+        Ok(self.remove_at(&path)?)
     }
 
     /// Replaces the value at `at`, taking the address and the value as they
@@ -345,9 +388,25 @@ impl GffDocument {
         element: GffStruct,
     ) -> Result<usize, GffDocumentError> {
         let path = GffPath::from_str(path)?;
-        Ok(self.edit(path.clone(), Subtree::Kept, |root| {
-            root.push_element(&path, element)
-        })?)
+        Ok(self.push_element_at(&path, element)?)
+    }
+
+    /// Appends `element` to the list `at` names, returning its index.
+    ///
+    /// The typed counterpart to [`push_element`](Self::push_element). Choosing
+    /// the element's struct id stays the caller's, for the reason given there.
+    ///
+    /// # Errors
+    ///
+    /// [`GffPathError`] when `at` does not name a list of this tree.
+    pub fn push_element_at(
+        &mut self,
+        at: &GffPath,
+        element: GffStruct,
+    ) -> Result<usize, GffPathError> {
+        self.edit(at.clone(), Subtree::Kept, |root| {
+            root.push_element(at, element)
+        })
     }
 
     /// Sets the struct id of the list element `at` names, returning the old one.
@@ -428,7 +487,7 @@ impl GffDocument {
             Subtree::Replaced => self
                 .changes
                 .range(at.clone()..)
-                .take_while(|(path, _)| path.segments().starts_with(at.segments()))
+                .take_while(|(path, _)| path.starts_with(&at))
                 .filter(|(path, _)| **path != at)
                 .map(|(path, _)| path.clone())
                 .collect(),
@@ -863,34 +922,101 @@ mod tests {
         assert!(!document.is_edited(), "a refused id change recorded one");
     }
 
-    /// The gap `insert`'s scalar bound leaves, stated as a test so it is
-    /// visible rather than latent.
+    /// The addressed forms reach what the text forms reach.
     ///
-    /// A creature with no `ItemList` at all cannot be given one: `insert`
-    /// takes a scalar, and a list is not one, so the call cannot even be
-    /// written. `push_element` is no way round it, because there is nothing
-    /// to append to. This asserts the second half, which is the half that has
-    /// a runtime answer, and the day somebody needs the first is the day
-    /// `insert` should take a [`GffValue`].
+    /// Be clear about which half of this is doing work. The equality between
+    /// `get` and `get_at` cannot fail today, because `get` parses and calls
+    /// `get_at`, so that line guards the delegation rather than the lookup: it
+    /// fails only if somebody gives the text form an implementation of its own,
+    /// which is the drift the pairing exists to stop. The assertions pinning
+    /// actual values and ids are the ones testing behaviour.
     #[test]
-    fn a_list_that_is_not_there_cannot_be_created_or_appended_to() {
+    fn the_text_forms_and_the_addressed_forms_agree() {
+        let mut document = with_an_element();
+        let at = GffPath::from_str("RakataList[0].Mark").expect("the test's own address");
+
+        assert_eq!(
+            document.get_at(&at).ok(),
+            document.get(&at.to_string()).ok()
+        );
+        assert_eq!(document.get_at(&at), Ok(&GffValue::UInt8(1)));
+
+        let list = GffPath::from_str("RakataList").expect("the test's own address");
+        assert_eq!(document.push_element_at(&list, element(2)), Ok(1));
+        assert_eq!(document.push_element(&list.to_string(), element(3)), Ok(2));
+
+        // And the id reader reaches what the mutator writes, without going
+        // through the tree behind the document's back.
+        let second = GffPath::from_str("RakataList[1]").expect("the test's own address");
+        assert_eq!(document.struct_id_at(&second), Ok(3));
+        document
+            .set_struct_id_at(&second, 11)
+            .expect("the element is there");
+        assert_eq!(document.struct_id_at(&second), Ok(11));
+    }
+
+    /// An address that already parsed cannot fail to parse, so the `_at` forms
+    /// report the path error directly.
+    ///
+    /// The reason the two families carry different error types rather than one
+    /// with an arm that never fires on half its callers.
+    #[test]
+    fn an_addressed_form_reports_a_path_error_with_no_syntax_arm() {
+        let document = with_an_element();
+        let missing = GffPath::from_str("Nope").expect("the test's own address");
+
+        let refused: Result<&GffValue, GffPathError> = document.get_at(&missing);
+        assert!(refused.is_err());
+
+        // The text form wraps the same failure, plus a syntax arm this one has
+        // no way to reach.
+        assert!(matches!(
+            document.get("Nope"),
+            Err(GffDocumentError::Path(_))
+        ));
+        assert!(matches!(
+            document.get("Nope["),
+            Err(GffDocumentError::Syntax(_))
+        ));
+    }
+
+    /// A list that is not there can be created and then filled.
+    ///
+    /// This used to record a gap: `insert` takes a scalar, so a creature with
+    /// no `ItemList` could not be given one, and the note said the day somebody
+    /// needed it was the day the document should take a [`GffValue`]. That day
+    /// came with the raw tree's add-field dialog, and `insert_at` is where it
+    /// landed. Kept as a test of the sequence rather than deleted, because the
+    /// two calls have to work in this order and nothing else asserts that.
+    #[test]
+    fn a_list_that_is_not_there_can_be_created_and_then_appended_to() {
         let mut document = open();
+        let at = GffPath::from_str("ItemList").expect("the test's own address");
         assert!(
-            document.get("ItemList").is_err(),
+            document.get_at(&at).is_err(),
             "the fixture is supposed to carry no such list"
         );
 
+        // Appending is refused while there is nothing to append to, and the
+        // refusal leaves no change: the funnel returns before recording, and
+        // nothing moved at the address either way.
         let refused = document
-            .push_element("ItemList", element(1))
-            .expect_err("there is no list to append to");
-        assert!(matches!(refused, GffDocumentError::Path(_)), "{refused}");
-        // Held twice over: the funnel returns before recording when the
-        // mutation fails, and nothing changed at the address either way, so
-        // the equality drop would catch it even if the early return went.
+            .push_element_at(&at, element(1))
+            .expect_err("there is no list to append to yet");
+        assert!(
+            matches!(refused, GffPathError::NoSuchField { .. }),
+            "{refused}"
+        );
         assert!(
             !document.is_edited(),
             "a refused append left the document looking edited"
         );
+
+        document
+            .insert_at(&at, GffValue::List(Vec::new()))
+            .expect("the root takes a new label");
+        assert_eq!(document.push_element_at(&at, element(1)), Ok(0));
+        assert_eq!(document.get_at(&at), Ok(&GffValue::List(vec![element(1)])));
     }
 
     /// One mutation to run against a document.

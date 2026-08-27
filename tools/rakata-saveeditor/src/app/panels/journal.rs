@@ -17,6 +17,11 @@
 
 use egui::Ui;
 
+use std::str::FromStr as _;
+
+use rakata_formats::{GffPath, GffValue};
+
+use crate::app::history::History;
 use crate::session::{DocumentId, SaveSession};
 
 /// The party table, which is where the engine keeps the journal.
@@ -67,7 +72,7 @@ fn entries_or_message(ui: &mut Ui, session: &mut SaveSession) -> Option<Vec<(Str
 }
 
 /// Draws the journal.
-pub(super) fn render(ui: &mut Ui, session: &mut SaveSession) {
+pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, history: &mut History) {
     let Some(entries) = entries_or_message(ui, session) else {
         return;
     };
@@ -126,7 +131,16 @@ pub(super) fn render(ui: &mut Ui, session: &mut SaveSession) {
             // is the worst outcome available here: the control moves, the
             // review pane stays empty, and the save is written without it.
             Ok(document) => {
-                if let Err(error) = document.set(&path, state) {
+                let at = match GffPath::from_str(&path) {
+                    Ok(at) => at,
+                    Err(error) => {
+                        tracing::error!(%path, %error, "a journal address would not parse");
+                        return;
+                    }
+                };
+                if let Err(error) = history.around(&party_table(), &at, document, |document| {
+                    document.set_at(&at, GffValue::Int32(state))
+                }) {
                     tracing::error!(%path, %error, "a journal edit did not apply");
                 }
             }

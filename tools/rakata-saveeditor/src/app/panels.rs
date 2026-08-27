@@ -68,15 +68,20 @@ pub(super) fn render_overview(
     ui: &mut Ui,
     session: &mut SaveSession,
     texture: Option<&TextureHandle>,
+    history: &mut crate::app::history::History,
 ) {
     ui.heading(EditorSection::Overview.label());
-    overview::render(ui, session, texture);
+    overview::render(ui, session, texture, history);
 }
 
 /// Render the journal, which reads and writes through the session.
-pub(super) fn render_journal(ui: &mut Ui, session: &mut SaveSession) {
+pub(super) fn render_journal(
+    ui: &mut Ui,
+    session: &mut SaveSession,
+    history: &mut crate::app::history::History,
+) {
     ui.heading(EditorSection::Journal.label());
-    journal::render(ui, session);
+    journal::render(ui, session, history);
 }
 
 /// The globals a change to one packed block actually moved.
@@ -91,9 +96,14 @@ pub(super) fn describe_globals_change(
 }
 
 /// Render the globals, which read and write through the session.
-pub(super) fn render_globals(ui: &mut Ui, session: &mut SaveSession, filter: &mut String) {
+pub(super) fn render_globals(
+    ui: &mut Ui,
+    session: &mut SaveSession,
+    filter: &mut String,
+    history: &mut crate::app::history::History,
+) {
     ui.heading(EditorSection::Globals.label());
-    globals::render(ui, session, filter);
+    globals::render(ui, session, filter, history);
 }
 
 /// Render the inventory, which reads and writes through the session.
@@ -121,9 +131,14 @@ pub(super) fn render_raw(
 pub(crate) use raw::RawState;
 
 /// Render the party, which reads and writes through the session.
-pub(super) fn render_party(ui: &mut Ui, session: &mut SaveSession, selected: &mut usize) {
+pub(super) fn render_party(
+    ui: &mut Ui,
+    session: &mut SaveSession,
+    selected: &mut usize,
+    history: &mut crate::app::history::History,
+) {
     ui.heading(EditorSection::Party.label());
-    party::render(ui, session, selected);
+    party::render(ui, session, selected, history);
 }
 
 /// Render the world, which reads through the session.

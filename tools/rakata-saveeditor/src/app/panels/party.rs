@@ -31,6 +31,7 @@ use rakata_generics::SavedCreature;
 use rakata_save::partytable::PartyTable;
 
 use crate::app::dirty;
+use crate::app::history::History;
 use crate::session::{DocumentId, SaveSession};
 
 /// How many companion slots the engine writes, one per `npc.2da` row.
@@ -87,7 +88,12 @@ fn recruited(session: &mut SaveSession) -> Vec<(usize, String)> {
 }
 
 /// Draws the panel.
-pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, selected: &mut usize) {
+pub(super) fn render(
+    ui: &mut Ui,
+    session: &mut SaveSession,
+    selected: &mut usize,
+    history: &mut History,
+) {
     let crew = recruited(session);
     if crew.is_empty() {
         ui.label("This save has recruited nobody yet.");
@@ -107,13 +113,13 @@ pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, selected: &mut usiz
     });
     ui.separator();
 
-    roster(ui, session, *selected);
+    roster(ui, session, *selected, history);
     ui.separator();
-    sheet(ui, session, *selected);
+    sheet(ui, session, *selected, history);
 }
 
 /// Who is recruited and who is travelling, both from the party table.
-fn roster(ui: &mut Ui, session: &mut SaveSession, slot: usize) {
+fn roster(ui: &mut Ui, session: &mut SaveSession, slot: usize, history: &mut History) {
     let id = party_table();
     let Ok(document) = session.document(&id) else {
         ui.label("This save carries no party table, so it records no roster.");
@@ -168,15 +174,21 @@ fn roster(ui: &mut Ui, session: &mut SaveSession, slot: usize) {
         });
 
     if let Some((field, value)) = edit {
-        let at = format!("PT_AVAIL_NPCS[{slot}].{field}");
-        if let Err(error) = document.set(&at, value) {
+        let text = format!("PT_AVAIL_NPCS[{slot}].{field}");
+        let Ok(at) = text.parse::<rakata_formats::GffPath>() else {
+            tracing::error!(%text, "a roster address would not parse");
+            return;
+        };
+        if let Err(error) = history.around(&party_table(), &at, document, |document| {
+            document.set_at(&at, rakata_formats::GffValue::UInt8(value))
+        }) {
             tracing::error!(%at, %error, "a roster edit did not apply");
         }
     }
 }
 
 /// The character sheet, read and written through the companion's own document.
-fn sheet(ui: &mut Ui, session: &mut SaveSession, slot: usize) {
+fn sheet(ui: &mut Ui, session: &mut SaveSession, slot: usize, history: &mut History) {
     let Some(id) = companion(slot) else { return };
     let Ok(document) = session.document(&id) else {
         ui.label("That companion's snapshot could not be opened.");
@@ -220,7 +232,7 @@ fn sheet(ui: &mut Ui, session: &mut SaveSession, slot: usize) {
         });
 
     if let Some((field, value)) = edit {
-        write_scalar(document, field, value);
+        write_scalar(history, &id, document, field, value);
     }
 }
 
@@ -278,7 +290,13 @@ fn read_scalar(document: &GffDocument, field: &str) -> Option<i64> {
 /// a byte attribute becoming a word and shifting every byte after it. So the
 /// value read from the field decides the width written back, rather than the
 /// type the control happened to use.
-fn write_scalar(document: &mut GffDocument, field: &str, value: i64) {
+fn write_scalar(
+    history: &mut History,
+    id: &DocumentId,
+    document: &mut GffDocument,
+    field: &str,
+    value: i64,
+) {
     use rakata_formats::GffValue;
 
     let Ok(current) = document.get(field).cloned() else {
@@ -304,7 +322,9 @@ fn write_scalar(document: &mut GffDocument, field: &str, value: i64) {
         return;
     };
     if let Ok(path) = field.parse() {
-        if let Err(error) = document.set_at(&path, narrowed) {
+        if let Err(error) = history.around(id, &path, document, |document| {
+            document.set_at(&path, narrowed)
+        }) {
             tracing::error!(%field, %error, "a sheet edit did not apply");
         }
     }
@@ -369,7 +389,13 @@ mod tests {
             unreachable!("an attribute is a byte")
         };
 
-        write_scalar(document, "Str", i64::from(strength) + 1);
+        write_scalar(
+            &mut History::default(),
+            &companion(0).expect("a companion slot"),
+            document,
+            "Str",
+            i64::from(strength) + 1,
+        );
         assert_eq!(
             document.get("Str").expect("still there"),
             &GffValue::UInt8(strength + 1),
@@ -389,7 +415,13 @@ mod tests {
             .expect("the snapshot opens");
         let before = document.get("Str").expect("a strength").clone();
 
-        write_scalar(document, "Str", 4_000);
+        write_scalar(
+            &mut History::default(),
+            &companion(0).expect("a companion slot"),
+            document,
+            "Str",
+            4_000,
+        );
         assert_eq!(
             document.get("Str").expect("still there"),
             &before,

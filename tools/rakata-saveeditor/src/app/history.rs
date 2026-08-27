@@ -46,18 +46,31 @@ const DEPTH: usize = 64;
 pub(super) struct Command {
     /// The file it happened in, so a cross-document undo can say so.
     pub(super) id: DocumentId,
-    /// Where it landed.
-    pub(super) at: GffPath,
-    /// What was there.
+    /// Every address the action moved.
+    ///
+    /// Usually one. The globals panel is why this is a list: setting one
+    /// variable rewrites whichever of the packed blocks it lands in, and those
+    /// are separate root fields with no common parent to record against. Taking
+    /// back half of that would leave the panel reading a state the user never
+    /// made.
+    touched: Vec<Touch>,
+}
+
+/// One address an action moved, and what it held either side.
+#[derive(Debug, Clone, PartialEq)]
+struct Touch {
+    at: GffPath,
     before: Option<GffValue>,
-    /// What is there now.
     after: Option<GffValue>,
 }
 
 impl Command {
     /// What to call this when offering to undo it.
     pub(super) fn describe(&self) -> String {
-        let verb = match (&self.before, &self.after) {
+        let Some(first) = self.touched.first() else {
+            return format!("nothing in {}", self.id);
+        };
+        let verb = match (&first.before, &first.after) {
             (Some(_), Some(_)) => "change",
             (None, Some(_)) => "add",
             (Some(_), None) => "remove",
@@ -65,7 +78,10 @@ impl Command {
             // drops those before they reach the stack.
             (None, None) => "no change",
         };
-        format!("{verb} {} in {}", self.at, self.id)
+        match self.touched.len() {
+            1 => format!("{verb} {} in {}", first.at, self.id),
+            more => format!("{verb} {} and {} more in {}", first.at, more - 1, self.id),
+        }
     }
 }
 
@@ -118,10 +134,65 @@ impl History {
         let after = Self::read(document, at);
         self.push(Command {
             id: id.clone(),
-            at: at.clone(),
-            before,
-            after,
+            touched: vec![Touch {
+                at: at.clone(),
+                before,
+                after,
+            }],
         });
+    }
+
+    /// Records a one-step edit around the write that makes it.
+    ///
+    /// For a panel that writes a field and is done, which is every typed panel:
+    /// a checkbox, a combo, a button. The tree's scalar controls do not use
+    /// this, because a drag is many writes and one action; see
+    /// [`writing`](Self::writing).
+    ///
+    /// Reads the address either side of `apply` rather than trusting the
+    /// caller to say what changed, so a write that turns out to touch more than
+    /// the value it was given is still recorded whole.
+    pub(super) fn around<T, E>(
+        &mut self,
+        id: &DocumentId,
+        at: &GffPath,
+        document: &mut GffDocument,
+        apply: impl FnOnce(&mut GffDocument) -> Result<T, E>,
+    ) -> Result<T, E> {
+        self.around_all(id, std::slice::from_ref(at), document, apply)
+    }
+
+    /// Records a one-step edit that moves several addresses at once.
+    ///
+    /// One action, however many places it landed. Undoing it puts all of them
+    /// back together, which is the only correct answer where the addresses are
+    /// parts of one encoded structure.
+    pub(super) fn around_all<T, E>(
+        &mut self,
+        id: &DocumentId,
+        ats: &[GffPath],
+        document: &mut GffDocument,
+        apply: impl FnOnce(&mut GffDocument) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let records: Vec<GffPath> = ats.iter().map(GffDocument::records_at).collect();
+        let before: Vec<Option<GffValue>> =
+            records.iter().map(|at| Self::read(document, at)).collect();
+        let outcome = apply(document);
+        if outcome.is_ok() {
+            let touched = records
+                .into_iter()
+                .zip(before)
+                .map(|(at, before)| {
+                    let after = Self::read(document, &at);
+                    Touch { at, before, after }
+                })
+                .collect();
+            self.push(Command {
+                id: id.clone(),
+                touched,
+            });
+        }
+        outcome
     }
 
     /// Notes that a gesture has begun at `at`, if one has not already.
@@ -155,9 +226,11 @@ impl History {
         let after = Self::read(document, &pending.at);
         self.push(Command {
             id: pending.id,
-            at: pending.at,
-            before: pending.before,
-            after,
+            touched: vec![Touch {
+                at: pending.at,
+                before: pending.before,
+                after,
+            }],
         });
     }
 
@@ -168,8 +241,9 @@ impl History {
     /// Dropping those here is the same test [`changes`] applies.
     ///
     /// [`changes`]: rakata_formats::GffDocument::changes
-    fn push(&mut self, command: Command) {
-        if command.before == command.after {
+    fn push(&mut self, mut command: Command) {
+        command.touched.retain(|touch| touch.before != touch.after);
+        if command.touched.is_empty() {
             return;
         }
         // A new action makes the redo stack describe a future that no longer
@@ -225,28 +299,32 @@ impl History {
 /// they are the same operation: an address that gained a value loses it, one
 /// that lost a value gets it back, and one that changed is set.
 fn write(session: &mut SaveSession, command: &Command, forwards: bool) -> bool {
-    let (from, to) = if forwards {
-        (&command.before, &command.after)
-    } else {
-        (&command.after, &command.before)
-    };
     let document = match session.document(&command.id) {
         Ok(document) => document,
         Err(error) => {
-            tracing::error!(id = %command.id, at = %command.at, %error, "an undo could not open its own document");
+            tracing::error!(id = %command.id, %error, "an undo could not open its own document");
             return false;
         }
     };
-    let outcome = match (from, to) {
-        (Some(_), Some(to)) => document.set_at(&command.at, to.clone()).map(|_| ()),
-        (None, Some(to)) => document.insert_at(&command.at, to.clone()),
-        (Some(_), None) => document.remove_at(&command.at).map(|_| ()),
-        (None, None) => Ok(()),
-    };
-    if let Err(error) = &outcome {
-        tracing::error!(id = %command.id, at = %command.at, %error, "an undo did not apply");
+    let mut landed = true;
+    for touch in &command.touched {
+        let (from, to) = if forwards {
+            (&touch.before, &touch.after)
+        } else {
+            (&touch.after, &touch.before)
+        };
+        let outcome = match (from, to) {
+            (Some(_), Some(to)) => document.set_at(&touch.at, to.clone()).map(|_| ()),
+            (None, Some(to)) => document.insert_at(&touch.at, to.clone()),
+            (Some(_), None) => document.remove_at(&touch.at).map(|_| ()),
+            (None, None) => Ok(()),
+        };
+        if let Err(error) = &outcome {
+            tracing::error!(id = %command.id, at = %touch.at, %error, "an undo did not apply");
+            landed = false;
+        }
     }
-    outcome.is_ok()
+    landed
 }
 
 #[cfg(test)]
@@ -402,6 +480,55 @@ mod tests {
         let described = history.next_undo().expect("an action was recorded");
         assert!(described.contains("TIMEPLAYED"), "{described}");
         assert!(described.contains("savenfo"), "{described}");
+    }
+
+    /// An action that lands in several places is taken back in one step.
+    ///
+    /// The globals panel is why. Setting one variable rewrites whichever
+    /// packed block holds it, and those are separate root fields with no
+    /// common parent, so recording them one at a time would let undo restore
+    /// half of one edit.
+    #[test]
+    fn an_action_across_several_addresses_undoes_together() {
+        let mut session = session();
+        let mut history = History::default();
+        let first = path("SAVEGAMENAME");
+        let second = path("TIMEPLAYED");
+
+        let (was_name, was_time) = {
+            let document = session.document(&nfo()).expect("the sidecar opens");
+            (
+                document.get_at(&first).expect("a name").clone(),
+                document.get_at(&second).expect("a playtime").clone(),
+            )
+        };
+
+        let document = session.document(&nfo()).expect("the sidecar opens");
+        let outcome: Result<(), std::convert::Infallible> = history.around_all(
+            &nfo(),
+            &[first.clone(), second.clone()],
+            document,
+            |document| {
+                document
+                    .set_at(&first, GffValue::String("changed".to_owned()))
+                    .expect("a name is a string");
+                document
+                    .set_at(&second, GffValue::UInt32(9_999))
+                    .expect("a playtime is a u32");
+                Ok(())
+            },
+        );
+        outcome.expect("the writes land");
+        assert_eq!(history.done.len(), 1, "one action became several");
+
+        history.undo(&mut session);
+        let document = session.document(&nfo()).expect("the sidecar opens");
+        assert_eq!(document.get_at(&first), Ok(&was_name));
+        assert_eq!(document.get_at(&second), Ok(&was_time));
+        assert!(
+            !document.is_edited(),
+            "one undo left half the action in place"
+        );
     }
 
     /// A write that moved nothing is not an action.

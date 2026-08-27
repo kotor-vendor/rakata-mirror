@@ -27,10 +27,11 @@ use egui::Ui;
 use rakata_formats::GffValue;
 use rakata_save::globalvars::{GlobalKind, GlobalValue, GlobalVars};
 
+use crate::app::history::History;
 use crate::session::{DocumentId, SaveSession};
 
 /// The file the globals live in.
-pub(crate) fn document() -> DocumentId {
+pub(crate) fn document_id() -> DocumentId {
     DocumentId::Sidecar("GLOBALVARS.res".to_owned())
 }
 
@@ -49,8 +50,13 @@ fn heading(name: &str) -> String {
 }
 
 /// Draws the panel.
-pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, filter: &mut String) {
-    let Ok(document) = session.document(&document()) else {
+pub(super) fn render(
+    ui: &mut Ui,
+    session: &mut SaveSession,
+    filter: &mut String,
+    history: &mut History,
+) {
+    let Ok(document) = session.document(&document_id()) else {
         ui.label("This save carries no globals sidecar, so it records no plot state.");
         return;
     };
@@ -122,7 +128,15 @@ pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, filter: &mut String
         });
 
     if let Some((kind, name, value)) = edit {
-        apply(document, globals, kind, &name, value);
+        apply(
+            history,
+            &document_id(),
+            document,
+            globals,
+            kind,
+            &name,
+            value,
+        );
     }
 }
 
@@ -165,6 +179,8 @@ fn control(ui: &mut Ui, globals: &GlobalVars, kind: GlobalKind, name: &str) -> O
 /// couple of kilobytes on every keystroke, which is worth having and would not
 /// be missed if it went.
 fn apply(
+    history: &mut History,
+    id: &DocumentId,
     document: &mut rakata_formats::GffDocument,
     mut globals: GlobalVars,
     kind: GlobalKind,
@@ -176,17 +192,25 @@ fn apply(
         return;
     }
     let encoded = globals.to_gff();
-    for label in BLOCKS {
-        let Some(after) = encoded.field(label) else {
-            continue;
-        };
-        if document.get(label).is_ok_and(|before| before == after) {
-            continue;
-        }
-        if let Err(error) = document.set_at(&label_path(label), after.clone()) {
-            tracing::error!(%label, %error, "a globals block would not be written");
-        }
-    }
+    // One action across every block it lands in. A variable sits in whichever
+    // of the packed blocks its type uses, and those are separate root fields,
+    // so recording them separately would let undo take back half of one edit.
+    let blocks: Vec<_> = BLOCKS.iter().map(|label| label_path(label)).collect();
+    let _: Result<(), std::convert::Infallible> =
+        history.around_all(id, &blocks, document, |document| {
+            for label in BLOCKS {
+                let Some(after) = encoded.field(label) else {
+                    continue;
+                };
+                if document.get(label).is_ok_and(|before| before == after) {
+                    continue;
+                }
+                if let Err(error) = document.set_at(&label_path(label), after.clone()) {
+                    tracing::error!(%label, %error, "a globals block would not be written");
+                }
+            }
+            Ok(())
+        });
 }
 
 /// One block's address.
@@ -290,7 +314,7 @@ mod tests {
     #[test]
     fn an_edit_reads_back_as_the_global_that_moved() {
         let mut session = session("000008 - Game7");
-        let document = session.document(&document()).expect("a globals sidecar");
+        let document = session.document(&document_id()).expect("a globals sidecar");
         let globals = document.view::<GlobalVars>().expect("a globals table");
 
         let name = globals
@@ -307,6 +331,8 @@ mod tests {
         };
 
         apply(
+            &mut History::default(),
+            &document_id(),
             document,
             globals,
             GlobalKind::Boolean,
@@ -345,7 +371,7 @@ mod tests {
     #[test]
     fn setting_a_global_back_leaves_no_change() {
         let mut session = session("000008 - Game7");
-        let document = session.document(&document()).expect("a globals sidecar");
+        let document = session.document(&document_id()).expect("a globals sidecar");
         let start = document.view::<GlobalVars>().expect("a globals table");
         let name = start.booleans[0].name.clone();
         let GlobalValue::Boolean(was) = start.value(GlobalKind::Boolean, &name).expect("listed")
@@ -354,6 +380,8 @@ mod tests {
         };
 
         apply(
+            &mut History::default(),
+            &document_id(),
             document,
             start,
             GlobalKind::Boolean,
@@ -364,6 +392,8 @@ mod tests {
 
         let now = document.view::<GlobalVars>().expect("a globals table");
         apply(
+            &mut History::default(),
+            &document_id(),
             document,
             now,
             GlobalKind::Boolean,

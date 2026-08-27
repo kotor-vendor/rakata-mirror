@@ -1045,30 +1045,37 @@ impl eframe::App for SaveEditorApp {
                     ui.label("This save did not mount, so nothing here can be edited.");
                     return;
                 };
+                let history = &mut self.history;
                 let texture = self.screenshot_texture.as_ref();
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| panels::render_overview(ui, session, texture));
+                    .show(ui, |ui| {
+                        panels::render_overview(ui, session, texture, history)
+                    });
             } else if selected_section == EditorSection::Journal {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be read.");
                     return;
                 };
+                let history = &mut self.history;
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| panels::render_journal(ui, session));
+                    .show(ui, |ui| panels::render_journal(ui, session, history));
             } else if selected_section == EditorSection::Globals {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be read.");
                     return;
                 };
+                let history = &mut self.history;
                 let filter = &mut self.globals_filter;
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| panels::render_globals(ui, session, filter));
+                    .show(ui, |ui| {
+                        panels::render_globals(ui, session, filter, history)
+                    });
             } else if selected_section == EditorSection::Inventory {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be read.");
@@ -1086,11 +1093,12 @@ impl eframe::App for SaveEditorApp {
                     ui.label("This save did not mount, so nothing here can be read.");
                     return;
                 };
+                let history = &mut self.history;
                 let slot = &mut self.party_slot;
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| panels::render_party(ui, session, slot));
+                    .show(ui, |ui| panels::render_party(ui, session, slot, history));
             } else if selected_section == EditorSection::World {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be read.");
@@ -1103,6 +1111,7 @@ impl eframe::App for SaveEditorApp {
                     ui.label("This save did not mount, so nothing here can be read.");
                     return;
                 };
+                let history = &mut self.history;
                 // The tree opens on the metadata sidecar, which is the
                 // smallest file in the save and the one whose shape a user is
                 // most likely to already recognise.
@@ -1112,7 +1121,7 @@ impl eframe::App for SaveEditorApp {
                         "savenfo.res".to_owned(),
                     ));
                 }
-                panels::render_raw(ui, session, state, &mut self.history);
+                panels::render_raw(ui, session, state, history);
             }
         });
 

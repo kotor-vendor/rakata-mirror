@@ -13,6 +13,7 @@ use rakata_formats::GffPath;
 use rakata_save::slot::SlotRole;
 
 use crate::app::dirty;
+use crate::app::history::History;
 use crate::session::{DocumentId, SaveSession};
 
 /// The load-menu metadata, one of the two files this panel edits.
@@ -41,9 +42,14 @@ fn playtime(seconds: u32) -> String {
 }
 
 /// Draws the panel, and says whether anything was edited.
-pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, texture: Option<&TextureHandle>) {
+pub(super) fn render(
+    ui: &mut Ui,
+    session: &mut SaveSession,
+    texture: Option<&TextureHandle>,
+    history: &mut History,
+) {
     ui.columns(2, |columns| {
-        facts(&mut columns[0], session);
+        facts(&mut columns[0], session, history);
         columns[1].heading("Screenshot");
         columns[1].separator();
         super::screenshot::render(&mut columns[1], texture);
@@ -51,7 +57,7 @@ pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, texture: Option<&Te
 }
 
 /// The read-only half: what the mount already decoded.
-fn facts(ui: &mut Ui, session: &mut SaveSession) {
+fn facts(ui: &mut Ui, session: &mut SaveSession, history: &mut History) {
     let save = session.save();
     let slot_role = save.slot().role;
     let damaged = save.is_damaged();
@@ -95,7 +101,7 @@ fn facts(ui: &mut Ui, session: &mut SaveSession) {
     }
 
     ui.separator();
-    editable(ui, session);
+    editable(ui, session, history);
 }
 
 /// The editable half, written through the session's documents.
@@ -105,19 +111,19 @@ fn facts(ui: &mut Ui, session: &mut SaveSession) {
 /// one value to `CHEATUSED` and to the party table's `PT_CHEAT_USED`, so a
 /// control that set only one would leave the save disagreeing with itself
 /// about whether it had been cheated.
-fn editable(ui: &mut Ui, session: &mut SaveSession) {
-    if let Some(cheated) = metadata_fields(ui, session) {
-        mirror_cheat_flag(session, cheated);
+fn editable(ui: &mut Ui, session: &mut SaveSession, history: &mut History) {
+    if let Some(cheated) = metadata_fields(ui, session, history) {
+        mirror_cheat_flag(session, cheated, history);
     }
     ui.separator();
-    purse_fields(ui, session);
+    purse_fields(ui, session, history);
 }
 
 /// The load-menu metadata, answering with the cheat flag when it just moved.
 ///
 /// The flag comes back rather than being written here, because its other copy
 /// is in a file this cannot hold open at the same time.
-fn metadata_fields(ui: &mut Ui, session: &mut SaveSession) -> Option<bool> {
+fn metadata_fields(ui: &mut Ui, session: &mut SaveSession, history: &mut History) -> Option<bool> {
     let id = metadata();
     let document = match session.document(&id) {
         Ok(document) => document,
@@ -147,14 +153,14 @@ fn metadata_fields(ui: &mut Ui, session: &mut SaveSession) -> Option<bool> {
                 // The document drops a recording that comes back to what the
                 // file held, so a field rewriting its own value every frame
                 // costs one comparison rather than a change row.
-                write(document, "SAVEGAMENAME", name.clone());
+                write(history, &id, document, "SAVEGAMENAME", name.clone());
             }
             marker(ui, document, "SAVEGAMENAME", &mut revert);
             ui.end_row();
 
             ui.label("Cheat used");
             if ui.checkbox(&mut cheated, "").changed() {
-                write(document, "CHEATUSED", u8::from(cheated));
+                write(history, &id, document, "CHEATUSED", u8::from(cheated));
                 moved = Some(cheated);
             }
             marker(ui, document, "CHEATUSED", &mut revert);
@@ -163,7 +169,7 @@ fn metadata_fields(ui: &mut Ui, session: &mut SaveSession) -> Option<bool> {
 
     if let Some(path) = revert {
         let flag = path.to_string() == "CHEATUSED";
-        revert_at(document, &path);
+        revert_at(history, &id, document, &path);
         // Putting one copy back has to put the other back too, or a revert is
         // how the two come apart.
         if flag {
@@ -174,7 +180,7 @@ fn metadata_fields(ui: &mut Ui, session: &mut SaveSession) -> Option<bool> {
 }
 
 /// The purse and the shared pool, both on the party table.
-fn purse_fields(ui: &mut Ui, session: &mut SaveSession) {
+fn purse_fields(ui: &mut Ui, session: &mut SaveSession, history: &mut History) {
     let id = party_table();
     let document = match session.document(&id) {
         Ok(document) => document,
@@ -193,21 +199,21 @@ fn purse_fields(ui: &mut Ui, session: &mut SaveSession) {
         .show(ui, |ui| {
             ui.label("Credits");
             if ui.add(egui::DragValue::new(&mut credits)).changed() {
-                write(document, "PT_GOLD", credits);
+                write(history, &id, document, "PT_GOLD", credits);
             }
             marker(ui, document, "PT_GOLD", &mut revert);
             ui.end_row();
 
             ui.label("Party XP");
             if ui.add(egui::DragValue::new(&mut pool)).changed() {
-                write(document, "PT_XP_POOL", pool);
+                write(history, &id, document, "PT_XP_POOL", pool);
             }
             marker(ui, document, "PT_XP_POOL", &mut revert);
             ui.end_row();
         });
 
     if let Some(path) = revert {
-        revert_at(document, &path);
+        revert_at(history, &id, document, &path);
     }
 }
 
@@ -216,10 +222,10 @@ fn purse_fields(ui: &mut Ui, session: &mut SaveSession) {
 /// `savenfo`'s `CHEATUSED` and the party table's `PT_CHEAT_USED` are one flag
 /// the engine writes into two files. The save carries both, and a save whose
 /// two copies disagree is one no writer of the engine's could have produced.
-fn mirror_cheat_flag(session: &mut SaveSession, cheated: bool) {
+fn mirror_cheat_flag(session: &mut SaveSession, cheated: bool, history: &mut History) {
     let id = party_table();
     match session.document(&id) {
-        Ok(document) => write(document, "PT_CHEAT_USED", u8::from(cheated)),
+        Ok(document) => write(history, &id, document, "PT_CHEAT_USED", u8::from(cheated)),
         Err(error) => {
             tracing::error!(%error, "the party table would not open to follow the cheat flag");
         }
@@ -231,26 +237,42 @@ fn mirror_cheat_flag(session: &mut SaveSession, cheated: bool) {
 /// A refused edit is otherwise silent: the control springs back on the next
 /// frame with nothing on screen saying why.
 fn write<T: rakata_formats::schema::GffScalar>(
+    history: &mut History,
+    id: &DocumentId,
     document: &mut rakata_formats::GffDocument,
     field: &str,
     value: T,
 ) {
-    if let Err(error) = document.set(field, value) {
+    let Ok(at) = GffPath::from_str(field) else {
+        tracing::error!(field, "an overview address would not parse");
+        return;
+    };
+    if let Err(error) = history.around(id, &at, document, |document| document.set(field, value)) {
         tracing::error!(field, %error, "an overview edit did not apply");
     }
 }
 
 /// Puts one field back to what the file it was opened from held.
-fn revert_at(document: &mut rakata_formats::GffDocument, path: &GffPath) {
+fn revert_at(
+    history: &mut History,
+    id: &DocumentId,
+    document: &mut rakata_formats::GffDocument,
+    path: &GffPath,
+) {
     let Some(change) = document.changes().get(path).cloned() else {
         return;
     };
-    let outcome = match (change.before, change.current) {
-        (Some(before), Some(_)) => document.set_at(path, before).map(|_| ()),
-        (None, Some(_)) => document.remove_at(path).map(|_| ()),
-        (Some(before), None) => document.insert_at(path, before),
-        (None, None) => Ok(()),
-    };
+    // Recorded like any other action. Putting a field back to what the file
+    // held is something the user did, and ctrl-Z has to be able to take it
+    // back like anything else.
+    let outcome = history.around(id, path, document, |document| {
+        match (change.before, change.current) {
+            (Some(before), Some(_)) => document.set_at(path, before).map(|_| ()),
+            (None, Some(_)) => document.remove_at(path).map(|_| ()),
+            (Some(before), None) => document.insert_at(path, before),
+            (None, None) => Ok(()),
+        }
+    });
     if let Err(error) = outcome {
         tracing::error!(%path, %error, "a revert did not apply");
     }
@@ -338,11 +360,13 @@ mod tests {
         );
 
         write(
+            &mut History::default(),
+            &metadata(),
             session.document(&metadata()).expect("a savenfo"),
             "CHEATUSED",
             u8::from(!menu),
         );
-        mirror_cheat_flag(&mut session, !menu);
+        mirror_cheat_flag(&mut session, !menu, &mut History::default());
 
         assert_eq!(
             both_flags(&mut session),
@@ -360,11 +384,13 @@ mod tests {
         let (menu, _) = both_flags(&mut session);
 
         write(
+            &mut History::default(),
+            &metadata(),
             session.document(&metadata()).expect("a savenfo"),
             "CHEATUSED",
             u8::from(!menu),
         );
-        mirror_cheat_flag(&mut session, !menu);
+        mirror_cheat_flag(&mut session, !menu, &mut History::default());
         assert_eq!(
             both_flags(&mut session),
             (!menu, !menu),
@@ -372,13 +398,18 @@ mod tests {
         );
 
         let path = GffPath::from_str("CHEATUSED").expect("an address");
-        revert_at(session.document(&metadata()).expect("a savenfo"), &path);
+        revert_at(
+            &mut History::default(),
+            &metadata(),
+            session.document(&metadata()).expect("a savenfo"),
+            &path,
+        );
         let restored = session
             .document(&metadata())
             .expect("a savenfo")
             .get_as("CHEATUSED")
             .expect("still there");
-        mirror_cheat_flag(&mut session, restored);
+        mirror_cheat_flag(&mut session, restored, &mut History::default());
 
         assert_eq!(both_flags(&mut session), (menu, menu));
     }
@@ -394,8 +425,10 @@ mod tests {
         let mut session = session();
         let document = session.document(&party_table()).expect("a party table");
 
-        write(document, "PT_GOLD", 12_345_u32);
-        write(document, "PT_XP_POOL", -7_i32);
+        let history = &mut History::default();
+        let id = party_table();
+        write(history, &id, document, "PT_GOLD", 12_345_u32);
+        write(history, &id, document, "PT_XP_POOL", -7_i32);
 
         assert_eq!(
             document.get_as::<u32>("PT_GOLD").expect("still there"),

@@ -27,7 +27,7 @@
 use std::collections::HashMap;
 
 use rakata_core::{ResRef, ResourceTypeCode};
-use rakata_extract::{GameVfs, InstallContent};
+use rakata_extract::InstallContent;
 use rakata_formats::content_source::ContentSource as _;
 
 /// What is known about one identifier, and how it should read.
@@ -102,16 +102,21 @@ impl Names {
     /// because there is no single one: items and triggers carry
     /// `LocalizedName`, placeables and doors carry `LocName`, and a creature
     /// has two name fields and no field holding both.
+    ///
+    /// `content` is borrowed rather than built here. It owns the talk table
+    /// every name lookup goes through, and one built per call would read
+    /// `dialog.tlk` once per identifier in the save: a caller looking up a
+    /// list of items should pay for that once, not once per row.
     pub(super) fn of(
         &mut self,
-        vfs: &GameVfs,
+        content: &mut InstallContent<'_>,
         resref: ResRef,
         resource_type: ResourceTypeCode,
         label: &str,
     ) -> &Decoration {
         self.known
             .entry((resref, resource_type))
-            .or_insert_with(|| decorate(vfs, &resref, resource_type, label))
+            .or_insert_with(|| decorate(content, &resref, resource_type, label))
     }
 
     /// Forgets everything, for when the installation being resolved against
@@ -123,11 +128,12 @@ impl Names {
 
 /// The five states, read off one reporting walk.
 fn decorate(
-    vfs: &GameVfs,
+    content: &mut InstallContent<'_>,
     resref: &ResRef,
     resource_type: ResourceTypeCode,
     label: &str,
 ) -> Decoration {
+    let vfs = content.vfs();
     // Asked first, because with no installation every other answer below would
     // be "missing", which would flag every identifier in the save as a finding
     // when the truth is that nothing was looked in.
@@ -142,10 +148,9 @@ fn decorate(
 
     // A second walk rather than reading the bytes in hand: the content source
     // owns the talk table this needs, and handing it bytes would mean this
-    // knowing how a blueprint carries its name. The answer is cached, so the
-    // walk happens once per identifier.
+    // knowing how a blueprint carries its name.
     let name = hit
-        .then(|| InstallContent::new(vfs).localized(resref, resource_type, label))
+        .then(|| content.localized(resref, resource_type, label))
         .flatten();
     classify(hit, damaged, name)
 }
@@ -172,14 +177,17 @@ fn classify(hit: bool, damaged: bool, name: Option<String>) -> Decoration {
 mod tests {
     use super::*;
 
+    use rakata_extract::GameVfs;
+
     /// Without an installation nothing is flagged, because nothing was looked
     /// in. Flagging here would mark every identifier in the save as a finding.
     #[test]
     fn no_installation_is_not_a_finding() {
         let vfs = GameVfs::new();
         let mut names = Names::default();
+        let mut content = InstallContent::new(&vfs);
         let found = names.of(
-            &vfs,
+            &mut content,
             ResRef::new("g_w_blstrpstl001").expect("a resref"),
             rakata_core::ResourceType::Uti.into(),
             "LocalizedName",
@@ -270,8 +278,9 @@ mod tests {
         let Some(vfs) = installed() else { return };
         let mut names = Names::default();
 
+        let mut content = InstallContent::new(&vfs);
         let found = names.of(
-            &vfs,
+            &mut content,
             ResRef::new("g_w_blstrpstl001").expect("a resref"),
             rakata_core::ResourceType::Uti.into(),
             "LocalizedName",
@@ -292,12 +301,13 @@ mod tests {
     #[test]
     fn a_name_is_looked_up_once() {
         let vfs = GameVfs::new();
+        let mut content = InstallContent::new(&vfs);
         let mut names = Names::default();
         let resref = ResRef::new("g_w_blstrpstl001").expect("a resref");
         let uti = rakata_core::ResourceType::Uti.into();
 
         for _ in 0..3 {
-            names.of(&vfs, resref, uti, "LocalizedName");
+            names.of(&mut content, resref, uti, "LocalizedName");
         }
         assert_eq!(
             names.known.len(),

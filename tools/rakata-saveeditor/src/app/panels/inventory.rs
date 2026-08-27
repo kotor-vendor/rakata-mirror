@@ -21,6 +21,7 @@
 use egui::Ui;
 
 use rakata_core::{ResRef, ResourceType};
+use rakata_extract::InstallContent;
 
 use crate::app::decorate::Names;
 use crate::session::{DocumentId, SaveSession};
@@ -127,7 +128,10 @@ pub(super) fn render(
     }
 
     let needle = filter.to_ascii_lowercase();
-    let vfs = session.save().vfs();
+    // One content source for the whole list. It owns the talk table every name
+    // resolves through, and building one per row would read `dialog.tlk` once
+    // per item the save carries.
+    let mut content = InstallContent::new(session.save().vfs());
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
@@ -154,8 +158,12 @@ pub(super) fn render(
                         // name lives under `LocalizedName` in its blueprint,
                         // which is a fact about items rather than about
                         // resolution, so the label is named here.
-                        let decoration =
-                            names.of(vfs, row.resref, ResourceType::Uti.into(), "LocalizedName");
+                        let decoration = names.of(
+                            &mut content,
+                            row.resref,
+                            ResourceType::Uti.into(),
+                            "LocalizedName",
+                        );
                         // A flagged identifier is the finding this column
                         // exists for: an item the installation does not have
                         // is what a modded save opened against vanilla looks

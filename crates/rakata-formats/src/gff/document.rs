@@ -92,6 +92,21 @@ pub struct Change {
     pub current: Option<GffValue>,
 }
 
+/// What a mutation does to whatever is already recorded beneath its address.
+///
+/// The mutator's own statement, because the address does not carry it: a
+/// removal and an append at one list address are both mutations of the list
+/// and only the first makes a change recorded inside it obsolete.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Subtree {
+    /// What was under the address is gone or replaced, so anything recorded
+    /// under it no longer describes this file.
+    Replaced,
+    /// What was under the address is still there, untouched and still at the
+    /// same addresses.
+    Kept,
+}
+
 /// One open GFF file: its bytes, its tree, and what has happened to it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GffDocument {
@@ -217,7 +232,9 @@ impl GffDocument {
     pub fn set(&mut self, path: &str, value: impl GffScalar) -> Result<GffValue, GffDocumentError> {
         let path = GffPath::from_str(path)?;
         let value = value.to_gff_value();
-        Ok(self.edit(path.clone(), |root| root.set(&path, value))?)
+        Ok(self.edit(path.clone(), Subtree::Replaced, |root| {
+            root.set(&path, value)
+        })?)
     }
 
     /// Adds the field `path` names, which must not already be there.
@@ -240,7 +257,9 @@ impl GffDocument {
     pub fn insert(&mut self, path: &str, value: impl GffScalar) -> Result<(), GffDocumentError> {
         let path = GffPath::from_str(path)?;
         let value = value.to_gff_value();
-        Ok(self.edit(path.clone(), |root| root.insert(&path, value))?)
+        Ok(self.edit(path.clone(), Subtree::Replaced, |root| {
+            root.insert(&path, value)
+        })?)
     }
 
     /// Removes what `path` names, returning it.
@@ -260,7 +279,7 @@ impl GffDocument {
     pub fn remove(&mut self, path: &str) -> Result<GffValue, GffDocumentError> {
         let path = GffPath::from_str(path)?;
         let at = Self::changed_node(&path);
-        Ok(self.edit(at, |root| root.remove(&path))?)
+        Ok(self.edit(at, Subtree::Replaced, |root| root.remove(&path))?)
     }
 
     /// Replaces the value at `at`, taking the address and the value as they
@@ -277,7 +296,7 @@ impl GffDocument {
     /// [`GffPathError`] when the field is absent, is carried more than once,
     /// or stores a different width.
     pub fn set_at(&mut self, at: &GffPath, value: GffValue) -> Result<GffValue, GffPathError> {
-        self.edit(at.clone(), |root| root.set(at, value))
+        self.edit(at.clone(), Subtree::Replaced, |root| root.set(at, value))
     }
 
     /// Adds the field `at` names, taking the value as it stands.
@@ -292,7 +311,7 @@ impl GffDocument {
     /// [`GffPathError`] when the parent does not resolve or the label is
     /// already there.
     pub fn insert_at(&mut self, at: &GffPath, value: GffValue) -> Result<(), GffPathError> {
-        self.edit(at.clone(), |root| root.insert(at, value))
+        self.edit(at.clone(), Subtree::Replaced, |root| root.insert(at, value))
     }
 
     /// Removes what `at` names, returning it.
@@ -305,7 +324,7 @@ impl GffDocument {
     /// once, or indexes past the end of a list.
     pub fn remove_at(&mut self, at: &GffPath) -> Result<GffValue, GffPathError> {
         let node = Self::changed_node(at);
-        self.edit(node, |root| root.remove(at))
+        self.edit(node, Subtree::Replaced, |root| root.remove(at))
     }
 
     /// Appends `element` to the list `path` names, returning its index.
@@ -325,7 +344,9 @@ impl GffDocument {
         element: GffStruct,
     ) -> Result<usize, GffDocumentError> {
         let path = GffPath::from_str(path)?;
-        Ok(self.edit(path.clone(), |root| root.push_element(&path, element))?)
+        Ok(self.edit(path.clone(), Subtree::Kept, |root| {
+            root.push_element(&path, element)
+        })?)
     }
 
     /// The address a mutation on `path` is recorded against.
@@ -353,14 +374,59 @@ impl GffDocument {
     /// A recording that comes back to what the file held is dropped rather
     /// than kept as a no-change row, which is what collapses a set-and-set-back
     /// and an append-then-remove to nothing at all.
+    ///
+    /// # What a mutation does to what is already recorded under it
+    ///
+    /// `scope` is the mutator's own statement about its subtree, because the
+    /// address alone does not say. Removing a list shifts and discards
+    /// everything under it; appending to the same list leaves every existing
+    /// element where it was. Both are mutations at the list's address and only
+    /// one of them makes a change recorded under it obsolete.
     fn edit<T>(
         &mut self,
         at: GffPath,
+        scope: Subtree,
         apply: impl FnOnce(&mut super::GffStruct) -> Result<T, GffPathError>,
     ) -> Result<T, GffPathError> {
-        let before = self.gff.root.get(&at).ok().cloned();
+        // Descendants sort contiguously after their ancestor with nothing able
+        // to sort between, so the range stops at the first path that is not
+        // under `at`.
+        let obsolete: Vec<GffPath> = match scope {
+            Subtree::Kept => Vec::new(),
+            Subtree::Replaced => self
+                .changes
+                .range(at.clone()..)
+                .take_while(|(path, _)| path.segments().starts_with(at.segments()))
+                .filter(|(path, _)| **path != at)
+                .map(|(path, _)| path.clone())
+                .collect(),
+        };
+
+        let before = if obsolete.is_empty() {
+            // Nothing under `at` has been edited, so the tree still holds what
+            // the file did.
+            self.gff.root.get(&at).ok().cloned()
+        } else {
+            // Something under `at` has been edited, so the tree does not. Read
+            // the opened file instead: `before` means what the file held, and a
+            // subtree carrying an interim edit is not that.
+            //
+            // Reparsing costs a parse of the whole document, and this is the
+            // only path that pays it: replacing a subtree somebody had already
+            // edited inside.
+            Self::open(&self.source)
+                .ok()
+                .and_then(|opened| opened.gff.root.get(&at).ok().cloned())
+        };
+
         let outcome = apply(&mut self.gff.root)?;
         let current = self.gff.root.get(&at).ok().cloned();
+
+        // Dropped after the mutation rather than before, so a failing `apply`
+        // leaves the map as it was.
+        for path in obsolete {
+            self.changes.remove(&path);
+        }
 
         match self.changes.entry(at) {
             std::collections::btree_map::Entry::Occupied(mut entry) => {
@@ -937,5 +1003,146 @@ mod tests {
             document.get_as::<String>("Tag["),
             Err(GffDocumentError::Syntax(_))
         ));
+    }
+
+    // -- A mutation at an ancestor of something already recorded --
+
+    /// A tree with one list holding one struct, so a change can be recorded
+    /// inside a container that is then replaced.
+    fn nested() -> GffDocument {
+        let mut element = GffStruct::new(0);
+        element.push_field(gff_label!("Tag"), GffValue::String("a".to_owned()));
+        let mut root = GffStruct::new(-1);
+        root.push_field(gff_label!("Items"), GffValue::List(vec![element]));
+        let bytes = write_gff_to_vec(&Gff {
+            file_type: *b"GIT ",
+            root,
+        })
+        .expect("a tree this small encodes");
+        GffDocument::open(&bytes).expect("it reads back")
+    }
+
+    /// Removing a container drops what was recorded inside it.
+    ///
+    /// The map claims to describe what saving would do. An entry naming a
+    /// field inside a list that has been removed describes a field the saved
+    /// file will not contain, and the review pane built on this would show a
+    /// row for it.
+    #[test]
+    fn removing_a_container_drops_what_was_recorded_inside_it() {
+        let mut document = nested();
+        let inner = GffPath::from_str("Items[0].Tag").expect("an address");
+        let list = GffPath::from_str("Items").expect("an address");
+
+        document
+            .set_at(&inner, GffValue::String("b".to_owned()))
+            .expect("the field takes it");
+        document.remove_at(&list).expect("the list goes");
+
+        let addresses: Vec<String> = document.changes().keys().map(ToString::to_string).collect();
+        assert_eq!(
+            addresses,
+            ["Items"],
+            "a change was left recorded inside a container that no longer exists"
+        );
+    }
+
+    /// And the entry it leaves says what the *file* held, not what the tree
+    /// held a moment before.
+    ///
+    /// `before` is documented as the opened file's value. Read off the tree it
+    /// would carry the interim edit, which is a value the file never had, and
+    /// anything later trusting `before` would inherit that.
+    #[test]
+    fn the_entry_left_behind_describes_the_opened_file() {
+        let mut document = nested();
+        let inner = GffPath::from_str("Items[0].Tag").expect("an address");
+        let list = GffPath::from_str("Items").expect("an address");
+        let as_opened = document.get("Items").expect("a list").clone();
+
+        document
+            .set_at(&inner, GffValue::String("b".to_owned()))
+            .expect("the field takes it");
+        document.remove_at(&list).expect("the list goes");
+
+        let entry = document.changes().get(&list).expect("the list is recorded");
+        assert_eq!(
+            entry.before.as_ref(),
+            Some(&as_opened),
+            "`before` carried an edit the opened file never had"
+        );
+        assert_eq!(entry.current, None, "the list was removed");
+    }
+
+    /// Putting the container back leaves the document clean.
+    ///
+    /// A deliberate consequence rather than a side effect: reverting restores
+    /// the file's version, so an edit made inside the container before it was
+    /// deleted is discarded. The alternative is a `before` that means "what
+    /// was there a moment ago" for containers and "what the file held"
+    /// everywhere else, and one meaning across the map is worth more than the
+    /// interim edit.
+    #[test]
+    fn reverting_the_container_restores_the_file_and_nothing_else() {
+        let mut document = nested();
+        let inner = GffPath::from_str("Items[0].Tag").expect("an address");
+        let list = GffPath::from_str("Items").expect("an address");
+        let source = document.save().expect("the opened bytes");
+
+        document
+            .set_at(&inner, GffValue::String("b".to_owned()))
+            .expect("the field takes it");
+        let removed = document.remove_at(&list).expect("the list goes");
+        let restore = document
+            .changes()
+            .get(&list)
+            .and_then(|change| change.before.clone())
+            .expect("the list is recorded");
+        drop(removed);
+
+        document.insert_at(&list, restore).expect("it goes back");
+
+        assert!(
+            !document.is_edited(),
+            "reverting left the document dirty: {:?}",
+            document.changes().keys().collect::<Vec<_>>()
+        );
+        assert_eq!(
+            document.save().expect("bytes"),
+            source,
+            "the file was not put back as it was opened"
+        );
+        assert_eq!(
+            document.get("Items[0].Tag").expect("the field is back"),
+            &GffValue::String("a".to_owned()),
+            "the interim edit survived a revert that was meant to discard it"
+        );
+    }
+
+    /// Appending to a list leaves what is recorded inside it alone.
+    ///
+    /// The case that stops this being a rule about addresses. An append and a
+    /// removal are both mutations of the list, and only the removal moves what
+    /// is already in it.
+    #[test]
+    fn appending_to_a_list_keeps_what_was_recorded_in_it() {
+        let mut document = nested();
+        document
+            .set_at(
+                &GffPath::from_str("Items[0].Tag").expect("an address"),
+                GffValue::String("b".to_owned()),
+            )
+            .expect("the field takes it");
+
+        document
+            .push_element("Items", GffStruct::new(0))
+            .expect("the list takes an element");
+
+        assert!(
+            document
+                .changes()
+                .contains_key(&GffPath::from_str("Items[0].Tag").expect("path")),
+            "appending to a list discarded a change recorded inside it"
+        );
     }
 }

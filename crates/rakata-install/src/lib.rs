@@ -155,13 +155,29 @@ impl Install {
 /// A directory that cannot be read is skipped rather than reported. Discovery
 /// runs against whatever is on somebody's disk, and one unreadable folder
 /// should not decide whether the rest is found.
+/// Every installation this machine appears to hold.
 pub fn discover() -> Vec<Install> {
+    discover_reporting().installs
+}
+
+/// Every installation, and every candidate the search gave up on.
+///
+/// A candidate under [`Discovery::abandoned`] was too wide to read through, so
+/// it may hold an installation nobody looked at. [`discover`] drops that and
+/// answers the ordinary question.
+pub fn discover_reporting() -> Discovery {
     let mut found: Vec<Install> = Vec::new();
+    let mut abandoned: Vec<PathBuf> = Vec::new();
     let mut seen: Vec<PathBuf> = Vec::new();
 
     for (directory, found_by) in probe::candidates() {
-        let Some(install) = examine_candidate(&directory, found_by) else {
-            continue;
+        let install = match examine_candidate(&directory, found_by) {
+            Examined::Install(install) => *install,
+            Examined::Nothing => continue,
+            Examined::GaveUp => {
+                abandoned.push(directory);
+                continue;
+            }
         };
         let identity = canonical(&install.root);
         if seen.contains(&identity) {
@@ -178,7 +194,23 @@ pub fn discover() -> Vec<Install> {
         let named = |install: &Install| !matches!(install.found_by, FoundBy::Environment { .. });
         named(a).cmp(&named(b)).then_with(|| a.root.cmp(&b.root))
     });
-    found
+    abandoned.sort();
+    Discovery {
+        installs: found,
+        abandoned,
+    }
+}
+
+/// What a discovery pass found, and where it stopped looking.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Discovery {
+    /// The installations, ordered as [`discover`] describes.
+    pub installs: Vec<Install>,
+    /// Candidates the search abandoned, sorted so two runs agree.
+    ///
+    /// Not failures. Each is a directory too wide to read within the budget,
+    /// which may or may not hold an installation; nobody found out.
+    pub abandoned: Vec<PathBuf>,
 }
 
 /// Examines one directory a caller already has in hand.
@@ -187,20 +219,44 @@ pub fn discover() -> Vec<Install> {
 /// named directory is described the same way a discovered one is. Returns
 /// `None` when no `chitin.key` is beneath it, which is the whole test for
 /// whether a directory is an installation at all.
+///
+/// The budget's two answers are collapsed here on purpose, unlike in
+/// [`discover_reporting`]. A caller pointing at one directory has already said
+/// which one they mean, so the useful next step is the same either way: point
+/// somewhere else. It is discovery, guessing at hundreds of candidates, where
+/// giving up is worth reporting.
 pub fn examine_directory(directory: impl AsRef<Path>) -> Option<Install> {
     let directory = directory.as_ref();
-    examine_candidate(
+    match examine_candidate(
         directory,
         FoundBy::Folder {
             searched: directory.to_path_buf(),
         },
-    )
+    ) {
+        Examined::Install(install) => Some(*install),
+        Examined::Nothing | Examined::GaveUp => None,
+    }
 }
 
-fn examine_candidate(directory: &Path, found_by: FoundBy) -> Option<Install> {
-    let root = identify::game_root(directory)?;
+/// What one candidate came to, keeping "not an installation" apart from
+/// "abandoned before finding out".
+enum Examined {
+    /// The candidate held an installation.
+    Install(Box<Install>),
+    /// It did not, and the search finished.
+    Nothing,
+    /// The search gave up, so part of the candidate is unread.
+    GaveUp,
+}
+
+fn examine_candidate(directory: &Path, found_by: FoundBy) -> Examined {
+    let root = match identify::game_root(directory) {
+        identify::Search::Found(root) => root,
+        identify::Search::Absent => return Examined::Nothing,
+        identify::Search::GaveUp => return Examined::GaveUp,
+    };
     let identified = examine(&root, &found_by);
-    Some(Install {
+    Examined::Install(Box::new(Install {
         modules: identify::count_in(&root, "modules"),
         override_entries: identify::count_in(&root, "Override"),
         has_texture_packs: rakata_core::fs::find_case_insensitive_directory(&root, "TexturePacks")
@@ -211,7 +267,7 @@ fn examine_candidate(directory: &Path, found_by: FoundBy) -> Option<Install> {
         root,
         found_by,
         identified,
-    })
+    }))
 }
 
 /// A path with symlinks resolved, or the path itself when it will not resolve.

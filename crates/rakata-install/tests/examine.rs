@@ -192,126 +192,50 @@ fn the_shallowest_root_is_the_one_reported() {
     assert_eq!(install.game(), Game::KOTOR1);
 }
 
-/// The depth the deepest layout on record needs. A Cider-wrapped build on
-/// macOS is a Windows installation inside a Mac bundle, and its key sits seven
-/// directories below the candidate.
+/// The depth bound, from both sides.
 ///
-/// Bare chains on both sides, so what stops the second one is the depth and
-/// cannot be the budget.
+/// One is what Aspyr's Linux port needs, whose key sits under `steamassets`.
+/// Zero is every Steam and Windows layout.
+///
+/// Bare chains, so what stops the second one is the depth and cannot be the
+/// budget.
 #[test]
-fn a_root_seven_directories_down_is_still_found_and_eight_is_not() {
+fn a_root_one_directory_down_is_found_and_two_is_not() {
     let temp = tempfile::TempDir::new().expect("tempdir");
-    let wrapped = temp
-        .path()
-        .join("Game.app")
-        .join("Contents")
-        .join("Resources")
-        .join("transgaming")
-        .join("c_drive")
-        .join("Program Files")
-        .join("SWKotOR2");
-    root_at(&wrapped, &["modules", "streamvoice"]);
+    let ported = temp.path().join("steamassets");
+    root_at(&ported, &["streamwaves"]);
 
-    let install = examine_directory(temp.path()).expect("seven down is within reach");
-    assert_eq!(install.root, wrapped);
-    assert_eq!(install.game(), Game::KOTOR2);
+    let install = examine_directory(temp.path()).expect("one down is within reach");
+    assert_eq!(install.root, ported);
+    assert_eq!(install.game(), Game::KOTOR1);
 
-    // The other side of the bound, without which seven is only a floor.
+    // The other side of the bound, without which one is only a floor.
     let beyond = tempfile::TempDir::new().expect("tempdir");
-    let mut chain = beyond.path().to_path_buf();
-    for name in ["a", "b", "c", "d", "e", "f", "g", "h"] {
-        chain = chain.join(name);
-    }
+    let chain = beyond.path().join("a").join("b");
     root_at(&chain, &["streamwaves"]);
     assert!(
         examine_directory(beyond.path()).is_none(),
-        "eight down was reached, so the depth is not the bound it is written as"
+        "two down was reached, so the depth is not the bound it is written as"
     );
     // The same key, the same tree, one directory closer to the candidate.
     assert!(examine_directory(beyond.path().join("a")).is_some());
 }
 
-/// The deepest layout on record, with company at every level.
+/// A candidate too wide to finish reading is given up on rather than read out.
 ///
-/// The two bounds are tested one at a time above and each of those tests makes
-/// the other bound inert: a bare chain never spends the budget, and a wide
-/// shallow tree never reaches the depth. Between them the configuration the
-/// raise to seven was actually made for goes untested, which is depth with
-/// siblings all the way down. That is the only shape a wrapped bundle has.
+/// Wide rather than deep, which is the shape a depth cap cannot bound: enough
+/// siblings at one level to exhaust the budget, with the key past them. The
+/// count is one more than the budget because the candidate itself is read
+/// first.
 ///
-/// It pins the depth exactly. Seven is what the layout needs, and the test
-/// above refuses eight.
-///
-/// It pins the budget from below only. This tree reaches the key with room to
-/// spare, so a tightening that stayed above what it costs would still pass
-/// here and could still starve a real bundle. How far a real one sits above
-/// this floor is not known, because nobody here has run against one.
-///
-/// Cost is linear in the branching rather than exponential, which is why a
-/// populated `windows` matters and an empty sibling does not: a barren
-/// directory costs one dequeue and enqueues nothing.
-///
-/// Built from what the layout is documented to be. Nobody here has run this
-/// against a real bundle, which is the re-measure the note on the budget asks
-/// for.
+/// What a caller sees here is `None`, the same as an empty directory, and that
+/// is deliberate for a directory somebody named: the useful next step is to
+/// point somewhere else either way. Discovery keeps the two apart.
 #[test]
-fn a_wrapped_bundle_is_found_with_both_bounds_in_play() {
+fn a_candidate_too_wide_to_finish_is_given_up_on() {
     let temp = tempfile::TempDir::new().expect("tempdir");
-    let make = |relative: &str| {
-        fs::create_dir_all(temp.path().join(relative)).expect("build the bundle");
-    };
-
-    // Other bundles beside the game's, so the top two levels are not a chain.
-    for other in ["Another.app", "Zed.app"] {
-        make(&format!("{other}/Contents/MacOS"));
-    }
-
-    // The bundle's own frameworks, which are the bulk of what is walked before
-    // the wrapped drive is reached. Each is deep in its own right and none of
-    // them holds a key.
-    for framework in ["Alpha", "Beta", "Delta", "Gamma"] {
-        make(&format!(
-            "Game.app/Contents/Frameworks/{framework}.framework/Versions/A/Resources"
-        ));
-    }
-    make("Game.app/Contents/MacOS");
-    for locale in ["en.lproj", "fr.lproj"] {
-        make(&format!("Game.app/Contents/Resources/{locale}"));
-    }
-
-    // The wrapped drive. `users` and `windows` sit beside the directory holding
-    // the game and sort after it, and both are walked before anything at the
-    // game's own depth is reached.
-    let drive = "Game.app/Contents/Resources/transgaming/c_drive";
-    make(&format!("{drive}/Program Files/Common Files"));
-    make(&format!("{drive}/users/wineuser"));
-    make(&format!("{drive}/windows/system32"));
-    make("Game.app/Contents/Resources/transgaming/c_drive_dist/Program Files");
-    make("Game.app/Contents/Resources/transgaming/c_drive_dist/windows");
-
-    let game = temp
-        .path()
-        .join(drive)
-        .join("Program Files")
-        .join("SWKotOR2");
-    root_at(&game, &["modules", "streamvoice"]);
-
-    let install = examine_directory(temp.path()).expect("a wrapped bundle is still reachable");
-    assert_eq!(install.root, game);
-    assert_eq!(install.game(), Game::KOTOR2);
-}
-
-/// A candidate that has not answered within the budget is one that was not
-/// going to. Over a Steam library the installations answer at once and
-/// everything else is walked exhaustively, which is where the time went.
-#[test]
-fn a_candidate_that_does_not_answer_quickly_is_given_up_on() {
-    let temp = tempfile::TempDir::new().expect("tempdir");
-    // Wide rather than deep, which is the shape a depth cap cannot bound:
-    // siblings enough at one level to exhaust the budget, and the key past
-    // them.
-    for index in 0..100 {
-        fs::create_dir_all(temp.path().join(format!("filler{index:03}"))).expect("create");
+    for index in 0..1_100 {
+        fs::create_dir_all(temp.path().join(format!("filler{index:04}"))).expect("create");
     }
     root_at(&temp.path().join("zzz_last"), &["streamwaves"]);
 

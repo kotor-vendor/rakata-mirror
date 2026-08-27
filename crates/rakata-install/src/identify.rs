@@ -13,36 +13,33 @@ use crate::FoundBy;
 
 /// How deep beneath a candidate directory `chitin.key` is looked for.
 ///
-/// Seven, because that is where the deepest layout on record puts it. A Cider
-/// wrapped build on macOS is a Windows installation inside a Mac bundle:
-/// `<name>.app/Contents/Resources/transgaming/c_drive/Program Files/SWKotOR2`
-/// is seven directories below the candidate, and the key sits in the last of
-/// them. Everything else is shallower. A Windows install has it at the root,
-/// Aspyr's Linux port one down under `steamassets`, an ordinary macOS bundle
-/// two or three.
-///
-/// Deliberately not scoped to bundles. Asking "is this a bundle" before
-/// searching deeply would put back the layout knowledge the `chitin.key` rule
-/// exists to remove, and it would be the thing that breaks when a porting
-/// studio renames a directory.
-const SEARCH_DEPTH: usize = 7;
+/// One, which is what Aspyr's Linux port needs: its key sits under
+/// `steamassets` where every other layout has it at the root. A caller whose
+/// installation is not found points at it directly.
+const SEARCH_DEPTH: usize = 1;
 
-/// How many directories one candidate may be searched through.
+/// How many directories one candidate may be read before giving up on it.
 ///
-/// Measured rather than picked. Over a Steam library, the installations in it
-/// answer within a handful of directories between them and everything else in
-/// it is walked exhaustively before being given up on, which is where nearly
-/// all the work went. The budget is for those: a candidate that has not
-/// answered by now is not going to.
+/// A backstop rather than the real bound, which is [`SEARCH_DEPTH`]. It exists
+/// because a candidate's cost is one read per subdirectory it holds, and
+/// nothing about KotOR limits that.
+const SEARCH_BUDGET: usize = 1024;
+
+/// What looking for `chitin.key` beneath a candidate came to.
 ///
-/// It leaves room the installations measured here do not need, and rather less
-/// than that over a bundle: the wrapped macOS layout in `tests/examine.rs`
-/// reaches the key with room to spare rather than only just. That bundle is a
-/// floor and not a bound. It is built to what the layout is documented to be
-/// rather than copied off a real one, so how much a real bundle costs is not
-/// known, and tightening this without measuring one would be guessing at the
-/// margin rather than trimming it.
-const SEARCH_BUDGET: usize = 64;
+/// Three answers rather than an [`Option`], because the last two want opposite
+/// responses and `None` cannot tell them apart. A directory that is not an
+/// installation is ordinary. A directory the search abandoned may hold one
+/// nobody has looked at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Search {
+    /// The directory holding `chitin.key`.
+    Found(PathBuf),
+    /// The search finished and there was no key within [`SEARCH_DEPTH`].
+    Absent,
+    /// [`SEARCH_BUDGET`] ran out first, so part of this candidate is unread.
+    GaveUp,
+}
 
 /// The Steam application ids for the two games.
 ///
@@ -119,10 +116,10 @@ pub struct Identified {
 
 /// The directory holding `chitin.key` at or beneath `directory`.
 ///
-/// The one rule that replaces a table of layouts. Returns `None` when there is
-/// no `chitin.key` within [`SEARCH_DEPTH`], which is the whole test for
-/// whether a directory is an installation.
-pub(crate) fn game_root(directory: &Path) -> Option<PathBuf> {
+/// The one rule that replaces a table of layouts. Holding the key within
+/// [`SEARCH_DEPTH`] is the whole test for whether a directory is an
+/// installation; see [`Search`] for why not finding one has two answers.
+pub(crate) fn game_root(directory: &Path) -> Search {
     // Breadth first, which is both the faster order and the right answer.
     //
     // Faster because every real installation answers within a few directories
@@ -140,7 +137,10 @@ pub(crate) fn game_root(directory: &Path) -> Option<PathBuf> {
 
     while let Some((directory, depth)) = queue.pop_front() {
         if budget == 0 {
-            return None;
+            // Reported rather than folded into "no installation here". Part of
+            // this candidate was never read, so an answer of absent would be a
+            // claim nobody checked.
+            return Search::GaveUp;
         }
         budget -= 1;
 
@@ -178,7 +178,7 @@ pub(crate) fn game_root(directory: &Path) -> Option<PathBuf> {
             }
         }
         if holds_key {
-            return Some(directory);
+            return Search::Found(directory);
         }
         if depth == SEARCH_DEPTH {
             continue;
@@ -191,7 +191,7 @@ pub(crate) fn game_root(directory: &Path) -> Option<PathBuf> {
             queue.push_back((child, depth + 1));
         }
     }
-    None
+    Search::Absent
 }
 
 /// Which game the root holds, asking the strongest marker first.
@@ -345,4 +345,48 @@ pub(crate) fn count_in(root: &Path, name: &str) -> usize {
         .flatten()
         .and_then(|path| std::fs::read_dir(path).ok())
         .map_or(0, |entries| entries.flatten().count())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Absent and gave-up are different answers, and the difference is the
+    /// whole reason [`Search`] is not an `Option`.
+    #[test]
+    fn gives_up_rather_than_reporting_absence() {
+        let temp = tempfile::TempDir::new().expect("tempdir");
+        for index in 0..=SEARCH_BUDGET {
+            std::fs::create_dir_all(temp.path().join(format!("filler{index:04}"))).expect("create");
+        }
+        assert_eq!(
+            game_root(temp.path()),
+            Search::GaveUp,
+            "a candidate the search abandoned reported itself as simply empty"
+        );
+
+        // The same shape one directory narrower finishes, so what fired above
+        // is the budget and not the width in itself.
+        let within = tempfile::TempDir::new().expect("tempdir");
+        for index in 0..SEARCH_BUDGET - 1 {
+            std::fs::create_dir_all(within.path().join(format!("filler{index:04}")))
+                .expect("create");
+        }
+        assert_eq!(game_root(within.path()), Search::Absent);
+    }
+
+    /// A candidate wide enough to have exhausted an earlier budget still
+    /// answers, so the bound is the depth rather than the width.
+    #[test]
+    fn a_wide_candidate_still_answers() {
+        let temp = tempfile::TempDir::new().expect("tempdir");
+        for index in 0..91 {
+            std::fs::create_dir_all(temp.path().join(format!("filler{index:04}"))).expect("create");
+        }
+        let game = temp.path().join("zzz_game");
+        std::fs::create_dir_all(&game).expect("create");
+        std::fs::write(game.join("chitin.key"), b"").expect("write");
+
+        assert_eq!(game_root(temp.path()), Search::Found(game));
+    }
 }

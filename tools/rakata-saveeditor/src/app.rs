@@ -80,7 +80,6 @@ pub(crate) struct SaveEditorApp {
     party_slot: usize,
     /// Which module the world section is showing, and which list is open.
     world: panels::WorldState,
-    dirty: bool,
     status: String,
     last_error: Option<String>,
     screenshot_texture: Option<TextureHandle>,
@@ -104,7 +103,6 @@ impl Default for SaveEditorApp {
             raw: panels::RawState::default(),
             party_slot: 0,
             world: panels::WorldState::default(),
-            dirty: false,
             status: DEFAULT_STATUS.to_string(),
             last_error: None,
             screenshot_texture: None,
@@ -128,7 +126,6 @@ impl SaveEditorApp {
             let report = validate_opened_save(&opened);
             self.status = format!("Loaded {}", opened.path.display());
             self.last_error = None;
-            self.dirty = false;
             self.session = Self::mount(&opened.path);
             self.review = None;
             self.names.clear();
@@ -208,7 +205,6 @@ impl SaveEditorApp {
                 let report = validate_opened_save(&opened);
                 self.status = format!("Loaded {}", opened.path.display());
                 self.last_error = None;
-                self.dirty = false;
                 self.session = Self::mount(&opened.path);
                 self.review = None;
                 self.opened = Some(opened);
@@ -236,7 +232,6 @@ impl SaveEditorApp {
                 let reloaded_path = reloaded.path.display().to_string();
                 self.status = format!("Reloaded {}", reloaded.path.display());
                 self.last_error = None;
-                self.dirty = false;
                 self.opened = Some(reloaded);
                 self.screenshot_texture = None;
                 self.discovery_dialog = None;
@@ -264,20 +259,40 @@ impl SaveEditorApp {
         }
     }
 
-    fn request_load_save(&mut self) {
-        if self.dirty {
-            self.pending_unsaved_action = Some(PendingUnsavedAction::LoadSave);
-            return;
+    /// Whether anything in the open save is waiting to be written.
+    ///
+    /// Asked of the session rather than kept beside it. A flag is a second
+    /// record of what changed, and the one that goes stale is always the flag:
+    /// a field set and then set back leaves the document clean and the flag
+    /// still saying otherwise.
+    fn is_edited(&self) -> bool {
+        self.session.as_ref().is_some_and(SaveSession::is_edited)
+    }
+
+    /// Holds an action back until the user answers about unsaved edits.
+    ///
+    /// Answers whether it was held. Separate from the actions it guards
+    /// because `action_load_save` opens a modal folder picker: a test of the
+    /// guard that fell through to the action would stop the run on a system
+    /// dialog and wait for somebody to click it.
+    fn defer(&mut self, action: PendingUnsavedAction) -> bool {
+        if !self.is_edited() {
+            return false;
         }
-        self.action_load_save();
+        self.pending_unsaved_action = Some(action);
+        true
+    }
+
+    fn request_load_save(&mut self) {
+        if !self.defer(PendingUnsavedAction::LoadSave) {
+            self.action_load_save();
+        }
     }
 
     fn request_reload(&mut self) {
-        if self.dirty {
-            self.pending_unsaved_action = Some(PendingUnsavedAction::Reload);
-            return;
+        if !self.defer(PendingUnsavedAction::Reload) {
+            self.action_reload();
         }
-        self.action_reload();
     }
 
     fn run_pending_unsaved_action(&mut self, action: PendingUnsavedAction) {
@@ -543,11 +558,7 @@ impl eframe::App for SaveEditorApp {
         let frame_started = Instant::now();
 
         TopBottomPanel::top("toolbar").show(ctx, |ui| {
-            if let Some(action) = render_toolbar(
-                ui,
-                self.opened.is_some(),
-                self.opened.is_some() && self.dirty,
-            ) {
+            if let Some(action) = render_toolbar(ui, self.opened.is_some(), self.is_edited()) {
                 self.handle_toolbar_action(action);
             }
         });
@@ -629,7 +640,7 @@ impl eframe::App for SaveEditorApp {
                 return;
             }
 
-            ui.label(if self.dirty {
+            ui.label(if self.is_edited() {
                 "State: modified"
             } else {
                 "State: clean"
@@ -718,17 +729,6 @@ impl eframe::App for SaveEditorApp {
                     ));
                 }
                 panels::render_raw(ui, session, state);
-            } else if let Some(opened) = self.opened.as_mut() {
-                ScrollArea::vertical()
-                    .id_salt("editor-section-scroll")
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        let changed =
-                            panels::render_section(ui, selected_section, &mut opened.model);
-                        if changed {
-                            self.dirty = true;
-                        }
-                    });
             }
         });
 
@@ -752,7 +752,7 @@ impl eframe::App for SaveEditorApp {
                 if can_log {
                     tracing::debug!(
                         section = self.selected_section.label(),
-                        dirty = self.dirty,
+                        dirty = self.is_edited(),
                         elapsed_ms = elapsed.as_secs_f64() * 1000.0,
                         "slow ui frame"
                     );
@@ -768,6 +768,32 @@ mod tests {
     use super::*;
     use rakata_save::{SaveDiscoveryEntry, SaveLayoutKind};
 
+    const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
+
+    /// An app holding a mounted save with one field edited.
+    ///
+    /// A real edit rather than a flag, because the unsaved prompt now asks the
+    /// session and the session answers from its documents' change maps.
+    fn app_with_an_edit() -> SaveEditorApp {
+        let mut session = SaveSession::open(
+            PathBuf::from(FIXTURES).join("000000 - QUICKSAVE"),
+            GameVfs::new(),
+        )
+        .expect("the fixture mounts");
+        session
+            .document(&crate::session::DocumentId::Sidecar(
+                "savenfo.res".to_owned(),
+            ))
+            .expect("a savenfo")
+            .set("SAVEGAMENAME", "edited by a test".to_owned())
+            .expect("the name is a field");
+        assert!(session.is_edited(), "the edit did not stage");
+        SaveEditorApp {
+            session: Some(session),
+            ..Default::default()
+        }
+    }
+
     fn sample_discovery_dialog() -> SaveDiscoveryDialogState {
         SaveDiscoveryDialogState {
             root: PathBuf::from("/tmp"),
@@ -781,12 +807,9 @@ mod tests {
 
     #[test]
     fn request_reload_sets_pending_action_when_dirty() {
-        let mut app = SaveEditorApp {
-            dirty: true,
-            ..Default::default()
-        };
+        let mut app = app_with_an_edit();
 
-        app.request_reload();
+        assert!(app.defer(PendingUnsavedAction::Reload));
 
         assert_eq!(
             app.pending_unsaved_action,
@@ -796,12 +819,9 @@ mod tests {
 
     #[test]
     fn request_load_save_sets_pending_action_when_dirty() {
-        let mut app = SaveEditorApp {
-            dirty: true,
-            ..Default::default()
-        };
+        let mut app = app_with_an_edit();
 
-        app.request_load_save();
+        assert!(app.defer(PendingUnsavedAction::LoadSave));
 
         assert_eq!(
             app.pending_unsaved_action,
@@ -813,10 +833,13 @@ mod tests {
     fn request_reload_without_opened_save_is_noop() {
         let mut app = SaveEditorApp::default();
 
-        app.request_reload();
+        assert!(
+            !app.defer(PendingUnsavedAction::Reload),
+            "a save with nothing staged asked the user anyway"
+        );
 
         assert_eq!(app.status, DEFAULT_STATUS);
-        assert!(!app.dirty);
+        assert!(!app.is_edited());
         assert!(app.pending_unsaved_action.is_none());
     }
 

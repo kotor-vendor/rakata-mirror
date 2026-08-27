@@ -4,19 +4,15 @@ mod diagnostics;
 mod globals;
 mod inventory;
 mod journal;
-mod list_controls;
 mod overview;
 mod party;
-mod party_table;
 mod raw;
 mod screenshot;
 mod world;
 
 use egui::{TextureHandle, Ui};
-use rakata_save::SaveEditorModel;
 
 use crate::session::SaveSession;
-use std::time::{Duration, Instant};
 
 /// Editor section selected by the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,8 +23,6 @@ pub(super) enum EditorSection {
     Journal,
     /// Global variable tables.
     Globals,
-    /// Party table.
-    PartyTable,
     /// The crew: who is recruited, who travels, and what they are.
     Party,
     /// Inventory list.
@@ -43,11 +37,10 @@ pub(super) enum EditorSection {
 
 impl EditorSection {
     /// Ordered list of sections shown in the top tab strip.
-    pub(super) const ALL: [Self; 9] = [
+    pub(super) const ALL: [Self; 8] = [
         Self::Overview,
         Self::Journal,
         Self::Globals,
-        Self::PartyTable,
         Self::Party,
         Self::Inventory,
         Self::World,
@@ -61,7 +54,6 @@ impl EditorSection {
             Self::Overview => "Overview",
             Self::Journal => "Journal",
             Self::Globals => "Globals",
-            Self::PartyTable => "Party Table",
             Self::Party => "Party",
             Self::Inventory => "Inventory",
             Self::World => "World",
@@ -69,51 +61,6 @@ impl EditorSection {
             Self::Diagnostics => "Diagnostics",
         }
     }
-}
-
-/// Render the selected editor section.
-pub(super) fn render_section(
-    ui: &mut Ui,
-    section: EditorSection,
-    model: &mut SaveEditorModel,
-) -> bool {
-    let started = Instant::now();
-
-    ui.heading(section.label());
-    let changed = match section {
-        EditorSection::PartyTable => party_table::render(ui, model),
-        // Both are handled by app-level orchestration, because they read
-        // through the session rather than through the flat projection this
-        // takes: `Overview` via `render_overview` and `Validation` via
-        // `render_validation_section`.
-        EditorSection::Overview
-        | EditorSection::Journal
-        | EditorSection::Globals
-        | EditorSection::Inventory
-        | EditorSection::Party
-        | EditorSection::Raw
-        | EditorSection::World
-        | EditorSection::Diagnostics => false,
-    };
-
-    {
-        let elapsed = started.elapsed();
-        let interacting = ui.input(|input| {
-            input.pointer.any_down()
-                || input.raw_scroll_delta != egui::Vec2::ZERO
-                || input.smooth_scroll_delta != egui::Vec2::ZERO
-        });
-        let threshold_ms = if cfg!(debug_assertions) { 40 } else { 20 };
-        if interacting && elapsed >= Duration::from_millis(threshold_ms) {
-            tracing::debug!(
-                section = section.label(),
-                elapsed_ms = elapsed.as_secs_f64() * 1000.0,
-                "slow panel render"
-            );
-        }
-    }
-
-    changed
 }
 
 /// Render the overview, which reads and writes through the session.

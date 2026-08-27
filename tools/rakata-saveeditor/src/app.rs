@@ -25,10 +25,9 @@ use egui::{
     Align2, CentralPanel, Color32, Context, RichText, ScrollArea, TextureHandle, TopBottomPanel,
 };
 use rakata_extract::GameVfs;
-use rakata_save::{
-    discover_saves, open_save, reload, validate_opened_save, OpenedSave, SaveDiscoveryEntry,
-    SaveLayoutKind, SaveValidationReport,
-};
+use rakata_save::mounted::MountedSaveError;
+use rakata_save::slot::SlotRole;
+use rakata_save::SaveSlot;
 use rfd::FileDialog;
 
 use panels::EditorSection;
@@ -46,22 +45,51 @@ enum PendingUnsavedAction {
     Reload,
 }
 
+/// The saves under a folder the user picked, waiting for one to be chosen.
+///
+/// Read without opening any archive, so a folder of a hundred slots lists as
+/// fast as one and a slot that will not mount still appears with whatever it
+/// still says about itself.
 #[derive(Debug, Clone)]
-struct SaveDiscoveryDialogState {
+struct SaveBrowser {
     root: PathBuf,
-    entries: Vec<SaveDiscoveryEntry>,
+    slots: Vec<SaveSlot>,
     selected: usize,
+}
+
+/// How the engine's own load menu names a slot.
+const fn role_word(role: SlotRole) -> &'static str {
+    match role {
+        SlotRole::QuickSave => "Quicksave",
+        SlotRole::AutoSave => "Autosave",
+        SlotRole::Manual => "Saved game",
+        SlotRole::Foreign => "Not the engine's",
+    }
+}
+
+/// Seconds as the engine counts them, in the units a person reads.
+fn playtime(seconds: u32) -> String {
+    format!("{}h {:02}m", seconds / 3600, (seconds % 3600) / 60)
+}
+
+/// What is wrong with a slot, in the space of one column.
+///
+/// Empty for a slot with nothing wrong, so the column is quiet down a list of
+/// intact saves and means something where it is not.
+fn trouble(slot: &SaveSlot) -> &'static str {
+    match (slot.corrupt_marker, slot.is_intact()) {
+        (true, _) => "unpack failed",
+        (false, false) => "unreadable",
+        (false, true) => "",
+    }
 }
 
 /// Main GUI application state.
 pub(crate) struct SaveEditorApp {
-    opened: Option<OpenedSave>,
     /// The mounted save and the documents panels edit through.
     ///
-    /// The ported half's own state, opened beside the flat projection above
-    /// rather than derived from it. The two are independent: this holds no
-    /// reference into `opened`, and the projection is what the panels that
-    /// have not moved across yet still read.
+    /// `None` until a save is opened, and the answer to whether one is: there
+    /// is no second record of what is loaded to disagree with it.
     session: Option<SaveSession>,
     /// The review the save button opened, if one is up.
     ///
@@ -85,8 +113,7 @@ pub(crate) struct SaveEditorApp {
     screenshot_texture: Option<TextureHandle>,
     selected_section: EditorSection,
     pending_unsaved_action: Option<PendingUnsavedAction>,
-    discovery_dialog: Option<SaveDiscoveryDialogState>,
-    validation_report: Option<SaveValidationReport>,
+    browser: Option<SaveBrowser>,
     last_backup_path: Option<PathBuf>,
     last_slow_frame_log: Option<Instant>,
 }
@@ -94,7 +121,6 @@ pub(crate) struct SaveEditorApp {
 impl Default for SaveEditorApp {
     fn default() -> Self {
         Self {
-            opened: None,
             session: None,
             review: None,
             globals_filter: String::new(),
@@ -108,8 +134,7 @@ impl Default for SaveEditorApp {
             screenshot_texture: None,
             selected_section: EditorSection::Overview,
             pending_unsaved_action: None,
-            discovery_dialog: None,
-            validation_report: None,
+            browser: None,
             last_backup_path: None,
             last_slow_frame_log: None,
         }
@@ -121,134 +146,108 @@ impl SaveEditorApp {
         let Some(root) = FileDialog::new().pick_folder() else {
             return;
         };
+        self.open_folder(&root);
+    }
 
-        if let Ok(opened) = open_save(&root) {
-            let report = validate_opened_save(&opened);
-            self.status = format!("Loaded {}", opened.path.display());
-            self.last_error = None;
-            self.session = Self::mount(&opened.path);
-            self.review = None;
-            self.names.clear();
-            self.opened = Some(opened);
-            self.screenshot_texture = None;
-            self.discovery_dialog = None;
-            self.validation_report = Some(report);
-            self.last_backup_path = None;
-            tracing::debug!(path = %root.display(), "loaded save");
+    /// Opens a picked folder, which is either a save or a folder of them.
+    ///
+    /// Mounting is the test rather than the folder's name. A save manager can
+    /// call a slot anything, so what makes a folder a save is that the archive
+    /// inside it reads; only when that fails is the folder treated as a
+    /// container and listed.
+    fn open_folder(&mut self, root: &Path) {
+        let Err(mount) = self.open_path(root) else {
             return;
-        }
-
-        match discover_saves(&root) {
-            Ok(entries) => {
-                if entries.is_empty() {
-                    self.status = "No save candidates found".into();
-                    self.last_error = Some(format!(
-                        "No split-save directories found under {}.",
-                        root.display()
-                    ));
-                    self.discovery_dialog = None;
-                    return;
-                }
-                self.discovery_dialog = Some(SaveDiscoveryDialogState {
-                    root: root.clone(),
-                    entries,
+        };
+        match SaveSlot::discover(root) {
+            Ok(slots) if slots.is_empty() => {
+                self.status = "No saves found".into();
+                // The mount error travels with it, because "there are no saves
+                // here" and "this is a save and it would not open" send a user
+                // to different places and the empty list cannot say which.
+                self.last_error = Some(format!(
+                    "Nothing under {} looks like a save. Opening it as one failed: {mount}",
+                    root.display()
+                ));
+                self.browser = None;
+            }
+            Ok(slots) => {
+                self.status = format!("Listing saves under {}", root.display());
+                self.last_error = None;
+                self.browser = Some(SaveBrowser {
+                    root: root.to_path_buf(),
+                    slots,
                     selected: 0,
                 });
-                self.status = format!("Discovered save candidates under {}", root.display());
-                self.last_error = None;
             }
             Err(error) => {
                 self.status = "Discovery failed".into();
-                self.last_error = Some(format!(
-                    "Failed scanning save directories under {}: {}",
-                    root.display(),
-                    error
-                ));
-                self.discovery_dialog = None;
-                self.validation_report = None;
+                self.last_error = Some(format!("Could not read {}: {error}", root.display()));
+                self.browser = None;
             }
         }
     }
 
-    /// Mounts `folder` for the ported half of the editor.
+    /// Mounts one save folder, replacing whatever was open.
     ///
-    /// With an empty resolver, so a save opens whether or not an install has
-    /// been found. What that costs is decoration rather than access: item and
-    /// creature names, journal stage text and portraits all resolve out of the
-    /// install, and every one of them has a raw identifier underneath that is
-    /// present either way. Nothing about editing the save needs one.
-    fn mount(folder: &Path) -> Option<SaveSession> {
-        match SaveSession::open(folder, GameVfs::new()) {
-            Ok(session) => {
-                tracing::info!(
-                    save = %folder.display(),
-                    slot = ?session.save().slot().role,
-                    damaged = session.save().is_damaged(),
-                    defects = session.save().defects().len(),
-                    // No install is resolved yet, so every run says so rather
-                    // than leaving a reader to infer it from an absence.
-                    install = "none",
-                    "opened a save"
-                );
-                Some(session)
-            }
-            Err(error) => {
-                tracing::error!(save = %folder.display(), %error, "the save would not mount");
-                None
-            }
-        }
-    }
+    /// Every per-save view state goes with it. A module the last save visited
+    /// or a companion slot it filled need not exist in the next one, and a
+    /// panel restored onto a selection from the wrong save is how somebody
+    /// ends up looking at an empty list and concluding the save is broken.
+    ///
+    /// # Errors
+    ///
+    /// Whatever stopped the folder mounting. Nothing is replaced when it
+    /// fails, so the previously open save stays open.
+    fn open_path(&mut self, folder: &Path) -> Result<(), MountedSaveError> {
+        let session = SaveSession::open(folder, GameVfs::new())?;
+        tracing::info!(
+            save = %folder.display(),
+            slot = ?session.save().slot().role,
+            damaged = session.save().is_damaged(),
+            defects = session.save().defects().len(),
+            // No install is resolved yet, so every run says so rather than
+            // leaving a reader to infer it from an absence.
+            install = "none",
+            "opened a save"
+        );
 
-    fn open_path(&mut self, path: &Path) {
-        match open_save(path) {
-            Ok(opened) => {
-                let report = validate_opened_save(&opened);
-                self.status = format!("Loaded {}", opened.path.display());
-                self.last_error = None;
-                self.session = Self::mount(&opened.path);
-                self.review = None;
-                self.opened = Some(opened);
-                self.screenshot_texture = None;
-                self.discovery_dialog = None;
-                self.validation_report = Some(report);
-                self.last_backup_path = None;
-                tracing::debug!(path = %path.display(), "loaded save");
-            }
-            Err(error) => {
-                self.status = "Open failed".into();
-                self.last_error = Some(error.to_string());
-                self.validation_report = None;
-            }
-        }
+        self.session = Some(session);
+        self.status = format!("Loaded {}", folder.display());
+        self.last_error = None;
+        self.review = None;
+        self.names.clear();
+        self.screenshot_texture = None;
+        self.browser = None;
+        self.last_backup_path = None;
+        self.raw = panels::RawState::default();
+        self.world = panels::WorldState::default();
+        self.party_slot = 0;
+        Ok(())
     }
 
     fn action_reload(&mut self) {
-        let Some(current) = self.opened.as_ref() else {
+        let Some(folder) = self
+            .session
+            .as_ref()
+            .map(|session| session.save().folder().to_path_buf())
+        else {
             return;
         };
-        match reload(current) {
-            Ok(reloaded) => {
-                let report = validate_opened_save(&reloaded);
-                let reloaded_path = reloaded.path.display().to_string();
-                self.status = format!("Reloaded {}", reloaded.path.display());
-                self.last_error = None;
-                self.opened = Some(reloaded);
-                self.screenshot_texture = None;
-                self.discovery_dialog = None;
-                self.validation_report = Some(report);
-                self.last_backup_path = None;
-                tracing::debug!(path = %reloaded_path, "reloaded save");
+        match self.open_path(&folder) {
+            Ok(()) => {
+                self.status = format!("Reloaded {}", folder.display());
+                tracing::debug!(path = %folder.display(), "reloaded save");
             }
             Err(error) => {
                 self.status = "Reload failed".into();
                 self.last_error = Some(error.to_string());
-                self.validation_report = None;
             }
         }
     }
 
     fn handle_toolbar_action(&mut self, action: ToolbarAction) {
-        if self.pending_unsaved_action.is_some() || self.discovery_dialog.is_some() {
+        if self.pending_unsaved_action.is_some() || self.browser.is_some() {
             return;
         }
 
@@ -302,24 +301,36 @@ impl SaveEditorApp {
         }
     }
 
+    /// Uploads the save's preview once, if it has one that decodes.
+    ///
+    /// Absence and damage are different answers and neither draws anything, so
+    /// the damaged one is logged: a preview that will not decode is a fact
+    /// about the save, and silence here would be the only place it went.
     fn ensure_screenshot_texture(
         ctx: &Context,
         screenshot_texture: &mut Option<TextureHandle>,
-        opened: &OpenedSave,
+        session: &SaveSession,
     ) {
         if screenshot_texture.is_some() {
             return;
         }
-
-        let Some(screenshot) = opened.screenshot.as_ref() else {
-            return;
+        let screenshot = match session.save().screenshot() {
+            Ok(Some(screenshot)) => screenshot,
+            Ok(None) => return,
+            Err(defect) => {
+                tracing::warn!(?defect, "the save's preview would not decode");
+                return;
+            }
         };
 
         let image = egui::ColorImage::from_rgba_unmultiplied(
-            [screenshot.width, screenshot.height],
+            [
+                usize::from(screenshot.header.width),
+                usize::from(screenshot.header.height),
+            ],
             &screenshot.rgba_pixels,
         );
-        let texture_name = format!("save-preview-{}", opened.path.display());
+        let texture_name = format!("save-preview-{}", session.save().folder().display());
         *screenshot_texture =
             Some(ctx.load_texture(texture_name, image, egui::TextureOptions::LINEAR));
     }
@@ -455,44 +466,67 @@ impl SaveEditorApp {
         }
     }
 
-    fn render_discovery_dialog(&mut self, ctx: &Context) {
-        let Some(dialog) = self.discovery_dialog.as_mut() else {
+    /// Lists the saves found under a folder, so one can be picked.
+    ///
+    /// Every row is read from the slot's own sidecar without opening its
+    /// archive, and a slot that could not be read still lists: what the engine
+    /// itself shows for a damaged save is whatever is still legible about it,
+    /// and hiding the row is the one outcome that helps nobody.
+    fn render_browser(&mut self, ctx: &Context) {
+        let Some(browser) = self.browser.as_mut() else {
             return;
         };
 
         let mut cancel = false;
         let mut open_selected = false;
 
-        egui::Window::new("Discovered Saves")
+        egui::Window::new("Saves")
             .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
             .resizable(true)
-            .default_size([840.0, 360.0])
+            .default_size([840.0, 420.0])
             .collapsible(false)
             .show(ctx, |ui| {
-                ui.label(format!("Root: {}", dialog.root.display()));
-                ui.label("Select a save to open:");
+                ui.label(format!("Under: {}", browser.root.display()));
                 ui.separator();
-                ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
-                    for (index, entry) in dialog.entries.iter().enumerate() {
-                        let layout = match entry.layout {
-                            SaveLayoutKind::Directory => "Directory",
-                        };
-                        let selected = dialog.selected == index;
-                        if ui
-                            .selectable_label(
-                                selected,
-                                format!("{} ({layout})", entry.input_path.display()),
-                            )
-                            .clicked()
-                        {
-                            dialog.selected = index;
-                        }
-                    }
+                ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+                    egui::Grid::new("save-browser")
+                        .num_columns(5)
+                        .striped(true)
+                        .show(ui, |ui| {
+                            for (index, slot) in browser.slots.iter().enumerate() {
+                                if ui
+                                    .selectable_label(
+                                        browser.selected == index,
+                                        slot.display_name(),
+                                    )
+                                    .clicked()
+                                {
+                                    browser.selected = index;
+                                }
+                                ui.label(role_word(slot.role));
+                                match slot.nfo.as_ref() {
+                                    Some(entry) => {
+                                        ui.monospace(&entry.area_name);
+                                        ui.monospace(playtime(entry.time_played));
+                                    }
+                                    // The folder name is all that is left when
+                                    // the sidecar is gone.
+                                    None => {
+                                        ui.weak("--");
+                                        ui.weak("--");
+                                    }
+                                }
+                                ui.colored_label(
+                                    Color32::from_rgb(0xC0, 0x50, 0x30),
+                                    trouble(slot),
+                                );
+                                ui.end_row();
+                            }
+                        });
                 });
                 ui.separator();
-                if let Some(entry) = dialog.entries.get(dialog.selected) {
-                    ui.label("Selected:");
-                    ui.monospace(entry.input_path.display().to_string());
+                if let Some(slot) = browser.slots.get(browser.selected) {
+                    ui.monospace(slot.path.display().to_string());
                 }
                 ui.horizontal(|ui| {
                     if ui.button("Cancel").clicked() {
@@ -505,19 +539,22 @@ impl SaveEditorApp {
             });
 
         if cancel {
-            self.discovery_dialog = None;
+            self.browser = None;
             return;
         }
 
         if open_selected {
-            let selected_path = self
-                .discovery_dialog
+            let selected = self
+                .browser
                 .as_ref()
-                .and_then(|state| state.entries.get(state.selected))
-                .map(|entry| entry.input_path.clone());
-            self.discovery_dialog = None;
-            if let Some(path) = selected_path {
-                self.open_path(&path);
+                .and_then(|browser| browser.slots.get(browser.selected))
+                .map(|slot| slot.path.clone());
+            self.browser = None;
+            if let Some(folder) = selected {
+                if let Err(error) = self.open_path(&folder) {
+                    self.status = "Open failed".into();
+                    self.last_error = Some(error.to_string());
+                }
             }
         }
     }
@@ -558,7 +595,7 @@ impl eframe::App for SaveEditorApp {
         let frame_started = Instant::now();
 
         TopBottomPanel::top("toolbar").show(ctx, |ui| {
-            if let Some(action) = render_toolbar(ui, self.opened.is_some(), self.is_edited()) {
+            if let Some(action) = render_toolbar(ui, self.session.is_some(), self.is_edited()) {
                 self.handle_toolbar_action(action);
             }
         });
@@ -604,10 +641,10 @@ impl eframe::App for SaveEditorApp {
                             self.action_review_and_save();
                         }
                     }
-                    if let Some(opened) = self.opened.as_ref() {
+                    if let Some(session) = self.session.as_ref() {
                         ui.separator();
                         ui.label("Save:");
-                        ui.monospace(opened.path.display().to_string());
+                        ui.monospace(session.save().folder().display().to_string());
                     }
                     if let Some(backup) = self.last_backup_path.as_ref() {
                         ui.separator();
@@ -617,7 +654,7 @@ impl eframe::App for SaveEditorApp {
                 });
             });
 
-        if self.opened.is_some() {
+        if self.session.is_some() {
             TopBottomPanel::top("section-tabs")
                 .resizable(false)
                 .show(ctx, |ui| {
@@ -629,13 +666,13 @@ impl eframe::App for SaveEditorApp {
             self.render_error_panel(ui);
 
             if self.screenshot_texture.is_none() {
-                if let Some(opened) = self.opened.as_ref() {
-                    Self::ensure_screenshot_texture(ctx, &mut self.screenshot_texture, opened);
+                if let Some(session) = self.session.as_ref() {
+                    Self::ensure_screenshot_texture(ctx, &mut self.screenshot_texture, session);
                 }
             }
 
             let selected_section = self.selected_section;
-            if self.opened.is_none() {
+            if self.session.is_none() {
                 Self::render_empty_state(ui);
                 return;
             }
@@ -734,7 +771,7 @@ impl eframe::App for SaveEditorApp {
 
         self.render_review(ctx);
         self.render_unsaved_changes_dialog(ctx);
-        self.render_discovery_dialog(ctx);
+        self.render_browser(ctx);
 
         {
             let elapsed = frame_started.elapsed();
@@ -766,7 +803,6 @@ impl eframe::App for SaveEditorApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rakata_save::{SaveDiscoveryEntry, SaveLayoutKind};
 
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
 
@@ -794,15 +830,116 @@ mod tests {
         }
     }
 
-    fn sample_discovery_dialog() -> SaveDiscoveryDialogState {
-        SaveDiscoveryDialogState {
-            root: PathBuf::from("/tmp"),
-            entries: vec![SaveDiscoveryEntry {
-                input_path: PathBuf::from("/tmp/000001 - Test"),
-                layout: SaveLayoutKind::Directory,
-            }],
+    fn sample_browser() -> SaveBrowser {
+        let root = PathBuf::from(FIXTURES);
+        let slots = SaveSlot::discover(&root).expect("the fixture folder reads");
+        assert!(!slots.is_empty(), "the fixture folder holds no saves");
+        SaveBrowser {
+            root,
+            slots,
             selected: 0,
         }
+    }
+
+    /// A folder that is itself a save opens, and does not put up a list.
+    #[test]
+    fn a_save_folder_opens_rather_than_listing() {
+        let mut app = SaveEditorApp::default();
+        let folder = PathBuf::from(FIXTURES).join("000000 - QUICKSAVE");
+
+        app.open_folder(&folder);
+
+        assert!(app.browser.is_none(), "a save was listed instead of opened");
+        assert_eq!(
+            app.session
+                .as_ref()
+                .map(|session| session.save().folder().to_path_buf()),
+            Some(folder)
+        );
+        assert!(app.last_error.is_none(), "{:?}", app.last_error);
+    }
+
+    /// A folder of saves lists them, and opening one of the rows opens it.
+    ///
+    /// Which one is not asserted by name: the fixture set can grow, and what
+    /// is under test is that the row the browser points at is the save that
+    /// ends up mounted.
+    #[test]
+    fn a_folder_of_saves_lists_them_and_a_row_opens() {
+        let mut app = SaveEditorApp::default();
+
+        app.open_folder(Path::new(FIXTURES));
+
+        let browser = app.browser.as_ref().expect("the fixtures were not listed");
+        assert!(browser.slots.len() > 1, "one row is not a list");
+        assert!(app.session.is_none(), "a container mounted as a save");
+
+        let chosen = browser.slots[browser.selected].path.clone();
+        app.open_path(&chosen).expect("the listed save mounts");
+        assert_eq!(
+            app.session
+                .as_ref()
+                .map(|session| session.save().folder().to_path_buf()),
+            Some(chosen)
+        );
+    }
+
+    /// A folder that is neither says so, and says what failed to open too.
+    #[test]
+    fn a_folder_that_is_no_save_reports_both_failures() {
+        let empty = tempfile::TempDir::new().expect("tempdir");
+        let mut app = SaveEditorApp::default();
+
+        app.open_folder(empty.path());
+
+        assert!(app.browser.is_none());
+        assert!(app.session.is_none());
+        let reported = app.last_error.expect("nothing was reported");
+        assert!(
+            reported.contains("looks like a save"),
+            "the empty folder was not named: {reported}"
+        );
+    }
+
+    /// A failed open leaves the save that was already loaded alone.
+    #[test]
+    fn a_failed_open_does_not_close_what_is_open() {
+        let mut app = SaveEditorApp::default();
+        let folder = PathBuf::from(FIXTURES).join("000000 - QUICKSAVE");
+        app.open_folder(&folder);
+
+        let nowhere = PathBuf::from(FIXTURES).join("no such save");
+        app.open_path(&nowhere)
+            .expect_err("a folder that is not there mounted");
+
+        assert_eq!(
+            app.session
+                .as_ref()
+                .map(|session| session.save().folder().to_path_buf()),
+            Some(folder),
+            "a failed open closed the save that was already loaded"
+        );
+    }
+
+    /// Opening a second save drops the first one's per-save view state, which
+    /// names resources the second save need not have.
+    #[test]
+    fn opening_another_save_forgets_where_the_last_one_was() {
+        let mut app = SaveEditorApp::default();
+        app.open_folder(&PathBuf::from(FIXTURES).join("000000 - QUICKSAVE"));
+
+        app.party_slot = 5;
+        app.raw.showing = Some(crate::session::DocumentId::Sidecar(
+            "PARTYTABLE.res".to_owned(),
+        ));
+
+        app.open_folder(&PathBuf::from(FIXTURES).join("000001 - AUTOSAVE"));
+
+        assert_eq!(app.party_slot, 0, "a companion slot survived the open");
+        assert!(
+            app.raw.showing.is_none(),
+            "the raw panel still points into the previous save"
+        );
     }
 
     #[test]
@@ -861,10 +998,10 @@ mod tests {
     }
 
     #[test]
-    fn toolbar_actions_are_ignored_while_discovery_dialog_is_active() {
+    fn toolbar_actions_are_ignored_while_the_browser_is_up() {
         let mut app = SaveEditorApp {
             status: "unchanged".into(),
-            discovery_dialog: Some(sample_discovery_dialog()),
+            browser: Some(sample_browser()),
             ..Default::default()
         };
 
@@ -872,6 +1009,6 @@ mod tests {
 
         assert_eq!(app.status, "unchanged");
         assert!(app.pending_unsaved_action.is_none());
-        assert!(app.discovery_dialog.is_some());
+        assert!(app.browser.is_some());
     }
 }

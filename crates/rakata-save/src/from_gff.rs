@@ -11,7 +11,7 @@ use std::fmt;
 use thiserror::Error;
 
 use rakata_formats::schema::FromGff;
-use rakata_formats::Gff;
+use rakata_formats::{Gff, GENERIC_FILE_TYPE};
 
 use crate::globalvars::GlobalVars;
 use crate::inventory::Inv;
@@ -26,9 +26,6 @@ pub(crate) const INV_FILE_TYPE: [u8; 4] = *b"INV ";
 pub(crate) const NFO_FILE_TYPE: [u8; 4] = *b"NFO ";
 /// The magic `PARTYTABLE.res` carries.
 pub(crate) const PT_FILE_TYPE: [u8; 4] = *b"PT  ";
-
-/// The untyped container every GFF reader in the workspace also accepts.
-pub(crate) const GENERIC_FILE_TYPE: [u8; 4] = *b"GFF ";
 
 /// A sidecar view read out of a container belonging to something else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]

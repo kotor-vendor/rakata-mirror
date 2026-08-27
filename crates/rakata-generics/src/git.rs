@@ -17,6 +17,7 @@ use std::io::{Cursor, Read, Write};
 use rakata_formats::gff::{upsert_field, GffLabel};
 use rakata_formats::gff_label;
 use rakata_formats::schema::GffScalar;
+use rakata_formats::GENERIC_FILE_TYPE;
 use rakata_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffModel, GffStruct, GffValue,
 };
@@ -349,7 +350,7 @@ impl Git {
     /// Returns [`GitError::UnsupportedFileType`] when the container is not a
     /// `GIT ` or a bare `GFF `.
     pub fn from_gff(gff: &Gff) -> Result<Self, GitError> {
-        if gff.file_type != *b"GIT " && gff.file_type != *b"GFF " {
+        if gff.file_type != *b"GIT " && gff.file_type != GENERIC_FILE_TYPE {
             return Err(GitError::UnsupportedFileType(gff.file_type));
         }
         let root = &gff.root;

@@ -7,7 +7,9 @@
 //! them.
 
 use rakata_formats::schema::{Constraint, Field as ModelField, GffType, Shape};
-use rakata_formats::{Gff, GffLocalizedString, GffLocalizedSubstring, GffStruct, GffValue};
+use rakata_formats::{
+    Gff, GffLocalizedString, GffLocalizedSubstring, GffStruct, GffValue, GENERIC_FILE_TYPE,
+};
 
 use rakata_core::{ResRef, StrRef};
 use rakata_formats::gff::GffLabel;
@@ -236,7 +238,7 @@ pub fn populated_variants(schema: &[Described]) -> Vec<(String, Gff)> {
         .iter()
         .find(|label| schema.iter().any(|field| field.label == **label))
     else {
-        return vec![(String::new(), Gff::new(*b"GFF ", root))];
+        return vec![(String::new(), Gff::new(GENERIC_FILE_TYPE, root))];
     };
 
     [0u8, 1]
@@ -245,7 +247,10 @@ pub fn populated_variants(schema: &[Described]) -> Vec<(String, Gff)> {
             let mut branch = root.clone();
             branch.fields.retain(|field| field.label != *flag);
             branch.push_field(GffLabel::from_static(flag), GffValue::UInt8(value));
-            (format!("{flag}={value}"), Gff::new(*b"GFF ", branch))
+            (
+                format!("{flag}={value}"),
+                Gff::new(GENERIC_FILE_TYPE, branch),
+            )
         })
         .collect()
 }

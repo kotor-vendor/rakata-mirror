@@ -73,6 +73,20 @@ const GFF_VERSION_V32: [u8; 4] = *b"V3.2";
 /// Default encoding used for non-localized GFF text values.
 const DEFAULT_TEXT_ENCODING: TextEncoding = TextEncoding::Windows1252;
 
+/// The magic a GFF carries when it claims no format of its own.
+///
+/// Every typed reader in the workspace accepts this alongside the magic it is
+/// looking for, which makes it the one four-byte value that appears in all of
+/// them and means the same thing each time. Named so those guards cite it
+/// rather than spelling it out, and so the meaning sits somewhere a reader can
+/// find: a container carrying this says only that it is a GFF, and which view
+/// it should be read as has to come from somewhere other than the bytes.
+///
+/// A `.res` save sidecar and a `.bic` both present as this, which is the same
+/// point [`ResourceType::Gff`](rakata_core::ResourceType::Gff) makes about
+/// resource types.
+pub const GENERIC_FILE_TYPE: [u8; 4] = *b"GFF ";
+
 /// In-memory representation of a binary GFF file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Gff {
@@ -91,7 +105,7 @@ impl Gff {
     /// Creates a generic `GFF ` container.
     pub fn generic(root: GffStruct) -> Self {
         Self {
-            file_type: *b"GFF ",
+            file_type: GENERIC_FILE_TYPE,
             root,
         }
     }

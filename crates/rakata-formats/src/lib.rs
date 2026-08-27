@@ -254,6 +254,8 @@ pub use gff::GffStruct;
 pub use gff::GffValue;
 /// Every value in a GFF tree, with the address it sits at.
 pub use gff::GffWalk;
+/// The magic a GFF carries when it claims no format of its own.
+pub use gff::GENERIC_FILE_TYPE;
 /// Packs KEY `(bif_index, resource_index)` parts into `resource_id`.
 pub use key::pack_resource_id;
 /// Reads KEY binary data from a reader at the current stream position.

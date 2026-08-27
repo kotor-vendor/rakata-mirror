@@ -18,6 +18,7 @@ use std::io::{Cursor, Read, Write};
 
 use rakata_core::ResRef;
 use rakata_formats::gff::get_u16;
+use rakata_formats::GENERIC_FILE_TYPE;
 use rakata_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
     GffStruct,
@@ -98,7 +99,7 @@ impl Utm {
     /// Returns [`UtmError::UnsupportedFileType`] for a container that is
     /// neither `UTM ` nor the generic `GFF ` form.
     pub fn from_gff(gff: &Gff) -> Result<Self, UtmError> {
-        if gff.file_type != *b"UTM " && gff.file_type != *b"GFF " {
+        if gff.file_type != *b"UTM " && gff.file_type != GENERIC_FILE_TYPE {
             return Err(UtmError::UnsupportedFileType(gff.file_type));
         }
 

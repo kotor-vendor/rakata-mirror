@@ -48,6 +48,7 @@ use rakata_core::ResRef;
 use rakata_formats::gff::upsert_field;
 use rakata_formats::gff_label;
 use rakata_formats::schema::GffScalar;
+use rakata_formats::GENERIC_FILE_TYPE;
 use rakata_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
     GffStruct, GffValue,
@@ -406,7 +407,7 @@ impl Are {
     /// Returns [`AreError::UnsupportedFileType`] when the container is not an
     /// `ARE ` or a bare `GFF `.
     pub fn from_gff(gff: &Gff) -> Result<Self, AreError> {
-        if gff.file_type != *b"ARE " && gff.file_type != *b"GFF " {
+        if gff.file_type != *b"ARE " && gff.file_type != GENERIC_FILE_TYPE {
             return Err(AreError::UnsupportedFileType(gff.file_type));
         }
         let mut are = Self::read_declared(&gff.root);

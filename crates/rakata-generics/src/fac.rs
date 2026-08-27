@@ -33,6 +33,7 @@ use std::io::{Cursor, Read, Write};
 
 use rakata_formats::gff::upsert_field;
 use rakata_formats::gff_label;
+use rakata_formats::GENERIC_FILE_TYPE;
 use rakata_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffModel, GffStruct, GffValue,
 };
@@ -110,7 +111,7 @@ impl Fac {
     ///
     /// Returns an error when the container is not a FAC (or generic GFF).
     pub fn from_gff(gff: &Gff) -> Result<Self, FacError> {
-        if gff.file_type != *b"FAC " && gff.file_type != *b"GFF " {
+        if gff.file_type != *b"FAC " && gff.file_type != GENERIC_FILE_TYPE {
             return Err(FacError::UnsupportedFileType(gff.file_type));
         }
 

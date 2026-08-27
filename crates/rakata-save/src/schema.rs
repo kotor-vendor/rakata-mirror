@@ -52,7 +52,7 @@ pub fn schema_for(file_type: [u8; 4]) -> Option<&'static [&'static [Field]]> {
 mod tests {
     use super::*;
 
-    use crate::from_gff::GENERIC_FILE_TYPE;
+    use rakata_formats::GENERIC_FILE_TYPE;
 
     /// Each magic resolves to the schema of the view whose file carries it.
     ///

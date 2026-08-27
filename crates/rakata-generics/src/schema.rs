@@ -58,6 +58,8 @@ pub fn schema_for(file_type: [u8; 4]) -> Option<&'static [&'static [Field]]> {
 mod tests {
     use super::*;
 
+    use rakata_formats::GENERIC_FILE_TYPE;
+
     /// Every magic resolves to the schema of the view that magic belongs to.
     ///
     /// Identity against the named view, not merely "something came back". A row
@@ -115,7 +117,7 @@ mod tests {
     #[test]
     fn an_unmodelled_container_answers_nothing_rather_than_guessing() {
         for magic in [
-            b"GFF ",
+            &GENERIC_FILE_TYPE,
             b"NFO ",
             b"PT  ",
             b"GVT ",

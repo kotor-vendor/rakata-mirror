@@ -32,6 +32,7 @@ use std::io::{Cursor, Read, Write};
 use crate::shared::{PORTRAIT_ID_USE_RESREF, REPOS_UNPLACED_WORD, TRAP_TYPE_ABSENT};
 use rakata_core::ResRef;
 use rakata_formats::gff::get_bool;
+use rakata_formats::GENERIC_FILE_TYPE;
 use rakata_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
     GffStruct,
@@ -302,7 +303,7 @@ impl Utp {
     /// Returns [`UtpError::UnsupportedFileType`] for a container that is
     /// neither `UTP ` nor the generic `GFF ` form.
     pub fn from_gff(gff: &Gff) -> Result<Self, UtpError> {
-        if gff.file_type != *b"UTP " && gff.file_type != *b"GFF " {
+        if gff.file_type != *b"UTP " && gff.file_type != GENERIC_FILE_TYPE {
             return Err(UtpError::UnsupportedFileType(gff.file_type));
         }
 

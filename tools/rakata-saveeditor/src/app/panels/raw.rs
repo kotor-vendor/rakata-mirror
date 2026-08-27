@@ -24,9 +24,10 @@ use std::collections::BTreeSet;
 use egui::Ui;
 
 use rakata_core::{ResRef, ResourceType};
-use rakata_formats::{GffDocument, GffPath, GffPathSegment, GffValue};
+use rakata_formats::{GffDocument, GffPath, GffPathSegment, GffStruct, GffValue};
 
 use crate::app::dirty;
+use crate::app::schema::ElementIdChoice;
 use crate::session::{DocumentId, SaveSession};
 
 /// One line of the tree as drawn.
@@ -40,6 +41,12 @@ pub(super) struct Row {
     pub label: String,
     /// Whether it has anything under it.
     pub expandable: bool,
+    /// Whether it is a list, which is what can be appended to.
+    ///
+    /// Not the same question as `expandable`, and the difference is the case
+    /// that matters: an empty list has nothing under it and is exactly the one
+    /// a user most wants to put something in.
+    pub list: bool,
 }
 
 /// Whether a value has anything beneath it worth expanding into.
@@ -93,6 +100,7 @@ pub(super) fn rows(document: &GffDocument, collapsed: &BTreeSet<GffPath>, find: 
             depth: path.segments().len().saturating_sub(1),
             label: label_of(&path),
             expandable: expandable(value),
+            list: matches!(value, GffValue::List(_)),
             path,
         });
     }
@@ -330,6 +338,7 @@ pub(super) fn render_panel(
 
     let mut toggled: Option<GffPath> = None;
     let mut edit: Option<(GffPath, GffValue)> = None;
+    let mut opening: Option<GffPath> = None;
     let line = ui.text_style_height(&egui::TextStyle::Monospace) + 6.0;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -361,6 +370,16 @@ pub(super) fn render_panel(
                         ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), "*");
                     }
                     ui.monospace(&row.label);
+                    // A real button rather than a painted glyph, so it has a
+                    // response and an accessibility node behind it.
+                    if row.list
+                        && ui
+                            .small_button("add")
+                            .on_hover_text("append an element to this list")
+                            .clicked()
+                    {
+                        opening = Some(row.path.clone());
+                    }
                     // A container is described rather than edited; its
                     // contents are its own rows.
                     if row.expandable {
@@ -384,11 +403,36 @@ pub(super) fn render_panel(
             state.collapsed.insert(path);
         }
     }
+    if let Some(at) = opening {
+        state.adding = Some(AddElement::new(at));
+    }
     // Applied after the rows are drawn, because writing while the tree is
     // being walked would change the thing being read.
     if let Some((at, value)) = edit {
         if let Err(error) = document.set_at(&at, value) {
             tracing::error!(%at, %error, "a tree edit did not apply");
+        }
+    }
+    if let Some(adding) = state.adding.as_mut() {
+        match append_dialog(ui, document, adding) {
+            Append::Pending => {}
+            Append::Cancelled => state.adding = None,
+            Append::Confirmed(at, element) => match document.push_element(&at.to_string(), element)
+            {
+                Ok(index) => {
+                    // Opened, so the element the user just made is on screen
+                    // rather than hidden inside the node they clicked.
+                    state.collapsed.remove(&at);
+                    tracing::debug!(%at, index, "an element was appended");
+                    state.adding = None;
+                }
+                Err(error) => {
+                    // Left open carrying the reason, so the user can correct
+                    // what they typed rather than guess why nothing happened.
+                    tracing::error!(%at, %error, "an append did not apply");
+                    adding.refused = Some(error.to_string());
+                }
+            },
         }
     }
     None
@@ -403,6 +447,149 @@ pub(crate) struct RawState {
     pub(crate) collapsed: BTreeSet<GffPath>,
     /// The find box.
     pub(crate) find: String,
+    /// An append the user has started and not yet confirmed.
+    pub(crate) adding: Option<AddElement>,
+}
+
+/// A list append in progress.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AddElement {
+    /// The list being appended to.
+    at: GffPath,
+    /// The id as typed, once the user has typed anything.
+    ///
+    /// `None` means they have not touched it and the schema's own answer
+    /// stands. Kept as text rather than a number so the box can be empty, which
+    /// is what a format giving the id meaning has to show: a `0` sitting in the
+    /// field would read as a default, and for an equipment slot it would be a
+    /// real one.
+    typed: Option<String>,
+    /// Why the last attempt did not land, if one did not.
+    ///
+    /// Shown in the dialog rather than only logged. An append that fails
+    /// silently leaves the user looking at a list that did not grow with
+    /// nothing on screen saying why.
+    refused: Option<String>,
+}
+
+/// What the append dialog came back with.
+#[derive(Debug, Clone, PartialEq)]
+enum Append {
+    /// Still open, and the user has not decided.
+    Pending,
+    /// The user closed it, which writes nothing.
+    Cancelled,
+    /// The user confirmed this element for this list.
+    Confirmed(GffPath, GffStruct),
+}
+
+impl AddElement {
+    /// An append just started, with the schema's answer still standing.
+    fn new(at: GffPath) -> Self {
+        Self {
+            at,
+            typed: None,
+            refused: None,
+        }
+    }
+
+    /// The id this append would write, if what is in the box is a number.
+    fn id(&self, choice: ElementIdChoice) -> Option<i32> {
+        match &self.typed {
+            Some(text) => text.trim().parse().ok(),
+            None => choice.shown(),
+        }
+    }
+
+    /// What the box shows.
+    fn text(&self, choice: ElementIdChoice) -> String {
+        match &self.typed {
+            Some(text) => text.clone(),
+            None => choice.shown().map_or_else(String::new, |id| id.to_string()),
+        }
+    }
+}
+
+/// Draws the append dialog, answering the element to add once confirmed.
+///
+/// Modal, so nothing can edit the tree underneath it and the schema's answer
+/// cannot go stale between opening and confirming. It is recomputed each frame
+/// regardless, since that costs a schema walk and removes the question.
+fn append_dialog(ui: &mut Ui, document: &GffDocument, adding: &mut AddElement) -> Append {
+    let choice = crate::app::schema::new_element_id(document, &adding.at);
+    let mut outcome = Append::Pending;
+    let mut open = true;
+
+    egui::Window::new("Add list element")
+        .id(egui::Id::new("raw-add-element"))
+        .collapsible(false)
+        .resizable(false)
+        .open(&mut open)
+        .show(ui.ctx(), |ui| {
+            ui.label(format!("Appending to {}", adding.at));
+            ui.separator();
+
+            ui.horizontal(|ui| {
+                ui.label("Struct id");
+                if choice.editable() {
+                    let mut text = adding.text(choice);
+                    if ui.text_edit_singleline(&mut text).changed() {
+                        adding.typed = Some(text);
+                    }
+                } else {
+                    // A label rather than a disabled box. The format decides
+                    // this one and a greyed-out control still invites a click.
+                    ui.monospace(choice.shown().unwrap_or_default().to_string());
+                }
+            });
+            ui.weak(explain(choice));
+            if let Some(refused) = &adding.refused {
+                ui.colored_label(egui::Color32::from_rgb(0xD0, 0x50, 0x50), refused);
+            }
+
+            let id = adding.id(choice);
+            ui.separator();
+            ui.horizontal(|ui| {
+                // Refused rather than defaulted. An append with a silently
+                // substituted id is the failure the whole policy is about.
+                let ready = id.is_some();
+                if ui.add_enabled(ready, egui::Button::new("Add")).clicked() {
+                    if let Some(id) = id {
+                        outcome = Append::Confirmed(adding.at.clone(), GffStruct::new(id));
+                    }
+                }
+                if ui.button("Cancel").clicked() {
+                    outcome = Append::Cancelled;
+                }
+                if !ready {
+                    ui.weak("enter a whole number");
+                }
+            });
+        });
+
+    // The window's own close control and the Cancel button are one action, so
+    // they answer the same way. Without this the close would clear the box and
+    // leave the dialog standing, which reads as the control being broken.
+    if open {
+        outcome
+    } else {
+        Append::Cancelled
+    }
+}
+
+/// What to tell the user about how much say they have over the id.
+fn explain(choice: ElementIdChoice) -> &'static str {
+    match choice {
+        ElementIdChoice::Settled(_) => {
+            "This format fixes the id. An element carrying a different one is skipped."
+        }
+        ElementIdChoice::Suggested(_) => {
+            "What files of this kind carry here. Nothing in the engine tests it."
+        }
+        ElementIdChoice::Ask => {
+            "This format gives the id meaning, so there is no default to offer."
+        }
+    }
 }
 
 #[cfg(test)]
@@ -581,6 +768,125 @@ mod tests {
             refused.is_err(),
             "a field accepted a value of a different type"
         );
+    }
+
+    /// An empty list is still a list, which is the case `expandable` misses.
+    ///
+    /// A list with nothing in it has nothing to expand into, so gating the add
+    /// affordance on `expandable` would refuse to add to exactly the list a
+    /// user most wants to put something in.
+    #[test]
+    fn an_empty_list_still_offers_somewhere_to_add() {
+        let document = two_lists();
+        let shown = rows(&document, &BTreeSet::new(), "");
+
+        let empty = shown
+            .iter()
+            .find(|row| row.label == "Empty")
+            .expect("the fixture carries an empty list");
+        assert!(empty.list, "an empty list was not offered as a list");
+        assert!(!empty.expandable, "an empty list claimed something inside");
+
+        let filled = shown
+            .iter()
+            .find(|row| row.label == "Filled")
+            .expect("the fixture carries a filled list");
+        assert!(filled.list && filled.expandable);
+
+        // And a scalar is neither, so the button does not follow the label
+        // around the tree.
+        let scalar = shown
+            .iter()
+            .find(|row| row.label == "Mark")
+            .expect("the fixture carries a scalar");
+        assert!(!scalar.list && !scalar.expandable);
+    }
+
+    /// Nothing typed follows the schema, and a settled id reads back as itself.
+    #[test]
+    fn an_untouched_box_shows_what_the_schema_answered() {
+        let adding = AddElement::new(path("Filled"));
+        assert_eq!(adding.text(ElementIdChoice::Settled(3)), "3");
+        assert_eq!(adding.id(ElementIdChoice::Settled(3)), Some(3));
+        assert_eq!(adding.text(ElementIdChoice::Suggested(14)), "14");
+    }
+
+    /// A choice with nothing behind it shows an empty box and adds nothing
+    /// until the user fills it.
+    ///
+    /// The rendering half of the equipment-slot rule. A `0` sitting in the box
+    /// would be a real slot presented as a default.
+    #[test]
+    fn an_ask_shows_nothing_and_refuses_until_it_is_answered() {
+        let untouched = AddElement::new(path("Filled"));
+        assert_eq!(untouched.text(ElementIdChoice::Ask), "");
+        assert_eq!(
+            untouched.id(ElementIdChoice::Ask),
+            None,
+            "an unanswered id was ready to write"
+        );
+
+        let typed = |text: &str| AddElement {
+            typed: Some(text.to_owned()),
+            ..AddElement::new(path("Filled"))
+        };
+        assert_eq!(typed("  17 ").id(ElementIdChoice::Ask), Some(17));
+        assert_eq!(
+            typed("shoulder").id(ElementIdChoice::Ask),
+            None,
+            "text that is not a number was accepted as an id"
+        );
+    }
+
+    /// An append through the policy lands with the id the policy chose.
+    ///
+    /// The end of the chain: `ItemList` is declared positional, so the element
+    /// added has to carry its own index rather than whatever the one above it
+    /// carried.
+    #[test]
+    fn an_appended_element_carries_the_id_the_policy_chose() {
+        const UTC: &[u8] = include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../fixtures/test.utc"
+        ));
+        let mut document = GffDocument::open(UTC).expect("the fixture is a UTC");
+        let at = path("ItemList");
+
+        let choice = crate::app::schema::new_element_id(&document, &at);
+        let id = choice
+            .shown()
+            .expect("a positional list settles on an index");
+        let index = document
+            .push_element(&at.to_string(), rakata_formats::GffStruct::new(id))
+            .expect("the list is there");
+
+        assert_eq!(
+            i32::try_from(index).expect("the fixture's inventory is small"),
+            id,
+            "a positional element did not carry its own index"
+        );
+        assert!(document.is_edited(), "the append left no change to review");
+    }
+
+    /// A document carrying an empty list, a filled one and a scalar.
+    fn two_lists() -> GffDocument {
+        use rakata_formats::{gff::GffLabel, Gff, GffField, GffStruct};
+
+        let field = |name: &str, value: GffValue| GffField {
+            label: GffLabel::new(name).expect("the test's own label fits"),
+            value,
+        };
+        let root = GffStruct {
+            struct_id: -1,
+            fields: vec![
+                field("Mark", GffValue::UInt32(5)),
+                field("Empty", GffValue::List(Vec::new())),
+                field("Filled", GffValue::List(vec![GffStruct::new(0)])),
+            ],
+        };
+        let bytes = rakata_formats::write_gff_to_vec(&Gff::generic(root))
+            .expect("two lists and a scalar encode");
+        GffDocument::open(&bytes).expect("what the writer produced, the reader reads")
     }
 
     /// The picker reaches all three tiers of a save, not just the sidecars.

@@ -14,6 +14,7 @@ mod install;
 mod landing;
 mod panels;
 mod review;
+mod schema;
 mod toolbar;
 
 use std::path::Path;

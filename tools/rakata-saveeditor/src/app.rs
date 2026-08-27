@@ -11,6 +11,7 @@
 mod decorate;
 mod dirty;
 mod install;
+mod landing;
 mod panels;
 mod review;
 mod toolbar;
@@ -35,9 +36,7 @@ use rfd::FileDialog;
 use panels::EditorSection;
 use toolbar::{render_toolbar, ToolbarAction};
 
-const DEFAULT_STATUS: &str = "Load a save directory to begin.";
-const EMPTY_STATE_DESCRIPTION: &str =
-    "Load a KotOR split save directory to edit savenfo, globalvars, and partytable fields.";
+const DEFAULT_STATUS: &str = "Choose an installation, or open a save folder.";
 const SLOW_FRAME_LOG_THRESHOLD_MS: u64 = if cfg!(debug_assertions) { 33 } else { 16 };
 const SLOW_FRAME_LOG_MIN_INTERVAL_MS: u64 = 750;
 
@@ -116,9 +115,16 @@ pub(crate) struct SaveEditorApp {
     selected_section: EditorSection,
     pending_unsaved_action: Option<PendingUnsavedAction>,
     browser: Option<SaveBrowser>,
-    /// The chooser for which installation names resolve against, while it is
-    /// up.
-    install_picker: Option<install::Picker>,
+    /// The search for installations, and what it found.
+    ///
+    /// One per session, shared by the landing page and the footer's chooser.
+    /// It costs seconds, so paying for it twice to answer the same question
+    /// would be the wrong trade in both directions.
+    discovery: install::Discovery,
+    /// Which row of the installation list is highlighted.
+    install_slot: usize,
+    /// Whether the footer's chooser window is up.
+    choosing_install: bool,
     /// What the last run chose, and what this run will write back.
     config: Config,
     last_backup_path: Option<PathBuf>,
@@ -142,7 +148,9 @@ impl Default for SaveEditorApp {
             selected_section: EditorSection::Overview,
             pending_unsaved_action: None,
             browser: None,
-            install_picker: None,
+            discovery: install::Discovery::default(),
+            install_slot: 0,
+            choosing_install: false,
             config: Config::default(),
             last_backup_path: None,
             last_slow_frame_log: None,
@@ -194,21 +202,19 @@ impl SaveEditorApp {
         }
     }
 
-    /// Records a newly chosen installation and reopens against it.
+    /// Records a chosen installation, then shows what it holds.
     ///
-    /// The save is reopened rather than patched because the resolver is handed
-    /// to the mount and is not swappable afterwards. Any staged edit would be
-    /// lost, so the caller asks first.
+    /// An open save is reopened against it rather than patched, because the
+    /// resolver is handed to the mount and is not swappable afterwards. With
+    /// nothing open, the installation's own saves are listed, which is the
+    /// question somebody who just picked one is about to ask.
     fn use_install(&mut self, chosen: &rakata_install::Install) {
         self.config.install = Some(chosen.root.clone());
         self.names.clear();
-        // Said once, at the moment of choosing. The picker labels each row, but
-        // a label in a window somebody has closed is not something they were
-        // told.
-        self.last_error = install::misgiving(chosen);
+        self.last_error = None;
         tracing::info!(
             install = %chosen.root.display(),
-            game = install::game_word(chosen.game()),
+            game = install::game_word(chosen.identified.game),
             "installation chosen"
         );
         match config::store(&self.config) {
@@ -223,17 +229,30 @@ impl SaveEditorApp {
             }
         }
 
-        let Some(folder) = self
+        if let Some(folder) = self
             .session
             .as_ref()
             .map(|session| session.save().folder().to_path_buf())
-        else {
-            self.status = "Installation set".into();
+        {
+            if let Err(error) = self.open_path(&folder) {
+                self.status = "Reopen failed".into();
+                self.last_error = Some(error.to_string());
+            }
             return;
-        };
-        if let Err(error) = self.open_path(&folder) {
-            self.status = "Reopen failed".into();
-            self.last_error = Some(error.to_string());
+        }
+
+        // An installation with no saves directory is ordinary rather than
+        // wrong: a copy nobody has played yet has none, and the standalone
+        // route is still there.
+        match install::saves_directory(&chosen.root) {
+            Some(saves) => self.open_folder(&saves),
+            None => {
+                self.status = "Installation set".into();
+                self.last_error = Some(format!(
+                    "{} holds no saves directory yet, so there is nothing to list.",
+                    chosen.root.display()
+                ));
+            }
         }
     }
 
@@ -436,9 +455,25 @@ impl SaveEditorApp {
             Some(ctx.load_texture(texture_name, image, egui::TextureOptions::LINEAR));
     }
 
-    fn render_empty_state(ui: &mut egui::Ui) {
-        ui.heading("rakata-saveeditor");
-        ui.label(EMPTY_STATE_DESCRIPTION);
+    /// The page shown until a save is open, and what it was asked to do.
+    fn render_landing(&mut self, ui: &mut egui::Ui) {
+        // Started here rather than at launch, so the window is up before the
+        // filesystem walk begins and the page can say it is searching.
+        if matches!(self.discovery, install::Discovery::Idle) {
+            self.discovery = install::Discovery::start();
+        }
+        let action = landing::render(
+            ui,
+            &self.discovery,
+            &mut self.install_slot,
+            self.config.install.as_deref(),
+        );
+        match action {
+            landing::Action::Idle => {}
+            landing::Action::UseInstall(chosen) => self.use_install(&chosen),
+            landing::Action::OpenFolder => self.action_load_save(),
+            landing::Action::Search => self.discovery = install::Discovery::start(),
+        }
     }
 
     fn render_section_tabs(&mut self, ui: &mut egui::Ui) {
@@ -707,22 +742,57 @@ impl SaveEditorApp {
             }
         }
         if ui.button("Change...").clicked() {
-            self.install_picker = Some(install::Picker::discover());
+            self.choosing_install = true;
+            if matches!(self.discovery, install::Discovery::Idle) {
+                self.discovery = install::Discovery::start();
+            }
         }
     }
 
-    /// Draws the installation chooser and acts on what it answers.
-    fn render_install_picker(&mut self, ctx: &Context) {
-        let Some(picker) = self.install_picker.as_mut() else {
+    /// The same list the landing page shows, in a window over an open save.
+    fn render_install_chooser(&mut self, ctx: &Context) {
+        if !self.choosing_install {
             return;
-        };
-        match picker.render(ctx, self.config.install.as_deref()) {
-            install::Choice::Pending => {}
-            install::Choice::Dismissed => self.install_picker = None,
-            install::Choice::Use(chosen) => {
-                self.install_picker = None;
-                self.use_install(&chosen);
-            }
+        }
+        let mut chosen = None;
+        let mut close = false;
+        let mut research = false;
+        let settled = self.discovery.is_settled();
+
+        egui::Window::new("Installation")
+            .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
+            .resizable(true)
+            .default_size([760.0, 400.0])
+            .collapsible(false)
+            .show(ctx, |ui| {
+                chosen = install::render_list(
+                    ui,
+                    &self.discovery,
+                    &mut self.install_slot,
+                    self.config.install.as_deref(),
+                );
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if ui.button("Cancel").clicked() {
+                        close = true;
+                    }
+                    if settled && ui.button("Search again").clicked() {
+                        research = true;
+                    }
+                });
+            });
+
+        if research {
+            self.discovery = install::Discovery::start();
+            return;
+        }
+        if let Some(chosen) = chosen {
+            self.choosing_install = false;
+            self.use_install(&chosen);
+            return;
+        }
+        if close {
+            self.choosing_install = false;
         }
     }
 }
@@ -730,6 +800,14 @@ impl SaveEditorApp {
 impl eframe::App for SaveEditorApp {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         let frame_started = Instant::now();
+
+        // The search runs on its own thread and this is where its answer is
+        // collected. While it is out, a frame is asked for so the result is
+        // drawn when it lands rather than at the next thing the user happens
+        // to click.
+        if self.discovery.poll() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
 
         TopBottomPanel::top("toolbar").show(ctx, |ui| {
             if let Some(action) = render_toolbar(ui, self.session.is_some(), self.is_edited()) {
@@ -812,7 +890,10 @@ impl eframe::App for SaveEditorApp {
 
             let selected_section = self.selected_section;
             if self.session.is_none() {
-                Self::render_empty_state(ui);
+                ScrollArea::vertical()
+                    .id_salt("landing-scroll")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| self.render_landing(ui));
                 return;
             }
 
@@ -911,7 +992,7 @@ impl eframe::App for SaveEditorApp {
         self.render_review(ctx);
         self.render_unsaved_changes_dialog(ctx);
         self.render_browser(ctx);
-        self.render_install_picker(ctx);
+        self.render_install_chooser(ctx);
 
         {
             let elapsed = frame_started.elapsed();

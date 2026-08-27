@@ -6,31 +6,25 @@
 //!
 //! # Why an example rather than a test
 //!
-//! One half of the save views' migration gate. The other half is
-//! `.agents/save-schema-audit.jsonl`, a capture of the vocabulary they are
-//! leaving, taken while all three still declared against it. That file is not
-//! in the repository, so a committed test reaching for it would fail on a
-//! fresh clone and one that skipped when it was missing would be a green
-//! result over nothing.
+//! There is nothing to assert against. What this is for is comparing two
+//! builds: run it either side of a change meant to move no schema fact and
+//! the dumps have to match. A test would need a committed expectation, and an
+//! expectation checked in beside the declarations it describes is a copy of
+//! them that goes stale rather than a check on them.
 //!
-//! Unlike the capture, this half stays runnable after the migration. Two dumps
-//! either side of a change that was meant to move no schema fact have to
-//! match, once `decl` is dropped: that is a declaration's address and varies
-//! per build.
+//! Drop `decl` before comparing. It is a declaration's address and varies per
+//! build, so two dumps of identical schemas differ on it.
 //!
 //! The trailing count on stderr reports how many positions were emitted, so a
 //! truncated dump does not read as a clean one.
 //!
-//! Views appear here as they migrate. A view missing from the list below is
-//! one still on the old derive, not one with nothing to say.
-//!
 //! # The record
 //!
 //! Positions sharing a `decl` are the same declaration reached down more than
-//! one path. Values are normalised rather than debug-printed, because the two
-//! vocabularies spell the same value differently: a resref default is `Text`
-//! on the old side and a `ResRef` on this one, and a comparison over debug
-//! strings would call that a mismatch.
+//! one path. Values are normalised rather than debug-printed, so that two
+//! spellings of one value compare equal: a resref default reached as text and
+//! the same default reached as a `ResRef` are the same schema fact, and a
+//! comparison over debug strings would call them a mismatch.
 
 use std::fmt::Write as _;
 
@@ -40,6 +34,7 @@ use rakata_formats::schema::{
 };
 use rakata_formats::GffValue;
 use rakata_save::globalvars::GlobalVars;
+use rakata_save::inventory::Inv;
 use rakata_save::nfo::Nfo;
 use rakata_save::partytable::PartyTable;
 
@@ -56,9 +51,13 @@ fn main() {
         }
     };
 
+    // Every save view that declares a schema. A view added to the crate and
+    // not added here dumps as nothing, and a comparison over two builds would
+    // call that agreement.
     emit("Nfo", Nfo::schema());
     emit("PartyTable", PartyTable::schema());
     emit("GlobalVars", GlobalVars::schema());
+    emit("Inv", Inv::schema());
 
     print!("{out}");
     eprintln!("positions: {positions}");
@@ -118,9 +117,9 @@ fn record(view: &str, path: &[String], field: &'static Field) -> String {
     )
 }
 
-/// The variant name rather than the wire name, because that is what the
-/// baseline recorded: `CResRef` on the wire is `ResRef` in the file it is
-/// compared against.
+/// The variant name rather than the wire name, so the dump reads in the
+/// vocabulary of the declaration rather than of the format: what the wire
+/// calls `CResRef` is a `ResRef` here.
 fn shape_name(shape: Shape) -> String {
     match shape {
         Shape::Scalar(ty) => format!("{ty:?}"),

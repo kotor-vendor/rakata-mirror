@@ -61,6 +61,13 @@ pub(super) enum RowKind {
     Struct,
     /// A list, which takes elements.
     List,
+    /// One element of a list.
+    ///
+    /// A struct as far as its contents go, and its own thing as far as the
+    /// tree is concerned: it carries a struct id, which several formats give
+    /// meaning to, and it is the only address a single element can be removed
+    /// through.
+    Element,
 }
 
 impl RowKind {
@@ -80,6 +87,25 @@ fn expandable(value: &GffValue) -> bool {
         GffValue::Struct(nested) => !nested.fields.is_empty(),
         GffValue::List(elements) => !elements.is_empty(),
         _ => false,
+    }
+}
+
+/// The element a list-element address names, if it names one.
+///
+/// `get_at` cannot answer this: an element is a `GffStruct` and there is no
+/// `GffValue` in the tree standing for it. Wrapping it in one is a copy made
+/// for the caller rather than a view of the tree, which is why this is a helper
+/// here and not a method on the document.
+fn element_value(document: &GffDocument, at: &GffPath) -> Option<GffValue> {
+    let (Some(GffPathSegment::Index(index)), Some(list)) = (at.segments().last(), at.parent())
+    else {
+        return None;
+    };
+    match document.get_at(&list) {
+        Ok(GffValue::List(elements)) => elements
+            .get(*index)
+            .map(|element| GffValue::Struct(Box::new(element.clone()))),
+        _ => None,
     }
 }
 
@@ -105,8 +131,43 @@ fn label_of(path: &GffPath) -> String {
 pub(super) fn rows(document: &GffDocument, collapsed: &BTreeSet<GffPath>, find: &str) -> Vec<Row> {
     let needle = find.to_ascii_lowercase();
     let mut found = Vec::new();
+    let mut elements: BTreeSet<GffPath> = BTreeSet::new();
 
     for (path, value) in document.gff().root.walk() {
+        // A list element gets a row of its own, and the walk cannot supply
+        // one: its item type is a `&GffValue` and an element is a `GffStruct`,
+        // so an element is a frame it descends through rather than a value it
+        // yields. That is the same fact `get_at` refuses an index-terminated
+        // address over.
+        //
+        // A row is a display concept and does not have to match the value
+        // model. This one shows the struct id, hosts the delete affordance for
+        // a single element, and gives collapse something to group. The walk is
+        // in tree order, so an element's prefix first appears immediately
+        // before its own first field and the position is unambiguous.
+        for taken in 1..path.segments().len() {
+            if !matches!(path.segments()[taken - 1], GffPathSegment::Index(_)) {
+                continue;
+            }
+            let element = GffPath::new(path.segments()[..taken].to_vec());
+            if !elements.insert(element.clone()) {
+                continue;
+            }
+            let hidden = collapsed
+                .iter()
+                .any(|shut| element != *shut && element.starts_with(shut));
+            if hidden || !needle.is_empty() {
+                continue;
+            }
+            found.push(Row {
+                depth: element.segments().len().saturating_sub(1),
+                label: label_of(&element),
+                expandable: true,
+                kind: RowKind::Element,
+                path: element,
+            });
+        }
+
         // A path is hidden when any proper ancestor of it is collapsed. The
         // walk is in tree order, so the ancestors have already gone past, but
         // testing the set directly is simpler than tracking a prefix and is
@@ -377,6 +438,7 @@ pub(super) fn render_panel(
     let mut opening: Option<GffPath> = None;
     let mut opening_field: Option<GffPath> = None;
     let mut deleting: Option<GffPath> = None;
+    let mut retype: Option<(GffPath, i32)> = None;
     let line = ui.text_style_height(&egui::TextStyle::Monospace) + 6.0;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -399,10 +461,18 @@ pub(super) fn render_panel(
                     // A container carries the mark of anything under it, or a
                     // change inside a collapsed node would be invisible exactly
                     // when it matters most.
-                    let marked = if row.expandable {
-                        dirty::under(document, &row.path)
-                    } else {
-                        dirty::at(document, &row.path).is_some()
+                    let marked = match row.kind {
+                        // An element's id records against its list, so nothing
+                        // is keyed at the element's own address. Derived from
+                        // the list's recorded `before` rather than given a
+                        // second record, which is what the review row and the
+                        // revert action already do.
+                        RowKind::Element => {
+                            dirty::under(document, &row.path)
+                                || dirty::element_id_moved(document, &row.path)
+                        }
+                        _ if row.expandable => dirty::under(document, &row.path),
+                        _ => dirty::at(document, &row.path).is_some(),
                     };
                     if marked {
                         ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), "*");
@@ -420,7 +490,7 @@ pub(super) fn render_panel(
                                 opening = Some(row.path.clone());
                             }
                         }
-                        RowKind::Struct => {
+                        RowKind::Struct | RowKind::Element => {
                             if ui
                                 .small_button("add field")
                                 .on_hover_text("add a field to this struct")
@@ -440,6 +510,19 @@ pub(super) fn render_panel(
                         .clicked()
                     {
                         deleting = Some(row.path.clone());
+                    }
+                    // An element's own value is its struct id, which several
+                    // formats give meaning to and no field repeats. `get_at`
+                    // cannot serve this row, so the id is what it shows.
+                    if row.kind == RowKind::Element {
+                        if let Ok(held) = document.struct_id_at(&row.path) {
+                            ui.label("struct id");
+                            let mut staged = held;
+                            if ui.add(egui::DragValue::new(&mut staged)).changed() {
+                                retype = Some((row.path.clone(), staged));
+                            }
+                        }
+                        return;
                     }
                     // A container is described rather than edited; its
                     // contents are its own rows.
@@ -470,25 +553,40 @@ pub(super) fn render_panel(
     if let Some(at) = opening_field {
         state.adding_field = Some(AddField::new(at));
     }
+    if let Some((at, id)) = retype {
+        if let Err(error) = document.set_struct_id_at(&at, id) {
+            tracing::error!(%at, %error, "a struct id change did not apply");
+        }
+    }
     if let Some(at) = deleting {
         // A scalar goes without asking. It is one value, the review pane shows
         // it left and reverts it, and a prompt for every field would be the
         // kind nobody reads. A container is where the click stops being
         // informed, so that is where the question is.
-        match document.get_at(&at) {
-            Ok(value @ (GffValue::Struct(_) | GffValue::List(_))) => {
-                state.deleting = Some(Deletion {
-                    inside: crate::app::review::values_in(value) - 1,
-                    edited_inside: dirty::under(document, &at),
-                    at,
-                });
-            }
-            Ok(_) => {
-                if let Err(error) = document.remove_at(&at) {
-                    tracing::error!(%at, %error, "a delete did not apply");
+        // An element has no `get_at`, so its size comes from the list it sits
+        // in. It is a container either way and asks before going.
+        if let Some(element) = element_value(document, &at) {
+            state.deleting = Some(Deletion {
+                inside: crate::app::review::values_in(&element) - 1,
+                edited_inside: dirty::under(document, &at),
+                at,
+            });
+        } else {
+            match document.get_at(&at) {
+                Ok(value @ (GffValue::Struct(_) | GffValue::List(_))) => {
+                    state.deleting = Some(Deletion {
+                        inside: crate::app::review::values_in(value) - 1,
+                        edited_inside: dirty::under(document, &at),
+                        at,
+                    });
                 }
+                Ok(_) => {
+                    if let Err(error) = document.remove_at(&at) {
+                        tracing::error!(%at, %error, "a delete did not apply");
+                    }
+                }
+                Err(error) => tracing::error!(%at, %error, "a delete named nothing"),
             }
-            Err(error) => tracing::error!(%at, %error, "a delete named nothing"),
         }
     }
     // Applied after the rows are drawn, because writing while the tree is
@@ -993,14 +1091,42 @@ mod tests {
         GffPath::from_str(text).expect("an address")
     }
 
-    /// Nothing collapsed shows every value the file holds, in file order.
+    /// Nothing collapsed shows every value the file holds, plus a row for each
+    /// list element, and nothing else.
+    ///
+    /// The tree is deliberately not the walk. A list element is a `GffStruct`
+    /// and the walk yields `&GffValue`, so it descends through an element
+    /// without ever yielding it; the row is synthesised here because a user
+    /// needs somewhere to see an element's struct id and to delete one item.
     #[test]
-    fn an_open_tree_is_the_whole_file() {
+    fn an_open_tree_is_the_file_plus_a_row_per_element() {
         let document = document_of("000000 - QUICKSAVE", "PARTYTABLE.res");
         let shown = rows(&document, &BTreeSet::new(), "");
-        let walked = document.gff().root.walk().count();
-        assert_eq!(shown.len(), walked, "the tree is not the file");
-        assert!(walked > 50, "the fixture is too small to have tested this");
+
+        let walked: BTreeSet<GffPath> = document.gff().root.walk().map(|(path, _)| path).collect();
+        assert!(
+            walked.len() > 50,
+            "the fixture is too small to have tested this"
+        );
+
+        let (elements, values): (Vec<&Row>, Vec<&Row>) =
+            shown.iter().partition(|row| row.kind == RowKind::Element);
+        assert!(!elements.is_empty(), "the fixture holds no list elements");
+
+        // Every walked value has a row and nothing beyond them does.
+        let shown_values: BTreeSet<GffPath> = values.iter().map(|row| row.path.clone()).collect();
+        assert_eq!(shown_values, walked, "the value rows are not the walk");
+
+        // Every element row is an index address, and each is distinct.
+        let mut seen = BTreeSet::new();
+        for row in &elements {
+            assert!(
+                matches!(row.path.segments().last(), Some(GffPathSegment::Index(_))),
+                "`{}` is an element row without an index address",
+                row.path
+            );
+            assert!(seen.insert(row.path.clone()), "`{}` listed twice", row.path);
+        }
 
         // Depth is the address's own, so a field of the root sits at zero.
         assert_eq!(shown[0].depth, 0);
@@ -1281,6 +1407,68 @@ mod tests {
                 "a starting value did not match the type it was asked for"
             );
         }
+    }
+
+    /// An element row shows and edits the struct id, which is the one thing
+    /// about an element `get_at` cannot reach.
+    #[test]
+    fn an_element_row_carries_the_struct_id() {
+        let mut document = one_of_each();
+        let element = path("Filled[0]");
+
+        assert!(
+            document.get_at(&element).is_err(),
+            "an element became an addressable value, so this row has another job"
+        );
+        assert_eq!(document.struct_id_at(&element), Ok(0));
+
+        document
+            .set_struct_id_at(&element, 7)
+            .expect("the element is there");
+        assert_eq!(document.struct_id_at(&element), Ok(7));
+
+        // Recorded against the list, which is why the element's own marker has
+        // to be derived rather than looked up.
+        let keys: Vec<String> = document.changes().keys().map(ToString::to_string).collect();
+        assert_eq!(keys, vec!["Filled".to_owned()]);
+        assert!(dirty::at(&document, &element).is_none());
+        assert!(dirty::element_id_moved(&document, &element));
+    }
+
+    /// The derived marker answers nothing rather than guessing once the list
+    /// has changed length, because a removal shifts every sibling after it and
+    /// `before[i]` stops naming the element now at `i`.
+    #[test]
+    fn a_shifted_list_does_not_report_an_id_that_did_not_move() {
+        // Two elements with different ids, as the file holds them. Removing
+        // the first shifts the second into index zero, so a naive comparison
+        // of `before[0]` against what sits at zero now reports a move nobody
+        // made. An append cannot show this: it leaves every existing element
+        // where it was and `before` simply runs short.
+        let mut document = one_of_each();
+        document
+            .push_element_at(&path("Filled"), GffStruct::new(7))
+            .expect("the list is there");
+        let bytes = document.save().expect("two elements encode");
+        let mut document = GffDocument::open(&bytes).expect("what the writer wrote, it reads");
+
+        let first = path("Filled[0]");
+        assert_eq!(document.struct_id_at(&first), Ok(0));
+        assert_eq!(document.struct_id_at(&path("Filled[1]")), Ok(7));
+
+        document.remove_at(&first).expect("the element is there");
+        assert_eq!(
+            document.struct_id_at(&first),
+            Ok(7),
+            "the fixture did not shift, so this asserts nothing"
+        );
+        assert!(
+            !dirty::element_id_moved(&document, &first),
+            "a shifted sibling was reported as an id somebody changed"
+        );
+
+        // The list itself is marked, so nothing is hidden by the refusal.
+        assert!(dirty::under(&document, &path("Filled")));
     }
 
     /// A container removal is one row that carries the whole subtree, and

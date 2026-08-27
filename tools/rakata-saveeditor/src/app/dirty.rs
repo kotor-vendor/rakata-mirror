@@ -19,7 +19,7 @@
 //! session rather than about any map. They read alike and none substitutes for
 //! another.
 
-use rakata_formats::{Change, GffDocument, GffPath};
+use rakata_formats::{Change, GffDocument, GffPath, GffPathSegment, GffValue};
 
 use crate::session::{DocumentId, SaveSession};
 
@@ -49,6 +49,41 @@ pub(super) fn under(document: &GffDocument, path: &GffPath) -> bool {
         .range(path.clone()..)
         .next()
         .is_some_and(|(candidate, _)| candidate.starts_with(path))
+}
+
+/// Whether the struct id of the list element `at` names has moved.
+///
+/// Derived rather than recorded, because a struct-id change lands on the list:
+/// a `Change` holds a `GffValue` and no value in the tree stands for one
+/// element. Without this the tree would mark the list and leave the element
+/// unmarked, which reads as the panel disagreeing with what the user just did.
+///
+/// Answers `false` where the derivation is not sound rather than guessing. If
+/// the list has gained or lost elements then `before[i]` and the element now at
+/// `i` are not the same element, since a removal shifts every sibling after it,
+/// and comparing them would report a move nobody made. The list itself is
+/// marked in that case, so the element still sits inside something marked and
+/// only the resolution is coarser than the action.
+pub(super) fn element_id_moved(document: &GffDocument, at: &GffPath) -> bool {
+    let (Some(GffPathSegment::Index(index)), Some(list)) = (at.segments().last(), at.parent())
+    else {
+        return false;
+    };
+    let Some(change) = document.changes().get(&list) else {
+        return false;
+    };
+    let (Some(GffValue::List(before)), Some(GffValue::List(current))) =
+        (&change.before, &change.current)
+    else {
+        return false;
+    };
+    if before.len() != current.len() {
+        return false;
+    }
+    match (before.get(*index), current.get(*index)) {
+        (Some(was), Some(now)) => was.struct_id != now.struct_id,
+        _ => false,
+    }
 }
 
 /// Whether this file has anything waiting to be written.

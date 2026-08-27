@@ -432,10 +432,38 @@ pub struct OverrideEntry {
     pub resref: ResRef,
     /// Resource type.
     pub resource_type: ResourceTypeCode,
-    /// Payload bytes.
-    pub data: Vec<u8>,
+    /// Where the payload comes from.
+    pub payload: OverridePayload,
     /// Stable source label (for deterministic collision tie-breaking).
     pub source_label: String,
+}
+
+/// Where an override entry's bytes live.
+///
+/// A directory override names a file and reads it when it is asked for. A
+/// caller that built an entry from bytes it already had keeps them, because
+/// there is no file to go back to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OverridePayload {
+    /// Bytes the caller supplied.
+    Bytes(Vec<u8>),
+    /// A file on disk, read on resolve.
+    File(PathBuf),
+}
+
+impl OverrideEntry {
+    /// This entry's bytes, reading the file if that is where they are.
+    ///
+    /// `None` when the entry names a file that will not read, which callers
+    /// treat as the tier not having the resource. An override the index knows
+    /// about and the disk no longer does is the ordinary way to reach that:
+    /// the directory is listed once at mount and files can move afterwards.
+    pub fn bytes(&self) -> Option<Cow<'_, [u8]>> {
+        match &self.payload {
+            OverridePayload::Bytes(bytes) => Some(Cow::Borrowed(bytes.as_slice())),
+            OverridePayload::File(path) => std::fs::read(path).ok().map(Cow::Owned),
+        }
+    }
 }
 
 /// Input model used to build deterministic override sources.
@@ -445,8 +473,8 @@ pub struct OverrideInput {
     pub resref: String,
     /// Resource type.
     pub resource_type: ResourceTypeCode,
-    /// Payload bytes.
-    pub data: Vec<u8>,
+    /// Where the payload comes from.
+    pub payload: OverridePayload,
     /// Stable source label used for deterministic ordering.
     pub source_label: String,
 }
@@ -464,7 +492,33 @@ pub struct OverrideCollision {
     pub ignored_source_label: String,
 }
 
-/// In-memory override source with deterministic duplicate handling.
+/// The `Override/` tier, indexed by key with deterministic duplicate handling.
+///
+/// # What a directory override holds
+///
+/// Names and paths, not payloads. A modded installation's `Override/` runs to
+/// gigabytes, almost all of it textures, and reading it at mount time made the
+/// cost of opening anything proportional to how heavily somebody had modded
+/// their game rather than to what was asked for. Bytes are read when a
+/// resource is resolved, the way the `chitin.key` tier has always worked.
+///
+/// One consequence worth knowing: a file deleted between mounting and
+/// resolving used to resolve anyway, from the copy held in memory, and now
+/// does not. That is the more honest answer, and it is a behaviour change.
+///
+/// # Only one of the constructors mounts a game
+///
+/// [`load_from_directory`](Self::load_from_directory) is the only one with a
+/// production caller. [`from_inputs`](Self::from_inputs),
+/// [`add_entry`](Self::add_entry), [`add_payload`](Self::add_payload) and
+/// [`GameVfs::push_override`] are used by tests and nothing else, to stand a
+/// resource up without writing a file for it.
+///
+/// They are kept because only something with a path behind it can be lazy:
+/// bytes handed in by a caller have no file to defer to. Saying which is which
+/// is worth the lines, because two ways to build one of these with no sign of
+/// which one a real install goes through is most of why the eager read here
+/// went unquestioned for as long as it did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OverrideSource {
     entries: Vec<OverrideEntry>,
@@ -478,10 +532,13 @@ impl OverrideSource {
         Self::default()
     }
 
-    /// Builds an override source from unsorted inputs.
+    /// Builds an override source from inputs already in hand.
     ///
     /// Inputs are sorted by source label (case-insensitive, then original text)
     /// before insertion to keep collision outcomes deterministic.
+    ///
+    /// Test-only in practice: no production code calls this, and a real
+    /// install is mounted through [`Self::load_from_directory`].
     #[cfg_attr(
         feature = "tracing",
         tracing::instrument(level = "debug", skip(inputs))
@@ -495,10 +552,10 @@ impl OverrideSource {
 
         let mut source = Self::new();
         for input in inputs {
-            source.add_entry(
+            source.add_payload(
                 &input.resref,
                 input.resource_type,
-                input.data,
+                input.payload,
                 input.source_label,
             )?;
         }
@@ -594,15 +651,11 @@ impl OverrideSource {
                 continue;
             }
 
-            let data = std::fs::read(&file_path).map_err(|source| GameVfsError::Io {
-                path: file_path.clone(),
-                source,
-            })?;
             let source_label = entry.file_name().to_string_lossy().into_owned();
             inputs.push(OverrideInput {
                 resref: stem.to_string(),
                 resource_type: ResourceTypeCode::from(resource_type),
-                data,
+                payload: OverridePayload::File(file_path),
                 source_label,
             });
         }
@@ -610,10 +663,14 @@ impl OverrideSource {
         Self::from_inputs(inputs)
     }
 
-    /// Adds one override entry.
+    /// Adds one override entry from bytes the caller already holds.
     ///
     /// Duplicate canonical keys are ignored after the first match and recorded
     /// in [`Self::collisions`].
+    ///
+    /// Test-only in practice, and the entry it adds cannot be lazy because
+    /// there is no file behind it. [`Self::add_payload`] is the same thing
+    /// with the choice made explicit.
     pub fn add_entry(
         &mut self,
         resref: &str,
@@ -621,12 +678,36 @@ impl OverrideSource {
         data: Vec<u8>,
         source_label: impl Into<String>,
     ) -> Result<(), GameVfsError> {
-        #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(this, data, source_label), fields(resref = resref, resource_type = resource_type.raw_id())))]
+        self.add_payload(
+            resref,
+            resource_type,
+            OverridePayload::Bytes(data),
+            source_label,
+        )
+    }
+
+    /// Adds one override entry, naming where its bytes come from.
+    ///
+    /// The same deterministic keep-first rule as [`Self::add_entry`]. A
+    /// [`OverridePayload::File`] entry is not read here, so adding one costs a
+    /// path rather than a payload.
+    ///
+    /// # Errors
+    ///
+    /// [`GameVfsError::InvalidResRef`] when `resref` is not a valid one.
+    pub fn add_payload(
+        &mut self,
+        resref: &str,
+        resource_type: ResourceTypeCode,
+        payload: OverridePayload,
+        source_label: impl Into<String>,
+    ) -> Result<(), GameVfsError> {
+        #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(this, payload, source_label), fields(resref = resref, resource_type = resource_type.raw_id())))]
         fn add_entry_inner(
             this: &mut OverrideSource,
             resref: &str,
             resource_type: ResourceTypeCode,
-            data: Vec<u8>,
+            payload: OverridePayload,
             source_label: impl Into<String>,
         ) -> Result<(), GameVfsError> {
             let source_label = source_label.into();
@@ -655,13 +736,13 @@ impl OverrideSource {
             this.entries.push(OverrideEntry {
                 resref: canonical,
                 resource_type,
-                data,
+                payload,
                 source_label,
             });
             this.key_index.insert(key, index);
             Ok(())
         }
-        add_entry_inner(self, resref, resource_type, data, source_label)
+        add_entry_inner(self, resref, resource_type, payload, source_label)
     }
 
     /// Returns all collision records.
@@ -686,13 +767,39 @@ impl OverrideSource {
     }
 
     /// Resolves one resource from the override source.
+    ///
+    /// Borrowed when the entry carries its own bytes, owned when it names a
+    /// file, which is the same split [`GameVfsResult::data`] already makes for
+    /// the seek-based tiers.
+    ///
+    /// A file that is named and will not read answers `None`, the same as one
+    /// that is not there at all. The tier walk treats both as "this tier does
+    /// not have it" and carries on to the next, which is what the engine does
+    /// with an unreadable override.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref, resource_type = resource_type.raw_id())))]
-    pub fn resolve(&self, resref: &ResRef, resource_type: ResourceTypeCode) -> Option<&[u8]> {
-        let resolved = self
+    pub fn resolve(
+        &self,
+        resref: &ResRef,
+        resource_type: ResourceTypeCode,
+    ) -> Option<Cow<'_, [u8]>> {
+        let entry = self
             .key_index
             .get(&(*resref, resource_type))
-            .and_then(|index| self.entries.get(*index))
-            .map(|entry| entry.data.as_slice());
+            .and_then(|index| self.entries.get(*index))?;
+        let resolved = match &entry.payload {
+            OverridePayload::Bytes(bytes) => Some(Cow::Borrowed(bytes.as_slice())),
+            OverridePayload::File(path) => match std::fs::read(path) {
+                Ok(bytes) => Some(Cow::Owned(bytes)),
+                Err(_error) => {
+                    trace_debug!(
+                        path = %path.display(),
+                        error = %_error,
+                        "an override file named by the index would not read"
+                    );
+                    None
+                }
+            },
+        };
         trace_debug!(resolved = resolved.is_some(), "override lookup complete");
         resolved
     }
@@ -863,6 +970,10 @@ impl GameVfs {
     ///
     /// Subsequent pushes stack: the last `push_override` call has
     /// the highest precedence among extras.
+    ///
+    /// Test-only in practice. A mounted install gets its override tier from
+    /// [`OverrideSource::load_from_directory`] inside
+    /// [`Self::from_game_root`].
     pub fn push_override(&mut self, source: OverrideSource) {
         self.extra_overrides.push(source);
     }
@@ -1434,9 +1545,13 @@ impl GameVfs {
                 if mode.reject(&mut seen, entry.resref) {
                     continue;
                 }
+                // Read here rather than at mount, so a sweep costs the type it
+                // asked for rather than the whole directory. An entry whose
+                // file has gone is skipped, matching what `resolve` answers.
+                let Some(data) = entry.bytes() else { continue };
                 callback(
                     &entry.resref,
-                    &entry.data,
+                    &data,
                     ResourceOrigin::ExtraOverride {
                         tier_index: idx,
                         source_label: entry.source_label.clone(),
@@ -1459,9 +1574,10 @@ impl GameVfs {
             if mode.reject(&mut seen, entry.resref) {
                 continue;
             }
+            let Some(data) = entry.bytes() else { continue };
             callback(
                 &entry.resref,
-                &entry.data,
+                &data,
                 ResourceOrigin::OverrideDir {
                     source_label: entry.source_label.clone(),
                 },
@@ -1769,7 +1885,7 @@ impl GameVfs {
                     provenance: ResolutionProvenance::Override,
                     resref: *resref,
                     resource_type,
-                    data: Cow::Borrowed(data),
+                    data,
                 });
             }
         }
@@ -1788,7 +1904,7 @@ impl GameVfs {
                 provenance: ResolutionProvenance::Override,
                 resref: *resref,
                 resource_type,
-                data: Cow::Borrowed(data),
+                data,
             });
         }
 
@@ -2176,6 +2292,7 @@ mod tests {
     use rakata_core::ResRef;
     use rakata_core::{ResourceType, ResourceTypeCode};
 
+    use super::OverridePayload;
     use super::{
         classify_tpc_embedded_payload, GameVfs, GameVfsError, OverrideInput, OverrideSource,
         TpcEmbeddedPayloadHint, TpcHandoffError,
@@ -2247,7 +2364,7 @@ mod tests {
         let override_source = OverrideSource::from_inputs(vec![OverrideInput {
             resref: "MoDuLe".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Dlg),
-            data: b"override".to_vec(),
+            payload: OverridePayload::Bytes(b"override".to_vec()),
             source_label: "override/Module.dlg".into(),
         }])
         .expect("override source");
@@ -2266,13 +2383,13 @@ mod tests {
             OverrideInput {
                 resref: "module".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Dlg),
-                data: b"late".to_vec(),
+                payload: OverridePayload::Bytes(b"late".to_vec()),
                 source_label: "z_override/module.dlg".into(),
             },
             OverrideInput {
                 resref: "MoDuLe".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Dlg),
-                data: b"early".to_vec(),
+                payload: OverridePayload::Bytes(b"early".to_vec()),
                 source_label: "a_override/MODULE.dlg".into(),
             },
         ])
@@ -2293,7 +2410,7 @@ mod tests {
         let override_source = OverrideSource::from_inputs(vec![OverrideInput {
             resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Txi),
-            data: b"mipmap 0".to_vec(),
+            payload: OverridePayload::Bytes(b"mipmap 0".to_vec()),
             source_label: "override/module.txi".into(),
         }])
         .expect("override source");
@@ -2311,13 +2428,13 @@ mod tests {
             OverrideInput {
                 resref: "MoDuLe".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Tpc),
-                data: b"texture".to_vec(),
+                payload: OverridePayload::Bytes(b"texture".to_vec()),
                 source_label: "override/module.tpc".into(),
             },
             OverrideInput {
                 resref: "module".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Txi),
-                data: b"mipmap 0".to_vec(),
+                payload: OverridePayload::Bytes(b"mipmap 0".to_vec()),
                 source_label: "override/module.txi".into(),
             },
         ])
@@ -2342,13 +2459,13 @@ mod tests {
             OverrideInput {
                 resref: "module".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Tpc),
-                data: b"lower-texture".to_vec(),
+                payload: OverridePayload::Bytes(b"lower-texture".to_vec()),
                 source_label: "lower/module.tpc".into(),
             },
             OverrideInput {
                 resref: "module".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Txi),
-                data: b"lower-txi".to_vec(),
+                payload: OverridePayload::Bytes(b"lower-txi".to_vec()),
                 source_label: "lower/module.txi".into(),
             },
         ])
@@ -2356,7 +2473,7 @@ mod tests {
         let higher = OverrideSource::from_inputs(vec![OverrideInput {
             resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Txi),
-            data: b"higher-txi".to_vec(),
+            payload: OverridePayload::Bytes(b"higher-txi".to_vec()),
             source_label: "higher/module.txi".into(),
         }])
         .expect("higher override source");
@@ -2381,14 +2498,14 @@ mod tests {
         let lower = OverrideSource::from_inputs(vec![OverrideInput {
             resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Ifo),
-            data: b"lower-ifo".to_vec(),
+            payload: OverridePayload::Bytes(b"lower-ifo".to_vec()),
             source_label: "lower/module.ifo".into(),
         }])
         .expect("lower override source");
         let higher = OverrideSource::from_inputs(vec![OverrideInput {
             resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Ifo),
-            data: b"higher-ifo".to_vec(),
+            payload: OverridePayload::Bytes(b"higher-ifo".to_vec()),
             source_label: "higher/module.ifo".into(),
         }])
         .expect("higher override source");
@@ -2431,14 +2548,14 @@ mod tests {
             inputs.push(OverrideInput {
                 resref: "module".into(),
                 resource_type: ResourceTypeCode::from(ty),
-                data: label.as_bytes().to_vec(),
+                payload: OverridePayload::Bytes(label.as_bytes().to_vec()),
                 source_label: format!("override/module.{label}"),
             });
         }
         inputs.push(OverrideInput {
             resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Txi),
-            data: b"mipmap 0".to_vec(),
+            payload: OverridePayload::Bytes(b"mipmap 0".to_vec()),
             source_label: "override/module.txi".into(),
         });
 
@@ -2475,13 +2592,13 @@ mod tests {
             OverrideInput {
                 resref: "module".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Tpc),
-                data: tpc_bytes.clone(),
+                payload: OverridePayload::Bytes(tpc_bytes.clone()),
                 source_label: "override/module.tpc".into(),
             },
             OverrideInput {
                 resref: "module".into(),
                 resource_type: ResourceTypeCode::from(ResourceType::Txi),
-                data: b"external 1".to_vec(),
+                payload: OverridePayload::Bytes(b"external 1".to_vec()),
                 source_label: "override/module.txi".into(),
             },
         ])
@@ -2504,7 +2621,7 @@ mod tests {
         let override_source = OverrideSource::from_inputs(vec![OverrideInput {
             resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Tpc),
-            data: b"bad".to_vec(),
+            payload: OverridePayload::Bytes(b"bad".to_vec()),
             source_label: "override/module.tpc".into(),
         }])
         .expect("override source");
@@ -2525,7 +2642,7 @@ mod tests {
         let override_source = OverrideSource::from_inputs(vec![OverrideInput {
             resref: "module".into(),
             resource_type: ResourceTypeCode::from(ResourceType::Tpc),
-            data: tpc_bytes,
+            payload: OverridePayload::Bytes(tpc_bytes),
             source_label: "override/module.tpc".into(),
         }])
         .expect("override source");
@@ -2637,7 +2754,8 @@ mod tests {
             assert_eq!(
                 source
                     .resolve(&resref, ResourceTypeCode::from(ResourceType::Uti))
-                    .expect("must resolve"),
+                    .expect("must resolve")
+                    .as_ref(),
                 b"item bytes",
             );
         }
@@ -2660,14 +2778,16 @@ mod tests {
             assert_eq!(
                 source
                     .resolve(&blaster, ResourceTypeCode::from(ResourceType::Uti))
-                    .expect("uti resolves"),
+                    .expect("uti resolves")
+                    .as_ref(),
                 b"upper ext",
             );
             let bastila = ResRef::new("p_bastila").expect("valid resref");
             assert_eq!(
                 source
                     .resolve(&bastila, ResourceTypeCode::from(ResourceType::Utc))
-                    .expect("utc resolves"),
+                    .expect("utc resolves")
+                    .as_ref(),
                 b"creature bytes",
             );
         }

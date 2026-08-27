@@ -14,6 +14,7 @@ use std::path::Path;
 use rakata_core::ResRef;
 use rakata_core::{ResourceId, ResourceType, ResourceTypeCode};
 use rakata_extract::game_vfs::OverrideInput;
+use rakata_extract::OverridePayload;
 use rakata_extract::{GameVfs, GameVfsError, OverrideSource, ResolutionProvenance};
 use rakata_formats::{write_bif_to_vec, write_key_to_vec, write_rim_to_vec, Bif, Key, Rim};
 use tempfile::TempDir;
@@ -97,7 +98,7 @@ fn resolver_extra_override_takes_precedence_over_chitin() -> Result<(), Box<dyn 
     let extras = OverrideSource::from_inputs(vec![OverrideInput {
         resref: "module".into(),
         resource_type: dlg_type,
-        data: b"override-data".to_vec(),
+        payload: OverridePayload::Bytes(b"override-data".to_vec()),
         source_label: "test/module.dlg".into(),
     }])?;
 
@@ -148,7 +149,7 @@ fn resolver_override_dir_loses_to_extra_override_layer() -> Result<(), Box<dyn E
     let extras = OverrideSource::from_inputs(vec![OverrideInput {
         resref: "g_w_blstr".into(),
         resource_type: ResourceTypeCode::from(ResourceType::Uti),
-        data: b"extras-version".to_vec(),
+        payload: OverridePayload::Bytes(b"extras-version".to_vec()),
         source_label: "test/extra.uti".into(),
     }])?;
 
@@ -480,7 +481,7 @@ fn for_each_resource_dedupes_with_first_tier_winning() -> Result<(), Box<dyn Err
     let extras = OverrideSource::from_inputs(vec![OverrideInput {
         resref: "g_w_blstr".into(),
         resource_type: uti_type,
-        data: b"extra".to_vec(),
+        payload: OverridePayload::Bytes(b"extra".to_vec()),
         source_label: "test/extra.uti".into(),
     }])?;
     let vfs = GameVfs::from_game_root(temp.path())?.with_override(extras);
@@ -890,5 +891,91 @@ fn enumeration_reports_the_same_defects_the_resolve_walk_does() -> Result<(), Bo
     assert_eq!(defects.len(), 1);
     assert_eq!(defects[0].tier, DefectTier::Chitin);
 
+    Ok(())
+}
+
+// -- The override tier reads on resolve, not on mount --
+
+/// Mounting an override directory does not read what is in it.
+///
+/// The guard uses a populated directory of deliberately large files. Every
+/// measurement before this one was taken against a vanilla install, whose
+/// `Override` is empty, so it reported this tier as free whether it read the
+/// files or not: a test that mounts an empty directory cannot exhibit the
+/// property at all.
+///
+/// The numbers are a size ratio rather than an absolute. What is asserted is
+/// that mounting costs something unrelated to what the directory holds, which
+/// is the property; how many bytes a process happens to occupy is not.
+#[test]
+fn mounting_an_override_does_not_read_its_files() -> Result<(), Box<dyn Error>> {
+    let temp = tempfile::TempDir::new()?;
+    let override_dir = temp.path().join("Override");
+    fs::create_dir_all(&override_dir)?;
+
+    // Eight megabytes of payload under names the loader accepts. Read eagerly
+    // this is eight megabytes of `Vec<u8>`; indexed it is eight paths.
+    let bulk = vec![b'x'; 1024 * 1024];
+    for index in 0..8 {
+        fs::write(override_dir.join(format!("bulk{index:03}.tga")), &bulk)?;
+    }
+    // And one real resource, so the tier is asserted to still work rather than
+    // merely to be cheap.
+    fs::write(override_dir.join("g_w_test001.uti"), b"item bytes")?;
+
+    let source = OverrideSource::load_from_directory(&override_dir)?;
+    assert_eq!(source.len(), 9, "every file should be indexed");
+
+    // The index holds paths. Summing what it retains is a fraction of what the
+    // directory holds, and it is the assertion that the bytes were not read.
+    let retained: usize = source
+        .entries()
+        .iter()
+        .map(|entry| match &entry.payload {
+            OverridePayload::Bytes(bytes) => bytes.len(),
+            OverridePayload::File(path) => path.as_os_str().len(),
+        })
+        .sum();
+    assert!(
+        retained < 8 * 1024 * 1024 / 100,
+        "the mount retained {retained} bytes, which is too close to what the directory holds \
+         for the files to have gone unread"
+    );
+
+    // And the tier still answers, reading the file at the point it is asked.
+    let resref = ResRef::new("g_w_test001")?;
+    let resolved = source
+        .resolve(&resref, ResourceTypeCode::from(ResourceType::Uti))
+        .expect("the indexed resource resolves");
+    assert_eq!(resolved.as_ref(), b"item bytes");
+    Ok(())
+}
+
+/// A file that goes away between mounting and resolving is reported missing
+/// rather than served from a copy taken at mount.
+///
+/// This is the behaviour change the laziness brings, and it is the honest
+/// answer: the resource is not there when it is asked for.
+#[test]
+fn an_override_file_removed_after_mounting_no_longer_resolves() -> Result<(), Box<dyn Error>> {
+    let temp = tempfile::TempDir::new()?;
+    let override_dir = temp.path().join("Override");
+    fs::create_dir_all(&override_dir)?;
+    let file = override_dir.join("g_w_test001.uti");
+    fs::write(&file, b"item bytes")?;
+
+    let source = OverrideSource::load_from_directory(&override_dir)?;
+    let resref = ResRef::new("g_w_test001")?;
+    let uti = ResourceTypeCode::from(ResourceType::Uti);
+    assert!(
+        source.resolve(&resref, uti).is_some(),
+        "it resolves at first"
+    );
+
+    fs::remove_file(&file)?;
+    assert!(
+        source.resolve(&resref, uti).is_none(),
+        "a deleted override was still served from memory"
+    );
     Ok(())
 }

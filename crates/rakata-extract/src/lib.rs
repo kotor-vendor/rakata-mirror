@@ -70,6 +70,7 @@ pub use game_vfs::MdlWithMdxHandoffResult;
 /// Parsed MDL handoff view plus optional MDX vertex data.
 pub use game_vfs::MdlWithMdxResult;
 /// Deterministic in-memory override source for GameVfs APIs.
+pub use game_vfs::OverridePayload;
 pub use game_vfs::OverrideSource;
 /// A tier walk's outcome: what was found, and what was unreadable.
 pub use game_vfs::Resolution;

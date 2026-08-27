@@ -312,7 +312,7 @@ mod tests {
             .map(|(resref, ty, data)| OverrideInput {
                 resref: (*resref).to_string(),
                 resource_type: ResourceTypeCode::from(*ty),
-                data: data.clone(),
+                payload: rakata_extract::OverridePayload::Bytes(data.clone()),
                 source_label: format!("test/{resref}"),
             })
             .collect();

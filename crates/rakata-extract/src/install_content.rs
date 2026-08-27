@@ -11,6 +11,7 @@
 //! first text lookup and not before, so a caller that only ever asks for
 //! tables never pays for it, which is what `&mut self` on the trait is for.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use rakata_core::fs::find_case_insensitive_file;
@@ -45,6 +46,21 @@ pub struct InstallContent<'a> {
     vfs: &'a GameVfs,
     tables: TwoDaCache<'a>,
     talk_table: TalkTableSlot,
+    /// Names already resolved, including the ones that resolved to nothing.
+    ///
+    /// The override tier holds paths and reads on resolve, so asking for the
+    /// same name twice is a file read rather than a memory hit. A UI drawing a
+    /// list of items asks per row, so without this a scroll is a read per
+    /// visible row per frame.
+    ///
+    /// The resolved string is cached rather than the bytes it came from. It is
+    /// a fraction of the size, and it is what the caller wanted: keeping the
+    /// blueprint would mean parsing it again on every hit.
+    ///
+    /// A miss is cached too. "This install has no such item" costs the same
+    /// walk to work out as a hit, and it is the answer a modded save asks for
+    /// most.
+    names: HashMap<(ResRef, ResourceTypeCode, String), Option<String>>,
 }
 
 impl<'a> InstallContent<'a> {
@@ -58,6 +74,7 @@ impl<'a> InstallContent<'a> {
             vfs,
             tables: TwoDaCache::new(vfs),
             talk_table: TalkTableSlot::Unloaded,
+            names: HashMap::new(),
         }
     }
 
@@ -138,6 +155,39 @@ impl ContentSource for InstallContent<'_> {
         resource_type: ResourceTypeCode,
         label: &str,
     ) -> Option<String> {
+        let key = (*resref, resource_type, label.to_owned());
+        if let Some(known) = self.names.get(&key) {
+            return known.clone();
+        }
+        let resolved = self.read_localized(resref, resource_type, label);
+        self.names.insert(key, resolved.clone());
+        resolved
+    }
+
+    /// Answers by resolving the resource and dropping the bytes, since the
+    /// tier walk has no probe that stops short of reading. Fine for the
+    /// handful of references a view resolves; a caller checking thousands
+    /// should expect the reads.
+    fn resource_exists(
+        &mut self,
+        resref: &ResRef,
+        resource_type: ResourceTypeCode,
+    ) -> Option<bool> {
+        Some(self.vfs.resolve(resref, resource_type).is_some())
+    }
+}
+
+impl InstallContent<'_> {
+    /// Resolves one name, reading whatever it takes.
+    ///
+    /// Split from the cached entry point so the caching is one place and this
+    /// stays the plain description of where a name comes from.
+    fn read_localized(
+        &mut self,
+        resref: &ResRef,
+        resource_type: ResourceTypeCode,
+        label: &str,
+    ) -> Option<String> {
         // Copied out before anything else, because reading the text below
         // takes the talk table mutably and the resolved bytes borrow the VFS.
         let bytes = self
@@ -159,18 +209,6 @@ impl ContentSource for InstallContent<'_> {
         }
         self.text(name.string_ref).or(embedded)
     }
-
-    /// Answers by resolving the resource and dropping the bytes, since the
-    /// tier walk has no probe that stops short of reading. Fine for the
-    /// handful of references a view resolves; a caller checking thousands
-    /// should expect the reads.
-    fn resource_exists(
-        &mut self,
-        resref: &ResRef,
-        resource_type: ResourceTypeCode,
-    ) -> Option<bool> {
-        Some(self.vfs.resolve(resref, resource_type).is_some())
-    }
 }
 
 #[cfg(test)]
@@ -181,8 +219,8 @@ mod tests {
     use rakata_formats::content_source::NoSource;
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDaRow};
     use rakata_formats::{
-        write_key_to_vec, write_tlk_to_vec, GffLocalizedString, GffLocalizedSubstring, GffStruct,
-        Key, Tlk, TlkEntry,
+        gff_label, write_gff_to_vec, write_key_to_vec, write_tlk_to_vec, Gff, GffLocalizedString,
+        GffLocalizedSubstring, GffStruct, Key, Tlk, TlkEntry,
     };
     use std::fs;
     use tempfile::TempDir;
@@ -294,6 +332,63 @@ mod tests {
         assert!(
             matches!(content.talk_table, TalkTableSlot::Unavailable),
             "the failed load is recorded so the next lookup does not hit the disk again"
+        );
+    }
+
+    /// A name resolved once is not read again.
+    ///
+    /// Proved by taking the file away between the two calls. The override tier
+    /// reads on resolve now, so an uncached second lookup would go to a file
+    /// that is no longer there and answer `None`.
+    ///
+    /// This matters because the tier stopped holding bytes: a list drawing one
+    /// row per item asks for a name per row, and without the cache that is a
+    /// read per row per frame.
+    #[test]
+    fn a_name_is_read_once_and_remembered() {
+        let temp = TempDir::new().expect("tempdir");
+        let override_dir = temp.path().join("Override");
+        fs::create_dir_all(&override_dir).expect("create");
+
+        // A blueprint whose name is embedded rather than in the talk table, so
+        // the fixture needs no `dialog.tlk`.
+        let mut root = GffStruct::new(-1);
+        root.push_field(
+            gff_label!("LocalizedName"),
+            GffValue::LocalizedString(GffLocalizedString {
+                string_ref: StrRef::invalid(),
+                substrings: vec![GffLocalizedSubstring {
+                    string_id: 0,
+                    text: "Test Blade".to_owned(),
+                }],
+            }),
+        );
+        let bytes = write_gff_to_vec(&Gff {
+            file_type: *b"UTI ",
+            root,
+        })
+        .expect("the fixture encodes");
+        let file = override_dir.join("g_w_test001.uti");
+        fs::write(&file, bytes).expect("write");
+
+        let mut vfs = GameVfs::new();
+        vfs.push_override(
+            OverrideSource::load_from_directory(&override_dir).expect("the directory indexes"),
+        );
+        let mut content = InstallContent::new(&vfs);
+        let resref = ResRef::new("g_w_test001").expect("a resref");
+        let uti = ResourceTypeCode::from(ResourceType::Uti);
+
+        assert_eq!(
+            content.localized(&resref, uti, "LocalizedName"),
+            Some("Test Blade".to_owned())
+        );
+
+        fs::remove_file(&file).expect("remove");
+        assert_eq!(
+            content.localized(&resref, uti, "LocalizedName"),
+            Some("Test Blade".to_owned()),
+            "the name was read from the file a second time rather than remembered"
         );
     }
 

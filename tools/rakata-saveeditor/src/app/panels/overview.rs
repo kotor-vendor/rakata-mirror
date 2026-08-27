@@ -12,8 +12,7 @@ use rakata_formats::GffPath;
 
 use rakata_save::slot::SlotRole;
 
-use crate::app::dirty;
-use crate::app::history::History;
+use crate::app::edit::Editor;
 use crate::session::{DocumentId, SaveSession};
 
 /// The load-menu metadata, one of the two files this panel edits.
@@ -46,10 +45,10 @@ pub(super) fn render(
     ui: &mut Ui,
     session: &mut SaveSession,
     texture: Option<&TextureHandle>,
-    history: &mut History,
+    editor: &mut Editor,
 ) {
     ui.columns(2, |columns| {
-        facts(&mut columns[0], session, history);
+        facts(&mut columns[0], session, editor);
         columns[1].heading("Screenshot");
         columns[1].separator();
         super::screenshot::render(&mut columns[1], texture);
@@ -57,7 +56,7 @@ pub(super) fn render(
 }
 
 /// The read-only half: what the mount already decoded.
-fn facts(ui: &mut Ui, session: &mut SaveSession, history: &mut History) {
+fn facts(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
     let save = session.save();
     let slot_role = save.slot().role;
     let damaged = save.is_damaged();
@@ -101,7 +100,7 @@ fn facts(ui: &mut Ui, session: &mut SaveSession, history: &mut History) {
     }
 
     ui.separator();
-    editable(ui, session, history);
+    editable(ui, session, editor);
 }
 
 /// The editable half, written through the session's documents.
@@ -111,19 +110,19 @@ fn facts(ui: &mut Ui, session: &mut SaveSession, history: &mut History) {
 /// one value to `CHEATUSED` and to the party table's `PT_CHEAT_USED`, so a
 /// control that set only one would leave the save disagreeing with itself
 /// about whether it had been cheated.
-fn editable(ui: &mut Ui, session: &mut SaveSession, history: &mut History) {
-    if let Some(cheated) = metadata_fields(ui, session, history) {
-        mirror_cheat_flag(session, cheated, history);
+fn editable(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
+    if let Some(cheated) = metadata_fields(ui, session, editor) {
+        mirror_cheat_flag(session, cheated, editor);
     }
     ui.separator();
-    purse_fields(ui, session, history);
+    purse_fields(ui, session, editor);
 }
 
 /// The load-menu metadata, answering with the cheat flag when it just moved.
 ///
 /// The flag comes back rather than being written here, because its other copy
 /// is in a file this cannot hold open at the same time.
-fn metadata_fields(ui: &mut Ui, session: &mut SaveSession, history: &mut History) -> Option<bool> {
+fn metadata_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) -> Option<bool> {
     let id = metadata();
     let document = match session.document(&id) {
         Ok(document) => document,
@@ -138,49 +137,43 @@ fn metadata_fields(ui: &mut Ui, session: &mut SaveSession, history: &mut History
     // mount would show the value as it was when the save was opened and leave
     // a field that visibly ignores what was just typed into it.
     let mut name: String = document.get_as("SAVEGAMENAME").unwrap_or_default();
-    let mut cheated: bool = document.get_as("CHEATUSED").unwrap_or(false);
-    let mut moved = None;
-
-    // Collected while the grid is drawn and applied after, because reverting
-    // mutates the map the marker is read out of.
-    let mut revert: Option<GffPath> = None;
+    let was_cheated: bool = document.get_as("CHEATUSED").unwrap_or(false);
+    let mut cheated = was_cheated;
 
     egui::Grid::new("overview-editable")
         .num_columns(3)
         .show(ui, |ui| {
             ui.label("Save name");
-            if ui.text_edit_singleline(&mut name).changed() {
+            editor.field(ui, &id, document, &at("SAVEGAMENAME"), |ui| {
                 // The document drops a recording that comes back to what the
                 // file held, so a field rewriting its own value every frame
                 // costs one comparison rather than a change row.
-                write(history, &id, document, "SAVEGAMENAME", name.clone());
-            }
-            marker(ui, document, "SAVEGAMENAME", &mut revert);
+                ui.text_edit_singleline(&mut name)
+                    .changed()
+                    .then(|| name.clone())
+            });
             ui.end_row();
 
             ui.label("Cheat used");
-            if ui.checkbox(&mut cheated, "").changed() {
-                write(history, &id, document, "CHEATUSED", u8::from(cheated));
-                moved = Some(cheated);
-            }
-            marker(ui, document, "CHEATUSED", &mut revert);
+            editor.field(ui, &id, document, &at("CHEATUSED"), |ui| {
+                ui.checkbox(&mut cheated, "")
+                    .changed()
+                    .then(|| u8::from(cheated))
+            });
             ui.end_row();
         });
 
-    if let Some(path) = revert {
-        let flag = path.to_string() == "CHEATUSED";
-        revert_at(history, &id, document, &path);
-        // Putting one copy back has to put the other back too, or a revert is
-        // how the two come apart.
-        if flag {
-            moved = Some(document.get_as("CHEATUSED").unwrap_or(false));
-        }
-    }
-    moved
+    // Compared either side of the grid rather than reported by the control,
+    // because the checkbox is not the only thing that moves this flag: the
+    // marker beside it reverts, and both copies have to follow. Reading it
+    // back also means an undo, which lands outside this frame, leaves the two
+    // agreeing without the mirror fighting it.
+    let now: bool = document.get_as("CHEATUSED").unwrap_or(false);
+    (now != was_cheated).then_some(now)
 }
 
 /// The purse and the shared pool, both on the party table.
-fn purse_fields(ui: &mut Ui, session: &mut SaveSession, history: &mut History) {
+fn purse_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
     let id = party_table();
     let document = match session.document(&id) {
         Ok(document) => document,
@@ -192,29 +185,26 @@ fn purse_fields(ui: &mut Ui, session: &mut SaveSession, history: &mut History) {
 
     let mut credits: u32 = document.get_as("PT_GOLD").unwrap_or_default();
     let mut pool: i32 = document.get_as("PT_XP_POOL").unwrap_or_default();
-    let mut revert: Option<GffPath> = None;
 
     egui::Grid::new("overview-purse")
         .num_columns(3)
         .show(ui, |ui| {
             ui.label("Credits");
-            if ui.add(egui::DragValue::new(&mut credits)).changed() {
-                write(history, &id, document, "PT_GOLD", credits);
-            }
-            marker(ui, document, "PT_GOLD", &mut revert);
+            editor.field(ui, &id, document, &at("PT_GOLD"), |ui| {
+                ui.add(egui::DragValue::new(&mut credits))
+                    .changed()
+                    .then_some(credits)
+            });
             ui.end_row();
 
             ui.label("Party XP");
-            if ui.add(egui::DragValue::new(&mut pool)).changed() {
-                write(history, &id, document, "PT_XP_POOL", pool);
-            }
-            marker(ui, document, "PT_XP_POOL", &mut revert);
+            editor.field(ui, &id, document, &at("PT_XP_POOL"), |ui| {
+                ui.add(egui::DragValue::new(&mut pool))
+                    .changed()
+                    .then_some(pool)
+            });
             ui.end_row();
         });
-
-    if let Some(path) = revert {
-        revert_at(history, &id, document, &path);
-    }
 }
 
 /// Writes the party table's copy of the cheat flag.
@@ -222,94 +212,22 @@ fn purse_fields(ui: &mut Ui, session: &mut SaveSession, history: &mut History) {
 /// `savenfo`'s `CHEATUSED` and the party table's `PT_CHEAT_USED` are one flag
 /// the engine writes into two files. The save carries both, and a save whose
 /// two copies disagree is one no writer of the engine's could have produced.
-fn mirror_cheat_flag(session: &mut SaveSession, cheated: bool, history: &mut History) {
+fn mirror_cheat_flag(session: &mut SaveSession, cheated: bool, editor: &mut Editor) {
     let id = party_table();
     match session.document(&id) {
-        Ok(document) => write(history, &id, document, "PT_CHEAT_USED", u8::from(cheated)),
+        Ok(document) => editor.mirror(&id, document, &at("PT_CHEAT_USED"), u8::from(cheated)),
         Err(error) => {
             tracing::error!(%error, "the party table would not open to follow the cheat flag");
         }
     }
 }
 
-/// Writes one field, and says so in the log when it does not land.
+/// One of this panel's own addresses.
 ///
-/// A refused edit is otherwise silent: the control springs back on the next
-/// frame with nothing on screen saying why.
-fn write<T: rakata_formats::schema::GffScalar>(
-    history: &mut History,
-    id: &DocumentId,
-    document: &mut rakata_formats::GffDocument,
-    field: &str,
-    value: T,
-) {
-    let Ok(at) = GffPath::from_str(field) else {
-        tracing::error!(field, "an overview address would not parse");
-        return;
-    };
-    if let Err(error) = history.around(id, &at, document, |document| document.set(field, value)) {
-        tracing::error!(field, %error, "an overview edit did not apply");
-    }
-}
-
-/// Puts one field back to what the file it was opened from held.
-fn revert_at(
-    history: &mut History,
-    id: &DocumentId,
-    document: &mut rakata_formats::GffDocument,
-    path: &GffPath,
-) {
-    let Some(change) = document.changes().get(path).cloned() else {
-        return;
-    };
-    // Recorded like any other action. Putting a field back to what the file
-    // held is something the user did, and ctrl-Z has to be able to take it
-    // back like anything else.
-    let outcome = history.around(id, path, document, |document| {
-        match (change.before, change.current) {
-            (Some(before), Some(_)) => document.set_at(path, before).map(|_| ()),
-            (None, Some(_)) => document.remove_at(path).map(|_| ()),
-            (Some(before), None) => document.insert_at(path, before),
-            (None, None) => Ok(()),
-        }
-    });
-    if let Err(error) = outcome {
-        tracing::error!(%path, %error, "a revert did not apply");
-    }
-}
-
-/// The mark beside a field that differs from the file it was opened from.
-///
-/// Read out of the document rather than out of a flag this panel keeps. A
-/// second record of what changed is the failure the change map exists to
-/// prevent, moved into the panel.
-///
-/// Nothing is drawn for a clean field, so the ordinary case is quiet and the
-/// mark means something when it appears.
-fn marker(
-    ui: &mut Ui,
-    document: &rakata_formats::GffDocument,
-    label: &str,
-    revert: &mut Option<GffPath>,
-) {
-    let Ok(path) = GffPath::from_str(label) else {
-        return;
-    };
-    let Some(change) = dirty::at(document, &path) else {
-        ui.label("");
-        return;
-    };
-    let was = change
-        .before
-        .as_ref()
-        .map_or_else(|| "(absent)".to_owned(), crate::app::review::render_value);
-    if ui
-        .button("revert")
-        .on_hover_text(format!("the file holds {was}"))
-        .clicked()
-    {
-        *revert = Some(path);
-    }
+/// Every caller passes a literal, so the parse cannot fail on anything a user
+/// can reach.
+fn at(field: &str) -> GffPath {
+    GffPath::from_str(field).expect("the panel's addresses are literals")
 }
 
 #[cfg(test)]
@@ -321,6 +239,39 @@ mod tests {
     use rakata_extract::GameVfs;
 
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
+
+    /// What an [`Editor`] borrows, owned so a test can hand out several.
+    #[derive(Default)]
+    struct EditorState {
+        history: crate::app::history::History,
+        failures: crate::app::edit::Failures,
+    }
+
+    fn editor(state: &mut EditorState) -> Editor<'_> {
+        Editor::new(&mut state.history, &mut state.failures)
+    }
+
+    /// Moves the load menu's copy of the cheat flag, by whatever route.
+    ///
+    /// The mirror is what the tests below are about, so how the first copy
+    /// moved is deliberately not part of them.
+    fn set_menu_flag(session: &mut SaveSession, flag: bool) {
+        session
+            .document(&metadata())
+            .expect("a savenfo")
+            .set("CHEATUSED", u8::from(flag))
+            .expect("the address resolves");
+    }
+
+    /// Runs one frame with no window and no input.
+    fn draw(contents: impl FnMut(&mut Ui)) {
+        let mut contents = contents;
+        let context = egui::Context::default();
+        context.set_fonts(egui::FontDefinitions::empty());
+        let _ = context.run(egui::RawInput::default(), |context| {
+            egui::CentralPanel::default().show(context, &mut contents);
+        });
+    }
 
     fn session() -> SaveSession {
         SaveSession::open(
@@ -353,20 +304,15 @@ mod tests {
     #[test]
     fn setting_the_cheat_flag_moves_both_copies() {
         let mut session = session();
+        let mut state = EditorState::default();
         let (menu, table) = both_flags(&mut session);
         assert_eq!(
             menu, table,
             "the fixture disagrees with itself to begin with"
         );
 
-        write(
-            &mut History::default(),
-            &metadata(),
-            session.document(&metadata()).expect("a savenfo"),
-            "CHEATUSED",
-            u8::from(!menu),
-        );
-        mirror_cheat_flag(&mut session, !menu, &mut History::default());
+        set_menu_flag(&mut session, !menu);
+        mirror_cheat_flag(&mut session, !menu, &mut editor(&mut state));
 
         assert_eq!(
             both_flags(&mut session),
@@ -381,35 +327,26 @@ mod tests {
     #[test]
     fn reverting_the_cheat_flag_moves_both_copies_back() {
         let mut session = session();
+        let mut state = EditorState::default();
         let (menu, _) = both_flags(&mut session);
 
-        write(
-            &mut History::default(),
-            &metadata(),
-            session.document(&metadata()).expect("a savenfo"),
-            "CHEATUSED",
-            u8::from(!menu),
-        );
-        mirror_cheat_flag(&mut session, !menu, &mut History::default());
+        set_menu_flag(&mut session, !menu);
+        mirror_cheat_flag(&mut session, !menu, &mut editor(&mut state));
         assert_eq!(
             both_flags(&mut session),
             (!menu, !menu),
             "nothing had moved, so the revert below would have nothing to undo"
         );
 
-        let path = GffPath::from_str("CHEATUSED").expect("an address");
-        revert_at(
-            &mut History::default(),
-            &metadata(),
-            session.document(&metadata()).expect("a savenfo"),
-            &path,
-        );
+        // However the flag got put back. What is under test is that the other
+        // copy follows it, not the route the first one took.
+        set_menu_flag(&mut session, menu);
         let restored = session
             .document(&metadata())
             .expect("a savenfo")
             .get_as("CHEATUSED")
             .expect("still there");
-        mirror_cheat_flag(&mut session, restored, &mut History::default());
+        mirror_cheat_flag(&mut session, restored, &mut editor(&mut state));
 
         assert_eq!(both_flags(&mut session), (menu, menu));
     }
@@ -423,13 +360,17 @@ mod tests {
     #[test]
     fn the_purse_and_the_pool_are_written_to_the_party_table() {
         let mut session = session();
-        let document = session.document(&party_table()).expect("a party table");
-
-        let history = &mut History::default();
+        let mut state = EditorState::default();
         let id = party_table();
-        write(history, &id, document, "PT_GOLD", 12_345_u32);
-        write(history, &id, document, "PT_XP_POOL", -7_i32);
 
+        draw(|ui| {
+            let document = session.document(&id).expect("a party table");
+            let mut editor = editor(&mut state);
+            editor.field(ui, &id, document, &at("PT_GOLD"), |_ui| Some(12_345_u32));
+            editor.field(ui, &id, document, &at("PT_XP_POOL"), |_ui| Some(-7_i32));
+        });
+
+        let document = session.document(&id).expect("a party table");
         assert_eq!(
             document.get_as::<u32>("PT_GOLD").expect("still there"),
             12_345

@@ -19,9 +19,9 @@ use egui::Ui;
 
 use std::str::FromStr as _;
 
-use rakata_formats::{GffPath, GffValue};
+use rakata_formats::GffPath;
 
-use crate::app::history::History;
+use crate::app::edit::Editor;
 use crate::session::{DocumentId, SaveSession};
 
 /// The party table, which is where the engine keeps the journal.
@@ -35,6 +35,14 @@ fn party_table() -> DocumentId {
 /// and the review pane naming the same address for the same edit.
 fn entry_path(index: usize, label: &str) -> String {
     format!("JNL_Entries[{index}].{label}")
+}
+
+/// The same address, parsed.
+///
+/// The text is built here out of an index and a literal, so the parse cannot
+/// fail on anything a user can reach.
+fn entry_at(index: usize, label: &str) -> GffPath {
+    GffPath::from_str(&entry_path(index, label)).expect("an index and a literal label")
 }
 
 /// The quests as the file now stands, or `None` once a reason has been drawn.
@@ -72,7 +80,7 @@ fn entries_or_message(ui: &mut Ui, session: &mut SaveSession) -> Option<Vec<(Str
 }
 
 /// Draws the journal.
-pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, history: &mut History) {
+pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
     let Some(entries) = entries_or_message(ui, session) else {
         return;
     };
@@ -92,7 +100,15 @@ pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, history: &mut Histo
         ui.separator();
     }
 
-    let mut edit: Option<(usize, i32)> = None;
+    let id = party_table();
+    let document = match session.document(&id) {
+        Ok(document) => document,
+        Err(error) => {
+            ui.colored_label(egui::Color32::from_rgb(0xC0, 0x50, 0x30), error.to_string());
+            return;
+        }
+    };
+
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
@@ -112,46 +128,24 @@ pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, history: &mut Histo
                         // does.
                         ui.monospace(plot);
                         let mut staged = *state;
-                        // No range. A stage is an entry `ID` from the game's
-                        // own journal, so the numbers a plot uses are whatever
-                        // its author picked: the shipped `global.jrl` runs past
-                        // 100 and a mod's journal can go anywhere in the field's
-                        // `INT`. A `DragValue` clamps an existing value to its
-                        // range on the frame it is drawn and reports the clamp
-                        // as a change, so any bound narrower than the type
-                        // rewrites a save just by being looked at.
-                        if ui.add(egui::DragValue::new(&mut staged)).changed() {
-                            edit = Some((index, staged));
-                        }
-                        ui.label("");
+                        editor.field(ui, &id, document, &entry_at(index, "JNL_State"), |ui| {
+                            // No range. A stage is an entry `ID` from the
+                            // game's own journal, so the numbers a plot uses
+                            // are whatever its author picked: the shipped
+                            // `global.jrl` runs past 100 and a mod's journal
+                            // can go anywhere in the field's `INT`. A
+                            // `DragValue` clamps an existing value to its range
+                            // on the frame it is drawn and reports the clamp as
+                            // a change, so any bound narrower than the type
+                            // rewrites a save just by being looked at.
+                            ui.add(egui::DragValue::new(&mut staged))
+                                .changed()
+                                .then_some(staged)
+                        });
                         ui.end_row();
                     }
                 });
         });
-
-    if let Some((index, state)) = edit {
-        let path = entry_path(index, "JNL_State");
-        match session.document(&party_table()) {
-            // Reported rather than dropped. An edit that silently does nothing
-            // is the worst outcome available here: the control moves, the
-            // review pane stays empty, and the save is written without it.
-            Ok(document) => {
-                let at = match GffPath::from_str(&path) {
-                    Ok(at) => at,
-                    Err(error) => {
-                        tracing::error!(%path, %error, "a journal address would not parse");
-                        return;
-                    }
-                };
-                if let Err(error) = history.around(&party_table(), &at, document, |document| {
-                    document.set_at(&at, GffValue::Int32(state))
-                }) {
-                    tracing::error!(%path, %error, "a journal edit did not apply");
-                }
-            }
-            Err(error) => tracing::error!(%error, "the party table would not open"),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -164,6 +158,13 @@ mod tests {
     use rakata_formats::GffValue;
 
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
+
+    /// What an [`Editor`] borrows, owned so a test can hand out several.
+    #[derive(Default)]
+    struct EditorState {
+        history: crate::app::history::History,
+        failures: crate::app::edit::Failures,
+    }
 
     /// Runs one frame of a panel with no window and no user input.
     ///
@@ -314,7 +315,7 @@ mod tests {
             GameVfs::new(),
         )
         .expect("the fixture mounts");
-        let mut history = History::default();
+        let mut state = EditorState::default();
 
         // Above every committed fixture, and a stage the shipped `global.jrl`
         // defines: its entry ids run to 150.
@@ -330,7 +331,13 @@ mod tests {
             .changes()
             .len();
 
-        draw(|ui| render(ui, &mut session, &mut history));
+        draw(|ui| {
+            render(
+                ui,
+                &mut session,
+                &mut Editor::new(&mut state.history, &mut state.failures),
+            )
+        });
 
         let document = session.document(&party_table()).expect("a party table");
         assert_eq!(

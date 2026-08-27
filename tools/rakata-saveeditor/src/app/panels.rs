@@ -68,20 +68,20 @@ pub(super) fn render_overview(
     ui: &mut Ui,
     session: &mut SaveSession,
     texture: Option<&TextureHandle>,
-    history: &mut crate::app::history::History,
+    editor: &mut crate::app::edit::Editor,
 ) {
     ui.heading(EditorSection::Overview.label());
-    overview::render(ui, session, texture, history);
+    overview::render(ui, session, texture, editor);
 }
 
 /// Render the journal, which reads and writes through the session.
 pub(super) fn render_journal(
     ui: &mut Ui,
     session: &mut SaveSession,
-    history: &mut crate::app::history::History,
+    editor: &mut crate::app::edit::Editor,
 ) {
     ui.heading(EditorSection::Journal.label());
-    journal::render(ui, session, history);
+    journal::render(ui, session, editor);
 }
 
 /// The globals a change to one packed block actually moved.
@@ -100,10 +100,10 @@ pub(super) fn render_globals(
     ui: &mut Ui,
     session: &mut SaveSession,
     filter: &mut String,
-    history: &mut crate::app::history::History,
+    editor: &mut crate::app::edit::Editor,
 ) {
     ui.heading(EditorSection::Globals.label());
-    globals::render(ui, session, filter, history);
+    globals::render(ui, session, filter, editor);
 }
 
 /// Render the inventory, which reads and writes through the session.
@@ -135,10 +135,10 @@ pub(super) fn render_party(
     ui: &mut Ui,
     session: &mut SaveSession,
     selected: &mut usize,
-    history: &mut crate::app::history::History,
+    editor: &mut crate::app::edit::Editor,
 ) {
     ui.heading(EditorSection::Party.label());
-    party::render(ui, session, selected, history);
+    party::render(ui, session, selected, editor);
 }
 
 /// Render the world, which reads through the session.

@@ -26,12 +26,11 @@
 use egui::Ui;
 
 use rakata_core::ResRef;
-use rakata_formats::GffDocument;
+use rakata_formats::{GffDocument, GffValue};
 use rakata_generics::SavedCreature;
 use rakata_save::partytable::PartyTable;
 
-use crate::app::dirty;
-use crate::app::history::History;
+use crate::app::edit::Editor;
 use crate::session::{DocumentId, SaveSession};
 
 /// How many companion slots the engine writes, one per `npc.2da` row.
@@ -92,7 +91,7 @@ pub(super) fn render(
     ui: &mut Ui,
     session: &mut SaveSession,
     selected: &mut usize,
-    history: &mut History,
+    editor: &mut Editor,
 ) {
     let crew = recruited(session);
     if crew.is_empty() {
@@ -113,13 +112,13 @@ pub(super) fn render(
     });
     ui.separator();
 
-    roster(ui, session, *selected, history);
+    roster(ui, session, *selected, editor);
     ui.separator();
-    sheet(ui, session, *selected, history);
+    sheet(ui, session, *selected, editor);
 }
 
 /// Who is recruited and who is travelling, both from the party table.
-fn roster(ui: &mut Ui, session: &mut SaveSession, slot: usize, history: &mut History) {
+fn roster(ui: &mut Ui, session: &mut SaveSession, slot: usize, editor: &mut Editor) {
     let id = party_table();
     let Ok(document) = session.document(&id) else {
         ui.label("This save carries no party table, so it records no roster.");
@@ -138,7 +137,7 @@ fn roster(ui: &mut Ui, session: &mut SaveSession, slot: usize, history: &mut His
         usize::try_from(member.member_id).is_ok_and(|row| row == slot) && member.is_leader != 0
     });
 
-    let mut edit: Option<(&'static str, u8)> = None;
+    let id = party_table();
     egui::Grid::new("party-roster")
         .num_columns(3)
         .show(ui, |ui| {
@@ -157,38 +156,27 @@ fn roster(ui: &mut Ui, session: &mut SaveSession, slot: usize, history: &mut His
                 ] {
                     ui.label(label);
                     let mut set = value != 0;
-                    if ui.checkbox(&mut set, "").changed() {
-                        edit = Some((field, u8::from(set)));
-                    }
-                    let at = format!("PT_AVAIL_NPCS[{slot}].{field}");
-                    if let Ok(path) = at.parse() {
-                        if dirty::at(document, &path).is_some() {
-                            ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), "*");
-                        } else {
-                            ui.label("");
-                        }
-                    }
+                    editor.field(ui, &id, document, &roster_at(slot, field), |ui| {
+                        ui.checkbox(&mut set, "").changed().then(|| u8::from(set))
+                    });
                     ui.end_row();
                 }
             }
         });
+}
 
-    if let Some((field, value)) = edit {
-        let text = format!("PT_AVAIL_NPCS[{slot}].{field}");
-        let Ok(at) = text.parse::<rakata_formats::GffPath>() else {
-            tracing::error!(%text, "a roster address would not parse");
-            return;
-        };
-        if let Err(error) = history.around(&party_table(), &at, document, |document| {
-            document.set_at(&at, rakata_formats::GffValue::UInt8(value))
-        }) {
-            tracing::error!(%at, %error, "a roster edit did not apply");
-        }
-    }
+/// One roster flag's address.
+///
+/// Built from a slot and a literal, so the parse cannot fail on anything a user
+/// can reach.
+fn roster_at(slot: usize, field: &str) -> rakata_formats::GffPath {
+    format!("PT_AVAIL_NPCS[{slot}].{field}")
+        .parse()
+        .expect("a slot index and a literal label")
 }
 
 /// The character sheet, read and written through the companion's own document.
-fn sheet(ui: &mut Ui, session: &mut SaveSession, slot: usize, history: &mut History) {
+fn sheet(ui: &mut Ui, session: &mut SaveSession, slot: usize, editor: &mut Editor) {
     let Some(id) = companion(slot) else { return };
     let Ok(document) = session.document(&id) else {
         ui.label("That companion's snapshot could not be opened.");
@@ -201,7 +189,6 @@ fn sheet(ui: &mut Ui, session: &mut SaveSession, slot: usize, history: &mut Hist
         return;
     }
 
-    let mut edit: Option<(&'static str, i64)> = None;
     egui::Grid::new("party-sheet")
         .num_columns(3)
         .striped(true)
@@ -217,23 +204,24 @@ fn sheet(ui: &mut Ui, session: &mut SaveSession, slot: usize, history: &mut Hist
                     continue;
                 };
                 let mut staged = value;
-                if ui.add(egui::DragValue::new(&mut staged)).changed() {
-                    edit = Some((field, staged));
-                }
-                if let Ok(path) = field.parse() {
-                    if dirty::at(document, &path).is_some() {
-                        ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), "*");
-                    } else {
-                        ui.label("");
-                    }
-                }
+                let at = sheet_at(field);
+                let width = document.get(field).cloned().ok();
+                editor.field_checked(ui, &id, document, &at, |ui| {
+                    ui.add(egui::DragValue::new(&mut staged))
+                        .changed()
+                        .then(|| narrow(width.as_ref(), staged))
+                });
                 ui.end_row();
             }
         });
+}
 
-    if let Some((field, value)) = edit {
-        write_scalar(history, &id, document, field, value);
-    }
+/// One sheet field's address.
+///
+/// Every caller passes a literal from [`SHEET`], so the parse cannot fail on
+/// anything a user can reach.
+fn sheet_at(field: &str) -> rakata_formats::GffPath {
+    field.parse().expect("the sheet's fields are literals")
 }
 
 /// The fields the sheet shows, in the order a player reads them.
@@ -267,8 +255,6 @@ const SHEET: [(&str, &str); 12] = [
 /// something that is not a number, which the sheet draws as unavailable rather
 /// than as a control over nothing.
 fn read_scalar(document: &GffDocument, field: &str) -> Option<i64> {
-    use rakata_formats::GffValue;
-
     match document.get(field).ok()? {
         GffValue::UInt8(value) => Some(i64::from(*value)),
         GffValue::Int8(value) => Some(i64::from(*value)),
@@ -284,50 +270,31 @@ fn read_scalar(document: &GffDocument, field: &str) -> Option<i64> {
     }
 }
 
-/// Writes a sheet value back at the width the field already holds.
+/// A sheet value at the width the field already holds.
 ///
 /// The document refuses a replacement of a different type, which is what stops
 /// a byte attribute becoming a word and shifting every byte after it. So the
 /// value read from the field decides the width written back, rather than the
 /// type the control happened to use.
-fn write_scalar(
-    history: &mut History,
-    id: &DocumentId,
-    document: &mut GffDocument,
-    field: &str,
-    value: i64,
-) {
-    use rakata_formats::GffValue;
-
-    let Ok(current) = document.get(field).cloned() else {
-        return;
+///
+/// `Err` where the number does not fit that width. Refused rather than clamped:
+/// a silently clamped value is one the user did not choose, and the reason goes
+/// where they can read it.
+fn narrow(current: Option<&GffValue>, value: i64) -> Result<GffValue, String> {
+    let fitted = match current {
+        Some(GffValue::UInt8(_)) => u8::try_from(value).map(GffValue::UInt8).ok(),
+        Some(GffValue::Int8(_)) => i8::try_from(value).map(GffValue::Int8).ok(),
+        Some(GffValue::UInt16(_)) => u16::try_from(value).map(GffValue::UInt16).ok(),
+        Some(GffValue::Int16(_)) => i16::try_from(value).map(GffValue::Int16).ok(),
+        Some(GffValue::UInt32(_)) => u32::try_from(value).map(GffValue::UInt32).ok(),
+        Some(GffValue::Int32(_)) => i32::try_from(value).map(GffValue::Int32).ok(),
+        Some(GffValue::UInt64(_)) => u64::try_from(value).map(GffValue::UInt64).ok(),
+        Some(GffValue::Int64(_)) => Some(GffValue::Int64(value)),
+        // The sheet only lists integer fields, so anything else is a label that
+        // changed shape under us rather than a case to handle.
+        Some(_) | None => None,
     };
-    let narrowed = match current {
-        GffValue::UInt8(_) => u8::try_from(value).map(GffValue::UInt8).ok(),
-        GffValue::Int8(_) => i8::try_from(value).map(GffValue::Int8).ok(),
-        GffValue::UInt16(_) => u16::try_from(value).map(GffValue::UInt16).ok(),
-        GffValue::Int16(_) => i16::try_from(value).map(GffValue::Int16).ok(),
-        GffValue::UInt32(_) => u32::try_from(value).map(GffValue::UInt32).ok(),
-        GffValue::Int32(_) => i32::try_from(value).map(GffValue::Int32).ok(),
-        GffValue::UInt64(_) => u64::try_from(value).map(GffValue::UInt64).ok(),
-        GffValue::Int64(_) => Some(GffValue::Int64(value)),
-        // The sheet only lists integer fields, so anything else is a label
-        // that changed shape under us rather than a case to handle.
-        _ => None,
-    };
-    let Some(narrowed) = narrowed else {
-        // Out of range for the field's own width. Refused rather than clamped:
-        // a silently clamped value is one the user did not choose.
-        tracing::warn!(%field, value, "a sheet value does not fit its field");
-        return;
-    };
-    if let Ok(path) = field.parse() {
-        if let Err(error) = history.around(id, &path, document, |document| {
-            document.set_at(&path, narrowed)
-        }) {
-            tracing::error!(%field, %error, "a sheet edit did not apply");
-        }
-    }
+    fitted.ok_or_else(|| format!("{value} does not fit this field"))
 }
 
 #[cfg(test)]
@@ -337,7 +304,6 @@ mod tests {
     use std::path::PathBuf;
 
     use rakata_extract::GameVfs;
-    use rakata_formats::GffValue;
 
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
 
@@ -389,16 +355,9 @@ mod tests {
             unreachable!("an attribute is a byte")
         };
 
-        write_scalar(
-            &mut History::default(),
-            &companion(0).expect("a companion slot"),
-            document,
-            "Str",
-            i64::from(strength) + 1,
-        );
         assert_eq!(
-            document.get("Str").expect("still there"),
-            &GffValue::UInt8(strength + 1),
+            narrow(Some(&before), i64::from(strength) + 1),
+            Ok(GffValue::UInt8(strength + 1)),
             "the width changed under the engine"
         );
     }
@@ -415,21 +374,16 @@ mod tests {
             .expect("the snapshot opens");
         let before = document.get("Str").expect("a strength").clone();
 
-        write_scalar(
-            &mut History::default(),
-            &companion(0).expect("a companion slot"),
-            document,
-            "Str",
-            4_000,
-        );
-        assert_eq!(
-            document.get("Str").expect("still there"),
-            &before,
+        // Refused with a reason rather than clamped, and the reason is what
+        // the panel puts beside the control.
+        let refused = narrow(Some(&before), 4_000);
+        assert!(
+            refused.is_err(),
             "an out-of-range value was clamped into the field"
         );
         assert!(
             document.changes().is_empty(),
-            "a refused edit still recorded a change"
+            "reading a field to narrow against recorded a change"
         );
     }
 

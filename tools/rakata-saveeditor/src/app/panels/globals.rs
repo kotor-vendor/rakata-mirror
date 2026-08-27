@@ -25,9 +25,9 @@ use std::collections::BTreeMap;
 use egui::Ui;
 
 use rakata_formats::GffValue;
-use rakata_save::globalvars::{GlobalKind, GlobalValue, GlobalVars};
+use rakata_save::globalvars::{GlobalDifference, GlobalKind, GlobalValue, GlobalVars};
 
-use crate::app::history::History;
+use crate::app::edit::Editor;
 use crate::session::{DocumentId, SaveSession};
 
 /// The file the globals live in.
@@ -54,7 +54,7 @@ pub(super) fn render(
     ui: &mut Ui,
     session: &mut SaveSession,
     filter: &mut String,
-    history: &mut History,
+    editor: &mut Editor,
 ) {
     let Ok(document) = session.document(&document_id()) else {
         ui.label("This save carries no globals sidecar, so it records no plot state.");
@@ -102,7 +102,18 @@ pub(super) fn render(
         return;
     }
 
-    let mut edit: Option<(GlobalKind, String, GlobalValue)> = None;
+    let id = document_id();
+    // What the file holds, decoded once for the whole frame. A global is not an
+    // address, so its marker cannot come from the change map: the map says a
+    // block moved, and a block is a hundred variables. Comparing the two
+    // decodings names the ones that actually moved.
+    let was = file_globals(document);
+    let moved: Vec<GlobalDifference> = was
+        .as_ref()
+        .map(|was| GlobalVars::differences(was, &globals))
+        .unwrap_or_default();
+
+    let mut revert: Option<(GlobalKind, String, Option<GlobalValue>)> = None;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
@@ -112,13 +123,36 @@ pub(super) fn render(
                     .default_open(!needle.is_empty())
                     .show(ui, |ui| {
                         egui::Grid::new(format!("globals-{group}"))
-                            .num_columns(2)
+                            .num_columns(3)
                             .striped(true)
                             .show(ui, |ui| {
                                 for (kind, name) in &names {
                                     ui.monospace(name);
-                                    if let Some(new) = control(ui, &globals, *kind, name) {
-                                        edit = Some((*kind, name.clone(), new));
+                                    let differs = moved
+                                        .iter()
+                                        .find(|one| one.kind == *kind && one.name == *name);
+                                    let held = differs.map(|one| {
+                                        one.before.clone().map_or_else(
+                                            || "(absent)".to_owned(),
+                                            |value| value.to_string(),
+                                        )
+                                    });
+                                    let asked = editor.packed_field(
+                                        ui,
+                                        &id,
+                                        document,
+                                        name,
+                                        held.as_deref(),
+                                        |ui| {
+                                            control(ui, &globals, *kind, name)
+                                                .and_then(|new| encode(&globals, *kind, name, new))
+                                        },
+                                    );
+                                    if asked {
+                                        if let Some(one) = differs {
+                                            revert =
+                                                Some((*kind, name.clone(), one.before.clone()));
+                                        }
                                     }
                                     ui.end_row();
                                 }
@@ -127,17 +161,72 @@ pub(super) fn render(
             }
         });
 
-    if let Some((kind, name, value)) = edit {
-        apply(
-            history,
-            &document_id(),
-            document,
-            globals,
-            kind,
-            &name,
-            value,
-        );
+    // Applied after the grid, because putting a variable back re-encodes the
+    // block the rows above are still being read out of.
+    if let Some((kind, name, value)) = revert {
+        let writes = match value {
+            Some(value) => encode(&globals, kind, &name, value),
+            // Absent in the file. Nothing in the catalogue can express removing
+            // a variable from a packed block, so this is left alone rather than
+            // guessed at.
+            None => None,
+        };
+        if let Some(writes) = writes {
+            editor.write_packed(&id, document, &name, writes);
+        }
     }
+}
+
+/// The globals as the file holds them, or `None` if that cannot be worked out.
+///
+/// The current root with every changed block put back to what it held, then
+/// decoded. Reading the blocks straight out of the change map would give bytes
+/// rather than variables, which is the wrong unit for anything on screen.
+fn file_globals(document: &rakata_formats::GffDocument) -> Option<GlobalVars> {
+    let mut root = document.gff().root.clone();
+    for label in BLOCKS {
+        let path = label_path(label);
+        let Some(change) = document.changes().get(&path) else {
+            continue;
+        };
+        match &change.before {
+            Some(before) => {
+                root.set(&path, before.clone()).ok()?;
+            }
+            // The block was absent before, so the earlier reading has no
+            // globals of that kind at all, which is what an empty block
+            // decodes to.
+            None => root.fields.retain(|field| field.label != label),
+        }
+    }
+    Some(GlobalVars::from_root(&root))
+}
+
+/// One global set to a value, as the block writes it would take.
+///
+/// `None` when the catalogue refuses the value, which is a variable whose name
+/// or kind does not match what it holds.
+fn encode(
+    globals: &GlobalVars,
+    kind: GlobalKind,
+    name: &str,
+    value: GlobalValue,
+) -> Option<Vec<(rakata_formats::GffPath, GffValue)>> {
+    let mut globals = globals.clone();
+    if let Err(error) = globals.set(kind, name, value) {
+        tracing::error!(%name, %error, "a global is not in the catalogue it was drawn from");
+        return None;
+    }
+    let encoded = globals.to_gff();
+    Some(
+        BLOCKS
+            .iter()
+            .filter_map(|label| {
+                let after = encoded.field(label)?;
+                Some((label_path(label), after.clone()))
+            })
+            .collect(),
+    )
 }
 
 /// The control for one global, which differs by what its catalogue holds.
@@ -165,52 +254,6 @@ fn control(ui: &mut Ui, globals: &GlobalVars, kind: GlobalKind, name: &str) -> O
             None
         }
     }
-}
-
-/// Writes one changed global back through the document.
-///
-/// The whole block, because a block is the smallest thing a document can
-/// address here.
-///
-/// Skipping a block that has not changed is an early-out and not what keeps
-/// the change map clean: the document drops a recording whose value comes back
-/// to what the file held, so setting all four blocks every time would record
-/// the same one row. What the check saves is three comparisons of up to a
-/// couple of kilobytes on every keystroke, which is worth having and would not
-/// be missed if it went.
-fn apply(
-    history: &mut History,
-    id: &DocumentId,
-    document: &mut rakata_formats::GffDocument,
-    mut globals: GlobalVars,
-    kind: GlobalKind,
-    name: &str,
-    value: GlobalValue,
-) {
-    if let Err(error) = globals.set(kind, name, value) {
-        tracing::error!(%name, %error, "a global edit did not apply");
-        return;
-    }
-    let encoded = globals.to_gff();
-    // One action across every block it lands in. A variable sits in whichever
-    // of the packed blocks its type uses, and those are separate root fields,
-    // so recording them separately would let undo take back half of one edit.
-    let blocks: Vec<_> = BLOCKS.iter().map(|label| label_path(label)).collect();
-    let _: Result<(), std::convert::Infallible> =
-        history.around_all(id, &blocks, document, |document| {
-            for label in BLOCKS {
-                let Some(after) = encoded.field(label) else {
-                    continue;
-                };
-                if document.get(label).is_ok_and(|before| before == after) {
-                    continue;
-                }
-                if let Err(error) = document.set_at(&label_path(label), after.clone()) {
-                    tracing::error!(%label, %error, "a globals block would not be written");
-                }
-            }
-            Ok(())
-        });
 }
 
 /// One block's address.
@@ -285,6 +328,31 @@ mod tests {
 
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
 
+    /// What an [`Editor`] borrows, owned so a test can hand out several.
+    #[derive(Default)]
+    struct EditorState {
+        history: crate::app::history::History,
+        failures: crate::app::edit::Failures,
+    }
+
+    /// Sets one global the way the panel does, minus the drawing.
+    fn set(
+        state: &mut EditorState,
+        document: &mut rakata_formats::GffDocument,
+        globals: &GlobalVars,
+        kind: GlobalKind,
+        name: &str,
+        value: GlobalValue,
+    ) {
+        let writes = encode(globals, kind, name, value).expect("the catalogue holds it");
+        Editor::new(&mut state.history, &mut state.failures).write_packed(
+            &document_id(),
+            document,
+            name,
+            writes,
+        );
+    }
+
     fn session(slot: &str) -> SaveSession {
         SaveSession::open(PathBuf::from(FIXTURES).join(slot), GameVfs::new())
             .expect("the fixture mounts")
@@ -330,11 +398,10 @@ mod tests {
             unreachable!("the boolean catalogue holds booleans")
         };
 
-        apply(
-            &mut History::default(),
-            &document_id(),
+        set(
+            &mut EditorState::default(),
             document,
-            globals,
+            &globals,
             GlobalKind::Boolean,
             &name,
             GlobalValue::Boolean(!was),
@@ -379,11 +446,11 @@ mod tests {
             unreachable!()
         };
 
-        apply(
-            &mut History::default(),
-            &document_id(),
+        let mut state = EditorState::default();
+        set(
+            &mut state,
             document,
-            start,
+            &start,
             GlobalKind::Boolean,
             &name,
             GlobalValue::Boolean(!was),
@@ -391,11 +458,10 @@ mod tests {
         assert_eq!(document.changes().len(), 1);
 
         let now = document.view::<GlobalVars>().expect("a globals table");
-        apply(
-            &mut History::default(),
-            &document_id(),
+        set(
+            &mut state,
             document,
-            now,
+            &now,
             GlobalKind::Boolean,
             &name,
             GlobalValue::Boolean(was),

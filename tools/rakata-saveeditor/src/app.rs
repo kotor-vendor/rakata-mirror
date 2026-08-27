@@ -10,6 +10,7 @@
 
 mod decorate;
 mod dirty;
+mod edit;
 mod history;
 mod install;
 mod landing;
@@ -113,6 +114,12 @@ pub(crate) struct SaveEditorApp {
     /// they did, and the tree's file picker makes editing two files in a row
     /// easy without announcing it.
     history: history::History,
+    /// The addresses whose last write was refused, so a panel can say so.
+    ///
+    /// Beside the history rather than inside it for the reason the two are
+    /// separate ideas: the stack holds what the user did and this holds what
+    /// the document would not let them do.
+    failures: edit::Failures,
     /// The companion slot the party section is showing.
     party_slot: usize,
     /// Which module the world section is showing, and which list is open.
@@ -156,6 +163,7 @@ impl Default for SaveEditorApp {
             names: decorate::Names::default(),
             raw: panels::RawState::default(),
             history: history::History::default(),
+            failures: edit::Failures::default(),
             party_slot: 0,
             world: panels::WorldState::default(),
             status: DEFAULT_STATUS.to_string(),
@@ -1045,37 +1053,35 @@ impl eframe::App for SaveEditorApp {
                     ui.label("This save did not mount, so nothing here can be edited.");
                     return;
                 };
-                let history = &mut self.history;
+                let editor = &mut edit::Editor::new(&mut self.history, &mut self.failures);
                 let texture = self.screenshot_texture.as_ref();
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        panels::render_overview(ui, session, texture, history)
+                        panels::render_overview(ui, session, texture, editor)
                     });
             } else if selected_section == EditorSection::Journal {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be read.");
                     return;
                 };
-                let history = &mut self.history;
+                let editor = &mut edit::Editor::new(&mut self.history, &mut self.failures);
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| panels::render_journal(ui, session, history));
+                    .show(ui, |ui| panels::render_journal(ui, session, editor));
             } else if selected_section == EditorSection::Globals {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be read.");
                     return;
                 };
-                let history = &mut self.history;
+                let editor = &mut edit::Editor::new(&mut self.history, &mut self.failures);
                 let filter = &mut self.globals_filter;
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        panels::render_globals(ui, session, filter, history)
-                    });
+                    .show(ui, |ui| panels::render_globals(ui, session, filter, editor));
             } else if selected_section == EditorSection::Inventory {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be read.");
@@ -1093,12 +1099,12 @@ impl eframe::App for SaveEditorApp {
                     ui.label("This save did not mount, so nothing here can be read.");
                     return;
                 };
-                let history = &mut self.history;
+                let editor = &mut edit::Editor::new(&mut self.history, &mut self.failures);
                 let slot = &mut self.party_slot;
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| panels::render_party(ui, session, slot, history));
+                    .show(ui, |ui| panels::render_party(ui, session, slot, editor));
             } else if selected_section == EditorSection::World {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be read.");

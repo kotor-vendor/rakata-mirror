@@ -112,10 +112,15 @@ pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, history: &mut Histo
                         // does.
                         ui.monospace(plot);
                         let mut staged = *state;
-                        if ui
-                            .add(egui::DragValue::new(&mut staged).range(0..=100))
-                            .changed()
-                        {
+                        // No range. A stage is an entry `ID` from the game's
+                        // own journal, so the numbers a plot uses are whatever
+                        // its author picked: the shipped `global.jrl` runs past
+                        // 100 and a mod's journal can go anywhere in the field's
+                        // `INT`. A `DragValue` clamps an existing value to its
+                        // range on the frame it is drawn and reports the clamp
+                        // as a change, so any bound narrower than the type
+                        // rewrites a save just by being looked at.
+                        if ui.add(egui::DragValue::new(&mut staged)).changed() {
                             edit = Some((index, staged));
                         }
                         ui.label("");
@@ -159,6 +164,20 @@ mod tests {
     use rakata_formats::GffValue;
 
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
+
+    /// Runs one frame of a panel with no window and no user input.
+    ///
+    /// Enough to catch a widget that writes merely by being drawn, which is
+    /// not something reading the panel's data flow can tell you. Fonts are
+    /// emptied because nothing here looks at the pixels.
+    fn draw(contents: impl FnMut(&mut Ui)) {
+        let mut contents = contents;
+        let context = egui::Context::default();
+        context.set_fonts(egui::FontDefinitions::empty());
+        let _ = context.run(egui::RawInput::default(), |context| {
+            egui::CentralPanel::default().show(context, &mut contents);
+        });
+    }
 
     /// Every address this panel builds has to resolve in the document, and to
     /// the value the typed view read at the same place.
@@ -272,6 +291,57 @@ mod tests {
             entries(&mut session).expect("a party table")[0].1,
             moved,
             "the panel would redraw the value the file was opened with"
+        );
+    }
+
+    /// Drawing the panel over a stage the shipped journal really uses does not
+    /// rewrite it.
+    ///
+    /// The regression this exists for: a `DragValue` carrying a range clamps
+    /// whatever it is handed on the frame it draws, before the check that
+    /// decides whether its response counts as changed. With a range of
+    /// `0..=100` on this control, opening a save at `kas23_mainwookplot` stage
+    /// 150 silently moved it to 100 and offered the result as an edit the user
+    /// had made. Reverting it did not help, because the next frame drew the
+    /// same clamp again.
+    ///
+    /// So this renders the panel for real rather than testing the address
+    /// arithmetic, which was never the part that was wrong.
+    #[test]
+    fn drawing_a_stage_the_journal_uses_does_not_move_it() {
+        let mut session = SaveSession::open(
+            PathBuf::from(FIXTURES).join("000000 - QUICKSAVE"),
+            GameVfs::new(),
+        )
+        .expect("the fixture mounts");
+        let mut history = History::default();
+
+        // Above every committed fixture, and a stage the shipped `global.jrl`
+        // defines: its entry ids run to 150.
+        let staged = 150_i32;
+        session
+            .document(&party_table())
+            .expect("a party table")
+            .set(&entry_path(0, "JNL_State"), staged)
+            .expect("the address resolves");
+        let deliberate = session
+            .document(&party_table())
+            .expect("a party table")
+            .changes()
+            .len();
+
+        draw(|ui| render(ui, &mut session, &mut history));
+
+        let document = session.document(&party_table()).expect("a party table");
+        assert_eq!(
+            document.get(&entry_path(0, "JNL_State")),
+            Ok(&GffValue::Int32(staged)),
+            "drawing the panel moved a stage nobody touched"
+        );
+        assert_eq!(
+            document.changes().len(),
+            deliberate,
+            "drawing the panel invented an edit"
         );
     }
 }

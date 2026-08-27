@@ -10,6 +10,7 @@
 
 mod decorate;
 mod dirty;
+mod history;
 mod install;
 mod landing;
 mod panels;
@@ -106,6 +107,12 @@ pub(crate) struct SaveEditorApp {
     names: decorate::Names,
     /// Which tree the raw section shows, and what is shut in it.
     raw: panels::RawState,
+    /// What the user has done, so it can be taken back.
+    ///
+    /// One per session rather than per document: ctrl-Z means the last thing
+    /// they did, and the tree's file picker makes editing two files in a row
+    /// easy without announcing it.
+    history: history::History,
     /// The companion slot the party section is showing.
     party_slot: usize,
     /// Which module the world section is showing, and which list is open.
@@ -148,6 +155,7 @@ impl Default for SaveEditorApp {
             inventory_filter: String::new(),
             names: decorate::Names::default(),
             raw: panels::RawState::default(),
+            history: history::History::default(),
             party_slot: 0,
             world: panels::WorldState::default(),
             status: DEFAULT_STATUS.to_string(),
@@ -185,6 +193,35 @@ impl SaveEditorApp {
             config,
             config_path: config::file(),
             ..Self::default()
+        }
+    }
+
+    /// Takes ctrl-Z and ctrl-shift-Z, and applies them to the session.
+    ///
+    /// Read before the panels draw, so an undo lands in the same frame the key
+    /// was pressed rather than showing up on the next one.
+    fn handle_history_keys(&mut self, ctx: &Context) {
+        let (undo, redo) = ctx.input_mut(|input| {
+            (
+                input.consume_key(egui::Modifiers::COMMAND, egui::Key::Z),
+                input.consume_key(
+                    egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+                    egui::Key::Z,
+                ),
+            )
+        });
+        let Some(session) = self.session.as_mut() else {
+            return;
+        };
+        // Redo first, and the order is load-bearing. egui matches a modifier
+        // pattern by rejecting only what the pattern demands and the press
+        // lacks, so a shifted press satisfies the unshifted pattern too:
+        // ctrl-shift-Z sets both of these. Taking undo first would make redo
+        // unreachable.
+        if redo {
+            self.history.redo(session);
+        } else if undo {
+            self.history.undo(session);
         }
     }
 
@@ -416,6 +453,16 @@ impl SaveEditorApp {
             ToolbarAction::LoadSave => self.request_load_save(),
             ToolbarAction::Reload => self.request_reload(),
             ToolbarAction::Save => self.action_review_and_save(),
+            ToolbarAction::Undo => {
+                if let Some(session) = self.session.as_mut() {
+                    self.history.undo(session);
+                }
+            }
+            ToolbarAction::Redo => {
+                if let Some(session) = self.session.as_mut() {
+                    self.history.redo(session);
+                }
+            }
         }
     }
 
@@ -883,9 +930,14 @@ impl eframe::App for SaveEditorApp {
         if self.discovery.poll() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
+        self.handle_history_keys(ctx);
 
         TopBottomPanel::top("toolbar").show(ctx, |ui| {
-            if let Some(action) = render_toolbar(ui, self.session.is_some(), self.is_edited()) {
+            let undo = self.history.next_undo();
+            let redo = self.history.next_redo();
+            if let Some(action) =
+                render_toolbar(ui, self.session.is_some(), self.is_edited(), undo, redo)
+            {
                 self.handle_toolbar_action(action);
             }
         });
@@ -1060,7 +1112,7 @@ impl eframe::App for SaveEditorApp {
                         "savenfo.res".to_owned(),
                     ));
                 }
-                panels::render_raw(ui, session, state);
+                panels::render_raw(ui, session, state, &mut self.history);
             }
         });
 

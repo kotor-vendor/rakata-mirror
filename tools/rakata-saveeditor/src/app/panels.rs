@@ -108,9 +108,14 @@ pub(super) fn render_inventory(
 }
 
 /// Render the raw tree, which reads and writes through the session.
-pub(super) fn render_raw(ui: &mut Ui, session: &mut SaveSession, state: &mut raw::RawState) {
+pub(super) fn render_raw(
+    ui: &mut Ui,
+    session: &mut SaveSession,
+    state: &mut raw::RawState,
+    history: &mut crate::app::history::History,
+) {
     ui.heading(EditorSection::Raw.label());
-    raw::render_panel(ui, session, state);
+    raw::render_panel(ui, session, state, history);
 }
 
 pub(crate) use raw::RawState;

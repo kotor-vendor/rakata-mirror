@@ -29,6 +29,7 @@ use rakata_formats::schema::GffType;
 use rakata_formats::{GffDocument, GffPath, GffPathSegment, GffStruct, GffValue};
 
 use crate::app::dirty;
+use crate::app::history::History;
 use crate::app::schema;
 use crate::app::schema::ElementIdChoice;
 use crate::session::{DocumentId, SaveSession};
@@ -284,14 +285,26 @@ fn openable(session: &SaveSession) -> Vec<(String, DocumentId)> {
 /// own, which is why the Globals panel edits them through a named API rather
 /// than as bytes. Both are shown and neither is editable here yet, rather than
 /// being given a control that would edit the wrong thing.
-fn editor(ui: &mut Ui, value: &GffValue) -> Option<GffValue> {
+fn editor(ui: &mut Ui, value: &GffValue) -> Edit {
+    /// Whether a response ends the gesture it belongs to.
+    ///
+    /// A drag ends when the mouse is let go and a text field when focus
+    /// leaves. Both are reported on their own frame, which is often not a
+    /// frame the value changed on, so this is asked separately from whether
+    /// anything was written.
+    fn settled(response: &egui::Response) -> bool {
+        response.drag_stopped() || response.lost_focus()
+    }
+
     /// A number, drawn in the width it is stored in.
     macro_rules! number {
         ($variant:ident, $held:expr) => {{
             let mut staged = $held;
-            ui.add(egui::DragValue::new(&mut staged))
-                .changed()
-                .then(|| GffValue::$variant(staged))
+            let response = ui.add(egui::DragValue::new(&mut staged));
+            Edit {
+                staged: response.changed().then(|| GffValue::$variant(staged)),
+                settled: settled(&response),
+            }
         }};
     }
 
@@ -308,51 +321,93 @@ fn editor(ui: &mut Ui, value: &GffValue) -> Option<GffValue> {
         GffValue::Double(held) => number!(Double, *held),
         GffValue::String(held) => {
             let mut staged = held.clone();
-            ui.text_edit_singleline(&mut staged)
-                .changed()
-                .then_some(GffValue::String(staged))
+            let response = ui.text_edit_singleline(&mut staged);
+            Edit {
+                staged: response.changed().then_some(GffValue::String(staged)),
+                settled: settled(&response),
+            }
         }
         GffValue::ResRef(held) => {
             let mut staged = held.to_string();
             let response = ui.text_edit_singleline(&mut staged);
+            let done = settled(&response);
             if !response.changed() {
-                return None;
+                return Edit {
+                    staged: None,
+                    settled: done,
+                };
             }
             // Refused rather than clamped or truncated. A resref has a length
             // and an encoding the format fixes, and silently editing what was
             // typed would hide which of the two was the problem.
             match rakata_core::ResRef::new(&staged) {
-                Ok(resref) => Some(GffValue::ResRef(resref)),
+                Ok(resref) => Edit {
+                    staged: Some(GffValue::ResRef(resref)),
+                    settled: done,
+                },
                 Err(error) => {
                     response.on_hover_text(error.to_string());
-                    None
+                    Edit {
+                        staged: None,
+                        settled: done,
+                    }
                 }
             }
         }
-        GffValue::Vector3(held) => vector(ui, held).map(GffValue::Vector3),
-        GffValue::Vector4(held) => vector(ui, held).map(GffValue::Vector4),
+        GffValue::Vector3(held) => {
+            let (staged, settled) = vector(ui, held);
+            Edit {
+                staged: staged.map(GffValue::Vector3),
+                settled,
+            }
+        }
+        GffValue::Vector4(held) => {
+            let (staged, settled) = vector(ui, held);
+            Edit {
+                staged: staged.map(GffValue::Vector4),
+                settled,
+            }
+        }
         // Shown, not edited. The reasons are on this function.
         GffValue::LocalizedString(_)
         | GffValue::Binary(_)
         | GffValue::Struct(_)
         | GffValue::List(_) => {
             ui.weak(render(value));
-            None
+            Edit::default()
         }
     }
+}
+
+/// What one frame of a value control produced.
+///
+/// Two answers rather than one, because the moment a value changes and the
+/// moment the user is finished changing it are different frames. A drag writes
+/// on each of a hundred frames and settles on the last; a text field writes on
+/// each keystroke and settles when focus leaves, which is usually a frame that
+/// wrote nothing.
+#[derive(Debug, Default, Clone, PartialEq)]
+struct Edit {
+    /// The new value, where this frame produced one.
+    staged: Option<GffValue>,
+    /// Whether the gesture behind it has finished.
+    settled: bool,
 }
 
 /// The components of a vector, side by side.
 ///
 /// Generic over the length so a three and a four read the same way, which is
 /// what they are: the fourth is a `w` and nothing about editing it differs.
-fn vector<const N: usize>(ui: &mut Ui, held: &[f32; N]) -> Option<[f32; N]> {
+fn vector<const N: usize>(ui: &mut Ui, held: &[f32; N]) -> (Option<[f32; N]>, bool) {
     let mut staged = *held;
     let mut moved = false;
+    let mut done = false;
     for component in &mut staged {
-        moved |= ui.add(egui::DragValue::new(component).speed(0.1)).changed();
+        let response = ui.add(egui::DragValue::new(component).speed(0.1));
+        moved |= response.changed();
+        done |= response.drag_stopped() || response.lost_focus();
     }
-    moved.then_some(staged)
+    (moved.then_some(staged), done)
 }
 
 /// A value as one line.
@@ -369,6 +424,7 @@ pub(super) fn render_panel(
     ui: &mut Ui,
     session: &mut SaveSession,
     state: &mut RawState,
+    history: &mut History,
 ) -> Option<(GffPath, GffValue)> {
     let choices = openable(session);
     ui.horizontal_wrapped(|ui| {
@@ -439,6 +495,7 @@ pub(super) fn render_panel(
     let mut opening_field: Option<GffPath> = None;
     let mut deleting: Option<GffPath> = None;
     let mut retype: Option<(GffPath, i32)> = None;
+    let mut finished = false;
     let line = ui.text_style_height(&egui::TextStyle::Monospace) + 6.0;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -535,8 +592,12 @@ pub(super) fn render_panel(
                     let Ok(value) = document.get_at(&row.path) else {
                         return;
                     };
-                    if let Some(staged) = editor(ui, value) {
+                    let outcome = editor(ui, value);
+                    if let Some(staged) = outcome.staged {
                         edit = Some((row.path.clone(), staged));
+                    }
+                    if outcome.settled {
+                        finished = true;
                     }
                 });
             }
@@ -553,8 +614,10 @@ pub(super) fn render_panel(
     if let Some(at) = opening_field {
         state.adding_field = Some(AddField::new(at));
     }
-    if let Some((at, id)) = retype {
-        if let Err(error) = document.set_struct_id_at(&at, id) {
+    if let Some((at, struct_id)) = retype {
+        let records = GffDocument::records_at(&at);
+        history.writing(&id, &records, document);
+        if let Err(error) = document.set_struct_id_at(&at, struct_id) {
             tracing::error!(%at, %error, "a struct id change did not apply");
         }
     }
@@ -592,17 +655,25 @@ pub(super) fn render_panel(
     // Applied after the rows are drawn, because writing while the tree is
     // being walked would change the thing being read.
     if let Some((at, value)) = edit {
+        // Noted before the write, so the gesture's `before` is the value from
+        // before its first frame rather than from its last.
+        history.writing(&id, &GffDocument::records_at(&at), document);
         if let Err(error) = document.set_at(&at, value) {
             tracing::error!(%at, %error, "a tree edit did not apply");
         }
+    }
+    if finished {
+        history.settle(document);
     }
     if let Some(adding) = state.adding.as_mut() {
         match append_dialog(ui, document, adding) {
             Decision::Pending => {}
             Decision::Cancelled => state.adding = None,
             Decision::Confirmed((at, element)) => {
+                let before = document.get_at(&at).ok().cloned();
                 match document.push_element_at(&at, element) {
                     Ok(index) => {
+                        history.did(&id, &at, before, document);
                         // Opened, so the element the user just made is on screen
                         // rather than hidden inside the node they clicked.
                         state.collapsed.remove(&at);
@@ -624,8 +695,12 @@ pub(super) fn render_panel(
             Decision::Pending => {}
             Decision::Cancelled => state.deleting = None,
             Decision::Confirmed(at) => {
+                let records = GffDocument::records_at(&at);
+                let before = document.get_at(&records).ok().cloned();
                 if let Err(error) = document.remove_at(&at) {
                     tracing::error!(%at, %error, "a delete did not apply");
+                } else {
+                    history.did(&id, &records, before, document);
                 }
                 state.deleting = None;
             }
@@ -637,6 +712,7 @@ pub(super) fn render_panel(
             Decision::Cancelled => state.adding_field = None,
             Decision::Confirmed((at, value)) => match document.insert_at(&at, value) {
                 Ok(()) => {
+                    history.did(&id, &at, None, document);
                     if let Some(parent) = at.parent() {
                         state.collapsed.remove(&parent);
                     }
@@ -951,7 +1027,7 @@ fn field_dialog(
 
             ui.horizontal(|ui| {
                 ui.label("Value");
-                if let Some(staged) = editor(ui, &adding.value) {
+                if let Some(staged) = editor(ui, &adding.value).staged {
                     adding.value = staged;
                 }
             });

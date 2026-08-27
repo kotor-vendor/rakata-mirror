@@ -367,7 +367,7 @@ impl GffDocument {
     /// [`GffPathError`] when it names nothing, names a field carried more than
     /// once, or indexes past the end of a list.
     pub fn remove_at(&mut self, at: &GffPath) -> Result<GffValue, GffPathError> {
-        let node = Self::changed_node(at);
+        let node = Self::records_at(at);
         self.edit(node, Subtree::Replaced, |root| root.remove(at))
     }
 
@@ -435,7 +435,7 @@ impl GffDocument {
     /// [`GffPathError`] when `at` does not end in a list index, or indexes past
     /// the end of the list.
     pub fn set_struct_id_at(&mut self, at: &GffPath, struct_id: i32) -> Result<i32, GffPathError> {
-        self.edit(Self::changed_node(at), Subtree::Kept, |root| {
+        self.edit(Self::records_at(at), Subtree::Kept, |root| {
             root.set_struct_id(at, struct_id)
         })
     }
@@ -447,7 +447,12 @@ impl GffDocument {
     /// `ItemList[2]` did and recording against it would describe a change
     /// nobody made. The list is the shallowest node whose content actually
     /// differs, so that is where it lands.
-    fn changed_node(path: &GffPath) -> GffPath {
+    ///
+    /// Public because a caller building an undo stack has to read the same
+    /// value either side of a mutation, and it can only do that if it knows
+    /// where the mutation will land. Working it out a second time from the
+    /// same rule is how the two come to disagree about a list element.
+    pub fn records_at(path: &GffPath) -> GffPath {
         match path.segments().last() {
             Some(GffPathSegment::Index(_)) => path
                 .parent()

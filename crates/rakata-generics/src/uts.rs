@@ -26,6 +26,7 @@ use std::io::{Cursor, Read, Write};
 
 use rakata_core::ResRef;
 use rakata_formats::gff::get_u32_extended_signed;
+use rakata_formats::schema::FromGff;
 use rakata_formats::GENERIC_FILE_TYPE;
 use rakata_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
@@ -141,7 +142,7 @@ impl Uts {
     /// neither `UTS ` nor the generic `GFF ` form, and
     /// [`UtsError::TypeMismatch`] for a `Times` of another width.
     pub fn from_gff(gff: &Gff) -> Result<Self, UtsError> {
-        if gff.file_type != *b"UTS " && gff.file_type != GENERIC_FILE_TYPE {
+        if gff.file_type != <Uts as FromGff>::MAGIC && gff.file_type != GENERIC_FILE_TYPE {
             return Err(UtsError::UnsupportedFileType(gff.file_type));
         }
 

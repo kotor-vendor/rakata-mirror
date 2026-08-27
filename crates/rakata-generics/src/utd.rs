@@ -36,6 +36,7 @@ use std::io::{Cursor, Read, Write};
 use crate::shared::{PORTRAIT_ID_USE_RESREF, SCRIPT_SLOT_SEED, TRAP_TYPE_ABSENT};
 use rakata_core::ResRef;
 use rakata_formats::gff::get_locstring;
+use rakata_formats::schema::FromGff;
 use rakata_formats::GENERIC_FILE_TYPE;
 use rakata_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
@@ -286,7 +287,7 @@ impl Utd {
     /// Returns [`UtdError::UnsupportedFileType`] for a container that is
     /// neither `UTD ` nor the generic `GFF ` form.
     pub fn from_gff(gff: &Gff) -> Result<Self, UtdError> {
-        if gff.file_type != *b"UTD " && gff.file_type != GENERIC_FILE_TYPE {
+        if gff.file_type != <Utd as FromGff>::MAGIC && gff.file_type != GENERIC_FILE_TYPE {
             return Err(UtdError::UnsupportedFileType(gff.file_type));
         }
 

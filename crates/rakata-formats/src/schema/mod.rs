@@ -483,9 +483,32 @@ pub trait HasSchema {
 /// [`GffDocument::view`](crate::GffDocument::view) is exactly that caller.
 ///
 /// A view that cannot fail names [`Infallible`](std::convert::Infallible) here.
+///
+/// # Only a whole file implements this
+///
+/// [`HasSchema`] is derived onto every modelled struct, nested ones included,
+/// because a schema describes a struct at any depth. This is narrower on
+/// purpose: a container has a magic and a nested struct does not, so only the
+/// root of a format is here. That is what makes [`MAGIC`](Self::MAGIC) a
+/// question every implementor can answer.
 pub trait FromGff: Sized {
     /// What reading this view out of a tree can fail with.
     type Error;
+
+    /// The four bytes a container of this format carries.
+    ///
+    /// A GFF says what it is in its own first four bytes, so this is the file's
+    /// claim about itself rather than anything about where it was found: it
+    /// survives a rename, storage in an archive under a resref, and being
+    /// carried inside a save. Extensions do not, and neither does
+    /// [`ResourceType`](rakata_core::ResourceType), which has no entry at all
+    /// for the `.res` a save sidecar uses.
+    ///
+    /// On the trait so it is declared once and read wherever it is needed:
+    /// the view's own reader refuses a container carrying something else, and a
+    /// caller mapping a magic back to a schema looks it up. Two spellings of
+    /// one magic is how those come to disagree.
+    const MAGIC: [u8; 4];
 
     /// Reads the view. Anything the view does not model stays in `gff`.
     fn from_gff(gff: &Gff) -> Result<Self, Self::Error>;

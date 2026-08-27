@@ -37,6 +37,7 @@ use std::io::{Cursor, Read, Write};
 use rakata_core::ResRef;
 use rakata_formats::gff::{upsert_field, GffLabel};
 use rakata_formats::gff_label;
+use rakata_formats::schema::FromGff;
 use rakata_formats::schema::GffScalar;
 use rakata_formats::GENERIC_FILE_TYPE;
 use rakata_formats::{
@@ -402,7 +403,7 @@ impl Dlg {
     /// Returns [`DlgError::UnsupportedFileType`] when the container is not a
     /// `DLG ` or a bare `GFF `.
     pub fn from_gff(gff: &Gff) -> Result<Self, DlgError> {
-        if gff.file_type != *b"DLG " && gff.file_type != GENERIC_FILE_TYPE {
+        if gff.file_type != <Dlg as FromGff>::MAGIC && gff.file_type != GENERIC_FILE_TYPE {
             return Err(DlgError::UnsupportedFileType(gff.file_type));
         }
         let root = &gff.root;

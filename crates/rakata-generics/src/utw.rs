@@ -20,6 +20,7 @@ use std::io::{Cursor, Read, Write};
 use rakata_core::ResRef;
 use rakata_formats::gff::upsert_field;
 use rakata_formats::gff_label;
+use rakata_formats::schema::FromGff;
 use rakata_formats::GENERIC_FILE_TYPE;
 use rakata_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
@@ -108,7 +109,7 @@ impl Utw {
     /// Returns [`UtwError::UnsupportedFileType`] for a container that is
     /// neither `UTW ` nor the generic `GFF ` form.
     pub fn from_gff(gff: &Gff) -> Result<Self, UtwError> {
-        if gff.file_type != *b"UTW " && gff.file_type != GENERIC_FILE_TYPE {
+        if gff.file_type != <Utw as FromGff>::MAGIC && gff.file_type != GENERIC_FILE_TYPE {
             return Err(UtwError::UnsupportedFileType(gff.file_type));
         }
 

@@ -19,6 +19,7 @@ use crate::shared::ObjectId;
 use rakata_core::ResRef;
 use rakata_formats::gff::{get_string, upsert_field};
 use rakata_formats::gff_label;
+use rakata_formats::schema::FromGff;
 use rakata_formats::GENERIC_FILE_TYPE;
 use rakata_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
@@ -239,7 +240,7 @@ impl Ifo {
     /// Returns [`IfoError::UnsupportedFileType`] for a container that is
     /// neither `IFO ` nor the generic `GFF ` form.
     pub fn from_gff(gff: &Gff) -> Result<Self, IfoError> {
-        if gff.file_type != *b"IFO " && gff.file_type != GENERIC_FILE_TYPE {
+        if gff.file_type != <Ifo as FromGff>::MAGIC && gff.file_type != GENERIC_FILE_TYPE {
             return Err(IfoError::UnsupportedFileType(gff.file_type));
         }
 

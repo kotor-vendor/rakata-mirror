@@ -40,6 +40,7 @@ use std::io::{Cursor, Read, Write};
 use rakata_core::ResRef;
 use rakata_formats::gff::upsert_field;
 use rakata_formats::gff_label;
+use rakata_formats::schema::FromGff;
 use rakata_formats::GENERIC_FILE_TYPE;
 use rakata_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
@@ -194,7 +195,7 @@ impl Ute {
     /// Returns [`UteError::UnsupportedFileType`] for a container that is
     /// neither `UTE ` nor the generic `GFF ` form.
     pub fn from_gff(gff: &Gff) -> Result<Self, UteError> {
-        if gff.file_type != *b"UTE " && gff.file_type != GENERIC_FILE_TYPE {
+        if gff.file_type != <Ute as FromGff>::MAGIC && gff.file_type != GENERIC_FILE_TYPE {
             return Err(UteError::UnsupportedFileType(gff.file_type));
         }
 

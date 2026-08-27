@@ -58,8 +58,6 @@ mod from_gff;
 pub mod git;
 /// Typed IFO (`.ifo`) module info and conversion helpers.
 pub mod ifo;
-/// Which of this crate's views models a given container.
-pub mod schema;
 /// Shared typed components reused across generic wrappers.
 pub mod shared;
 /// Typed UTC (`.utc`) creature blueprint and conversion helpers.
@@ -162,6 +160,8 @@ pub use fac::FacFaction;
 pub use fac::FacReaction;
 /// One stored standing from a FAC `RepList`.
 pub use fac::FacReputation;
+/// The schema of the view modelling a container, found by its magic.
+pub use from_gff::schema_for;
 /// Authors the GIT file the typed view describes, into a writer.
 pub use git::author_git;
 /// Authors the GIT file the typed view describes, as bytes.
@@ -256,8 +256,6 @@ pub use ifo::IfoExpansion;
 pub use ifo::IfoPlayer;
 /// Typed IFO token entry model.
 pub use ifo::IfoToken;
-/// The schema of the view modelling a container, found by its magic.
-pub use schema::schema_for;
 /// A runtime object handle, defaulting to the engine's invalid placeholder.
 pub use shared::ObjectId;
 /// Authors the UTC file the typed view describes, into a writer.

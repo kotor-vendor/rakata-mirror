@@ -25,7 +25,8 @@ use std::{fs, io};
 use rakata_core::fs::find_case_insensitive_file;
 use rakata_formats::{read_gff_from_bytes, GffStruct};
 
-use crate::from_gff::NFO_FILE_TYPE;
+use rakata_formats::schema::FromGff;
+
 use crate::nfo::Nfo;
 
 /// Top-level labels only the manual and quicksave writer emits.
@@ -339,7 +340,7 @@ fn read_nfo(folder: &Path, defects: &mut Vec<SlotDefect>) -> Option<GffStruct> {
             return None;
         }
     };
-    if gff.file_type != NFO_FILE_TYPE {
+    if gff.file_type != <Nfo as FromGff>::MAGIC {
         defects.push(SlotDefect::NfoWrongType {
             found: gff.file_type,
         });
@@ -477,7 +478,7 @@ mod tests {
         root.push_field(gff_label!("LIVECONTENT"), GffValue::UInt8(0));
         fs::write(
             folder.join("savenfo.res"),
-            write_gff_to_vec(&Gff::new(NFO_FILE_TYPE, root)).expect("encode"),
+            write_gff_to_vec(&Gff::new(<Nfo as FromGff>::MAGIC, root)).expect("encode"),
         )
         .expect("write sidecar");
         assert_eq!(SaveSlot::read(&folder).display_name(), "Before Malak");
@@ -639,7 +640,7 @@ mod tests {
             GffValue::String("end_m01aa".into()),
         );
         root.push_field(gff_label!("TIMEPLAYED"), GffValue::UInt32(42));
-        let gff = Gff::new(NFO_FILE_TYPE, root);
+        let gff = Gff::new(<Nfo as FromGff>::MAGIC, root);
         fs::write(
             folder.join("savenfo.res"),
             write_gff_to_vec(&gff).expect("encode"),
@@ -678,7 +679,7 @@ mod tests {
         let mut root = GffStruct::new(-1);
         root.push_field(gff_label!("SAVEGAMENAME"), GffValue::String("mixed".into()));
         root.push_field(gff_label!("PCAUTOSAVE"), GffValue::UInt8(1));
-        let gff = Gff::new(NFO_FILE_TYPE, root);
+        let gff = Gff::new(<Nfo as FromGff>::MAGIC, root);
         fs::write(
             folder.join("savenfo.res"),
             write_gff_to_vec(&gff).expect("encode"),

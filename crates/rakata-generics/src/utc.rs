@@ -38,6 +38,7 @@ use std::io::{Cursor, Read, Write};
 use rakata_core::ResRef;
 use rakata_formats::gff::{get_i32, get_u16, get_u8, upsert_field, GffLabel};
 use rakata_formats::gff_label;
+use rakata_formats::schema::FromGff;
 use rakata_formats::GENERIC_FILE_TYPE;
 use rakata_formats::{
     read_gff, read_gff_from_bytes, write_gff, Gff, GffBinaryError, GffLocalizedString, GffModel,
@@ -548,7 +549,7 @@ impl Utc {
     /// Returns [`UtcError::UnsupportedFileType`] for a container that is
     /// neither `UTC ` nor the generic `GFF ` form.
     pub fn from_gff(gff: &Gff) -> Result<Self, UtcError> {
-        if gff.file_type != *b"UTC " && gff.file_type != GENERIC_FILE_TYPE {
+        if gff.file_type != <Utc as FromGff>::MAGIC && gff.file_type != GENERIC_FILE_TYPE {
             return Err(UtcError::UnsupportedFileType(gff.file_type));
         }
 

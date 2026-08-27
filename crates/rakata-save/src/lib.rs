@@ -22,19 +22,17 @@ pub mod mounted;
 pub mod nfo;
 /// `PARTYTABLE.res` party and session state.
 pub mod partytable;
-/// Which of this crate's views models a given container.
-pub mod schema;
 /// Save discovery from a folder and its sidecars, without opening the archive.
 pub mod slot;
 
 pub use commit::{CommitError, Staged, StagedTarget};
 pub use files::{SaveFile, SaveFileKind};
+/// The schema of the view modelling a container, found by its magic.
+pub use from_gff::schema_for;
 pub use from_gff::WrongFileType;
 pub use mounted::{
     MountedSave, MountedSaveError, SaveResourceDefect, SavedModule, SavedModuleError,
 };
-/// The schema of the view modelling a container, found by its magic.
-pub use schema::schema_for;
 /// Which write path produced a slot's `savenfo.res`.
 pub use slot::SaveContentKind;
 /// One save folder, read without opening its archive.

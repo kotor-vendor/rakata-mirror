@@ -18,7 +18,7 @@ use std::path::PathBuf;
 use rakata_save::SaveFileKind;
 
 use crate::backup::{self, Backup, BackupError};
-use crate::session::SaveSession;
+use crate::session::{CommitFailure, SaveSession};
 
 /// Why a save is being confirmed before it is written to.
 ///
@@ -105,7 +105,7 @@ pub enum SaveError {
         /// Where the copy went.
         backup: PathBuf,
         /// Why the write failed.
-        source: rakata_save::CommitError,
+        source: CommitFailure,
     },
 }
 

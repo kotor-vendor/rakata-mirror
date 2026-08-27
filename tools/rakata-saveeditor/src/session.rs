@@ -123,6 +123,27 @@ pub enum DocumentError {
     Malformed(DocumentId, GffBinaryError),
 }
 
+/// A commit that did not go through.
+#[derive(Debug, thiserror::Error)]
+pub enum CommitFailure {
+    /// One edited document could not be turned back into bytes.
+    ///
+    /// A field takes any value the type allows and the encoding is only
+    /// checked on the way out, so this is where a save name nobody can write
+    /// to Windows-1252 surfaces. Raised before anything is staged, which is
+    /// what keeps a save whole when one of several edited files is the problem.
+    #[error("`{id}` could not be written back: {source}")]
+    Encode {
+        /// The document that would not encode.
+        id: DocumentId,
+        /// What the writer refused.
+        source: GffBinaryError,
+    },
+    /// The save's own commit failed once the writing had begun.
+    #[error(transparent)]
+    Commit(#[from] CommitError),
+}
+
 /// A save open for editing, with the documents its panels work through.
 #[derive(Debug)]
 pub struct SaveSession {
@@ -210,15 +231,27 @@ impl SaveSession {
     ///
     /// # Errors
     ///
-    /// [`CommitError`] from the save's own commit, whose docs say which
-    /// failures leave the folder untouched and which do not.
-    pub fn commit(&mut self) -> Result<Vec<PathBuf>, CommitError> {
+    /// [`CommitFailure::Encode`] when an edited document will not serialise,
+    /// in which case nothing was written and every edit is still staged.
+    /// [`CommitFailure::Commit`] from the save's own commit, whose docs say
+    /// which failures leave the folder whole and which leave it mixed.
+    pub fn commit(&mut self) -> Result<Vec<PathBuf>, CommitFailure> {
+        // Every edited document is encoded before any of them is staged. Doing
+        // it as they are staged would let one file be written and the next one
+        // refuse, leaving a save half in each state over a value the field
+        // accepted when it was typed.
         let staged: Vec<(StagedTarget, Vec<u8>)> = self
             .documents
             .iter()
             .filter(|(_, document)| document.is_edited())
-            .filter_map(|(id, document)| Some((id.target(), document.save().ok()?)))
-            .collect();
+            .map(|(id, document)| {
+                let bytes = document.save().map_err(|source| CommitFailure::Encode {
+                    id: id.clone(),
+                    source,
+                })?;
+                Ok((id.target(), bytes))
+            })
+            .collect::<Result<_, CommitFailure>>()?;
         if staged.is_empty() {
             return Ok(Vec::new());
         }
@@ -368,6 +401,49 @@ mod tests {
             &50_000_u32.to_gff_value()
         );
         assert!(reopened.changes().is_empty(), "a stale baseline survived");
+    }
+
+    /// An edit that cannot be written back fails the commit rather than being
+    /// dropped out of it.
+    ///
+    /// A save name is a free text box and the file holds Windows-1252, so a
+    /// character outside that encoding is what a person typing an emoji or a
+    /// name in the wrong alphabet produces. The write is where that is caught,
+    /// long after the field accepted it, and skipping the file would report a
+    /// save that succeeded while that edit was silently gone.
+    #[test]
+    fn an_edit_that_will_not_encode_fails_the_commit() {
+        let (_temp, folder) = scratch();
+        let nfo = DocumentId::Sidecar("savenfo.res".to_owned());
+        let before = std::fs::read(folder.join("savenfo.res")).expect("a sidecar");
+
+        let mut session = open(&folder);
+        session
+            .document(&nfo)
+            .expect("a savenfo")
+            .set("SAVEGAMENAME", "a save named \u{1F600}".to_owned())
+            .expect("the field takes any string");
+        session
+            .document(&credits())
+            .expect("a party table")
+            .set("PT_GOLD", 50_000_u32)
+            .expect("the purse is a field");
+
+        let error = session
+            .commit()
+            .expect_err("an unencodable edit was written as a success");
+        assert!(
+            error.to_string().contains("savenfo.res"),
+            "the failure does not name the file that could not be written: {error}"
+        );
+
+        // And nothing was written, so the two edited files cannot have come
+        // apart: a partial write is what refusing up front avoids.
+        assert_eq!(
+            std::fs::read(folder.join("savenfo.res")).expect("a sidecar"),
+            before
+        );
+        assert!(session.is_edited(), "the edits were dropped on a failure");
     }
 
     /// Committing an untouched save writes nothing at all. A tool that

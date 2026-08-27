@@ -60,9 +60,7 @@ pub(super) fn declared_type(
     parent: &GffPath,
     label: GffLabel,
 ) -> Option<GffType> {
-    let mut segments = parent.segments().to_vec();
-    segments.push(GffPathSegment::Field(label));
-    let field = field_at(document, &GffPath::new(segments))?;
+    let field = field_at(document, &parent.then(GffPathSegment::Field(label)))?;
     Some(match field.shape {
         Shape::Scalar(kind) => kind,
         Shape::Struct { .. } => GffType::Struct,
@@ -143,11 +141,8 @@ pub(super) fn starting_value(
     label: Option<GffLabel>,
     kind: GffType,
 ) -> StartingValue {
-    let recorded = label.and_then(|label| {
-        let mut segments = parent.segments().to_vec();
-        segments.push(GffPathSegment::Field(label));
-        field_at(document, &GffPath::new(segments))
-    });
+    let recorded =
+        label.and_then(|label| field_at(document, &parent.then(GffPathSegment::Field(label))));
     let recorded = recorded.and_then(|field| {
         match field.absent {
             // The engine's own answer, whether or not our reader takes it: the

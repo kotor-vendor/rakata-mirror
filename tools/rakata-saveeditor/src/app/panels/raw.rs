@@ -820,10 +820,8 @@ fn field_dialog(
                     .clicked()
                 {
                     if let Some(label) = label {
-                        let mut segments = adding.at.segments().to_vec();
-                        segments.push(GffPathSegment::Field(label));
-                        outcome =
-                            Decision::Confirmed((GffPath::new(segments), adding.value.clone()));
+                        let at = adding.at.then(GffPathSegment::Field(label));
+                        outcome = Decision::Confirmed((at, adding.value.clone()));
                     }
                 }
                 if ui.button("Cancel").clicked() {

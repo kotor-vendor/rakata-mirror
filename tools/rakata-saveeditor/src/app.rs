@@ -127,6 +127,13 @@ pub(crate) struct SaveEditorApp {
     choosing_install: bool,
     /// What the last run chose, and what this run will write back.
     config: Config,
+    /// Where this run's configuration is written, when it is written at all.
+    ///
+    /// Held rather than looked up at each write, so a program built by
+    /// [`Default`] persists nothing. A test that reached the real path would
+    /// replace the configuration of whoever ran the suite, and it did before
+    /// this was here.
+    config_path: Option<PathBuf>,
     last_backup_path: Option<PathBuf>,
     last_slow_frame_log: Option<Instant>,
 }
@@ -152,6 +159,7 @@ impl Default for SaveEditorApp {
             install_slot: 0,
             choosing_install: false,
             config: Config::default(),
+            config_path: None,
             last_backup_path: None,
             last_slow_frame_log: None,
         }
@@ -174,6 +182,7 @@ impl SaveEditorApp {
         }
         Self {
             config,
+            config_path: config::file(),
             ..Self::default()
         }
     }
@@ -217,16 +226,12 @@ impl SaveEditorApp {
             game = install::game_word(chosen.identified.game),
             "installation chosen"
         );
-        match config::store(&self.config) {
-            Ok(path) => tracing::info!(config = %path.display(), "recorded the installation"),
-            // Said out loud: a choice that silently fails to stick is one the
-            // user makes again every session without being told why.
-            Err(error) => {
-                self.last_error = Some(format!(
-                    "The installation was not remembered for next time: {error}"
-                ));
-                tracing::error!(%error, "the configuration would not write");
-            }
+        // Said out loud: a choice that silently fails to stick is one the user
+        // makes again every session without being told why.
+        if let Err(error) = self.persist() {
+            self.last_error = Some(format!(
+                "The installation was not remembered for next time: {error}"
+            ));
         }
 
         if let Some(folder) = self
@@ -244,14 +249,45 @@ impl SaveEditorApp {
         // An installation with no saves directory is ordinary rather than
         // wrong: a copy nobody has played yet has none, and the standalone
         // route is still there.
-        match install::saves_directory(&chosen.root) {
-            Some(saves) => self.open_folder(&saves),
-            None => {
-                self.status = "Installation set".into();
-                self.last_error = Some(format!(
-                    "{} holds no saves directory yet, so there is nothing to list.",
-                    chosen.root.display()
-                ));
+        self.open_current_installs_saves();
+    }
+
+    /// Records the save that is open, so the next session can offer it back.
+    ///
+    /// Written on open rather than on close, because a program that is killed
+    /// or crashes never reaches a close, and those are exactly the sessions
+    /// somebody wants to resume.
+    fn remember_save(&mut self, folder: &Path) {
+        if self.config.last_save.as_deref() == Some(folder) {
+            return;
+        }
+        self.config.last_save = Some(folder.to_path_buf());
+        // Not surfaced. Failing to remember a convenience costs one click next
+        // time, and the user is in the middle of opening a save.
+        let _: Result<(), config::ConfigError> = self.persist();
+    }
+
+    /// Writes the configuration, if this program has somewhere to write it.
+    ///
+    /// A program with no path does nothing and says it succeeded, which is
+    /// what a test wants and what a machine with no home directory gets.
+    ///
+    /// # Errors
+    ///
+    /// Whatever stopped the write, already logged. The caller decides whether
+    /// it is worth a user's attention.
+    fn persist(&self) -> Result<(), config::ConfigError> {
+        let Some(path) = self.config_path.as_deref() else {
+            return Ok(());
+        };
+        match config::store_at(path, &self.config) {
+            Ok(()) => {
+                tracing::debug!(config = %path.display(), "wrote the configuration");
+                Ok(())
+            }
+            Err(error) => {
+                tracing::error!(config = %path.display(), %error, "the configuration would not write");
+                Err(error)
             }
         }
     }
@@ -343,6 +379,7 @@ impl SaveEditorApp {
         self.raw = panels::RawState::default();
         self.world = panels::WorldState::default();
         self.party_slot = 0;
+        self.remember_save(folder);
         Ok(())
     }
 
@@ -457,22 +494,56 @@ impl SaveEditorApp {
 
     /// The page shown until a save is open, and what it was asked to do.
     fn render_landing(&mut self, ui: &mut egui::Ui) {
-        // Started here rather than at launch, so the window is up before the
-        // filesystem walk begins and the page can say it is searching.
-        if matches!(self.discovery, install::Discovery::Idle) {
+        // A first run has nothing to offer back, so the search starts here and
+        // the page fills in. A later one already knows where to go, and paying
+        // seconds to re-answer that would be the slowest part of getting in.
+        if matches!(self.discovery, install::Discovery::Idle)
+            && self.config.install.is_none()
+            && self.config.last_save.is_none()
+        {
             self.discovery = install::Discovery::start();
         }
-        let action = landing::render(
-            ui,
-            &self.discovery,
-            &mut self.install_slot,
-            self.config.install.as_deref(),
-        );
-        match action {
+
+        let remembered = landing::Remembered {
+            install: self.config.install.as_deref(),
+            // Offered only while it is still there. A folder that has been
+            // moved or deleted since the last session would otherwise be a
+            // button whose only outcome is an error.
+            save: self
+                .config
+                .last_save
+                .as_deref()
+                .filter(|folder| folder.is_dir()),
+        };
+
+        match landing::render(ui, &self.discovery, &mut self.install_slot, remembered) {
             landing::Action::Idle => {}
             landing::Action::UseInstall(chosen) => self.use_install(&chosen),
+            landing::Action::SavesOfCurrent => self.open_current_installs_saves(),
+            landing::Action::Reopen => {
+                if let Some(folder) = self.config.last_save.clone() {
+                    self.open_folder(&folder);
+                }
+            }
             landing::Action::OpenFolder => self.action_load_save(),
             landing::Action::Search => self.discovery = install::Discovery::start(),
+        }
+    }
+
+    /// Lists the saves inside the installation already chosen.
+    fn open_current_installs_saves(&mut self) {
+        let Some(root) = self.config.install.clone() else {
+            return;
+        };
+        match install::saves_directory(&root) {
+            Some(saves) => self.open_folder(&saves),
+            None => {
+                self.status = "No saves there".into();
+                self.last_error = Some(format!(
+                    "{} holds no saves directory, so there is nothing to list.",
+                    root.display()
+                ));
+            }
         }
     }
 
@@ -1139,6 +1210,100 @@ mod tests {
                 .map(|session| session.save().folder().to_path_buf()),
             Some(folder),
             "a failed open closed the save that was already loaded"
+        );
+    }
+
+    /// The save that was opened is the one the next session is offered.
+    ///
+    /// Recorded on open rather than on close, because a session that is killed
+    /// or crashes never reaches a close and is exactly the one somebody wants
+    /// back.
+    #[test]
+    fn the_save_that_was_opened_is_the_one_remembered() {
+        let mut app = SaveEditorApp::default();
+        assert_eq!(app.config.last_save, None, "nothing has been opened yet");
+
+        let folder = PathBuf::from(FIXTURES).join("000000 - QUICKSAVE");
+        app.open_folder(&folder);
+        assert_eq!(app.config.last_save.as_ref(), Some(&folder));
+
+        let second = PathBuf::from(FIXTURES).join("000001 - AUTOSAVE");
+        app.open_folder(&second);
+        assert_eq!(
+            app.config.last_save.as_ref(),
+            Some(&second),
+            "the remembered save is the first one opened rather than the last"
+        );
+    }
+
+    /// A program built for a test writes nothing to the machine running it.
+    ///
+    /// This is not hypothetical: before the path was held rather than looked
+    /// up, running the suite replaced the configuration of whoever ran it.
+    #[test]
+    fn a_test_program_does_not_write_anybody_s_configuration() {
+        // Read first, so what follows checks that nothing changed rather than
+        // that nothing exists: a developer with a configuration of their own
+        // must still have it after running the suite. Asserting only that
+        // `persist` succeeded would pass while it wrote to the real path.
+        let real = crate::config::file();
+        let before = real.as_ref().map(|path| std::fs::read(path).ok());
+
+        let mut app = SaveEditorApp::default();
+        assert_eq!(app.config_path, None, "a default program has a config path");
+
+        app.open_folder(&PathBuf::from(FIXTURES).join("000000 - QUICKSAVE"));
+
+        assert!(
+            app.config.last_save.is_some(),
+            "nothing was recorded at all"
+        );
+        assert!(
+            app.persist().is_ok(),
+            "a program with nowhere to write reported a failure"
+        );
+
+        let after = real.as_ref().map(|path| std::fs::read(path).ok());
+        assert_eq!(
+            before, after,
+            "running the suite changed the real configuration file"
+        );
+    }
+
+    /// With somewhere to write, what is remembered reaches the file.
+    #[test]
+    fn a_program_with_a_path_writes_what_it_remembers() {
+        let temp = tempfile::TempDir::new().expect("tempdir");
+        let path = temp.path().join("config.json");
+        let mut app = SaveEditorApp {
+            config_path: Some(path.clone()),
+            ..Default::default()
+        };
+
+        let folder = PathBuf::from(FIXTURES).join("000000 - QUICKSAVE");
+        app.open_folder(&folder);
+
+        let written: crate::config::Config =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect("the file is there"))
+                .expect("it parses");
+        assert_eq!(written.last_save.as_ref(), Some(&folder));
+    }
+
+    /// A folder that failed to open is not what gets offered back, since the
+    /// only thing that button could then do is fail again.
+    #[test]
+    fn a_save_that_would_not_open_is_not_remembered() {
+        let mut app = SaveEditorApp::default();
+        let folder = PathBuf::from(FIXTURES).join("000000 - QUICKSAVE");
+        app.open_folder(&folder);
+
+        app.open_path(&PathBuf::from(FIXTURES).join("no such save"))
+            .expect_err("a folder that is not there mounted");
+
+        assert_eq!(
+            app.config.last_save.as_ref(),
+            Some(&folder),
+            "a failed open overwrote what was remembered"
         );
     }
 

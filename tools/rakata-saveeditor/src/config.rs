@@ -42,6 +42,14 @@ pub struct Config {
     /// is missing without an installation is the names layered over the
     /// identifiers a save carries.
     pub install: Option<PathBuf>,
+    /// The save folder that was open when the editor was last used.
+    ///
+    /// Offered on the landing page so a second session is one click rather
+    /// than a search and two dialogs. Not opened automatically: reopening a
+    /// save writes nothing, but a tool that reaches into somebody's save
+    /// folder before they have asked for anything is one they cannot start
+    /// without.
+    pub last_save: Option<PathBuf>,
 }
 
 /// Where the config file lives: the platform's own convention.
@@ -78,25 +86,27 @@ pub fn load() -> Config {
     })
 }
 
-/// Writes the config, creating the directory if it is not there.
+/// Writes the config to `path`, creating the directory if it is not there.
+///
+/// The destination is the caller's rather than looked up here, so a test can
+/// point a program at a directory of its own. A test that wrote to the real
+/// path would replace the configuration of whoever ran the suite.
 ///
 /// # Errors
 ///
 /// Whatever stopped the write. The caller reports it, because a preference
 /// that quietly fails to persist is one the user sets again every session.
-pub fn store(config: &Config) -> Result<PathBuf, ConfigError> {
-    let path = file().ok_or(ConfigError::NoHome)?;
+pub fn store_at(path: &Path, config: &Config) -> Result<(), ConfigError> {
     let parent = path.parent().ok_or(ConfigError::NoHome)?;
     std::fs::create_dir_all(parent).map_err(|source| ConfigError::Write {
-        path: path.clone(),
+        path: path.to_path_buf(),
         source,
     })?;
     let json = serde_json::to_string_pretty(config).map_err(ConfigError::Encode)?;
-    std::fs::write(&path, json).map_err(|source| ConfigError::Write {
-        path: path.clone(),
+    std::fs::write(path, json).map_err(|source| ConfigError::Write {
+        path: path.to_path_buf(),
         source,
-    })?;
-    Ok(path)
+    })
 }
 
 /// A config that could not be written.
@@ -169,13 +179,14 @@ mod tests {
         );
     }
 
-    /// A chosen install survives a round trip.
+    /// What the last session chose survives a round trip.
     #[test]
-    fn an_install_written_is_the_install_read_back() {
+    fn what_was_chosen_is_what_is_read_back() {
         let temp = tempfile::TempDir::new().expect("tempdir");
         let path = temp.path().join("config.json");
         let config = Config {
             install: Some(PathBuf::from("/games/kotor")),
+            last_save: Some(PathBuf::from("/games/kotor/Saves/000000 - QUICKSAVE")),
         };
 
         std::fs::write(
@@ -185,6 +196,25 @@ mod tests {
         .expect("write");
 
         assert_eq!(read_from(&path), Some(config));
+    }
+
+    /// One key present and the other absent loads, which is every session
+    /// between choosing an installation and opening a save.
+    #[test]
+    fn either_key_stands_on_its_own() {
+        let temp = tempfile::TempDir::new().expect("tempdir");
+
+        let install_only = temp.path().join("install.json");
+        std::fs::write(&install_only, br#"{"install": "/games/kotor"}"#).expect("write");
+        let read = read_from(&install_only).expect("it loads");
+        assert_eq!(read.install, Some(PathBuf::from("/games/kotor")));
+        assert_eq!(read.last_save, None);
+
+        let save_only = temp.path().join("save.json");
+        std::fs::write(&save_only, br#"{"last_save": "/elsewhere/QUICKSAVE"}"#).expect("write");
+        let read = read_from(&save_only).expect("it loads");
+        assert_eq!(read.install, None);
+        assert_eq!(read.last_save, Some(PathBuf::from("/elsewhere/QUICKSAVE")));
     }
 
     /// A file from a build that knows more keys still loads, and one written

@@ -24,16 +24,17 @@
 //! it back: a view models only what the engine reads, so authoring from one
 //! drops the rest.
 //!
-//! # Four mutators, and no way past them
+//! # A closed set of mutators, and no way past them
 //!
 //! [`set`](GffDocument::set), [`insert`](GffDocument::insert),
-//! [`remove`](GffDocument::remove) and
-//! [`push_element`](GffDocument::push_element) are the whole surface. There is
-//! no `&mut Gff`, and that narrowing is what makes this document able to say
-//! whether it has been edited at all: [`gff`](GffDocument::gff) lends the tree
-//! out for reading and [`view`](GffDocument::view) hands back an owned
-//! projection, so nothing outside can change the tree without going through
-//! one of the four.
+//! [`remove`](GffDocument::remove),
+//! [`push_element`](GffDocument::push_element) and
+//! [`set_struct_id_at`](GffDocument::set_struct_id_at) are the whole surface.
+//! There is no `&mut Gff`, and that narrowing is what makes this document able
+//! to say whether it has been edited at all: [`gff`](GffDocument::gff) lends
+//! the tree out for reading and [`view`](GffDocument::view) hands back an owned
+//! projection, so nothing outside can change the tree without going through one
+//! of them.
 //!
 //! # No schema is consulted
 //!
@@ -347,6 +348,37 @@ impl GffDocument {
         Ok(self.edit(path.clone(), Subtree::Kept, |root| {
             root.push_element(&path, element)
         })?)
+    }
+
+    /// Sets the struct id of the list element `at` names, returning the old one.
+    ///
+    /// Some formats carry meaning in an element's id rather than in any field.
+    /// A UTC's equipment slot **is** its `Equip_ItemList` element's struct id,
+    /// so moving an item between slots is this call rather than a removal and
+    /// an append. Which ids a list accepts stays the caller's to know, for the
+    /// reason it is on [`push_element`](Self::push_element).
+    ///
+    /// # The change lands on the list, not on the element
+    ///
+    /// Not a choice about where it reads best. A [`Change`] holds a
+    /// [`GffValue`], a list holds its elements as [`GffStruct`], and no value
+    /// in the tree stands for one element. That is the same shortfall
+    /// [`get`](Self::get) refuses an index-terminated address over. The list is
+    /// the shallowest node that has a value, and an element's id is inside it,
+    /// so the comparison already sees an id change with nothing new to observe
+    /// it with.
+    ///
+    /// Nothing inside the element moves, so a change recorded under it stays
+    /// recorded.
+    ///
+    /// # Errors
+    ///
+    /// [`GffPathError`] when `at` does not end in a list index, or indexes past
+    /// the end of the list.
+    pub fn set_struct_id_at(&mut self, at: &GffPath, struct_id: i32) -> Result<i32, GffPathError> {
+        self.edit(Self::changed_node(at), Subtree::Kept, |root| {
+            root.set_struct_id(at, struct_id)
+        })
     }
 
     /// The address a mutation on `path` is recorded against.
@@ -746,6 +778,89 @@ mod tests {
 
         let keys: Vec<String> = document.changes().keys().map(ToString::to_string).collect();
         assert_eq!(keys, vec!["RakataList".to_owned()]);
+    }
+
+    /// A document whose file already carries one element, so an id change is
+    /// measured against what was read rather than against an append.
+    fn with_an_element() -> GffDocument {
+        let mut document = with_a_list();
+        document
+            .push_element("RakataList", element(1))
+            .expect("the list is there");
+        let bytes = document.save().expect("an element encodes");
+        GffDocument::open(&bytes).expect("what this crate wrote, it reads")
+    }
+
+    /// An element's id is data in several formats, so changing it has to record
+    /// like any other edit and prune like one.
+    #[test]
+    fn changing_an_element_id_records_against_the_list_and_prunes() {
+        let mut document = with_an_element();
+        let at = GffPath::from_str("RakataList[0]").expect("the test's own address");
+        assert!(!document.is_edited());
+        assert_eq!(document.gff().root.struct_id(&at), Ok(3));
+
+        assert_eq!(document.set_struct_id_at(&at, 9), Ok(3));
+        assert_eq!(document.gff().root.struct_id(&at), Ok(9));
+        assert!(
+            document.is_edited(),
+            "an id change left nothing for the review pane"
+        );
+
+        // The list, because a change holds a value and no value in the tree
+        // stands for one element.
+        let keys: Vec<String> = document.changes().keys().map(ToString::to_string).collect();
+        assert_eq!(keys, vec!["RakataList".to_owned()]);
+
+        document
+            .set_struct_id_at(&at, 3)
+            .expect("the element is still there");
+        assert!(
+            !document.is_edited(),
+            "an id set back to what the file held stayed on the review pane"
+        );
+    }
+
+    /// Changing an id moves nothing inside the element, so an edit already
+    /// recorded in there is still recorded afterwards.
+    ///
+    /// This is the half `Subtree::Kept` decides. Under `Replaced` the inner row
+    /// would be dropped as obsolete, and reverting the list would then be the
+    /// only way back to a field the user never meant to touch.
+    #[test]
+    fn an_id_change_leaves_an_edit_inside_the_element_alone() {
+        let mut document = with_an_element();
+        let at = GffPath::from_str("RakataList[0]").expect("the test's own address");
+
+        document
+            .set("RakataList[0].Mark", 42_u8)
+            .expect("the element carries a mark");
+        document
+            .set_struct_id_at(&at, 9)
+            .expect("the element is there");
+
+        let keys: Vec<String> = document.changes().keys().map(ToString::to_string).collect();
+        assert_eq!(
+            keys,
+            vec!["RakataList".to_owned(), "RakataList[0].Mark".to_owned()],
+            "the edit inside the element did not survive the id change"
+        );
+        assert_eq!(document.get("RakataList[0].Mark"), Ok(&GffValue::UInt8(42)));
+    }
+
+    /// An id belongs to a list element, so an address naming anything else is
+    /// refused rather than resolved to something nearby.
+    #[test]
+    fn only_a_list_element_has_an_id_to_set() {
+        let mut document = with_an_element();
+        for text in ["RakataList", "Mark", "Nested.Inner"] {
+            let at = GffPath::from_str(text).expect("the test's own address");
+            assert!(
+                document.set_struct_id_at(&at, 9).is_err(),
+                "`{text}` is not a list element and took an id anyway"
+            );
+        }
+        assert!(!document.is_edited(), "a refused id change recorded one");
     }
 
     /// The gap `insert`'s scalar bound leaves, stated as a test so it is

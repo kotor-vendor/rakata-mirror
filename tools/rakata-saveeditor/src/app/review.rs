@@ -313,8 +313,48 @@ pub(super) fn render_value(value: &GffValue) -> String {
         GffValue::Binary(v) => format!("{} bytes", v.len()),
         GffValue::Vector3(v) => format!("({}, {}, {})", v[0], v[1], v[2]),
         GffValue::Vector4(v) => format!("({}, {}, {}, {})", v[0], v[1], v[2], v[3]),
-        GffValue::Struct(_) => "a struct".to_owned(),
-        GffValue::List(v) => format!("a list of {}", v.len()),
+        GffValue::Struct(nested) => match values_in(value) - 1 {
+            1 => "a struct, 1 value inside".to_owned(),
+            inside => format!(
+                "a struct of {} fields, {inside} values inside",
+                nested.fields.len()
+            ),
+        },
+        GffValue::List(elements) => match values_in(value) - 1 {
+            1 => "a list of 1 element, 1 value inside".to_owned(),
+            inside => format!(
+                "a list of {} elements, {inside} values inside",
+                elements.len()
+            ),
+        },
+    }
+}
+
+/// How many values sit at or beneath `value`, the value itself included.
+///
+/// What lets a container read as the subtree it is rather than as a scalar. One
+/// row of the review pane can stand for a whole module's dynamic state, and
+/// "a struct" says nothing about whether reverting it moves one field or
+/// twenty-seven thousand.
+///
+/// Recursive over the values rather than over
+/// [`walk`](rakata_formats::GffStruct::walk), which builds a
+/// [`GffPath`] per node. This runs once per rendered row per frame and the
+/// paths would be allocated only to be dropped.
+pub(super) fn values_in(value: &GffValue) -> usize {
+    let under = |fields: &[rakata_formats::GffField]| -> usize {
+        fields.iter().map(|field| values_in(&field.value)).sum()
+    };
+    1 + match value {
+        GffValue::Struct(nested) => under(&nested.fields),
+        // An element counts as one of its own before its fields do. A list of
+        // three empty elements is three things going, and counting only fields
+        // would report it as nothing.
+        GffValue::List(elements) => elements
+            .iter()
+            .map(|element| 1 + under(&element.fields))
+            .sum(),
+        _ => 0,
     }
 }
 

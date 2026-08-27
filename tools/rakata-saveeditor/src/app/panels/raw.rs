@@ -376,6 +376,7 @@ pub(super) fn render_panel(
     let mut edit: Option<(GffPath, GffValue)> = None;
     let mut opening: Option<GffPath> = None;
     let mut opening_field: Option<GffPath> = None;
+    let mut deleting: Option<GffPath> = None;
     let line = ui.text_style_height(&egui::TextStyle::Monospace) + 6.0;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -430,6 +431,16 @@ pub(super) fn render_panel(
                         }
                         RowKind::Scalar => {}
                     }
+                    // Offered on every row, containers included. A container
+                    // removal is one change entry whose `before` holds the
+                    // whole subtree, so it reverts exactly and in one row.
+                    if ui
+                        .small_button("delete")
+                        .on_hover_text("remove this from the file")
+                        .clicked()
+                    {
+                        deleting = Some(row.path.clone());
+                    }
                     // A container is described rather than edited; its
                     // contents are its own rows.
                     if row.expandable {
@@ -459,6 +470,27 @@ pub(super) fn render_panel(
     if let Some(at) = opening_field {
         state.adding_field = Some(AddField::new(at));
     }
+    if let Some(at) = deleting {
+        // A scalar goes without asking. It is one value, the review pane shows
+        // it left and reverts it, and a prompt for every field would be the
+        // kind nobody reads. A container is where the click stops being
+        // informed, so that is where the question is.
+        match document.get_at(&at) {
+            Ok(value @ (GffValue::Struct(_) | GffValue::List(_))) => {
+                state.deleting = Some(Deletion {
+                    inside: crate::app::review::values_in(value) - 1,
+                    edited_inside: dirty::under(document, &at),
+                    at,
+                });
+            }
+            Ok(_) => {
+                if let Err(error) = document.remove_at(&at) {
+                    tracing::error!(%at, %error, "a delete did not apply");
+                }
+            }
+            Err(error) => tracing::error!(%at, %error, "a delete named nothing"),
+        }
+    }
     // Applied after the rows are drawn, because writing while the tree is
     // being walked would change the thing being read.
     if let Some((at, value)) = edit {
@@ -486,6 +518,18 @@ pub(super) fn render_panel(
                         adding.refused = Some(error.to_string());
                     }
                 }
+            }
+        }
+    }
+    if let Some(deleting) = state.deleting.as_ref() {
+        match delete_dialog(ui, deleting) {
+            Decision::Pending => {}
+            Decision::Cancelled => state.deleting = None,
+            Decision::Confirmed(at) => {
+                if let Err(error) = document.remove_at(&at) {
+                    tracing::error!(%at, %error, "a delete did not apply");
+                }
+                state.deleting = None;
             }
         }
     }
@@ -524,6 +568,22 @@ pub(crate) struct RawState {
     pub(crate) adding: Option<AddElement>,
     /// A field the user has started adding and not yet confirmed.
     pub(crate) adding_field: Option<AddField>,
+    /// A container removal waiting on an answer.
+    pub(crate) deleting: Option<Deletion>,
+}
+
+/// A container the user has asked to remove, and what removing it takes.
+///
+/// Measured when the question is asked rather than each frame, so the numbers
+/// the user is answering about cannot move under the dialog.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Deletion {
+    /// What goes.
+    at: GffPath,
+    /// How many values sit inside it.
+    inside: usize,
+    /// Whether anything under it has already been edited.
+    edited_inside: bool,
 }
 
 /// A list append in progress.
@@ -829,6 +889,60 @@ fn field_dialog(
                 }
                 if label.is_none() {
                     ui.weak("a label is up to 16 bytes of Windows-1252");
+                }
+            });
+        });
+
+    if open {
+        outcome
+    } else {
+        Decision::Cancelled
+    }
+}
+
+/// Asks before removing a container, saying what goes with it.
+///
+/// A container removal is one entry in the change map whose `before` carries
+/// the whole subtree, so it reverts exactly and in one row. That is what makes
+/// it safe to offer; it is also what makes it easy to click without realising
+/// the size of it, since the tree reaches module states of tens of thousands of
+/// values.
+fn delete_dialog(ui: &mut Ui, deleting: &Deletion) -> Decision<GffPath> {
+    let mut outcome = Decision::Pending;
+    let mut open = true;
+
+    egui::Window::new("Delete")
+        .id(egui::Id::new("raw-delete"))
+        .collapsible(false)
+        .resizable(false)
+        .open(&mut open)
+        .show(ui.ctx(), |ui| {
+            ui.monospace(deleting.at.to_string());
+            ui.label(match deleting.inside {
+                1 => "One value goes with it.".to_owned(),
+                inside => format!("{inside} values go with it."),
+            });
+
+            if deleting.edited_inside {
+                // Said only when it is true, and it is the one thing about
+                // this that is not obvious: reverting the removal later brings
+                // back the file's version of the subtree, so an edit made
+                // inside it before now does not survive the round trip.
+                ui.separator();
+                ui.colored_label(
+                    egui::Color32::from_rgb(0xC0, 0x90, 0x30),
+                    "Something inside this has been edited. Undoing the removal restores what \
+                     the file held, so those edits will not come back with it.",
+                );
+            }
+
+            ui.separator();
+            ui.horizontal(|ui| {
+                if ui.button("Delete").clicked() {
+                    outcome = Decision::Confirmed(deleting.at.clone());
+                }
+                if ui.button("Cancel").clicked() {
+                    outcome = Decision::Cancelled;
                 }
             });
         });
@@ -1169,6 +1283,55 @@ mod tests {
         }
     }
 
+    /// A container removal is one row that carries the whole subtree, and
+    /// reverting it restores the file's version.
+    ///
+    /// The claim the delete dialog makes, pinned here. The second half is the
+    /// part worth warning about: an edit made inside the container before it
+    /// was removed does not come back, because `before` is what the file held
+    /// rather than what the tree held a moment ago.
+    #[test]
+    fn removing_a_container_reverts_to_the_file_and_not_to_the_interim() {
+        let mut document = one_of_each();
+        let inner = path("Filled[0].Mark");
+        let list = path("Filled");
+
+        document
+            .set_at(&inner, GffValue::UInt8(42))
+            .expect("the element carries a mark");
+        let removed = document.remove_at(&list).expect("the list is there");
+        assert!(matches!(removed, GffValue::List(_)));
+
+        // One row, addressed at the container, carrying everything that went.
+        let keys: Vec<String> = document.changes().keys().map(ToString::to_string).collect();
+        assert_eq!(keys, vec!["Filled".to_owned()]);
+
+        let change = document.changes().get(&list).expect("the row is there");
+        assert_eq!(change.current, None);
+        let Some(GffValue::List(before)) = &change.before else {
+            unreachable!("a removed list records the list it was")
+        };
+        assert_eq!(
+            before[0].fields[0].value,
+            GffValue::UInt8(0),
+            "the recorded subtree carried the interim edit rather than the file's value"
+        );
+    }
+
+    /// What the delete dialog counts is the subtree, not the immediate
+    /// children, so the number a user answers about is the real one.
+    #[test]
+    fn a_container_counts_everything_beneath_it() {
+        let document = one_of_each();
+        let list = document.get_at(&path("Filled")).expect("the list is there");
+
+        // The list, its one element, and that element's one field.
+        assert_eq!(crate::app::review::values_in(list), 3);
+
+        let scalar = document.get_at(&path("Mark")).expect("the scalar is there");
+        assert_eq!(crate::app::review::values_in(scalar), 1);
+    }
+
     /// An append through the policy lands with the id the policy chose.
     ///
     /// The end of the chain: `ItemList` is declared positional, so the element
@@ -1213,7 +1376,13 @@ mod tests {
             fields: vec![
                 field("Mark", GffValue::UInt32(5)),
                 field("Empty", GffValue::List(Vec::new())),
-                field("Filled", GffValue::List(vec![GffStruct::new(0)])),
+                field(
+                    "Filled",
+                    GffValue::List(vec![GffStruct {
+                        struct_id: 0,
+                        fields: vec![field("Mark", GffValue::UInt8(0))],
+                    }]),
+                ),
                 field("Hollow", GffValue::Struct(Box::new(GffStruct::new(0)))),
             ],
         };

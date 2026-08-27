@@ -18,6 +18,7 @@ mod panels;
 mod review;
 mod schema;
 mod toolbar;
+mod wording;
 
 use std::path::Path;
 use std::path::PathBuf;
@@ -120,6 +121,11 @@ pub(crate) struct SaveEditorApp {
     /// separate ideas: the stack holds what the user did and this holds what
     /// the document would not let them do.
     failures: edit::Failures,
+    /// The words this editor uses for fields.
+    ///
+    /// Built once at startup: resolving it enumerates every route in every
+    /// schema the workspace declares, which is not a per-frame cost.
+    words: wording::Words,
     /// The companion slot the party section is showing.
     party_slot: usize,
     /// Which module the world section is showing, and which list is open.
@@ -164,6 +170,7 @@ impl Default for SaveEditorApp {
             raw: panels::RawState::default(),
             history: history::History::default(),
             failures: edit::Failures::default(),
+            words: wording::Words::build(),
             party_slot: 0,
             world: panels::WorldState::default(),
             status: DEFAULT_STATUS.to_string(),
@@ -645,7 +652,8 @@ impl SaveEditorApp {
             return;
         };
         let editor = &mut edit::Editor::new(&mut self.history, &mut self.failures);
-        let outcome = review::render(ctx, session, editor, *hazard, confirmed);
+        let words = &self.words;
+        let outcome = review::render(ctx, session, editor, words, *hazard, confirmed);
         match outcome {
             review::Outcome::Pending => return,
             review::Outcome::Cancelled => {

@@ -19,6 +19,7 @@ use egui::{Align2, Context, Ui};
 
 use rakata_formats::{Change, GffPath, GffValue};
 
+use crate::app::wording::Words;
 use crate::saveflow::{self, Hazard};
 use crate::session::{DocumentId, SaveSession};
 
@@ -48,6 +49,7 @@ pub(super) fn render(
     ctx: &Context,
     session: &mut SaveSession,
     editor: &mut crate::app::edit::Editor,
+    words: &Words,
     hazard: Option<Hazard>,
     confirmed_hazard: &mut bool,
 ) -> Outcome {
@@ -88,7 +90,7 @@ pub(super) fn render(
                 }
             }
 
-            revert = rows(ui, session);
+            revert = rows(ui, session, words);
             leftovers(ui, session, &mut sweep);
 
             ui.separator();
@@ -152,7 +154,7 @@ fn leftovers(ui: &mut Ui, session: &SaveSession, sweep: &mut bool) {
 }
 
 /// The change list, grouped by the file each row belongs to.
-fn rows(ui: &mut Ui, session: &SaveSession) -> Option<Revert> {
+fn rows(ui: &mut Ui, session: &SaveSession, words: &Words) -> Option<Revert> {
     let mut revert = None;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -182,10 +184,18 @@ fn rows(ui: &mut Ui, session: &SaveSession) -> Option<Revert> {
 
                             let (verb, before, current) = describe(change);
                             ui.label(verb);
-                            // The path stays visible even once there is a
-                            // display name for it, because it is the address
-                            // the raw tree navigates to.
-                            ui.monospace(path.to_string());
+                            ui.horizontal(|ui| {
+                                // The word this editor uses, where it has one.
+                                // Most fields have none, and the engine
+                                // spelling is a name rather than an absence.
+                                if let Some(word) = words.of(document, path) {
+                                    ui.label(word);
+                                }
+                                // The address stays visible either way, because
+                                // it is what the raw tree navigates to and what
+                                // a bug report can be written against.
+                                ui.monospace(path.to_string());
+                            });
                             ui.monospace(format!("{before} -> {current}"));
                             if ui.button("Revert").clicked() {
                                 revert = Some((id.clone(), path.clone(), change.clone()));

@@ -124,19 +124,36 @@ impl Discovery {
 
 /// Why this installation cannot be used, or `None` when it can.
 ///
-/// Only KOTOR is offered. A K2 installation resolves, and resolves the wrong
-/// game's content, so a K1 save opened against one reads as though half its
-/// items had been uninstalled. An unidentified one carries a `chitin.key` and
-/// nothing that says which game, so whether its names are the right ones is
-/// unknown, and an editor that quietly used it would be guessing on the user's
-/// behalf.
+/// Only KOTOR II is refused, and it is refused rather than warned about
+/// because a K1 save read through it produces wrong answers rather than
+/// degraded ones. Every name would resolve, to the wrong game's content, which
+/// is a worse place to be than having no names at all.
+///
+/// This becomes a warning if K2 support lands, not in anticipation of it.
 pub(super) const fn unusable(install: &Install) -> Option<&'static str> {
     match install.identified.game {
-        Game::KOTOR1 => None,
+        Game::KOTOR1 | Game::Unrecognised => None,
         Game::KOTOR2 => Some("this is a KOTOR II installation, and this editor reads KOTOR saves"),
-        Game::Unrecognised => {
-            Some("nothing here identified this as either game, so its names cannot be trusted")
-        }
+    }
+}
+
+/// What to say once an installation has been chosen, if anything.
+///
+/// An installation nothing identified is offered rather than refused. It holds
+/// a `chitin.key`, so it is an Aurora install of something, and `rakata-install`
+/// is explicit that refusing would hide an installation it merely failed to
+/// name. The cost of being wrong here is names that look odd, against the cost
+/// of hiding somebody's actual game folder from them.
+///
+/// `None` for the ordinary case, so a warning means something where it appears.
+pub(super) fn misgiving(install: &Install) -> Option<String> {
+    match install.identified.game {
+        Game::KOTOR1 | Game::KOTOR2 => None,
+        Game::Unrecognised => Some(format!(
+            "Nothing identified {} as either game. It holds a chitin.key so it will mount, \
+             and whether the names it gives are the right ones is unknown.",
+            install.root.display()
+        )),
     }
 }
 
@@ -317,20 +334,30 @@ mod tests {
         }
     }
 
-    /// Only the game this editor reads is offered, and the other two say which
-    /// one they are rather than being dropped from the list.
+    /// What is known to be wrong is refused; what could not be identified is
+    /// allowed and warned about.
+    ///
+    /// The two have opposite costs when the editor is wrong. A K2 install
+    /// resolves every name to the wrong game's content, which reads as a
+    /// working editor showing nonsense. An unidentified one might be the very
+    /// folder the user was looking for, and `rakata-install` is explicit that
+    /// refusing it would hide an installation it merely failed to name.
     #[test]
-    fn only_kotor_is_usable_and_the_rest_say_why_not() {
+    fn the_wrong_game_is_refused_and_an_unknown_one_is_only_flagged() {
         assert_eq!(unusable(&install("/games/k1", Game::KOTOR1)), None);
+        assert_eq!(misgiving(&install("/games/k1", Game::KOTOR1)), None);
 
         let k2 = unusable(&install("/games/k2", Game::KOTOR2)).expect("K2 is refused");
-        let unknown =
-            unusable(&install("/games/x", Game::Unrecognised)).expect("unidentified is refused");
-        assert_ne!(
-            k2, unknown,
-            "the wrong game and an unidentified one are different situations"
-        );
         assert!(k2.contains("KOTOR II"), "{k2}");
+
+        let unknown = install("/games/mystery", Game::Unrecognised);
+        assert_eq!(
+            unusable(&unknown),
+            None,
+            "an installation nobody could name was hidden rather than offered"
+        );
+        let said = misgiving(&unknown).expect("an unidentified install says something");
+        assert!(said.contains("/games/mystery"), "{said}");
     }
 
     /// The highlight skips past installations this editor refuses.
@@ -373,14 +400,24 @@ mod tests {
 
     /// A list with nothing usable in it highlights nothing, rather than
     /// settling on a row the button would refuse anyway.
+    ///
+    /// Only KOTOR II is refused, so a list of refusals is a list of those.
     #[test]
     fn a_list_of_refusals_highlights_nothing() {
         let found = [
             install("/steam/k2", Game::KOTOR2),
-            install("/steam/mystery", Game::Unrecognised),
+            install("/steam/k2 again", Game::KOTOR2),
         ];
         assert_eq!(preferred(&found, None), None);
         assert_eq!(preferred(&[], None), None);
+
+        // And an unidentified one is not a refusal, so it takes the highlight
+        // ahead of a K2 install that sorts before it.
+        let mixed = [
+            install("/steam/k2", Game::KOTOR2),
+            install("/steam/mystery", Game::Unrecognised),
+        ];
+        assert_eq!(preferred(&mixed, None), Some(1));
     }
 
     /// Two installations of one game are told apart by where they came from,

@@ -220,7 +220,10 @@ impl SaveEditorApp {
     fn use_install(&mut self, chosen: &rakata_install::Install) {
         self.config.install = Some(chosen.root.clone());
         self.names.clear();
-        self.last_error = None;
+        // Said once, at the moment of choosing. An installation nothing could
+        // identify is usable and worth a word; a label in a list somebody has
+        // closed is not something they were told.
+        self.last_error = install::misgiving(chosen);
         tracing::info!(
             install = %chosen.root.display(),
             game = install::game_word(chosen.identified.game),

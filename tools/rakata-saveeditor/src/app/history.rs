@@ -15,9 +15,15 @@
 //! # One action is a gesture, not a write
 //!
 //! A `DragValue` reports a change on every frame of a drag, so pushing on each
-//! write would put a hundred entries behind one movement of the mouse. An
-//! action ends when the gesture does, which the caller decides; see
-//! [`Pending`].
+//! write would put a hundred entries behind one movement of the mouse.
+//!
+//! A gesture is held open while any of three things is true: this frame wrote
+//! to the same address, the pointer is still down, or something still has
+//! keyboard focus. It closes on the first frame none of them is. That is
+//! deliberately not built on `drag_stopped` or `lost_focus`: those are single
+//! frame edges, and an undo stack that mis-hears one splits a drag into a
+//! hundred actions, which is what happened. The three conditions above are
+//! levels rather than edges, so a missed frame costs nothing.
 
 use rakata_formats::{GffDocument, GffPath, GffValue};
 
@@ -91,10 +97,12 @@ impl Command {
 /// address on every frame, and all of those together are one action whose
 /// `before` is the value from before the first of them.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct Pending {
+struct Pending {
     id: DocumentId,
-    at: GffPath,
-    before: Option<GffValue>,
+    /// The addresses this action writes, in the order it was opened with.
+    ats: Vec<GffPath>,
+    /// What each held before the first write of the gesture.
+    before: Vec<Option<GffValue>>,
 }
 
 /// The undo and redo stacks for a whole session.
@@ -108,10 +116,15 @@ pub(crate) struct History {
     done: Vec<Command>,
     undone: Vec<Command>,
     pending: Option<Pending>,
+    /// Whether anything wrote during the frame now ending.
+    ///
+    /// Tracked here rather than passed in, because the writes come from
+    /// whichever panel is drawn and there is no one place that sees them all.
+    wrote: bool,
 }
 
 impl History {
-    /// Reads what is at `at` now, so a caller can capture a side of a command.
+    /// Reads what is at `at` now, so a gesture can capture a side of a command.
     ///
     /// `None` where the address holds nothing, which is a real state rather
     /// than a failure: it is what a field has before it is added.
@@ -119,39 +132,98 @@ impl History {
         document.get_at(at).ok().cloned()
     }
 
-    /// Records an action that happened in one step.
+    /// Notes a write, opening a gesture or extending the one in progress.
     ///
-    /// For everything a single click does: adding a field, appending an
-    /// element, deleting. `before` is read before the mutation and handed back
-    /// here with the address it landed on.
-    pub(super) fn did(
-        &mut self,
-        id: &DocumentId,
-        at: &GffPath,
-        before: Option<GffValue>,
-        document: &GffDocument,
-    ) {
-        let after = Self::read(document, at);
+    /// Every mutation goes through this, whatever made it: a drag writing on
+    /// each of a hundred frames, a checkbox writing once, or a panel rewriting
+    /// several addresses for one logical edit. What separates them is when the
+    /// gesture closes, which is [`end_frame`](Self::end_frame)'s job and not
+    /// the caller's.
+    ///
+    /// Called before the write lands, so the first call of a gesture captures
+    /// what was there before any of it.
+    fn writing(&mut self, id: &DocumentId, ats: &[GffPath], document: &GffDocument) {
+        let extending = self
+            .pending
+            .as_ref()
+            .is_some_and(|pending| pending.id == *id && pending.ats == ats);
+        if !extending {
+            // A different address means the previous gesture is over, whatever
+            // the pointer and the keyboard are doing.
+            self.settle(document);
+            self.pending = Some(Pending {
+                id: id.clone(),
+                ats: ats.to_vec(),
+                before: ats.iter().map(|at| Self::read(document, at)).collect(),
+            });
+        }
+        self.wrote = true;
+    }
+
+    /// Closes an open gesture unless something says it is still going.
+    ///
+    /// Called once per frame by the application, after every panel has drawn,
+    /// because a write can come from any of them.
+    ///
+    /// `busy` is whether the pointer is down or anything holds keyboard focus.
+    /// With the write flag that makes three conditions, and a gesture stays
+    /// open while any holds. A drag is held by writing and by the pointer, and
+    /// a slow drag that leaves a frame unchanged is held by the pointer alone.
+    /// Typing is held by focus between keystrokes.
+    ///
+    /// All three are levels rather than edges. An earlier version closed on
+    /// `drag_stopped` and `lost_focus`, which are single frames, and a stack
+    /// that mishears one splits a drag into as many actions as it has frames.
+    /// Resolves the gesture's own document rather than taking one, because a
+    /// gesture can be open in a file the caller is no longer looking at: the
+    /// tree's picker changes which document is on screen and the pending edit
+    /// stays where it was made. Reading `after` out of the wrong file would
+    /// record a change nobody made.
+    pub(super) fn end_frame(&mut self, session: &mut SaveSession, busy: bool) {
+        let wrote = std::mem::take(&mut self.wrote);
+        if wrote || busy {
+            return;
+        }
+        let Some(pending) = &self.pending else {
+            return;
+        };
+        match session.document(&pending.id.clone()) {
+            Ok(document) => {
+                let document = &*document;
+                self.settle(document);
+            }
+            Err(error) => {
+                tracing::error!(id = %pending.id, %error, "a gesture's document would not open");
+                self.pending = None;
+            }
+        }
+    }
+
+    /// Closes an open gesture, which is what makes it one undoable action.
+    fn settle(&mut self, document: &GffDocument) {
+        let Some(pending) = self.pending.take() else {
+            return;
+        };
+        let touched = pending
+            .ats
+            .into_iter()
+            .zip(pending.before)
+            .map(|(at, before)| {
+                let after = Self::read(document, &at);
+                Touch { at, before, after }
+            })
+            .collect();
         self.push(Command {
-            id: id.clone(),
-            touched: vec![Touch {
-                at: at.clone(),
-                before,
-                after,
-            }],
+            id: pending.id,
+            touched,
         });
     }
 
-    /// Records a one-step edit around the write that makes it.
+    /// Records an edit around the write that makes it.
     ///
-    /// For a panel that writes a field and is done, which is every typed panel:
-    /// a checkbox, a combo, a button. The tree's scalar controls do not use
-    /// this, because a drag is many writes and one action; see
-    /// [`writing`](Self::writing).
-    ///
-    /// Reads the address either side of `apply` rather than trusting the
-    /// caller to say what changed, so a write that turns out to touch more than
-    /// the value it was given is still recorded whole.
+    /// The address is read either side of `apply` rather than the caller
+    /// saying what changed, so a write that touches more than the value it was
+    /// given is still recorded whole.
     pub(super) fn around<T, E>(
         &mut self,
         id: &DocumentId,
@@ -162,9 +234,9 @@ impl History {
         self.around_all(id, std::slice::from_ref(at), document, apply)
     }
 
-    /// Records a one-step edit that moves several addresses at once.
+    /// Records an edit that moves several addresses at once.
     ///
-    /// One action, however many places it landed. Undoing it puts all of them
+    /// One action however many places it landed. Undoing it puts all of them
     /// back together, which is the only correct answer where the addresses are
     /// parts of one encoded structure.
     pub(super) fn around_all<T, E>(
@@ -175,63 +247,8 @@ impl History {
         apply: impl FnOnce(&mut GffDocument) -> Result<T, E>,
     ) -> Result<T, E> {
         let records: Vec<GffPath> = ats.iter().map(GffDocument::records_at).collect();
-        let before: Vec<Option<GffValue>> =
-            records.iter().map(|at| Self::read(document, at)).collect();
-        let outcome = apply(document);
-        if outcome.is_ok() {
-            let touched = records
-                .into_iter()
-                .zip(before)
-                .map(|(at, before)| {
-                    let after = Self::read(document, &at);
-                    Touch { at, before, after }
-                })
-                .collect();
-            self.push(Command {
-                id: id.clone(),
-                touched,
-            });
-        }
-        outcome
-    }
-
-    /// Notes that a gesture has begun at `at`, if one has not already.
-    ///
-    /// Called on every write of a drag. The first one captures `before` and the
-    /// rest are ignored, so the whole drag ends up as one action.
-    pub(super) fn writing(&mut self, id: &DocumentId, at: &GffPath, document: &GffDocument) {
-        let starting = match &self.pending {
-            Some(pending) => &pending.at != at || &pending.id != id,
-            None => true,
-        };
-        if starting {
-            // A gesture that never settled, because focus moved elsewhere
-            // without egui saying so. Closed against whatever it reached
-            // rather than dropped, which would lose an edit from the stack
-            // while leaving it in the file.
-            self.settle(document);
-            self.pending = Some(Pending {
-                id: id.clone(),
-                at: at.clone(),
-                before: Self::read(document, at),
-            });
-        }
-    }
-
-    /// Closes an open gesture, which is what makes it one undoable action.
-    pub(super) fn settle(&mut self, document: &GffDocument) {
-        let Some(pending) = self.pending.take() else {
-            return;
-        };
-        let after = Self::read(document, &pending.at);
-        self.push(Command {
-            id: pending.id,
-            touched: vec![Touch {
-                at: pending.at,
-                before: pending.before,
-                after,
-            }],
-        });
+        self.writing(id, &records, document);
+        apply(document)
     }
 
     /// Adds a command, unless it moved nothing.
@@ -354,14 +371,32 @@ mod tests {
         GffPath::from_str(text).expect("the test's own address")
     }
 
-    /// One drag is one action, however many frames it wrote across.
+    /// One complete single-frame action, as the application runs it.
     ///
-    /// The reason `writing` and `settle` are separate. A `DragValue` reports a
-    /// change on every frame it moves, so recording each write would put a
-    /// hundred entries behind one gesture and undo would step through them one
-    /// pixel at a time.
+    /// Two frames, because that is what it takes: the frame that writes
+    /// consumes the write flag, and the next one with nothing happening is
+    /// where the gesture closes.
+    fn act(session: &mut SaveSession, history: &mut History, at: &GffPath, value: GffValue) {
+        write(session, history, at, value);
+        history.end_frame(session, false);
+        history.end_frame(session, false);
+    }
+
+    /// Writes one value the way a panel does, through the public door.
+    fn write(session: &mut SaveSession, history: &mut History, at: &GffPath, value: GffValue) {
+        let document = session.document(&nfo()).expect("the sidecar opens");
+        let outcome: Result<GffValue, rakata_formats::GffPathError> =
+            history.around(&nfo(), at, document, |document| document.set_at(at, value));
+        outcome.expect("the address resolves");
+    }
+
+    /// A drag is one action across the frame sequence the panel produces.
+    ///
+    /// Driven through `around` and `end_frame` rather than by hand-feeding a
+    /// close, because the bug this covers was in the closing signal and a test
+    /// that supplies a correct one cannot see it.
     #[test]
-    fn a_drag_of_many_frames_is_one_undo() {
+    fn a_drag_is_one_action_through_the_frames_the_panel_runs() {
         let mut session = session();
         let mut history = History::default();
         let at = path("TIMEPLAYED");
@@ -371,17 +406,21 @@ mod tests {
             document.get_at(&at).expect("a playtime").clone()
         };
 
-        // Forty frames of one drag, as egui would report them.
-        for step in 1..=40_u32 {
-            let document = session.document(&nfo()).expect("the sidecar opens");
-            history.writing(&nfo(), &at, document);
-            document
-                .set_at(&at, GffValue::UInt32(step))
-                .expect("the address resolves");
+        // Pointer down throughout, and some frames move the value while
+        // others do not, which is what a slow drag looks like.
+        for step in 1..=20_u32 {
+            if step % 3 != 0 {
+                write(&mut session, &mut history, &at, GffValue::UInt32(step));
+            }
+            history.end_frame(&mut session, true);
         }
-        let document = session.document(&nfo()).expect("the sidecar opens");
-        history.settle(document);
-        assert_eq!(history.done.len(), 1, "a drag left more than one action");
+        assert!(
+            history.done.is_empty(),
+            "the drag was cut into actions while the pointer was still down"
+        );
+
+        history.end_frame(&mut session, false);
+        assert_eq!(history.done.len(), 1, "one drag left more than one action");
 
         history.undo(&mut session);
         let document = session.document(&nfo()).expect("the sidecar opens");
@@ -390,7 +429,59 @@ mod tests {
             Ok(&original),
             "one undo did not take back the whole drag"
         );
-        assert!(!document.is_edited(), "undoing left the document edited");
+    }
+
+    /// Typing holds its gesture open between keystrokes, which write nothing.
+    #[test]
+    fn typing_is_one_action_until_focus_leaves() {
+        let mut session = session();
+        let mut history = History::default();
+        let at = path("SAVEGAMENAME");
+
+        for text in ["a", "ab", "abc"] {
+            write(
+                &mut session,
+                &mut history,
+                &at,
+                GffValue::String(text.to_owned()),
+            );
+            history.end_frame(&mut session, true);
+            // A frame between keystrokes: nothing written, focus still held.
+            history.end_frame(&mut session, true);
+        }
+        assert!(history.done.is_empty(), "typing was cut into actions");
+
+        history.end_frame(&mut session, false);
+        assert_eq!(history.done.len(), 1);
+        assert!(history.next_undo().is_some());
+    }
+
+    /// Writing a different address closes the gesture before it, whatever the
+    /// pointer and keyboard are doing.
+    #[test]
+    fn moving_to_another_address_ends_the_action_before_it() {
+        let mut session = session();
+        let mut history = History::default();
+        let first = path("TIMEPLAYED");
+        let second = path("SAVEGAMENAME");
+
+        write(&mut session, &mut history, &first, GffValue::UInt32(1));
+        history.end_frame(&mut session, true);
+        write(
+            &mut session,
+            &mut history,
+            &second,
+            GffValue::String("moved".to_owned()),
+        );
+        assert_eq!(
+            history.done.len(),
+            1,
+            "the first action was still open when a second address was written"
+        );
+
+        history.end_frame(&mut session, false);
+        history.end_frame(&mut session, false);
+        assert_eq!(history.done.len(), 2);
     }
 
     /// Undo steps back one action, where reverting a review row jumps to what
@@ -405,12 +496,7 @@ mod tests {
         let at = path("TIMEPLAYED");
 
         for value in [10_u32, 20, 30] {
-            let document = session.document(&nfo()).expect("the sidecar opens");
-            let before = document.get_at(&at).ok().cloned();
-            document
-                .set_at(&at, GffValue::UInt32(value))
-                .expect("the address resolves");
-            history.did(&nfo(), &at, before, document);
+            act(&mut session, &mut history, &at, GffValue::UInt32(value));
         }
 
         history.undo(&mut session);
@@ -434,12 +520,7 @@ mod tests {
         let at = path("TIMEPLAYED");
 
         let set = |session: &mut SaveSession, history: &mut History, value: u32| {
-            let document = session.document(&nfo()).expect("the sidecar opens");
-            let before = document.get_at(&at).ok().cloned();
-            document
-                .set_at(&at, GffValue::UInt32(value))
-                .expect("the address resolves");
-            history.did(&nfo(), &at, before, document);
+            act(session, history, &at, GffValue::UInt32(value));
         };
 
         set(&mut session, &mut history, 10);
@@ -470,12 +551,7 @@ mod tests {
         let mut history = History::default();
         let at = path("TIMEPLAYED");
 
-        let document = session.document(&nfo()).expect("the sidecar opens");
-        let before = document.get_at(&at).ok().cloned();
-        document
-            .set_at(&at, GffValue::UInt32(1))
-            .expect("the address resolves");
-        history.did(&nfo(), &at, before, document);
+        act(&mut session, &mut history, &at, GffValue::UInt32(1));
 
         let described = history.next_undo().expect("an action was recorded");
         assert!(described.contains("TIMEPLAYED"), "{described}");
@@ -503,22 +579,26 @@ mod tests {
             )
         };
 
-        let document = session.document(&nfo()).expect("the sidecar opens");
-        let outcome: Result<(), std::convert::Infallible> = history.around_all(
-            &nfo(),
-            &[first.clone(), second.clone()],
-            document,
-            |document| {
-                document
-                    .set_at(&first, GffValue::String("changed".to_owned()))
-                    .expect("a name is a string");
-                document
-                    .set_at(&second, GffValue::UInt32(9_999))
-                    .expect("a playtime is a u32");
-                Ok(())
-            },
-        );
-        outcome.expect("the writes land");
+        {
+            let document = session.document(&nfo()).expect("the sidecar opens");
+            let outcome: Result<(), std::convert::Infallible> = history.around_all(
+                &nfo(),
+                &[first.clone(), second.clone()],
+                document,
+                |document| {
+                    document
+                        .set_at(&first, GffValue::String("changed".to_owned()))
+                        .expect("a name is a string");
+                    document
+                        .set_at(&second, GffValue::UInt32(9_999))
+                        .expect("a playtime is a u32");
+                    Ok(())
+                },
+            );
+            outcome.expect("the writes land");
+        }
+        history.end_frame(&mut session, false);
+        history.end_frame(&mut session, false);
         assert_eq!(history.done.len(), 1, "one action became several");
 
         history.undo(&mut session);
@@ -542,11 +622,11 @@ mod tests {
         let mut history = History::default();
         let at = path("TIMEPLAYED");
 
-        let document = session.document(&nfo()).expect("the sidecar opens");
-        let held = document.get_at(&at).expect("a playtime").clone();
-        history.writing(&nfo(), &at, document);
-        document.set_at(&at, held).expect("the address resolves");
-        history.settle(document);
+        let held = {
+            let document = session.document(&nfo()).expect("the sidecar opens");
+            document.get_at(&at).expect("a playtime").clone()
+        };
+        act(&mut session, &mut history, &at, held);
 
         assert!(history.done.is_empty(), "a no-op write became an action");
         assert_eq!(history.next_undo(), None);

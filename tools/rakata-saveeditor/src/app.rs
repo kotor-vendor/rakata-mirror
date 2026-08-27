@@ -1125,6 +1125,17 @@ impl eframe::App for SaveEditorApp {
             }
         });
 
+        // Closed here rather than in any panel, because a write can come from
+        // whichever one is drawn and this is the only place that is past all
+        // of them. A gesture stays open while the pointer is down or anything
+        // holds focus, which is what keeps a drag and a typed word each to one
+        // action.
+        let busy = ctx.input(|input| input.pointer.any_down())
+            || ctx.memory(|memory| memory.focused().is_some());
+        if let Some(session) = self.session.as_mut() {
+            self.history.end_frame(session, busy);
+        }
+
         self.render_review(ctx);
         self.render_unsaved_changes_dialog(ctx);
         self.render_browser(ctx);

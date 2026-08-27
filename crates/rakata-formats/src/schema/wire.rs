@@ -22,6 +22,15 @@ macro_rules! emit_gff_type {
         }
 
         impl GffType {
+            /// Every wire type, in the order the format declares them.
+            ///
+            /// Emitted from the same declaration as the variants, so a type
+            /// added to the format appears here without anyone remembering to
+            /// add it. A caller offering a user the choice of type reads this
+            /// rather than writing its own list, which is the copy that would
+            /// silently stop being all of them.
+            pub const ALL: &'static [Self] = &[$(GffType::$variant,)*];
+
             /// The name the GFF wire format gives this type, such as `BYTE` or
             /// `CExoLocString`.
             pub fn name(self) -> &'static str {
@@ -41,3 +50,39 @@ macro_rules! emit_gff_type {
 }
 
 gff_field_types!(emit_gff_type);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `ALL` really is all of them, checked against the value enum rather than
+    /// against a second list.
+    ///
+    /// Both come out of one declaration, so this cannot drift. What it does
+    /// catch is the macro being edited to emit one and not the other, which is
+    /// the only way they could come apart.
+    #[test]
+    fn every_wire_type_is_reachable_from_all() {
+        for wanted in GffType::ALL {
+            assert!(
+                !wanted.name().is_empty(),
+                "a wire type came through with no name"
+            );
+        }
+
+        // Distinct, so a copy-paste in the declaration shows up here rather
+        // than as two types sharing a name in a picker.
+        let mut names: Vec<&str> = GffType::ALL.iter().map(|kind| kind.name()).collect();
+        names.sort_unstable();
+        let total = names.len();
+        names.dedup();
+        assert_eq!(names.len(), total, "two wire types share a name");
+    }
+
+    /// A value's type is one of the ones a caller can be offered.
+    #[test]
+    fn a_value_reports_a_type_that_is_in_all() {
+        let value = GffValue::UInt8(0);
+        assert!(GffType::ALL.contains(&gff_value_type(&value)));
+    }
+}

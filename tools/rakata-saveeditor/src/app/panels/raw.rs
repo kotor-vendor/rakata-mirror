@@ -24,9 +24,12 @@ use std::collections::BTreeSet;
 use egui::Ui;
 
 use rakata_core::{ResRef, ResourceType};
+use rakata_formats::gff::GffLabel;
+use rakata_formats::schema::GffType;
 use rakata_formats::{GffDocument, GffPath, GffPathSegment, GffStruct, GffValue};
 
 use crate::app::dirty;
+use crate::app::schema;
 use crate::app::schema::ElementIdChoice;
 use crate::session::{DocumentId, SaveSession};
 
@@ -41,12 +44,34 @@ pub(super) struct Row {
     pub label: String,
     /// Whether it has anything under it.
     pub expandable: bool,
-    /// Whether it is a list, which is what can be appended to.
+    /// What it is, which decides what can be added to it.
     ///
     /// Not the same question as `expandable`, and the difference is the case
-    /// that matters: an empty list has nothing under it and is exactly the one
-    /// a user most wants to put something in.
-    pub list: bool,
+    /// that matters: an empty list or struct has nothing under it and is
+    /// exactly the one a user most wants to put something in.
+    pub kind: RowKind,
+}
+
+/// What a row holds, as far as adding to it goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum RowKind {
+    /// A single value. Nothing goes inside it.
+    Scalar,
+    /// A struct, which takes named fields.
+    Struct,
+    /// A list, which takes elements.
+    List,
+}
+
+impl RowKind {
+    /// What a value is.
+    fn of(value: &GffValue) -> Self {
+        match value {
+            GffValue::Struct(_) => Self::Struct,
+            GffValue::List(_) => Self::List,
+            _ => Self::Scalar,
+        }
+    }
 }
 
 /// Whether a value has anything beneath it worth expanding into.
@@ -100,7 +125,7 @@ pub(super) fn rows(document: &GffDocument, collapsed: &BTreeSet<GffPath>, find: 
             depth: path.segments().len().saturating_sub(1),
             label: label_of(&path),
             expandable: expandable(value),
-            list: matches!(value, GffValue::List(_)),
+            kind: RowKind::of(value),
             path,
         });
     }
@@ -318,6 +343,17 @@ pub(super) fn render_panel(
         if !state.find.is_empty() && ui.button("clear").clicked() {
             state.find.clear();
         }
+        // The root is the one struct with no row of its own, so its add lives
+        // here. Without it a file's top level would be the only struct in the
+        // tree nothing could be added to.
+        if state.showing.is_some()
+            && ui
+                .button("add root field")
+                .on_hover_text("add a field at the top level of this file")
+                .clicked()
+        {
+            state.adding_field = Some(AddField::new(GffPath::default()));
+        }
     });
     ui.separator();
 
@@ -339,6 +375,7 @@ pub(super) fn render_panel(
     let mut toggled: Option<GffPath> = None;
     let mut edit: Option<(GffPath, GffValue)> = None;
     let mut opening: Option<GffPath> = None;
+    let mut opening_field: Option<GffPath> = None;
     let line = ui.text_style_height(&egui::TextStyle::Monospace) + 6.0;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -370,15 +407,28 @@ pub(super) fn render_panel(
                         ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), "*");
                     }
                     ui.monospace(&row.label);
-                    // A real button rather than a painted glyph, so it has a
+                    // Real buttons rather than painted glyphs, so each has a
                     // response and an accessibility node behind it.
-                    if row.list
-                        && ui
-                            .small_button("add")
-                            .on_hover_text("append an element to this list")
-                            .clicked()
-                    {
-                        opening = Some(row.path.clone());
+                    match row.kind {
+                        RowKind::List => {
+                            if ui
+                                .small_button("add element")
+                                .on_hover_text("append an element to this list")
+                                .clicked()
+                            {
+                                opening = Some(row.path.clone());
+                            }
+                        }
+                        RowKind::Struct => {
+                            if ui
+                                .small_button("add field")
+                                .on_hover_text("add a field to this struct")
+                                .clicked()
+                            {
+                                opening_field = Some(row.path.clone());
+                            }
+                        }
+                        RowKind::Scalar => {}
                     }
                     // A container is described rather than edited; its
                     // contents are its own rows.
@@ -406,6 +456,9 @@ pub(super) fn render_panel(
     if let Some(at) = opening {
         state.adding = Some(AddElement::new(at));
     }
+    if let Some(at) = opening_field {
+        state.adding_field = Some(AddField::new(at));
+    }
     // Applied after the rows are drawn, because writing while the tree is
     // being walked would change the thing being read.
     if let Some((at, value)) = edit {
@@ -415,21 +468,41 @@ pub(super) fn render_panel(
     }
     if let Some(adding) = state.adding.as_mut() {
         match append_dialog(ui, document, adding) {
-            Append::Pending => {}
-            Append::Cancelled => state.adding = None,
-            Append::Confirmed(at, element) => match document.push_element(&at.to_string(), element)
-            {
-                Ok(index) => {
-                    // Opened, so the element the user just made is on screen
-                    // rather than hidden inside the node they clicked.
-                    state.collapsed.remove(&at);
-                    tracing::debug!(%at, index, "an element was appended");
-                    state.adding = None;
+            Decision::Pending => {}
+            Decision::Cancelled => state.adding = None,
+            Decision::Confirmed((at, element)) => {
+                match document.push_element(&at.to_string(), element) {
+                    Ok(index) => {
+                        // Opened, so the element the user just made is on screen
+                        // rather than hidden inside the node they clicked.
+                        state.collapsed.remove(&at);
+                        tracing::debug!(%at, index, "an element was appended");
+                        state.adding = None;
+                    }
+                    Err(error) => {
+                        // Left open carrying the reason, so the user can correct
+                        // what they typed rather than guess why nothing happened.
+                        tracing::error!(%at, %error, "an append did not apply");
+                        adding.refused = Some(error.to_string());
+                    }
+                }
+            }
+        }
+    }
+    if let Some(adding) = state.adding_field.as_mut() {
+        match field_dialog(ui, document, adding) {
+            Decision::Pending => {}
+            Decision::Cancelled => state.adding_field = None,
+            Decision::Confirmed((at, value)) => match document.insert_at(&at, value) {
+                Ok(()) => {
+                    if let Some(parent) = at.parent() {
+                        state.collapsed.remove(&parent);
+                    }
+                    tracing::debug!(%at, "a field was added");
+                    state.adding_field = None;
                 }
                 Err(error) => {
-                    // Left open carrying the reason, so the user can correct
-                    // what they typed rather than guess why nothing happened.
-                    tracing::error!(%at, %error, "an append did not apply");
+                    tracing::error!(%at, %error, "an add did not apply");
                     adding.refused = Some(error.to_string());
                 }
             },
@@ -449,6 +522,8 @@ pub(crate) struct RawState {
     pub(crate) find: String,
     /// An append the user has started and not yet confirmed.
     pub(crate) adding: Option<AddElement>,
+    /// A field the user has started adding and not yet confirmed.
+    pub(crate) adding_field: Option<AddField>,
 }
 
 /// A list append in progress.
@@ -472,15 +547,77 @@ pub(crate) struct AddElement {
     refused: Option<String>,
 }
 
-/// What the append dialog came back with.
+/// What a dialog came back with.
+///
+/// Three outcomes rather than an option, because "still open" and "closed
+/// without doing anything" want opposite responses from the caller and an
+/// absent value cannot tell them apart. The first version of the append dialog
+/// answered `None` to both, which left the close control clearing the box and
+/// leaving the window standing.
 #[derive(Debug, Clone, PartialEq)]
-enum Append {
+enum Decision<T> {
     /// Still open, and the user has not decided.
     Pending,
     /// The user closed it, which writes nothing.
     Cancelled,
-    /// The user confirmed this element for this list.
-    Confirmed(GffPath, GffStruct),
+    /// The user confirmed this.
+    Confirmed(T),
+}
+
+/// A field the user is adding, and the struct it goes into.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct AddField {
+    /// The struct to add to. Empty names the file's root.
+    at: GffPath,
+    /// The label as typed, which is not yet known to be one a GFF can hold.
+    label: String,
+    /// The type the user picked, used only where the schema leaves it open.
+    kind: GffType,
+    /// The value as it stands.
+    value: GffValue,
+    /// The value the schema last offered for this label and type.
+    ///
+    /// Kept so an edit survives the next frame. Without it the dialog would
+    /// rewrite `value` from the schema on every redraw and the box could not be
+    /// typed in at all.
+    started_at: Option<GffValue>,
+    /// Why the last attempt did not land, if one did not.
+    refused: Option<String>,
+}
+
+impl AddField {
+    /// A field being added to `at`, before a label has been typed.
+    ///
+    /// The value is left for the first frame to fill in, since what it should
+    /// be depends on a label nobody has entered yet.
+    fn new(at: GffPath) -> Self {
+        Self {
+            at,
+            label: String::new(),
+            kind: GffType::UInt8,
+            value: GffValue::UInt8(0),
+            started_at: None,
+            refused: None,
+        }
+    }
+
+    /// The label, if what has been typed is one this dialog will add under.
+    ///
+    /// A label has a length and an encoding the format fixes, so this refuses
+    /// rather than truncating: silently shortening what somebody typed would
+    /// add a field under a name they did not choose.
+    ///
+    /// The empty label is the one refusal that is this dialog's own rather than
+    /// the format's. A GFF can carry one, but a blank box is an unfinished form
+    /// rather than a decision, and a field added under no name is one the user
+    /// cannot then find in the tree to undo.
+    fn label(&self) -> Option<GffLabel> {
+        let typed = self.label.trim();
+        if typed.is_empty() {
+            return None;
+        }
+        GffLabel::new(typed).ok()
+    }
 }
 
 impl AddElement {
@@ -515,9 +652,13 @@ impl AddElement {
 /// Modal, so nothing can edit the tree underneath it and the schema's answer
 /// cannot go stale between opening and confirming. It is recomputed each frame
 /// regardless, since that costs a schema walk and removes the question.
-fn append_dialog(ui: &mut Ui, document: &GffDocument, adding: &mut AddElement) -> Append {
-    let choice = crate::app::schema::new_element_id(document, &adding.at);
-    let mut outcome = Append::Pending;
+fn append_dialog(
+    ui: &mut Ui,
+    document: &GffDocument,
+    adding: &mut AddElement,
+) -> Decision<(GffPath, GffStruct)> {
+    let choice = schema::new_element_id(document, &adding.at);
+    let mut outcome = Decision::Pending;
     let mut open = true;
 
     egui::Window::new("Add list element")
@@ -555,11 +696,11 @@ fn append_dialog(ui: &mut Ui, document: &GffDocument, adding: &mut AddElement) -
                 let ready = id.is_some();
                 if ui.add_enabled(ready, egui::Button::new("Add")).clicked() {
                     if let Some(id) = id {
-                        outcome = Append::Confirmed(adding.at.clone(), GffStruct::new(id));
+                        outcome = Decision::Confirmed((adding.at.clone(), GffStruct::new(id)));
                     }
                 }
                 if ui.button("Cancel").clicked() {
-                    outcome = Append::Cancelled;
+                    outcome = Decision::Cancelled;
                 }
                 if !ready {
                     ui.weak("enter a whole number");
@@ -568,12 +709,136 @@ fn append_dialog(ui: &mut Ui, document: &GffDocument, adding: &mut AddElement) -
         });
 
     // The window's own close control and the Cancel button are one action, so
-    // they answer the same way. Without this the close would clear the box and
-    // leave the dialog standing, which reads as the control being broken.
+    // they answer the same way.
     if open {
         outcome
     } else {
-        Append::Cancelled
+        Decision::Cancelled
+    }
+}
+
+/// Draws the add-field dialog, answering the field to insert once confirmed.
+///
+/// # One dialog, because they are one decision
+///
+/// A value cannot be chosen before its type, and the document refuses a write
+/// that would change a field's type afterwards, so retyping means removing the
+/// field and adding it again. Splitting these across steps would offer a choice
+/// the next step invalidates.
+///
+/// Where the schema declares the label, the type is not a choice at all: that
+/// label holds what the format says it holds, and offering the rest would be
+/// offering wrong ones.
+fn field_dialog(
+    ui: &mut Ui,
+    document: &GffDocument,
+    adding: &mut AddField,
+) -> Decision<(GffPath, GffValue)> {
+    let label = adding.label();
+    let declared = label.and_then(|label| schema::declared_type(document, &adding.at, label));
+    let kind = declared.unwrap_or(adding.kind);
+
+    // The value follows the type and the label together, since either can
+    // change what the field should start at. Compared against what was last
+    // offered rather than against the value itself, so an edit the user has
+    // made is not thrown away on the next frame.
+    let start = schema::starting_value(document, &adding.at, label, kind);
+    if adding.started_at.as_ref() != Some(start.value()) {
+        adding.started_at = Some(start.value().clone());
+        adding.value = start.value().clone();
+    }
+
+    let mut outcome = Decision::Pending;
+    let mut open = true;
+
+    egui::Window::new("Add field")
+        .id(egui::Id::new("raw-add-field"))
+        .collapsible(false)
+        .resizable(false)
+        .open(&mut open)
+        .show(ui.ctx(), |ui| {
+            let into = if adding.at.segments().is_empty() {
+                "the file's root".to_owned()
+            } else {
+                adding.at.to_string()
+            };
+            ui.label(format!("Adding to {into}"));
+            ui.separator();
+
+            ui.horizontal(|ui| {
+                ui.label("Label");
+                ui.text_edit_singleline(&mut adding.label);
+            });
+
+            ui.horizontal(|ui| {
+                ui.label("Type");
+                match declared {
+                    Some(declared) => {
+                        ui.monospace(declared.name());
+                        ui.weak("fixed by the format for this label");
+                    }
+                    None => {
+                        egui::ComboBox::from_id_salt("raw-add-field-type")
+                            .selected_text(kind.name())
+                            .show_ui(ui, |ui| {
+                                // From the format's own list, so a wire type
+                                // added later shows up without being added here.
+                                for offered in GffType::ALL {
+                                    ui.selectable_value(&mut adding.kind, *offered, offered.name());
+                                }
+                            });
+                    }
+                }
+            });
+
+            ui.horizontal(|ui| {
+                ui.label("Value");
+                if let Some(staged) = editor(ui, &adding.value) {
+                    adding.value = staged;
+                }
+            });
+            // Where the starting value came from, said out loud. An unmodelled
+            // zero is flagged rather than presented as an answer, because for a
+            // field naming a thing rather than counting one it is not neutral.
+            match &start {
+                schema::StartingValue::Unmodelled(_) => {
+                    ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), start.explain());
+                }
+                schema::StartingValue::Engine(_) | schema::StartingValue::Ours(_) => {
+                    ui.weak(start.explain());
+                }
+            }
+            if let Some(refused) = &adding.refused {
+                ui.colored_label(egui::Color32::from_rgb(0xD0, 0x50, 0x50), refused);
+            }
+
+            ui.separator();
+            ui.horizontal(|ui| {
+                let label = adding.label();
+                if ui
+                    .add_enabled(label.is_some(), egui::Button::new("Add"))
+                    .clicked()
+                {
+                    if let Some(label) = label {
+                        let mut segments = adding.at.segments().to_vec();
+                        segments.push(GffPathSegment::Field(label));
+                        outcome =
+                            Decision::Confirmed((GffPath::new(segments), adding.value.clone()));
+                    }
+                }
+                if ui.button("Cancel").clicked() {
+                    outcome = Decision::Cancelled;
+                }
+                if label.is_none() {
+                    ui.weak("a label is up to 16 bytes of Windows-1252");
+                }
+            });
+        });
+
+    if open {
+        outcome
+    } else {
+        Decision::Cancelled
     }
 }
 
@@ -777,29 +1042,44 @@ mod tests {
     /// user most wants to put something in.
     #[test]
     fn an_empty_list_still_offers_somewhere_to_add() {
-        let document = two_lists();
+        let document = one_of_each();
         let shown = rows(&document, &BTreeSet::new(), "");
 
         let empty = shown
             .iter()
             .find(|row| row.label == "Empty")
             .expect("the fixture carries an empty list");
-        assert!(empty.list, "an empty list was not offered as a list");
+        assert_eq!(
+            empty.kind,
+            RowKind::List,
+            "an empty list was not offered as a list"
+        );
         assert!(!empty.expandable, "an empty list claimed something inside");
 
         let filled = shown
             .iter()
             .find(|row| row.label == "Filled")
             .expect("the fixture carries a filled list");
-        assert!(filled.list && filled.expandable);
+        assert_eq!(filled.kind, RowKind::List);
+        assert!(filled.expandable);
 
-        // And a scalar is neither, so the button does not follow the label
+        // An empty struct is the same case one kind over: nothing inside, and
+        // still the thing a user wants to add a field to.
+        let hollow = shown
+            .iter()
+            .find(|row| row.label == "Hollow")
+            .expect("the fixture carries an empty struct");
+        assert_eq!(hollow.kind, RowKind::Struct);
+        assert!(!hollow.expandable);
+
+        // And a scalar takes neither, so the buttons do not follow the label
         // around the tree.
         let scalar = shown
             .iter()
             .find(|row| row.label == "Mark")
             .expect("the fixture carries a scalar");
-        assert!(!scalar.list && !scalar.expandable);
+        assert_eq!(scalar.kind, RowKind::Scalar);
+        assert!(!scalar.expandable);
     }
 
     /// Nothing typed follows the schema, and a settled id reads back as itself.
@@ -838,6 +1118,60 @@ mod tests {
         );
     }
 
+    /// A label is refused rather than trimmed to fit.
+    ///
+    /// A GFF label has a length and an encoding the format fixes. Shortening
+    /// what somebody typed would add the field under a name they did not
+    /// choose, and they would have no way to tell from the tree afterwards.
+    ///
+    /// The empty case is this dialog's own refusal rather than the format's:
+    /// `GffLabel::new("")` succeeds, so nothing below would have stopped an
+    /// unfilled box from adding a field nobody could find again.
+    #[test]
+    fn a_label_a_gff_cannot_hold_is_refused_rather_than_cut_down() {
+        let with = |text: &str| AddField {
+            label: text.to_owned(),
+            ..AddField::new(GffPath::default())
+        };
+
+        assert!(
+            GffLabel::new("").is_ok(),
+            "the format started refusing an empty label, so this refusal moved"
+        );
+        assert!(
+            with("   ").label().is_none(),
+            "an unfilled box was ready to add a field"
+        );
+        assert!(
+            with("ThisLabelIsFarTooLongForAGff").label().is_none(),
+            "an over-long label was accepted, so it would have been cut down"
+        );
+
+        // Surrounding space is the user's typing rather than part of the name.
+        assert_eq!(
+            with("  Mark  ").label().map(|label| label.to_string()),
+            Some("Mark".to_owned())
+        );
+    }
+
+    /// The value follows the type, so a field is never inserted holding what a
+    /// previously chosen type left behind.
+    #[test]
+    fn changing_the_type_reseeds_the_value() {
+        let document = one_of_each();
+        let root = GffPath::default();
+        let unnamed = GffLabel::new("RakataOwnField").expect("the test's own label fits");
+
+        for kind in [GffType::UInt8, GffType::ResRef, GffType::Single] {
+            let start = schema::starting_value(&document, &root, Some(unnamed), kind);
+            assert_eq!(
+                rakata_formats::schema::gff_value_type(start.value()),
+                kind,
+                "a starting value did not match the type it was asked for"
+            );
+        }
+    }
+
     /// An append through the policy lands with the id the policy chose.
     ///
     /// The end of the chain: `ItemList` is declared positional, so the element
@@ -868,9 +1202,10 @@ mod tests {
         assert!(document.is_edited(), "the append left no change to review");
     }
 
-    /// A document carrying an empty list, a filled one and a scalar.
-    fn two_lists() -> GffDocument {
-        use rakata_formats::{gff::GffLabel, Gff, GffField, GffStruct};
+    /// A document carrying one of each container, empty and filled, plus a
+    /// scalar, so a row's kind can be told apart from what is inside it.
+    fn one_of_each() -> GffDocument {
+        use rakata_formats::{Gff, GffField};
 
         let field = |name: &str, value: GffValue| GffField {
             label: GffLabel::new(name).expect("the test's own label fits"),
@@ -882,10 +1217,11 @@ mod tests {
                 field("Mark", GffValue::UInt32(5)),
                 field("Empty", GffValue::List(Vec::new())),
                 field("Filled", GffValue::List(vec![GffStruct::new(0)])),
+                field("Hollow", GffValue::Struct(Box::new(GffStruct::new(0)))),
             ],
         };
         let bytes = rakata_formats::write_gff_to_vec(&Gff::generic(root))
-            .expect("two lists and a scalar encode");
+            .expect("two containers and a scalar encode");
         GffDocument::open(&bytes).expect("what the writer produced, the reader reads")
     }
 

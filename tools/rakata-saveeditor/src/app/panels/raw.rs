@@ -116,6 +116,96 @@ fn matches_here(document: &GffDocument, path: &GffPath, value: &GffValue, needle
         })
 }
 
+/// Draws a value as something that can be changed, answering the new one.
+///
+/// # A field keeps the type it has
+///
+/// Every widget here writes back the variant it was given, because the
+/// document refuses a write that would change a field's wire type. That is a
+/// fact about the format rather than a restriction of this panel: an `Int16`
+/// on disk is two bytes and the engine reads two bytes. Retyping a field is
+/// removing it and adding one of the type wanted, which is a different action
+/// and reads as one.
+///
+/// # What is not offered yet
+///
+/// `LocalizedString` carries a talk-table reference and a list of substrings,
+/// so a one-line control would have to pick one of them to be. `Binary` is
+/// where the globals blobs live, and a slot inside one has no address of its
+/// own, which is why the Globals panel edits them through a named API rather
+/// than as bytes. Both are shown and neither is editable here yet, rather than
+/// being given a control that would edit the wrong thing.
+fn editor(ui: &mut Ui, value: &GffValue) -> Option<GffValue> {
+    /// A number, drawn in the width it is stored in.
+    macro_rules! number {
+        ($variant:ident, $held:expr) => {{
+            let mut staged = $held;
+            ui.add(egui::DragValue::new(&mut staged))
+                .changed()
+                .then(|| GffValue::$variant(staged))
+        }};
+    }
+
+    match value {
+        GffValue::UInt8(held) => number!(UInt8, *held),
+        GffValue::Int8(held) => number!(Int8, *held),
+        GffValue::UInt16(held) => number!(UInt16, *held),
+        GffValue::Int16(held) => number!(Int16, *held),
+        GffValue::UInt32(held) => number!(UInt32, *held),
+        GffValue::Int32(held) => number!(Int32, *held),
+        GffValue::UInt64(held) => number!(UInt64, *held),
+        GffValue::Int64(held) => number!(Int64, *held),
+        GffValue::Single(held) => number!(Single, *held),
+        GffValue::Double(held) => number!(Double, *held),
+        GffValue::String(held) => {
+            let mut staged = held.clone();
+            ui.text_edit_singleline(&mut staged)
+                .changed()
+                .then_some(GffValue::String(staged))
+        }
+        GffValue::ResRef(held) => {
+            let mut staged = held.to_string();
+            let response = ui.text_edit_singleline(&mut staged);
+            if !response.changed() {
+                return None;
+            }
+            // Refused rather than clamped or truncated. A resref has a length
+            // and an encoding the format fixes, and silently editing what was
+            // typed would hide which of the two was the problem.
+            match rakata_core::ResRef::new(&staged) {
+                Ok(resref) => Some(GffValue::ResRef(resref)),
+                Err(error) => {
+                    response.on_hover_text(error.to_string());
+                    None
+                }
+            }
+        }
+        GffValue::Vector3(held) => vector(ui, held).map(GffValue::Vector3),
+        GffValue::Vector4(held) => vector(ui, held).map(GffValue::Vector4),
+        // Shown, not edited. The reasons are on this function.
+        GffValue::LocalizedString(_)
+        | GffValue::Binary(_)
+        | GffValue::Struct(_)
+        | GffValue::List(_) => {
+            ui.weak(render(value));
+            None
+        }
+    }
+}
+
+/// The components of a vector, side by side.
+///
+/// Generic over the length so a three and a four read the same way, which is
+/// what they are: the fourth is a `w` and nothing about editing it differs.
+fn vector<const N: usize>(ui: &mut Ui, held: &[f32; N]) -> Option<[f32; N]> {
+    let mut staged = *held;
+    let mut moved = false;
+    for component in &mut staged {
+        moved |= ui.add(egui::DragValue::new(component).speed(0.1)).changed();
+    }
+    moved.then_some(staged)
+}
+
 /// A value as one line.
 fn render(value: &GffValue) -> String {
     match value {
@@ -156,6 +246,7 @@ pub(super) fn render_panel(
     }
 
     let mut toggled: Option<GffPath> = None;
+    let mut edit: Option<(GffPath, GffValue)> = None;
     let line = ui.text_style_height(&egui::TextStyle::Monospace) + 6.0;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -187,8 +278,19 @@ pub(super) fn render_panel(
                         ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), "*");
                     }
                     ui.monospace(&row.label);
-                    if let Ok(value) = document.get(&row.path.to_string()) {
-                        ui.weak(render(value));
+                    // A container is described rather than edited; its
+                    // contents are its own rows.
+                    if row.expandable {
+                        if let Ok(value) = document.get(&row.path.to_string()) {
+                            ui.weak(render(value));
+                        }
+                        return;
+                    }
+                    let Ok(value) = document.get(&row.path.to_string()) else {
+                        return;
+                    };
+                    if let Some(staged) = editor(ui, value) {
+                        edit = Some((row.path.clone(), staged));
                     }
                 });
             }
@@ -197,6 +299,13 @@ pub(super) fn render_panel(
     if let Some(path) = toggled {
         if !state.collapsed.remove(&path) {
             state.collapsed.insert(path);
+        }
+    }
+    // Applied after the rows are drawn, because writing while the tree is
+    // being walked would change the thing being read.
+    if let Some((at, value)) = edit {
+        if let Err(error) = document.set_at(&at, value) {
+            tracing::error!(%at, %error, "a tree edit did not apply");
         }
     }
     None
@@ -351,6 +460,43 @@ mod tests {
         assert!(
             dirty::at(&document, &container).is_none(),
             "the container is not itself a changed field"
+        );
+    }
+
+    /// An edit made at a tree address lands and reaches the review pane.
+    ///
+    /// What is not asserted here is that every value type has a control.
+    /// `editor` matches on `GffValue` with no wildcard arm, so a variant added
+    /// to the format fails to compile rather than falling silently into the
+    /// read-only case. A list of variants written out here would be a copy of
+    /// that match which could drift from it.
+    #[test]
+    fn the_tree_edits_what_it_says_it_edits() {
+        let mut document = document_of("000000 - QUICKSAVE", "savenfo.res");
+        let at = path("TIMEPLAYED");
+        let before = document.get(&at.to_string()).expect("a playtime").clone();
+        let GffValue::UInt32(seconds) = before else {
+            unreachable!("playtime is a u32")
+        };
+
+        document
+            .set_at(&at, GffValue::UInt32(seconds + 60))
+            .expect("the address resolves");
+        assert_eq!(
+            document.get(&at.to_string()).expect("still there"),
+            &GffValue::UInt32(seconds + 60)
+        );
+        assert!(
+            dirty::at(&document, &at).is_some(),
+            "an edit made through the tree left no change for the review pane"
+        );
+
+        // And the type is held: the document refuses a write that would change
+        // it, which is what every widget above is built around.
+        let refused = document.set_at(&at, GffValue::Int32(0));
+        assert!(
+            refused.is_err(),
+            "a field accepted a value of a different type"
         );
     }
 }

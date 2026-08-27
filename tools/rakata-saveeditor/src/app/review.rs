@@ -250,6 +250,42 @@ fn describe(change: &Change) -> (&'static str, String, String) {
     (verb, show(&change.before), show(&change.current))
 }
 
+/// A localized string as a person reads it.
+///
+/// # The reference is a marker, not a number
+///
+/// A localized string carries a talk-table reference and a list of substrings,
+/// and `StrRef::invalid()` is the engine's own marker for "there is no table
+/// entry, the text is in the substrings". Printing the reference showed that
+/// marker as data: a character named `Hando Sken` in a module's `IFO` read as
+/// its nine-digit sentinel while the name sat unshown in the substrings beside
+/// it.
+///
+/// So the three states read as three different things. A real reference is
+/// shown as its id, which is what this can say without a talk table to resolve
+/// it against. A marker with substrings shows the substring. A marker with no
+/// substrings is an empty value and reads as empty, rather than as a number or
+/// as a fault: a `Mod_LastName` nobody filled in is ordinary.
+///
+/// The substring is chosen by language rather than by position, defaulting to
+/// the first language, and falling back to whatever is first when no substring
+/// carries it. Every save measured carries language zero, so the fallback is
+/// for files this has not seen rather than for the ordinary case.
+fn localized(value: &rakata_formats::GffLocalizedString) -> String {
+    if value.string_ref != rakata_core::StrRef::invalid() {
+        return format!("talk table entry {}", value.string_ref);
+    }
+    let substring = value
+        .substrings
+        .iter()
+        .find(|substring| substring.language_id() == 0)
+        .or_else(|| value.substrings.first());
+    match substring {
+        Some(substring) => format!("\"{}\"", substring.text),
+        None => "\"\"".to_owned(),
+    }
+}
+
 /// A value as a person reads it.
 ///
 /// `Display` where the type has one and a short shape where it does not, rather
@@ -273,7 +309,7 @@ pub(super) fn render_value(value: &GffValue) -> String {
         GffValue::Double(v) => v.to_string(),
         GffValue::String(v) => format!("\"{v}\""),
         GffValue::ResRef(v) => v.to_string(),
-        GffValue::LocalizedString(v) => format!("localised string ({})", v.string_ref),
+        GffValue::LocalizedString(v) => localized(v),
         GffValue::Binary(v) => format!("{} bytes", v.len()),
         GffValue::Vector3(v) => format!("({}, {}, {})", v[0], v[1], v[2]),
         GffValue::Vector4(v) => format!("({}, {}, {}, {})", v[0], v[1], v[2], v[3]),
@@ -371,6 +407,74 @@ mod tests {
             "reverting every row left {:?}",
             session.document(&nfo()).map(|d| d.changes().len())
         );
+    }
+
+    /// A localized string reads as its three states rather than as its
+    /// reference.
+    ///
+    /// Taken from a real save: `tar_m02ac`'s module `IFO` carries a character
+    /// whose `Mod_FirstName` is the sentinel with `Hando Sken` in the
+    /// substrings, and a `Mod_LastName` that is the sentinel with none. Both
+    /// rendered as a nine-digit number.
+    ///
+    /// The second assertion is the one that would pass by accident if only the
+    /// sentinel path were exercised: a real reference has to keep showing its
+    /// id rather than falling into the empty case.
+    #[test]
+    fn a_localized_string_reads_as_text_rather_than_its_reference() {
+        use rakata_core::StrRef;
+        use rakata_formats::{GffLocalizedString, GffLocalizedSubstring};
+
+        let named = GffLocalizedString {
+            string_ref: StrRef::invalid(),
+            substrings: vec![GffLocalizedSubstring {
+                string_id: 0,
+                text: "Hando Sken".to_owned(),
+            }],
+        };
+        assert_eq!(
+            render_value(&GffValue::LocalizedString(named)),
+            "\"Hando Sken\""
+        );
+
+        // A real reference. Without a talk table its id is all there is to
+        // say, and saying it is honest; reading as empty would not be.
+        let referenced = GffLocalizedString {
+            string_ref: StrRef::from_raw(1234),
+            substrings: Vec::new(),
+        };
+        let shown = render_value(&GffValue::LocalizedString(referenced));
+        assert!(shown.contains("1234"), "the reference was dropped: {shown}");
+        assert_ne!(shown, "\"\"", "a real reference read as an empty value");
+
+        // The sentinel with nothing behind it is an empty value, not a fault.
+        assert_eq!(
+            render_value(&GffValue::LocalizedString(GffLocalizedString::default())),
+            "\"\""
+        );
+    }
+
+    /// The substring is chosen by language rather than by position.
+    #[test]
+    fn the_substring_is_picked_by_language() {
+        use rakata_core::StrRef;
+        use rakata_formats::{GffLocalizedString, GffLocalizedSubstring};
+
+        let value = GffLocalizedString {
+            string_ref: StrRef::invalid(),
+            substrings: vec![
+                GffLocalizedSubstring {
+                    // Language 1, so not the default even though it is first.
+                    string_id: 2,
+                    text: "Zweiter".to_owned(),
+                },
+                GffLocalizedSubstring {
+                    string_id: 0,
+                    text: "First".to_owned(),
+                },
+            ],
+        };
+        assert_eq!(render_value(&GffValue::LocalizedString(value)), "\"First\"");
     }
 
     /// A row renders as something a person reads, and the fourth shape the

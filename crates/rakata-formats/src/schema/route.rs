@@ -451,6 +451,33 @@ fn walk(
     }
 }
 
+impl From<&GffPath> for FieldRoute {
+    /// The route a path in one file takes through every file.
+    ///
+    /// The inverse of [`FieldRoute::at`], and lossy in the direction it has to
+    /// be: `Creature List[3].HitPoints` becomes `Creature List[].HitPoints`,
+    /// because which element was in hand is a fact about the file and a route
+    /// carries only facts about the format.
+    ///
+    /// Total, and there is nothing here that could fail. Every segment maps to
+    /// exactly one step, so a path that addresses nothing at all still projects
+    /// to the route it would have taken. Whether the schema declares anything
+    /// there is the separate question [`FieldRoute::field_in`] answers, and
+    /// keeping the two apart is what lets a caller ask about a node the file
+    /// carries and no view models.
+    fn from(path: &GffPath) -> Self {
+        Self::new(
+            path.segments()
+                .iter()
+                .map(|segment| match segment {
+                    GffPathSegment::Field(label) => RouteStep::Field(*label),
+                    GffPathSegment::Index(_) => RouteStep::Element,
+                })
+                .collect(),
+        )
+    }
+}
+
 impl fmt::Display for FieldRoute {
     /// Dot notation with empty brackets: `Creature List[].HitPoints`.
     ///
@@ -572,6 +599,51 @@ mod tests {
         ] {
             assert_eq!(route(text).to_string(), text);
         }
+    }
+
+    /// Projecting a path keeps its labels and drops which element was in hand.
+    #[test]
+    fn a_path_projects_to_the_route_it_took() {
+        let path: GffPath = "Creature List[3].HitPoints"
+            .parse()
+            .expect("the test's own address parses");
+        assert_eq!(
+            FieldRoute::from(&path),
+            route("Creature List[].HitPoints"),
+            "an index survived the projection"
+        );
+    }
+
+    /// `at` and the projection are inverses, which is the pair's whole claim.
+    ///
+    /// One direction only: supplying indices and taking them away again is the
+    /// identity, while going the other way cannot be, since the indices are
+    /// gone by then.
+    #[test]
+    fn supplying_indices_and_projecting_them_back_off_is_the_identity() {
+        for (text, indices) in [
+            ("HitPoints", &[][..]),
+            ("Creature List[].HitPoints", &[3][..]),
+            ("EntryList[].RepliesList[].Active", &[0, 7][..]),
+        ] {
+            let route = route(text);
+            let path = route.at(indices).expect("the index count is the route's");
+            assert_eq!(FieldRoute::from(&path), route, "`{text}` did not survive");
+        }
+    }
+
+    /// Projection is not the string round trip, and could not be.
+    ///
+    /// A rendered path with an index in it is refused by the route parser on
+    /// purpose, so a caller holding a path has no way through text and the
+    /// conversion is the only door.
+    #[test]
+    fn a_path_projects_even_though_its_text_will_not_parse_as_a_route() {
+        let path: GffPath = "Creature List[3].HitPoints"
+            .parse()
+            .expect("the test's own address parses");
+        assert!(path.to_string().parse::<FieldRoute>().is_err());
+        assert_eq!(FieldRoute::from(&path).holes(), 1);
     }
 
     /// A route addresses the field in every file, so a bracket carrying an

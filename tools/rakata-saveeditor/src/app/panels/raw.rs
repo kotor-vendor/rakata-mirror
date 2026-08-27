@@ -585,7 +585,9 @@ pub(super) fn render_panel(
                     });
                 }
                 Ok(_) => {
-                    if let Err(error) = document.remove_at(&at) {
+                    if let Err(error) =
+                        history.around(&id, &at, document, |document| document.remove_at(&at))
+                    {
                         tracing::error!(%at, %error, "a delete did not apply");
                     }
                 }

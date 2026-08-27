@@ -631,4 +631,44 @@ mod tests {
         assert!(history.done.is_empty(), "a no-op write became an action");
         assert_eq!(history.next_undo(), None);
     }
+
+    /// A deleted field comes back, which is the side of a command with no
+    /// `after` at all.
+    ///
+    /// Every other test moves a value between two values. A deletion is the
+    /// shape that has to be inserted rather than set to undo, and the tree
+    /// offers it on any field.
+    #[test]
+    fn deleting_a_field_is_an_action_that_puts_it_back() {
+        let mut session = session();
+        let mut history = History::default();
+        let at = path("TIMEPLAYED");
+
+        let held = {
+            let document = session.document(&nfo()).expect("the sidecar opens");
+            document.get_at(&at).expect("a playtime").clone()
+        };
+
+        {
+            let document = session.document(&nfo()).expect("the sidecar opens");
+            history
+                .around(&nfo(), &at, document, |document| document.remove_at(&at))
+                .expect("the address resolves");
+        }
+        history.end_frame(&mut session, false);
+        history.end_frame(&mut session, false);
+        assert_eq!(
+            history.done.len(),
+            1,
+            "a delete did not reach the undo stack"
+        );
+
+        history.undo(&mut session);
+        let document = session.document(&nfo()).expect("the sidecar opens");
+        assert_eq!(
+            document.get_at(&at),
+            Ok(&held),
+            "the deleted field did not come back"
+        );
+    }
 }

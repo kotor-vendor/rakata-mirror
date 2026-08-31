@@ -4,17 +4,13 @@
 //!
 //! A panel showing an editable field owes four things: the write goes through
 //! the document, it is recorded so ctrl-Z can take it back, the value is marked
-//! as differing from the file, and a write that did not land says so. Every one
-//! of those used to be a separate call, so leaving one out was invisible at the
-//! call site and only turned up in an audit. It went exactly the way that
-//! arrangement goes: of the panels that write, two marked dirty, and not one
-//! surfaced a failure. Each had independently decided a line in the log was
-//! enough.
+//! as differing from the file, and a write that did not land says so. As four
+//! separate calls, leaving one out was invisible at the call site and only
+//! turned up in an audit.
 //!
-//! So the obligations are not four things to remember. They are what rendering
-//! an editable field *is*, and [`Editor::field`] is the only way to render one.
-//! A panel that forgets is not a panel with a bug, it is a panel that did not
-//! compile.
+//! [`Editor::field`] is the only way to render an editable field, so the four
+//! are what rendering one *is* rather than four things to remember. A panel
+//! that forgets does not compile.
 //!
 //! This is the move [`GffDocument::edit`](rakata_formats::GffDocument) makes one
 //! layer down: a single funnel with no way around it, which is why the change

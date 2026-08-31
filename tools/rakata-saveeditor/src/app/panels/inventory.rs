@@ -201,7 +201,7 @@ mod tests {
     /// The stash is filed under the generic resource type, so a lookup by type
     /// would miss it and a lookup by name has to be case-insensitive. Both are
     /// asserted rather than assumed, because either failing looks like a save
-    /// that simply has no stash.
+    /// with no stash at all.
     #[test]
     fn the_stash_opens_from_inside_the_archive() {
         let mut session = session("000008 - Game7");

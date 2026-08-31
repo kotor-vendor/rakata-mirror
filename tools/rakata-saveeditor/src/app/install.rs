@@ -159,7 +159,7 @@ pub(super) fn misgiving(install: &Install) -> Option<String> {
 
 /// The row that should start highlighted, when any of them can be used.
 ///
-/// Not simply the first. The list is ordered by path, so index zero is
+/// Not the first. The list is ordered by path, so index zero is
 /// whichever installation sorts first, and on a Steam library that is
 /// routinely one this editor refuses: `Knights of the Old Republic II` sorts
 /// ahead of `swkotor` because an upper-case `K` precedes a lower-case `s`.

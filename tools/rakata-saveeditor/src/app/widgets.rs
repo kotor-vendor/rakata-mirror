@@ -2,10 +2,10 @@
 //!
 //! # Why these are here rather than in each panel
 //!
-//! A control written out once per panel is a control that drifts. The find bar
-//! was written four times and three of them agreed: the fourth had no label and
-//! no clear button, so the surface that searches the whole save read as a
-//! different kind of thing from the ones that search a list.
+//! A control written out once per panel is a control that drifts. A find bar
+//! that loses its label and its clear button reads as a different kind of
+//! thing from the ones beside it, which is how the surface that searches the
+//! whole save stops looking like the ones that search a list.
 //!
 //! Anything a user should recognise between panels belongs here, and a panel
 //! reaching for `ui.label` and `ui.text_edit_singleline` to build one of these
@@ -13,11 +13,10 @@
 //!
 //! # A colour is named for what it means, not for what it is
 //!
-//! Three of the names below share a value. That is deliberate: a dirty marker,
-//! an item the installation cannot name, and a note about truncated results are
-//! three things a user learns separately, and they were three uses of one hex
-//! literal spelled out at each site. Naming them apart is what lets one of them
-//! change without a hunt through the panels for which amber meant which.
+//! Three of the names below share a value. A dirty marker, an item the
+//! installation cannot name, and a note about truncated results are three
+//! things a user learns separately, so naming them apart lets one change
+//! without a hunt through the panels for which amber meant which.
 //!
 //! # They draw into the caller's layout
 //!

@@ -2,24 +2,20 @@
 //!
 //! # Why a zip rather than a folder
 //!
-//! Not a size preference, though it is also that. The engine's load menu finds
-//! saves by looking for folders carrying `savenfo.res`, so a directory copy
-//! placed next to a slot shows up in the player's load list as a save they did
-//! not take. A zip is inert to that scan.
-//!
-//! It is also the thing somebody actually wants when their save is broken and
-//! they need to hand it to someone: one file, not a folder to remember to
-//! compress.
+//! The engine's load menu finds saves by looking for folders carrying
+//! `savenfo.res`, so a directory copy placed next to a slot shows up in the
+//! player's load list as a save the player did not take. A zip is inert to
+//! that scan, and it is one file to hand to somebody rather than a folder to
+//! remember to compress.
 //!
 //! # The file set is the save's own
 //!
 //! [`MountedSave::files`](rakata_save::MountedSave::files) already classifies
-//! every entry, and the policy falls
-//! out of that classification rather than being decided here. Everything the
-//! save consists of goes in, including the files this layer does not recognise
-//! and the marker that says the save is damaged: a copy without `CORRUPT.res`
-//! presents a damaged save as an intact one, and a copy missing whatever a save
-//! manager left behind is not a copy.
+//! every entry, and the policy falls out of that classification rather than
+//! being decided here. Everything the save consists of goes in, including the
+//! files this layer does not recognise and the marker that says the save is
+//! damaged: a copy without `CORRUPT.res` presents a damaged save as an intact
+//! one, and a copy missing whatever a save manager left behind is not a copy.
 //!
 //! The one exclusion is a [`Leftover`](SaveFileKind::Leftover), a temp from a
 //! commit that failed part way. It is inert and it is not part of the save.

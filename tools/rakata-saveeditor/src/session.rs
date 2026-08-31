@@ -455,11 +455,9 @@ impl SaveSession {
                 // the stash is filed under the generic resource type, so the
                 // name is the only key it shares with its neighbours.
                 //
-                // Plain equality rather than a case-insensitive compare.
-                // `ResRef` lowercases on construction, so two spellings of one
-                // name are already the same value, and folding again would
-                // allocate twice per entry to re-answer a question the type
-                // has closed.
+                // Plain equality rather than a case-insensitive compare:
+                // `ResRef` lowercases on construction, so folding again would
+                // allocate twice per entry to re-answer a closed question.
                 let archive = self.save.archive().archive();
                 let at = archive
                     .entries()

@@ -138,16 +138,14 @@ pub(super) fn rows(document: &GffDocument, collapsed: &BTreeSet<GffPath>) -> Vec
 
     for (path, value) in document.gff().root.walk() {
         // A list element gets a row of its own, and the walk cannot supply
-        // one: its item type is a `&GffValue` and an element is a `GffStruct`,
-        // so an element is a frame it descends through rather than a value it
-        // yields. That is the same fact `get_at` refuses an index-terminated
-        // address over.
+        // one: it yields `&GffValue`, and an element is a `GffStruct` it
+        // descends through rather than a value it yields. That is the same
+        // fact `get_at` refuses an index-terminated address over.
         //
-        // A row is a display concept and does not have to match the value
-        // model. This one shows the struct id, hosts the delete affordance for
-        // a single element, and gives collapse something to group. The walk is
-        // in tree order, so an element's prefix first appears immediately
-        // before its own first field and the position is unambiguous.
+        // A row is a display concept, not the value model. This one shows the
+        // struct id, hosts the delete affordance and gives collapse something
+        // to group. The walk is in tree order, so an element's prefix first
+        // appears immediately before its own first field.
         for taken in 1..path.segments().len() {
             if !matches!(path.segments()[taken - 1], GffPathSegment::Index(_)) {
                 continue;
@@ -1664,7 +1662,7 @@ mod tests {
         // the first shifts the second into index zero, so a naive comparison
         // of `before[0]` against what sits at zero now reports a move nobody
         // made. An append cannot show this: it leaves every existing element
-        // where it was and `before` simply runs short.
+        // where it was, so `before` just runs short.
         let mut document = one_of_each();
         document
             .push_element_at(&path("Filled"), GffStruct::new(7))

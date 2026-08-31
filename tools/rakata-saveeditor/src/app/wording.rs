@@ -125,14 +125,13 @@ const WORDINGS: &[Wording] = &[
         route: "CurrentForce",
         word: "Force points",
     },
-    // No `ArmorClass`. The party sheet offers a control for it, but the `UTC `
-    // schema does not declare the label at all: it is on the GIT creature view
-    // instead, marked unexamined. `utc.md` says why it should not be editable
-    // anywhere, which is that the engine recomputes it on load from the armour
-    // tables, natural AC, the Dexterity modifier, feats and the effect list, so
-    // whatever a save carries there is discarded. `MaxHitPoints` below is in
-    // the same club and is declared, so it keeps its word; that the sheet edits
-    // either of them is a defect in the sheet rather than a gap here.
+    // No `ArmorClass`. The `UTC ` schema does not declare the label at all: it
+    // is on the GIT creature view instead, marked unexamined. Per `utc.md` it
+    // should not be editable anywhere, since the engine recomputes it on load
+    // from the armour tables, natural AC, the Dexterity modifier, feats and
+    // the effect list. `MaxHitPoints` below is the same case and is declared,
+    // so it keeps its word. That the party sheet edits either is a defect in
+    // the sheet rather than a gap here.
     Wording {
         magic: *b"UTC ",
         route: "Str",
@@ -288,9 +287,8 @@ mod tests {
     /// root fields.
     ///
     /// The journal and the roster are both list-shaped, and a table that held
-    /// only root fields would look perfectly healthy: every entry resolves,
-    /// nothing is reported, and the fields somebody most wants to find are
-    /// simply absent.
+    /// only root fields would look healthy: every entry resolves, nothing is
+    /// reported, and the fields somebody most wants to find are absent.
     #[test]
     fn a_field_inside_a_list_has_a_word() {
         let words = Words::build();

@@ -50,9 +50,9 @@ impl From<EncodeTextError> for ResRefError {
 /// Windows-1252 mapping (Chinese, emoji, etc.) are rejected.
 ///
 /// The engine itself performs no character validation at all (verbatim
-/// memcpy into a 16-byte buffer). Validation here exists to ensure we
-/// only construct resrefs that can actually be stored in the
-/// engine-native encoding. For the full engine audit, see the
+/// memcpy into a 16-byte buffer). Validation here exists so that every
+/// constructed resref can be stored in the engine-native encoding.
+/// For the full engine audit, see the
 /// **ResRef Validation** section of
 /// `docs/src/formats/resource_system.md`.
 ///
@@ -91,9 +91,9 @@ impl ResRef {
         let mut bytes = [0u8; MAX_RESREF_LEN];
         for (i, &b) in encoded.iter().enumerate() {
             // Lowercase ASCII letters; leave Windows-1252 0x80+ bytes
-            // untouched (the engine's case folding for the extended
-            // range would need a Windows-1252 case table that we have
-            // not audited; vanilla content does not use these bytes).
+            // untouched. The engine's case folding for the extended
+            // range would need an unaudited Windows-1252 case table,
+            // and vanilla content does not use these bytes.
             bytes[i] = b.to_ascii_lowercase();
         }
         let len = u8::try_from(encoded.len()).expect("len already bounded by MAX_RESREF_LEN");
@@ -309,9 +309,9 @@ mod tests {
     fn accepts_arbitrary_ascii_characters() {
         // The engine has no character whitelist (Ghidra-audited;
         // see docs/src/formats/resource_system.md). Vanilla content
-        // uses bytes our prior whitelist rejected: `+` in chitin.key
-        // upgrade-modifier resrefs, `!` in RIM key tables, and so
-        // on. All single ASCII bytes round-trip.
+        // uses bytes a conservative whitelist would reject: `+` in
+        // chitin.key upgrade-modifier resrefs, `!` in RIM key tables.
+        // All single ASCII bytes round-trip.
         for name in [
             "g_w_lghtsbr+1",
             "bad!name",
@@ -337,8 +337,8 @@ mod tests {
 
     #[test]
     fn rejects_unencodable_input() {
-        // Characters with no Windows-1252 mapping (CJK, emoji, etc.)
-        // cannot be stored in the engine's byte buffer, so we reject
+        // Characters with no Windows-1252 mapping (CJK, emoji) cannot
+        // be stored in the engine's byte buffer, so they are rejected
         // at the API boundary.
         let err = ResRef::new("名前").expect_err("CJK has no Windows-1252 mapping");
         assert!(matches!(err, ResRefError::InvalidChar { .. }));

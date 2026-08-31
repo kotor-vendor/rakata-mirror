@@ -44,14 +44,17 @@ use rakata_save::globalvars::GlobalVars;
 
 use crate::app::review::render_value;
 use crate::app::wording::Words;
-use crate::session::{DocumentId, SaveSession};
+use crate::session::{DocumentId, SaveSession, WellKnown};
 
-/// How many hits are collected before the scan gives up.
+/// How many hits one file contributes before the rest are counted instead.
 ///
-/// A one-letter needle matches most of a save, and a list nobody can read is
-/// not a better answer than a truncated one. The count is reported so the
-/// truncation is visible rather than looking like the whole result.
-const MOST: usize = 200;
+/// Per file rather than per search, and that is the whole point. A single
+/// budget spent in document order lets a common needle fill up on the first
+/// file and stop, so the later ones are never opened: the user is told they are
+/// seeing the first two hundred matches when they are seeing everything from
+/// one file and nothing from the other eleven. Capping each file means every
+/// file is represented and the overflow is a number rather than a silence.
+const MOST_PER_FILE: usize = 50;
 
 /// One thing a search found.
 #[derive(Debug, Clone, PartialEq)]
@@ -66,12 +69,16 @@ pub(super) struct Hit {
     pub value: String,
 }
 
-/// What a search found, and whether it stopped early.
+/// What a search found, and how much it is not showing.
 #[derive(Debug, Default)]
 pub(crate) struct Found {
     pub(super) hits: Vec<Hit>,
-    /// Whether the scan hit [`MOST`] and stopped looking.
-    pub(super) truncated: bool,
+    /// Matches found and left out, because their file had more than
+    /// [`MOST_PER_FILE`].
+    ///
+    /// A count rather than a flag, so the user is told the size of what they
+    /// are not seeing and can judge whether to narrow the search.
+    pub(super) hidden: usize,
 }
 
 /// Everything in session scope matching `needle`.
@@ -85,35 +92,47 @@ pub(crate) fn run(session: &mut SaveSession, words: &Words, needle: &str) -> Fou
         return found;
     }
 
-    // Which slots exist is a fact about the file rather than about the edits,
-    // so the mount can answer it.
-    let slots: Vec<usize> = session.save().companions().map(|(slot, _)| slot).collect();
-
-    let mut sources = vec![
-        DocumentId::metadata(),
-        DocumentId::party_table(),
-        DocumentId::stash(),
-    ];
-    sources.extend(slots.into_iter().filter_map(DocumentId::companion));
+    // Everything the save holds except a module's state, which is world scope
+    // and its own tier. Enumerated rather than named, so a save carrying an
+    // unusual resource is searched rather than skipped: naming the files by
+    // hand left the faction table openable in the tree and invisible here.
+    let sources: Vec<DocumentId> = session
+        .documents()
+        .into_iter()
+        .filter(|id| !id.is_module())
+        .collect();
 
     for id in sources {
+        // The globals file holds four packed blobs, so walking it finds bytes
+        // where the user is looking for a variable by name.
+        if id.well_known() == Some(WellKnown::Globals) {
+            globals(session, &needle, &mut found);
+            continue;
+        }
         // A source that will not open is not a search failure. A save carries
         // slots with no snapshot and that is ordinary.
         let Ok(document) = session.document(&id) else {
             continue;
         };
         scan(&id, document, words, &needle, &mut found);
-        if found.truncated {
-            return found;
-        }
     }
 
-    globals(session, &needle, &mut found);
     found
+}
+
+/// Adds a hit, or counts it as one this file has no room for.
+fn offer(found: &mut Found, taken: &mut usize, hit: Hit) {
+    if *taken >= MOST_PER_FILE {
+        found.hidden += 1;
+        return;
+    }
+    *taken += 1;
+    found.hits.push(hit);
 }
 
 /// Every node of one document, matched three ways.
 fn scan(id: &DocumentId, document: &GffDocument, words: &Words, needle: &str, found: &mut Found) {
+    let mut taken = 0;
     for (at, value) in document.gff().root.walk() {
         let what = words
             .of(document, &at)
@@ -125,16 +144,16 @@ fn scan(id: &DocumentId, document: &GffDocument, words: &Words, needle: &str, fo
         if !matched {
             continue;
         }
-        if found.hits.len() >= MOST {
-            found.truncated = true;
-            return;
-        }
-        found.hits.push(Hit {
-            id: id.clone(),
-            at,
-            what,
-            value: rendered,
-        });
+        offer(
+            found,
+            &mut taken,
+            Hit {
+                id: id.clone(),
+                at,
+                what,
+                value: rendered,
+            },
+        );
     }
 }
 
@@ -151,6 +170,7 @@ fn globals(session: &mut SaveSession, needle: &str, found: &mut Found) {
     let Ok(globals) = document.view::<GlobalVars>() else {
         return;
     };
+    let mut taken = 0;
     for (kind, name) in globals.names() {
         let Some(value) = globals.value(kind, name) else {
             continue;
@@ -161,20 +181,19 @@ fn globals(session: &mut SaveSession, needle: &str, found: &mut Found) {
         {
             continue;
         }
-        if found.hits.len() >= MOST {
-            found.truncated = true;
-            return;
-        }
-        found.hits.push(Hit {
-            // The address a global lives at is the packed block, which is not
-            // where the user wants to be taken. Navigating to one is the
-            // globals panel with its filter set, and that is the navigation
-            // step's problem rather than a reason to name a block here.
-            id: id.clone(),
-            at: GffPath::default(),
-            what: name.to_owned(),
-            value: rendered,
-        });
+        offer(
+            found,
+            &mut taken,
+            Hit {
+                // The address a global lives at is the packed block, which is
+                // not where the user wants to be taken. A jump to one sets the
+                // globals panel's filter instead.
+                id: id.clone(),
+                at: GffPath::default(),
+                what: name.to_owned(),
+                value: rendered,
+            },
+        );
     }
 }
 
@@ -236,10 +255,14 @@ pub(super) fn render(
                 ui.label("Nothing in this save matches that.");
                 return;
             }
-            if state.found.truncated {
+            if state.found.hidden > 0 {
                 ui.colored_label(
                     egui::Color32::from_rgb(0xC0, 0x90, 0x30),
-                    format!("Showing the first {MOST}. Narrow the search to see the rest."),
+                    format!(
+                        "{} more matches in files that had over {MOST_PER_FILE}. \
+                         Narrow the search to see them.",
+                        state.found.hidden
+                    ),
                 );
             }
 
@@ -418,15 +441,70 @@ mod tests {
         );
     }
 
-    /// A needle matching most of the save stops rather than building a list
-    /// nobody can read, and says that it stopped.
+    /// Search covers every non-module document the tree can open.
+    ///
+    /// The two used to decide separately what a save contains: the tree
+    /// enumerated and this named five files, so `repute` was a file you could
+    /// open in the tree and could not find. Both now read one enumeration, and
+    /// this fails if either grows its own idea again.
     #[test]
-    fn a_flood_is_capped_and_says_so() {
+    fn every_openable_document_is_searched() {
+        let mut session = session("000008 - Game7");
+        let expected: Vec<DocumentId> = session
+            .documents()
+            .into_iter()
+            .filter(|id| !id.is_module())
+            .collect();
+        assert!(
+            expected.len() > 5,
+            "the fixture holds only {} searchable documents, so this proves little",
+            expected.len()
+        );
+
+        // A needle every GFF answers, so a document that is scanned at all
+        // shows up. `repute` is the one this exists for.
+        let words = Words::build();
+        let mut reached: Vec<DocumentId> = run(&mut session, &words, "e")
+            .hits
+            .into_iter()
+            .map(|hit| hit.id)
+            .collect();
+        reached.dedup();
+
+        for id in &expected {
+            assert!(
+                reached.contains(id) || session.document(id).is_err(),
+                "{id} can be opened in the tree and is never searched"
+            );
+        }
+    }
+
+    /// A flood is capped per file, and every file still gets a look.
+    ///
+    /// The property a single budget did not have: spent in document order, it
+    /// filled on the first file and returned, so the rest were never opened and
+    /// the user was told they were seeing the first of the matches.
+    #[test]
+    fn a_flood_is_capped_per_file_rather_than_per_search() {
         let mut session = session("000008 - Game7");
         let words = Words::build();
 
         let found = run(&mut session, &words, "e");
-        assert!(found.truncated, "a one-letter needle did not fill the cap");
-        assert_eq!(found.hits.len(), MOST, "the cap was not respected");
+        assert!(found.hidden > 0, "a one-letter needle left nothing out");
+
+        let mut per_file: std::collections::BTreeMap<String, usize> =
+            std::collections::BTreeMap::new();
+        for hit in &found.hits {
+            *per_file.entry(hit.id.to_string()).or_default() += 1;
+        }
+        assert!(
+            per_file.values().all(|count| *count <= MOST_PER_FILE),
+            "one file went over its share: {per_file:?}"
+        );
+        assert!(
+            per_file.len() > 1,
+            "only {:?} was reached, so later files were never searched",
+            per_file.keys().collect::<Vec<_>>()
+        );
     }
 }

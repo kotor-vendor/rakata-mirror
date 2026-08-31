@@ -66,6 +66,26 @@ pub enum DocumentId {
     },
 }
 
+/// One of the files every save carries, recognised rather than described.
+///
+/// The counterpart to the constructors below, and the thing a caller holding a
+/// [`DocumentId`] asks instead of comparing its name against a literal. Both
+/// halves are derived from the same constructors, so they cannot come to
+/// disagree about which file is which.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WellKnown {
+    /// The load-menu metadata.
+    Metadata,
+    /// The party table: the purse, the roster and the journal.
+    PartyTable,
+    /// The global variable tables.
+    Globals,
+    /// The party's shared stash.
+    Stash,
+    /// One companion's snapshot, by roster slot.
+    Companion(usize),
+}
+
 impl DocumentId {
     /// The load-menu metadata.
     ///
@@ -104,6 +124,36 @@ impl DocumentId {
             .ok()
             .map(Self::Session)
     }
+
+    /// Whether this is one of a module's resources rather than a save-wide file.
+    ///
+    /// The line session-scope work draws: a module's state runs to tens of
+    /// thousands of values and everything else in a save is small.
+    pub fn is_module(&self) -> bool {
+        matches!(self, Self::Module { .. })
+    }
+
+    /// Which of a save's known files this is, if it is one of them.
+    ///
+    /// `None` for a module's state and for anything else, which is most of
+    /// what a save holds and is not a failure.
+    pub fn well_known(&self) -> Option<WellKnown> {
+        match self {
+            Self::Sidecar(_) if *self == Self::metadata() => Some(WellKnown::Metadata),
+            Self::Sidecar(_) if *self == Self::party_table() => Some(WellKnown::PartyTable),
+            Self::Sidecar(_) if *self == Self::globals() => Some(WellKnown::Globals),
+            Self::Session(_) if *self == Self::stash() => Some(WellKnown::Stash),
+            // A resref compares without case, so a companion is recognised
+            // however the name reached us.
+            Self::Session(name) => name
+                .to_string()
+                .to_ascii_uppercase()
+                .strip_prefix("AVAILNPC")
+                .and_then(|slot| slot.parse().ok())
+                .map(WellKnown::Companion),
+            Self::Sidecar(_) | Self::Module { .. } => None,
+        }
+    }
 }
 
 impl std::fmt::Display for DocumentId {
@@ -117,7 +167,17 @@ impl std::fmt::Display for DocumentId {
         match self {
             Self::Sidecar(name) => f.write_str(name),
             Self::Session(resref) => write!(f, "{resref}"),
-            Self::Module { module, resource } => write!(f, "{module} / {resource:?}"),
+            // The extension, because that is what the engine calls the
+            // resource and what a person reads. A type code has no `Display`
+            // and debugging the newtype prints `ResourceTypeCode(2012)`, which
+            // names the thing to nobody.
+            Self::Module { module, resource } => match resource.known_type() {
+                Some(known) => write!(f, "{module} / {}", known.extension()),
+                // A code no build of this knows is still a file somebody may
+                // need to open, so it reads as its number rather than as
+                // nothing.
+                None => write!(f, "{module} / type {}", resource.raw_id()),
+            },
         }
     }
 }
@@ -238,6 +298,61 @@ impl SaveSession {
             .documents
             .get_mut(id)
             .expect("the document was just inserted if it was not already there"))
+    }
+
+    /// Every document this save holds, whether or not it has been opened.
+    ///
+    /// Sidecars first, then the archive's own resources, then each module's
+    /// three. In that order because it is the order somebody thinks about a
+    /// save in, and stable because two panels reading it should agree.
+    ///
+    /// The archive itself and the screenshot are left out: one is the container
+    /// the other tiers come out of and the other is an image, and neither is a
+    /// tree. Anything else that will not parse as a GFF is included and fails
+    /// at [`document`](Self::document), which is where a caller can say so.
+    ///
+    /// Derived rather than declared, so a save carrying something unusual is
+    /// offered rather than quietly skipped. The tree's file picker and the
+    /// search's source list are the two readers, and they were separately
+    /// deciding what a save contains: the picker enumerated and the search
+    /// named five files, so a save's faction table was openable and unsearchable.
+    pub fn documents(&self) -> Vec<DocumentId> {
+        let save = self.save();
+        let mut found: Vec<DocumentId> = save
+            .files()
+            .iter()
+            .map(rakata_save::SaveFile::name)
+            .filter(|name| {
+                !name.eq_ignore_ascii_case("SAVEGAME.sav")
+                    && !name.eq_ignore_ascii_case("Screen.tga")
+            })
+            .map(|name| DocumentId::Sidecar(name.to_owned()))
+            .collect();
+
+        // By name alone and deduplicated, because a session document is keyed
+        // by name alone: two archive entries sharing a resref are one document
+        // as far as anything here can address.
+        let mut named = std::collections::BTreeSet::new();
+        for (resref, _type) in save.session_resources() {
+            if named.insert(resref) {
+                found.push(DocumentId::Session(resref));
+            }
+        }
+
+        let modules: Vec<ResRef> = save.modules().copied().collect();
+        for module in modules {
+            for resource in [
+                rakata_core::ResourceType::Ifo,
+                rakata_core::ResourceType::Are,
+                rakata_core::ResourceType::Git,
+            ] {
+                found.push(DocumentId::Module {
+                    module,
+                    resource: resource.into(),
+                });
+            }
+        }
+        found
     }
 
     /// Every open document that differs from the file it was opened from.
@@ -409,10 +524,77 @@ mod tests {
         }
     }
 
+    /// A module's resource reads as its extension rather than as a type code.
+    ///
+    /// `Display` is what the tree's file picker, the review pane's headings and
+    /// a search result all show, and its own contract is what a user calls
+    /// this file. Debugging the newtype gave `ResourceTypeCode(2012)`.
+    #[test]
+    fn a_module_resource_reads_as_its_extension() {
+        let id = DocumentId::Module {
+            module: ResRef::new("tar_m02aa").expect("a resref"),
+            resource: rakata_core::ResourceType::Git.into(),
+        };
+        assert_eq!(id.to_string(), "tar_m02aa / git");
+
+        // A code this build does not know still names itself, since the file
+        // is openable either way.
+        let unknown = DocumentId::Module {
+            module: ResRef::new("tar_m02aa").expect("a resref"),
+            resource: rakata_core::ResourceTypeCode::from_raw_id(31337),
+        };
+        assert_eq!(unknown.to_string(), "tar_m02aa / type 31337");
+    }
+
     /// A companion's name carries its slot, so two slots are two files.
     #[test]
     fn two_companion_slots_are_two_files() {
         assert_ne!(DocumentId::companion(0), DocumentId::companion(1));
+    }
+
+    /// Every well-known file is recognised as the one it was constructed as.
+    ///
+    /// The property the pair exists for. The names live in the constructors
+    /// and the recognition is derived from them, so this fails only if the two
+    /// stop describing the same file.
+    #[test]
+    fn a_well_known_file_is_recognised_as_itself() {
+        assert_eq!(
+            DocumentId::metadata().well_known(),
+            Some(WellKnown::Metadata)
+        );
+        assert_eq!(
+            DocumentId::party_table().well_known(),
+            Some(WellKnown::PartyTable)
+        );
+        assert_eq!(DocumentId::globals().well_known(), Some(WellKnown::Globals));
+        assert_eq!(DocumentId::stash().well_known(), Some(WellKnown::Stash));
+        for slot in [0_usize, 3, 11] {
+            assert_eq!(
+                DocumentId::companion(slot)
+                    .expect("a slot number this small is a resref")
+                    .well_known(),
+                Some(WellKnown::Companion(slot)),
+                "companion slot {slot}"
+            );
+        }
+    }
+
+    /// Anything else is not mistaken for one of them.
+    ///
+    /// The stash and a companion are both `Session` ids, so a name that merely
+    /// looks similar must not be swept into either.
+    #[test]
+    fn an_unknown_file_is_recognised_as_nothing() {
+        assert_eq!(
+            DocumentId::Sidecar("pifo.ifo".to_owned()).well_known(),
+            None
+        );
+        assert_eq!(
+            DocumentId::Session(ResRef::new("AVAILNPCX").expect("a resref")).well_known(),
+            None,
+            "a name that is not a numbered slot read as one"
+        );
     }
 
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");

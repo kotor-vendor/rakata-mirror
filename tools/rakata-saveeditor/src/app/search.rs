@@ -39,7 +39,6 @@
 //! file holds them as four packed blobs and a walk would find bytes where the
 //! user is looking for a variable.
 
-use rakata_core::ResRef;
 use rakata_formats::{GffDocument, GffPath};
 use rakata_save::globalvars::GlobalVars;
 
@@ -91,18 +90,11 @@ pub(crate) fn run(session: &mut SaveSession, words: &Words, needle: &str) -> Fou
     let slots: Vec<usize> = session.save().companions().map(|(slot, _)| slot).collect();
 
     let mut sources = vec![
-        DocumentId::Sidecar("savenfo.res".to_owned()),
-        DocumentId::Sidecar("PARTYTABLE.res".to_owned()),
+        DocumentId::metadata(),
+        DocumentId::party_table(),
+        DocumentId::stash(),
     ];
-    if let Ok(stash) = ResRef::new("INVENTORY") {
-        sources.push(DocumentId::Session(stash));
-    }
-    sources.extend(
-        slots
-            .into_iter()
-            .filter_map(|slot| ResRef::new(format!("AVAILNPC{slot}")).ok())
-            .map(DocumentId::Session),
-    );
+    sources.extend(slots.into_iter().filter_map(DocumentId::companion));
 
     for id in sources {
         // A source that will not open is not a search failure. A save carries
@@ -152,7 +144,7 @@ fn scan(id: &DocumentId, document: &GffDocument, words: &Words, needle: &str, fo
 /// user is looking for a variable by name. A location renders and is not
 /// matched on its value, matching the panel, which does not offer one to edit.
 fn globals(session: &mut SaveSession, needle: &str, found: &mut Found) {
-    let id = DocumentId::Sidecar("GLOBALVARS.res".to_owned());
+    let id = DocumentId::globals();
     let Ok(document) = session.document(&id) else {
         return;
     };
@@ -256,24 +248,20 @@ pub(super) fn render(
                 .max_height(400.0)
                 .show(ui, |ui| {
                     egui::Grid::new("search-hits")
-                        .num_columns(4)
+                        .num_columns(3)
                         .striped(true)
                         .show(ui, |ui| {
                             ui.label("Field");
                             ui.label("Value");
-                            ui.label("File");
-                            ui.label("Address");
+                            ui.label("Where");
                             ui.end_row();
                             for hit in &state.found.hits {
                                 ui.label(&hit.what);
                                 ui.monospace(&hit.value);
-                                ui.label(hit.id.to_string());
-                                // The address is shown rather than navigated
-                                // to. Taking somebody to a hit is its own
-                                // piece of work and is not here yet, so this
-                                // says where the thing is rather than pretending
-                                // a row is a button.
-                                ui.monospace(hit.at.to_string());
+                                // The address as well as the file, because it
+                                // is what the tree navigates to and what a bug
+                                // report can be written against.
+                                ui.monospace(format!("{} {}", hit.id, hit.at));
                                 ui.end_row();
                             }
                         });
@@ -351,7 +339,7 @@ mod tests {
         let words = Words::build();
 
         let gold: u32 = session
-            .document(&DocumentId::Sidecar("PARTYTABLE.res".to_owned()))
+            .document(&DocumentId::party_table())
             .expect("a party table")
             .get_as("PT_GOLD")
             .expect("a purse");
@@ -372,7 +360,7 @@ mod tests {
 
         let name = {
             let document = session
-                .document(&DocumentId::Sidecar("GLOBALVARS.res".to_owned()))
+                .document(&DocumentId::globals())
                 .expect("a globals sidecar");
             let globals = document.view::<GlobalVars>().expect("a globals table");
             globals
@@ -400,7 +388,7 @@ mod tests {
     fn an_edited_value_is_the_one_found() {
         let mut session = session("000008 - Game7");
         let words = Words::build();
-        let id = DocumentId::Sidecar("PARTYTABLE.res".to_owned());
+        let id = DocumentId::party_table();
 
         let before: u32 = session
             .document(&id)

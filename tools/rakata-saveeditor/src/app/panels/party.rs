@@ -25,7 +25,6 @@
 
 use egui::Ui;
 
-use rakata_core::ResRef;
 use rakata_formats::{GffDocument, GffValue};
 use rakata_generics::SavedCreature;
 use rakata_save::partytable::PartyTable;
@@ -35,18 +34,6 @@ use crate::session::{DocumentId, SaveSession};
 
 /// How many companion slots the engine writes, one per `npc.2da` row.
 const SLOTS: usize = 9;
-
-/// The party table, which holds who is recruited and who is travelling.
-fn party_table() -> DocumentId {
-    DocumentId::Sidecar("PARTYTABLE.res".to_owned())
-}
-
-/// One companion's own snapshot, filed under its row.
-fn companion(slot: usize) -> Option<DocumentId> {
-    ResRef::new(format!("AVAILNPC{slot}"))
-        .ok()
-        .map(DocumentId::Session)
-}
 
 /// What a companion is called, or its slot when the file names it nothing.
 ///
@@ -76,7 +63,9 @@ fn name_of(creature: &SavedCreature, slot: usize) -> String {
 fn recruited(session: &mut SaveSession) -> Vec<(usize, String)> {
     let mut found = Vec::new();
     for slot in 0..SLOTS {
-        let Some(id) = companion(slot) else { continue };
+        let Some(id) = DocumentId::companion(slot) else {
+            continue;
+        };
         let Ok(document) = session.document(&id) else {
             continue;
         };
@@ -119,7 +108,7 @@ pub(super) fn render(
 
 /// Who is recruited and who is travelling, both from the party table.
 fn roster(ui: &mut Ui, session: &mut SaveSession, slot: usize, editor: &mut Editor) {
-    let id = party_table();
+    let id = DocumentId::party_table();
     let Ok(document) = session.document(&id) else {
         ui.label("This save carries no party table, so it records no roster.");
         return;
@@ -137,7 +126,6 @@ fn roster(ui: &mut Ui, session: &mut SaveSession, slot: usize, editor: &mut Edit
         usize::try_from(member.member_id).is_ok_and(|row| row == slot) && member.is_leader != 0
     });
 
-    let id = party_table();
     egui::Grid::new("party-roster")
         .num_columns(3)
         .show(ui, |ui| {
@@ -177,7 +165,9 @@ fn roster_at(slot: usize, field: &str) -> rakata_formats::GffPath {
 
 /// The character sheet, read and written through the companion's own document.
 fn sheet(ui: &mut Ui, session: &mut SaveSession, slot: usize, editor: &mut Editor) {
-    let Some(id) = companion(slot) else { return };
+    let Some(id) = DocumentId::companion(slot) else {
+        return;
+    };
     let Ok(document) = session.document(&id) else {
         ui.label("That companion's snapshot could not be opened.");
         return;
@@ -322,7 +312,7 @@ mod tests {
     fn every_field_the_sheet_lists_is_one_a_snapshot_carries() {
         let mut session = session("000008 - Game7");
         let document = session
-            .document(&companion(0).expect("a slot"))
+            .document(&DocumentId::companion(0).expect("a slot"))
             .expect("the snapshot opens");
 
         let mut resolved = 0;
@@ -347,7 +337,7 @@ mod tests {
     fn a_sheet_edit_keeps_the_width_the_file_uses() {
         let mut session = session("000008 - Game7");
         let document = session
-            .document(&companion(0).expect("a slot"))
+            .document(&DocumentId::companion(0).expect("a slot"))
             .expect("the snapshot opens");
 
         let before = document.get("Str").expect("a strength").clone();
@@ -370,7 +360,7 @@ mod tests {
     fn a_value_that_does_not_fit_is_not_written_at_all() {
         let mut session = session("000008 - Game7");
         let document = session
-            .document(&companion(0).expect("a slot"))
+            .document(&DocumentId::companion(0).expect("a slot"))
             .expect("the snapshot opens");
         let before = document.get("Str").expect("a strength").clone();
 

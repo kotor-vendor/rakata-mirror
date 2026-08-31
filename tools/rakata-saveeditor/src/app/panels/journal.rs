@@ -24,11 +24,6 @@ use rakata_formats::GffPath;
 use crate::app::edit::Editor;
 use crate::session::{DocumentId, SaveSession};
 
-/// The party table, which is where the engine keeps the journal.
-fn party_table() -> DocumentId {
-    DocumentId::Sidecar("PARTYTABLE.res".to_owned())
-}
-
 /// The address of one entry's field, for the document to edit through.
 ///
 /// Built from the list index rather than searched for, which is what keeps this
@@ -52,7 +47,7 @@ fn entry_at(index: usize, label: &str) -> GffPath {
 /// before the edit on the very next frame.
 fn entries(session: &mut SaveSession) -> Result<Vec<(String, i32)>, String> {
     let document = session
-        .document(&party_table())
+        .document(&DocumentId::party_table())
         .map_err(|error| error.to_string())?;
     let table = document
         .view::<rakata_save::partytable::PartyTable>()
@@ -100,7 +95,7 @@ pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor
         ui.separator();
     }
 
-    let id = party_table();
+    let id = DocumentId::party_table();
     let document = match session.document(&id) {
         Ok(document) => document,
         Err(error) => {
@@ -183,7 +178,7 @@ mod tests {
     /// Every address this panel builds has to resolve in the document, and to
     /// the value the typed view read at the same place.
     ///
-    /// This is the join the panel rests on: it reads through `party_table()`
+    /// This is the join the panel rests on: it reads through `DocumentId::party_table()`
     /// and writes through the document, and nothing else checks that the two
     /// agree about where an entry is. A silent disagreement would move a
     /// control and change a different quest.
@@ -208,7 +203,9 @@ mod tests {
                 .collect();
             assert!(!read.is_empty(), "{slot} records no quests");
 
-            let document = session.document(&party_table()).expect("a party table");
+            let document = session
+                .document(&DocumentId::party_table())
+                .expect("a party table");
             for (index, (plot, state)) in read.iter().enumerate() {
                 let at = entry_path(index, "JNL_State");
                 assert_eq!(
@@ -249,7 +246,9 @@ mod tests {
             .map(|entry| entry.state)
             .collect();
 
-        let document = session.document(&party_table()).expect("a party table");
+        let document = session
+            .document(&DocumentId::party_table())
+            .expect("a party table");
         document
             .set(&entry_path(1, "JNL_State"), 42_i32)
             .expect("the address resolves");
@@ -283,7 +282,7 @@ mod tests {
         let moved = before[0].1.wrapping_add(1);
 
         session
-            .document(&party_table())
+            .document(&DocumentId::party_table())
             .expect("a party table")
             .set(&entry_path(0, "JNL_State"), moved)
             .expect("the address resolves");
@@ -321,12 +320,12 @@ mod tests {
         // defines: its entry ids run to 150.
         let staged = 150_i32;
         session
-            .document(&party_table())
+            .document(&DocumentId::party_table())
             .expect("a party table")
             .set(&entry_path(0, "JNL_State"), staged)
             .expect("the address resolves");
         let deliberate = session
-            .document(&party_table())
+            .document(&DocumentId::party_table())
             .expect("a party table")
             .changes()
             .len();
@@ -339,7 +338,9 @@ mod tests {
             )
         });
 
-        let document = session.document(&party_table()).expect("a party table");
+        let document = session
+            .document(&DocumentId::party_table())
+            .expect("a party table");
         assert_eq!(
             document.get(&entry_path(0, "JNL_State")),
             Ok(&GffValue::Int32(staged)),

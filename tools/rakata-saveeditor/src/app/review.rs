@@ -407,7 +407,7 @@ mod tests {
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
 
     fn nfo() -> DocumentId {
-        DocumentId::Sidecar("savenfo.res".to_owned())
+        DocumentId::metadata()
     }
 
     fn open() -> SaveSession {

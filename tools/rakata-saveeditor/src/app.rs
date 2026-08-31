@@ -634,10 +634,7 @@ impl SaveEditorApp {
                 // the one they are most likely to forget.
                 let marked = section == EditorSection::Overview
                     && self.session.as_ref().is_some_and(|session| {
-                        dirty::in_document(
-                            session,
-                            &crate::session::DocumentId::Sidecar("savenfo.res".to_owned()),
-                        )
+                        dirty::in_document(session, &crate::session::DocumentId::metadata())
                     });
                 let label = if marked {
                     format!("{} *", section.label())
@@ -1146,9 +1143,7 @@ impl eframe::App for SaveEditorApp {
                 // most likely to already recognise.
                 let state = &mut self.raw;
                 if state.showing.is_none() {
-                    state.showing = Some(crate::session::DocumentId::Sidecar(
-                        "savenfo.res".to_owned(),
-                    ));
+                    state.showing = Some(crate::session::DocumentId::metadata());
                 }
                 panels::render_raw(ui, session, state, history);
             }

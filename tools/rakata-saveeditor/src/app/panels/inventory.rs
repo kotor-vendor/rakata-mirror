@@ -26,14 +26,6 @@ use rakata_extract::InstallContent;
 use crate::app::decorate::Names;
 use crate::session::{DocumentId, SaveSession};
 
-/// The party's shared stash, filed under its own name in the archive.
-///
-/// Under the generic resource type rather than one of its own, which is why the
-/// session addresses the flat set by name.
-fn stash() -> DocumentId {
-    DocumentId::Session(ResRef::new("INVENTORY").expect("a name this short is a resref"))
-}
-
 /// Where one item is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Whereabouts {
@@ -114,7 +106,7 @@ pub(super) fn render(
     // session, and it is how an edit here will reach a commit. Reported rather
     // than swallowed: a save with no stash is ordinary, one whose stash will
     // not read is not.
-    match session.document(&stash()) {
+    match session.document(&DocumentId::stash()) {
         Ok(_) => {}
         Err(error) => {
             ui.colored_label(egui::Color32::from_rgb(0xC0, 0x50, 0x30), error.to_string());
@@ -217,7 +209,9 @@ mod tests {
     #[test]
     fn the_stash_opens_from_inside_the_archive() {
         let mut session = session("000008 - Game7");
-        let document = session.document(&stash()).expect("the stash opens");
+        let document = session
+            .document(&DocumentId::stash())
+            .expect("the stash opens");
         assert!(
             document.gff().root.field("ItemList").is_some(),
             "what opened is not a stash"
@@ -255,7 +249,9 @@ mod tests {
         let before_items = session.save().stash().expect("a stash").items.len();
         let modules_before: usize = session.save().modules().count();
 
-        let document = session.document(&stash()).expect("the stash opens");
+        let document = session
+            .document(&DocumentId::stash())
+            .expect("the stash opens");
         // Read first and then move it. Setting a literal risks writing the
         // value the field already holds, which the document prunes, and the
         // test would then be asserting against a commit that correctly did
@@ -280,7 +276,9 @@ mod tests {
         // Reopening reads through the rebuilt `SAVEGAME.sav`, so the edited
         // value being there is what says the entry was replaced inside it
         // rather than written somewhere the engine would not look.
-        let reopened = session.document(&stash()).expect("the stash reopens");
+        let reopened = session
+            .document(&DocumentId::stash())
+            .expect("the stash reopens");
         assert_eq!(
             reopened
                 .get_as::<u16>(at)

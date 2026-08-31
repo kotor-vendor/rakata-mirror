@@ -66,6 +66,46 @@ pub enum DocumentId {
     },
 }
 
+impl DocumentId {
+    /// The load-menu metadata.
+    ///
+    /// The engine writes this one lower case and the other two sidecars upper.
+    /// That asymmetry is the engine's and is stated here rather than
+    /// rediscovered at each call site.
+    pub fn metadata() -> Self {
+        Self::Sidecar("savenfo.res".to_owned())
+    }
+
+    /// The party table, which carries the purse, the roster and the journal.
+    pub fn party_table() -> Self {
+        Self::Sidecar("PARTYTABLE.res".to_owned())
+    }
+
+    /// The global variable tables.
+    pub fn globals() -> Self {
+        Self::Sidecar("GLOBALVARS.res".to_owned())
+    }
+
+    /// The party's shared stash, filed in the archive under its own name.
+    ///
+    /// # Panics
+    ///
+    /// Never. The name is a literal well inside a resref's length.
+    pub fn stash() -> Self {
+        Self::Session(ResRef::new("INVENTORY").expect("a literal this short is a resref"))
+    }
+
+    /// One companion's snapshot, by roster slot.
+    ///
+    /// `None` for a slot whose number makes a name too long to be a resref,
+    /// which no roster the engine writes reaches.
+    pub fn companion(slot: usize) -> Option<Self> {
+        ResRef::new(format!("AVAILNPC{slot}"))
+            .ok()
+            .map(Self::Session)
+    }
+}
+
 impl std::fmt::Display for DocumentId {
     /// What a user calls this file.
     ///
@@ -345,14 +385,42 @@ impl SaveSession {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
+
+    /// The five constructors name five different files.
+    ///
+    /// The hazard in a table of near-identical constructors is a copied line
+    /// nobody re-read, which would leave two panels editing one file and
+    /// agreeing perfectly about it.
+    #[test]
+    fn the_known_files_are_all_different() {
+        let known = [
+            DocumentId::metadata(),
+            DocumentId::party_table(),
+            DocumentId::globals(),
+            DocumentId::stash(),
+            DocumentId::companion(0).expect("slot zero is a resref"),
+        ];
+        let mut seen: Vec<&DocumentId> = Vec::new();
+        for id in &known {
+            assert!(!seen.contains(&id), "{id} is named twice");
+            seen.push(id);
+        }
+    }
+
+    /// A companion's name carries its slot, so two slots are two files.
+    #[test]
+    fn two_companion_slots_are_two_files() {
+        assert_ne!(DocumentId::companion(0), DocumentId::companion(1));
+    }
 
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
 
     /// `PT_GOLD` is the party purse, which Overview edits and which lives in a
     /// loose sidecar rather than in the archive.
     fn credits() -> DocumentId {
-        DocumentId::Sidecar("PARTYTABLE.res".to_owned())
+        DocumentId::party_table()
     }
 
     fn open(folder: impl AsRef<Path>) -> SaveSession {
@@ -414,7 +482,7 @@ mod tests {
     #[test]
     fn an_edit_that_will_not_encode_fails_the_commit() {
         let (_temp, folder) = scratch();
-        let nfo = DocumentId::Sidecar("savenfo.res".to_owned());
+        let nfo = DocumentId::metadata();
         let before = std::fs::read(folder.join("savenfo.res")).expect("a sidecar");
 
         let mut session = open(&folder);

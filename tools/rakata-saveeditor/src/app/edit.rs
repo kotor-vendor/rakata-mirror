@@ -360,7 +360,7 @@ mod tests {
     }
 
     fn nfo() -> DocumentId {
-        DocumentId::Sidecar("savenfo.res".to_owned())
+        DocumentId::metadata()
     }
 
     fn path(text: &str) -> GffPath {

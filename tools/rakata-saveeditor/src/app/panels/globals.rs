@@ -32,7 +32,7 @@ use crate::session::{DocumentId, SaveSession};
 
 /// The file the globals live in.
 pub(crate) fn document_id() -> DocumentId {
-    DocumentId::Sidecar("GLOBALVARS.res".to_owned())
+    DocumentId::globals()
 }
 
 /// The blocks a write-back may touch.
@@ -482,7 +482,7 @@ mod tests {
     #[test]
     fn another_sidecar_is_refused_rather_than_read_as_empty() {
         let mut session = session("000008 - Game7");
-        let party = DocumentId::Sidecar("PARTYTABLE.res".to_owned());
+        let party = DocumentId::party_table();
         let document = session.document(&party).expect("a party table");
 
         assert!(

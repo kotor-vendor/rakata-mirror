@@ -15,16 +15,6 @@ use rakata_save::slot::SlotRole;
 use crate::app::edit::Editor;
 use crate::session::{DocumentId, SaveSession};
 
-/// The load-menu metadata, one of the two files this panel edits.
-fn metadata() -> DocumentId {
-    DocumentId::Sidecar("savenfo.res".to_owned())
-}
-
-/// The party table, which holds the purse, the pool and the cheat flag.
-fn party_table() -> DocumentId {
-    DocumentId::Sidecar("PARTYTABLE.res".to_owned())
-}
-
 /// How the engine's own load menu names this slot.
 const fn role(role: SlotRole) -> &'static str {
     match role {
@@ -123,7 +113,7 @@ fn editable(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
 /// The flag comes back rather than being written here, because its other copy
 /// is in a file this cannot hold open at the same time.
 fn metadata_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) -> Option<bool> {
-    let id = metadata();
+    let id = DocumentId::metadata();
     let document = match session.document(&id) {
         Ok(document) => document,
         Err(error) => {
@@ -174,7 +164,7 @@ fn metadata_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) 
 
 /// The purse and the shared pool, both on the party table.
 fn purse_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
-    let id = party_table();
+    let id = DocumentId::party_table();
     let document = match session.document(&id) {
         Ok(document) => document,
         Err(error) => {
@@ -213,7 +203,7 @@ fn purse_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
 /// the engine writes into two files. The save carries both, and a save whose
 /// two copies disagree is one no writer of the engine's could have produced.
 fn mirror_cheat_flag(session: &mut SaveSession, cheated: bool, editor: &mut Editor) {
-    let id = party_table();
+    let id = DocumentId::party_table();
     match session.document(&id) {
         Ok(document) => editor.mirror(&id, document, &at("PT_CHEAT_USED"), u8::from(cheated)),
         Err(error) => {
@@ -257,7 +247,7 @@ mod tests {
     /// moved is deliberately not part of them.
     fn set_menu_flag(session: &mut SaveSession, flag: bool) {
         session
-            .document(&metadata())
+            .document(&DocumentId::metadata())
             .expect("a savenfo")
             .set("CHEATUSED", u8::from(flag))
             .expect("the address resolves");
@@ -284,12 +274,12 @@ mod tests {
     /// Both copies of the cheat flag, read from the two files that carry it.
     fn both_flags(session: &mut SaveSession) -> (bool, bool) {
         let menu = session
-            .document(&metadata())
+            .document(&DocumentId::metadata())
             .expect("a savenfo")
             .get_as("CHEATUSED")
             .expect("the load menu carries the flag");
         let table = session
-            .document(&party_table())
+            .document(&DocumentId::party_table())
             .expect("a party table")
             .get_as("PT_CHEAT_USED")
             .expect("the party table carries the flag");
@@ -342,7 +332,7 @@ mod tests {
         // copy follows it, not the route the first one took.
         set_menu_flag(&mut session, menu);
         let restored = session
-            .document(&metadata())
+            .document(&DocumentId::metadata())
             .expect("a savenfo")
             .get_as("CHEATUSED")
             .expect("still there");
@@ -361,7 +351,7 @@ mod tests {
     fn the_purse_and_the_pool_are_written_to_the_party_table() {
         let mut session = session();
         let mut state = EditorState::default();
-        let id = party_table();
+        let id = DocumentId::party_table();
 
         draw(|ui| {
             let document = session.document(&id).expect("a party table");

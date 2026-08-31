@@ -193,7 +193,7 @@ mod tests {
 
         let mut session = open(&folder);
         session
-            .document(&DocumentId::Sidecar("savenfo.res".to_owned()))
+            .document(&DocumentId::metadata())
             .expect("a savenfo")
             .set("SAVEGAMENAME", "edited by a test".to_owned())
             .expect("the name is a field");
@@ -228,7 +228,7 @@ mod tests {
         let (_temp, folder) = scratch("000000 - QUICKSAVE");
         let mut session = open(&folder);
         session
-            .document(&DocumentId::Sidecar("savenfo.res".to_owned()))
+            .document(&DocumentId::metadata())
             .expect("opened, not edited");
 
         let written = save(&mut session).expect("nothing to do is not a failure");

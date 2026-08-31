@@ -359,15 +359,24 @@ pub(super) fn render(
         .resizable(true)
         .default_width(560.0)
         .show(ctx, |ui| {
-            let box_ = ui.text_edit_singleline(&mut state.needle);
-            // Focused on the frame the window appears, so ctrl-F is one action
-            // rather than a keystroke followed by a click.
-            if state.scanned.is_empty() && state.needle.is_empty() {
-                box_.request_focus();
-            }
-            ui.label(
-                "The four sidecars, the stash and the companions. The raw tree has \
-                 its own find, and the modules are not searched yet.",
+            // The same shape as a panel's own find bar, so the one surface that
+            // searches everything does not read as a different kind of control
+            // from the ones that search a list.
+            ui.horizontal(|ui| {
+                ui.label("Find");
+                let box_ = ui.text_edit_singleline(&mut state.needle);
+                // Focused on the frame the window appears, so ctrl-F is one
+                // action rather than a keystroke followed by a click.
+                if state.scanned.is_empty() && state.needle.is_empty() {
+                    box_.request_focus();
+                }
+                if !state.needle.is_empty() && ui.button("clear").clicked() {
+                    state.needle.clear();
+                }
+            });
+            ui.weak(
+                "The sidecars, the stash and the companions. The raw tree has its \
+                 own find, and the modules are not searched yet.",
             );
             ui.separator();
 

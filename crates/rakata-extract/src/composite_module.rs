@@ -833,9 +833,9 @@ mod tests {
 
     #[test]
     fn a_full_layout_with_a_mod_keeps_precedence_and_drops_supplemental() {
-        // Every part present at once. The construction that used to cover the
-        // .mod overlay took parts directly, so it could build combinations the
-        // loader never produces; this pins the real on-disk behaviour instead.
+        // Every part present at once, built on disk rather than from parts
+        // handed in directly: that shortcut can assemble combinations the
+        // loader never produces, so it pins nothing about real behaviour.
         let temp = temp_test_dir();
         let module = module_on_disk(
             temp.path(),

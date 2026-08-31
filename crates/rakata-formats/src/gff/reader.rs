@@ -886,7 +886,7 @@ mod tests {
         // Code 18 is defined by the format but no file attests whether it
         // holds its value immediately or points into the field data, so
         // either branch would read a plausible number out of a region
-        // nothing licenses. The reader used to take the immediate branch.
+        // nothing licenses.
         let mut bytes = TEST_GFF.to_vec();
         let field_offset = usize::try_from(u32::from_le_bytes(
             bytes[16..20].try_into().expect("field offset bytes"),
@@ -900,13 +900,12 @@ mod tests {
 
     #[test]
     fn accepts_two_struct_gff_with_nested_list_entry() {
-        // Regression for a false-positive cycle-detection trip: when
-        // a GFF has only two structs total (root plus one list entry)
-        // the reader used to reject it with a bogus
-        // "detected nested struct cycle" error because the depth
-        // bound was set to `struct_count` (2) while reading the list
-        // entry's fields legitimately needs depth 3. About a quarter
-        // of vanilla K1 .uti blueprints hit this shape.
+        // Regression for a false-positive cycle-detection trip. A GFF
+        // with only two structs total (root plus one list entry)
+        // needs depth 3 to read the list entry's fields, so a depth
+        // bound of `struct_count` rejects it with a bogus "detected
+        // nested struct cycle". About a quarter of vanilla K1 .uti
+        // blueprints hit this shape.
         let mut entry = GffStruct::new(0);
         entry.push_field(gff_label!("PropertyName"), GffValue::UInt16(11));
         entry.push_field(gff_label!("Subtype"), GffValue::UInt16(5));

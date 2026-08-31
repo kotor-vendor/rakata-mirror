@@ -1174,13 +1174,13 @@ impl EncodeBinary for Mdl {
 /// never emits `99` -- the first run descends to zero and the first
 /// checkpoint is `100`, so that gap is real rather than a rounding artefact.
 ///
-/// A formula transcribed from mdledit previously stood here. It agrees up to
-/// counter 299 and is wrong at every counter after, which only shows on
-/// models large enough to reach 300.
+/// mdledit's formula is not this one. It agrees up to counter 299 and is
+/// wrong at every counter after, which only shows on models large enough to
+/// reach 300.
 ///
 /// **Saber meshes are skipped entirely.** They write none of the three
 /// single-`u32` blocks this value belongs to, so they take no counter and
-/// consume no increment. An earlier version gave them two.
+/// consume no increment.
 ///
 /// This is for newly constructed models. Binary-parsed models keep the value
 /// the file carried, which matters because the mapping from mesh ordinal to

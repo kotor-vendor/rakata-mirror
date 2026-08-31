@@ -1146,12 +1146,9 @@ mod tests {
 
     /// A list that is not there can be created and then filled.
     ///
-    /// This used to record a gap: `insert` takes a scalar, so a creature with
-    /// no `ItemList` could not be given one, and the note said the day somebody
-    /// needed it was the day the document should take a [`GffValue`]. That day
-    /// came with the raw tree's add-field dialog, and `insert_at` is where it
-    /// landed. Kept as a test of the sequence rather than deleted, because the
-    /// two calls have to work in this order and nothing else asserts that.
+    /// `insert` takes a scalar, so a creature with no `ItemList` is given one
+    /// through `insert_at`, which takes a [`GffValue`]. The two calls have to
+    /// work in this order and nothing else asserts that.
     #[test]
     fn a_list_that_is_not_there_can_be_created_and_then_appended_to() {
         let mut document = open();

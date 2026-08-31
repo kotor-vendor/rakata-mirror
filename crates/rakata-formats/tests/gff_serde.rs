@@ -61,7 +61,8 @@ mod tests {
 
     /// A vanilla `.dlg` node carries `SoundExists` six times, and keying the
     /// DTO's fields by label dropped five of them without failing. The
-    /// substrings go in alongside because they used to be keyed too.
+    /// substrings go in alongside, since a label-keyed DTO loses them the same
+    /// way.
     #[test]
     fn a_repeated_label_survives_the_json_round_trip() {
         let mut root = GffStruct::new(-1);

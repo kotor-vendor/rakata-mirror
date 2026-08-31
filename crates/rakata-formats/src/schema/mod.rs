@@ -368,9 +368,9 @@ pub enum Substitute {
 /// compares addresses, and identical-code folding merges two closures with the
 /// same body only when optimising, so the answer depends on the build profile.
 ///
-/// Fixing those one trait at a time is what let `Debug` through after
-/// `PartialEq` had been handled. Wrapping the pointer once fixes the class:
-/// the containing types derive normally and are right by construction.
+/// Fixing those one trait at a time lets the next one through. Wrapping the
+/// pointer once fixes the class: the containing types derive normally and are
+/// right by construction.
 #[derive(Clone, Copy)]
 pub struct Produced(fn() -> GffValue);
 

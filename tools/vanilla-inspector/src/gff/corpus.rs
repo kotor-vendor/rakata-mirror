@@ -34,17 +34,15 @@
 //!
 //! - A view that reads tolerantly and writes canonically shows up in both
 //!   directions at once, one spelling unmodelled and the other invented. That
-//!   pairing is only a false positive if the spelling being written is the one
-//!   the engine reads, and this entry used to name `Utp`/`Utm`'s
-//!   `Repos_Posy` to `Repos_PosY` rewrite as an example of policy working. It
-//!   was not: no `Repos_PosY` string exists in the executable, so the rewrite
-//!   put the value where nothing looks and round-tripping a vanilla file
-//!   destroyed the grid position. The tool reported it in both directions,
-//!   correctly, for as long as the note explained it away.
+//!   pairing is a false positive only if the spelling being written is the one
+//!   the engine reads. `Utp`/`Utm`'s `Repos_Posy` to `Repos_PosY` rewrite
+//!   looked like policy working and was not: no `Repos_PosY` string exists in
+//!   the executable, so the rewrite put the value where nothing looks and
+//!   round-tripping a vanilla file destroyed the grid position.
 //!
 //!   So a matched invented/unmodelled pair earns the same question every
 //!   time: which spelling does the engine read? Nothing here can answer that,
-//!   which is exactly why the pair is worth reporting rather than filtering.
+//!   which is why the pair is worth reporting rather than filtering.
 //! - A view that writes a field unconditionally shows up as inventing it
 //!   whenever vanilla omits the field at its default.
 //! - A view that *conditionally* omits a field at an audited default shows up
@@ -52,16 +50,16 @@
 //!   `Mod_Hak` is the first of these: modelled, documented, correctly written
 //!   only when set, and flagged anyway.
 //!
-//! That last class will grow as the write policy spreads, and it is
-//! deliberately not suppressed here. A suppression list would hide the
-//! genuine cases alongside the expected ones. The real fix is the defaults
-//! axis: once a field's absent-value is recorded as an audited constant, the
-//! tool can tell "omitted because it equals that constant" from "never
-//! written because of a bug", which is the distinction a list cannot make.
+//! That last class will grow as the write policy spreads, and it is not
+//! suppressed here: a suppression list would hide the genuine cases alongside
+//! the expected ones. The fix is the defaults axis. Once a field's
+//! absent-value is recorded as an audited constant, the tool can tell
+//! "omitted because it equals that constant" from "never written because of a
+//! bug", which is the distinction a list cannot make.
 //!
 //! Paths rather than bare labels throughout, which is what makes the
-//! wrong-level check possible. An earlier version reported labels alone and
-//! turned a wiring defect into what looked like seven unmodelled leaves.
+//! wrong-level check possible. Reporting labels alone turns a single wiring
+//! defect into what looks like a spread of unmodelled leaves.
 //!
 //! ## Saves are a separate population for values and a shared one for labels
 //!

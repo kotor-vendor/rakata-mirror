@@ -715,7 +715,7 @@ fn an_entry_with_no_member_does_not_move_a_declared_one() {
     assert_eq!(labels[Probe::SCHEMA.len() - 4], "Repos_PosY");
 }
 
-/// One unusual half used to cost the whole element codec, and then the whole
+/// One unusual half must not cost the whole element codec, and then the whole
 /// list's, which is the field-level split's defect one level up.
 #[test]
 fn a_list_element_with_a_hatch_still_reads_through_the_generated_list() {

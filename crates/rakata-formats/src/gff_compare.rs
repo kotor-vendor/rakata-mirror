@@ -18,11 +18,10 @@
 //!
 //! ## Why a nested struct's id is not compared
 //!
-//! It used to be, over the root and every struct reachable from it by label,
-//! and the comparison had no subject. A nested struct is reached by label
+//! Such a comparison has no subject. A nested struct is reached by label
 //! through `CResGFF::GetStructFromStruct`, which builds its result from the
-//! field's `data_or_data_offset` -- the struct's *index*, not its id -- and
-//! the whole class hands back a wrapper holding only that index. No caller
+//! field's `data_or_data_offset`, the struct's *index* rather than its id,
+//! and the whole class hands back a wrapper holding only that index. No caller
 //! outside it ever holds a pointer it could read an id from. Of the class's
 //! sixty-four methods exactly one reads a struct's `id`, and it is not on any
 //! path that resolves a struct by label.

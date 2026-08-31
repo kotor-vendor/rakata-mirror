@@ -104,7 +104,8 @@ impl<'a> TwoDaCache<'a> {
     /// [`read_twoda_from_bytes`] before being inserted into the
     /// cache.
     ///
-    /// Errors:
+    /// # Errors
+    ///
     /// - [`TwoDaCacheError::InvalidName`] when the resolved string
     ///   fails [`ResRef`](rakata_core::ResRef) validation. Cannot fire
     ///   when the input is a [`TwoDaName`] (already validated) or a
@@ -113,6 +114,8 @@ impl<'a> TwoDaCache<'a> {
     ///   the requested table.
     /// - [`TwoDaCacheError::Parse`] when the bytes are present but
     ///   fail to parse as a valid 2DA.
+    ///
+    /// A failed lookup is not cached, so a later call retries it.
     pub fn twoda(&mut self, name: impl AsRef<str>) -> Result<&TwoDa, TwoDaCacheError> {
         let name = name.as_ref();
         let validated = TwoDaName::new(name).map_err(|source| TwoDaCacheError::InvalidName {

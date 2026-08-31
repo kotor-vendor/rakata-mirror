@@ -20,6 +20,11 @@ pub struct TalkTable {
 
 impl TalkTable {
     /// Reads a talktable from in-memory bytes.
+    ///
+    /// # Errors
+    ///
+    /// [`TalkTableError::Tlk`] when `bytes` are not a readable TLK. The result
+    /// answers `None` for [`Self::path`], since nothing here came off disk.
     pub fn read_from_bytes(bytes: &[u8]) -> Result<Self, TalkTableError> {
         Ok(Self {
             path: None,
@@ -28,6 +33,11 @@ impl TalkTable {
     }
 
     /// Reads a talktable from disk.
+    ///
+    /// # Errors
+    ///
+    /// [`TalkTableError::Io`] when `path` will not read, naming it, and
+    /// [`TalkTableError::Tlk`] when the bytes are not a readable TLK.
     pub fn read_from_file(path: impl AsRef<Path>) -> Result<Self, TalkTableError> {
         let path = path.as_ref();
         let bytes = fs::read(path).map_err(|source| TalkTableError::Io {

@@ -429,6 +429,12 @@ impl MountedSave {
     }
 
     /// The mounted archive.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the save is not mounted in this mount's own VFS. Only
+    /// [`Self::open`] and [`Self::reread`] build one, and both mount before
+    /// returning, so no caller can reach the unmounted state.
     pub fn archive(&self) -> &SaveSource {
         self.vfs
             .mounted_save()

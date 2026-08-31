@@ -23,6 +23,15 @@ pub struct Chitin {
 
 impl Chitin {
     /// Loads `chitin.key` from `<game_root>/chitin.key`.
+    ///
+    /// The name is matched case-insensitively, falling back to the literal
+    /// spelling when the directory cannot be listed.
+    ///
+    /// # Errors
+    ///
+    /// [`ChitinError::KeyFile`] when the key is absent, will not read off
+    /// disk, or will not parse. A directory that is not a game root fails
+    /// here rather than at first lookup.
     pub fn read_from_root(game_root: impl AsRef<Path>) -> Result<Self, ChitinError> {
         let game_root = game_root.as_ref().to_path_buf();
         let key_path = find_case_insensitive_file(&game_root, "chitin.key")
@@ -52,6 +61,14 @@ impl Chitin {
     }
 
     /// Resolves one payload through KEY/BIF lookup.
+    ///
+    /// `Ok(None)` is a resource the key table does not list, which is an
+    /// ordinary miss rather than damage.
+    ///
+    /// # Errors
+    ///
+    /// [`ChitinError::KeyFile`] when the entry is listed and its BIF will not
+    /// open or the payload will not read.
     pub fn resource(
         &self,
         resref: &ResRef,

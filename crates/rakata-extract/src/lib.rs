@@ -8,6 +8,7 @@
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+#![deny(clippy::missing_errors_doc)]
 #![warn(clippy::as_conversions)]
 
 /// `chitin.key` + KEY/BIF extraction primitives.

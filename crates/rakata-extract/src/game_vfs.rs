@@ -539,6 +539,12 @@ impl OverrideSource {
     ///
     /// Test-only in practice: no production code calls this, and a real
     /// install is mounted through [`Self::load_from_directory`].
+    ///
+    /// # Errors
+    ///
+    /// [`GameVfsError::InvalidResRef`] where an input's resref is not a valid
+    /// one. Inputs accepted before it are already in the source, which is
+    /// discarded along with the error.
     #[cfg_attr(
         feature = "tracing",
         tracing::instrument(level = "debug", skip(inputs))
@@ -577,8 +583,7 @@ impl OverrideSource {
     /// [`ResRef`] or whose extension does not map to a known
     /// resource type are skipped silently, matching engine
     /// behaviour. Missing or empty directories return
-    /// `Ok(Self::new())`; other I/O failures surface as
-    /// [`GameVfsError::Io`].
+    /// `Ok(Self::new())`.
     ///
     /// The path itself is matched case-insensitively. If the exact
     /// path does not exist, the function looks for a
@@ -590,6 +595,13 @@ impl OverrideSource {
     /// Per-file source labels are derived from the filename so
     /// deterministic collision ordering is stable across runs on
     /// the same install.
+    ///
+    /// # Errors
+    ///
+    /// [`GameVfsError::Io`] for an I/O failure other than the directory being
+    /// absent, and [`GameVfsError::InvalidResRef`] where a filename is not a
+    /// valid resref. A file whose extension names no resource type is skipped
+    /// rather than reported.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", fields(path = %path.as_ref().display())))]
     pub fn load_from_directory(path: impl AsRef<Path>) -> Result<Self, GameVfsError> {
         let path = path.as_ref();
@@ -671,6 +683,10 @@ impl OverrideSource {
     /// Test-only in practice, and the entry it adds cannot be lazy because
     /// there is no file behind it. [`Self::add_payload`] is the same thing
     /// with the choice made explicit.
+    ///
+    /// # Errors
+    ///
+    /// [`GameVfsError::InvalidResRef`] when `resref` is not a valid one.
     pub fn add_entry(
         &mut self,
         resref: &str,
@@ -865,6 +881,13 @@ impl GameVfs {
     /// case-insensitively) and the `Override/` directory if present
     /// (also matched case-insensitively). The active module starts
     /// empty.
+    ///
+    /// # Errors
+    ///
+    /// [`GameVfsError::ChitinLoad`] when `game_root` holds no readable
+    /// `chitin.key`, which is the test for whether it is a game root at all.
+    /// [`GameVfsError::Io`] or [`GameVfsError::InvalidResRef`] from reading
+    /// `Override/`. An absent override directory is not an error.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", fields(game_root = %game_root.as_ref().display())))]
     pub fn from_game_root(game_root: impl AsRef<Path>) -> Result<Self, GameVfsError> {
         let game_root = game_root.as_ref().to_path_buf();
@@ -1006,10 +1029,16 @@ impl GameVfs {
     ///
     /// Idempotent: calling `load_module` again replaces whatever was
     /// previously active. Reloading the same name re-reads from
-    /// disk. Returns [`GameVfsError::NoGameRoot`] when the VFS was
-    /// constructed via [`Self::new`] rather than
-    /// [`Self::from_game_root`], and [`GameVfsError::ModuleNotFound`]
-    /// when no source files exist for `name` under `modules/`.
+    /// disk.
+    ///
+    /// # Errors
+    ///
+    /// [`GameVfsError::NoGameRoot`] when the VFS was constructed via
+    /// [`Self::new`] rather than [`Self::from_game_root`],
+    /// [`GameVfsError::ModuleNotFound`] when no source files exist for `name`
+    /// under `modules/`, and [`GameVfsError::Module`] when they exist and one
+    /// will not read or parse. Any of the three leaves the previously active
+    /// module mounted.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(name = name)))]
     pub fn load_module(&mut self, name: &str) -> Result<(), GameVfsError> {
         let modules_dir = self
@@ -1111,9 +1140,12 @@ impl GameVfs {
     /// want one module's contents without committing to mounting
     /// it.
     ///
-    /// Returns [`GameVfsError::NoGameRoot`] when the VFS has no
-    /// game root and [`GameVfsError::ModuleNotFound`] when no
-    /// archive files exist for `name`.
+    /// # Errors
+    ///
+    /// [`GameVfsError::NoGameRoot`] when the VFS has no game root,
+    /// [`GameVfsError::ModuleNotFound`] when no archive files exist for
+    /// `name`, and [`GameVfsError::Module`] when they exist and one will not
+    /// read or parse. The VFS is untouched either way.
     pub fn open_module(&self, name: &str) -> Result<CompositeModule, GameVfsError> {
         let modules_dir = self.modules_dir().ok_or(GameVfsError::NoGameRoot)?;
         match CompositeModule::load_from_directory(modules_dir, name) {
@@ -1134,9 +1166,14 @@ impl GameVfs {
     /// that keep work-in-progress modules in a build directory.
     ///
     /// The active-module tier is replaced with the new bundle, the
-    /// same as `load_module` does. Returns
-    /// [`GameVfsError::ModuleNotFound`] when no archive files
-    /// exist for `name` under `directory`.
+    /// same as `load_module` does.
+    ///
+    /// # Errors
+    ///
+    /// [`GameVfsError::ModuleNotFound`] when no archive files exist for `name`
+    /// under `directory`, and [`GameVfsError::Module`] when they exist and one
+    /// will not read or parse. Either leaves the previously active module
+    /// mounted, since the swap happens only after the bundle is built.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(directory = %directory.as_ref().display(), name = name)))]
     pub fn load_module_at(
         &mut self,
@@ -1178,11 +1215,13 @@ impl GameVfs {
     /// `_a.rim`, `_adx.rim`, `_dlg.erf`, `.mod`), so a directory
     /// containing `danm13.rim` + `danm13_s.rim` + `danm13_dlg.erf`
     /// yields `["danm13"]` rather than three entries. Empty result
-    /// when no `modules/` directory exists; only errors on real
-    /// filesystem failures (permissions, etc.).
+    /// when no `modules/` directory exists.
     ///
-    /// Returns [`GameVfsError::NoGameRoot`] when the VFS has no
-    /// game root.
+    /// # Errors
+    ///
+    /// [`GameVfsError::NoGameRoot`] when the VFS has no game root, and
+    /// [`GameVfsError::Io`] for a real filesystem failure such as a
+    /// permissions refusal. An absent `modules/` is not one.
     pub fn list_modules(&self) -> Result<Vec<String>, GameVfsError> {
         use std::collections::BTreeSet;
         let modules_dir = self.modules_dir().ok_or(GameVfsError::NoGameRoot)?;
@@ -1230,6 +1269,11 @@ impl GameVfs {
     /// (`_dlg.erf`, `_s.rim`, `_a.rim`, `_adx.rim`, `.rim`, `.mod`)
     /// directly so the cost is one stat per suffix rather than a
     /// full `modules/` enumeration.
+    ///
+    /// # Errors
+    ///
+    /// [`GameVfsError::NoGameRoot`] when the VFS has no game root. A module
+    /// that is not there answers `Ok(false)`.
     pub fn has_module(&self, name: &str) -> Result<bool, GameVfsError> {
         use rakata_core::fs::find_case_insensitive_file;
         let modules_dir = self.modules_dir().ok_or(GameVfsError::NoGameRoot)?;
@@ -1264,8 +1308,13 @@ impl GameVfs {
     /// File matching is case-insensitive on both the suffix and
     /// the module-root stem, so a `Danm13.RIM` on disk matches
     /// `module_files("danm13")`. Empty result when none of the
-    /// suffix files exist; only errors on real filesystem
-    /// failures.
+    /// suffix files exist, and empty rather than an error when the
+    /// VFS has no game root at all.
+    ///
+    /// # Errors
+    ///
+    /// [`GameVfsError::Io`] for a real filesystem failure such as a
+    /// permissions refusal.
     pub fn module_files(&self, name: &str) -> Result<Vec<PathBuf>, GameVfsError> {
         use rakata_core::fs::find_case_insensitive_file;
         let Some(modules_dir) = self.modules_dir() else {
@@ -1314,10 +1363,14 @@ impl GameVfs {
     /// module, so nothing it could return comes from there, and this walk
     /// reports the set `resolve` could return.
     ///
-    /// Returns [`GameVfsError::NoGameRoot`] if the VFS has no game
-    /// root and there are modules to enumerate; an empty
-    /// `extra_overrides` and missing `chitin` / `override_dir`
-    /// surface as zero callback calls, not an error.
+    /// # Errors
+    ///
+    /// [`GameVfsError::NoGameRoot`] if the VFS has no game root and there are
+    /// modules to enumerate, and [`GameVfsError::Module`] when a module under
+    /// `modules/` will not open. An empty `extra_overrides` and a missing
+    /// `chitin` or `override_dir` surface as zero callback calls rather than
+    /// an error. The walk stops at the first failure, so the callback has
+    /// already run for everything reached before it.
     ///
     /// A mounted save participates, because this enumerates the set of
     /// resources [`Self::resolve`] can currently return: the save's flat
@@ -1375,7 +1428,9 @@ impl GameVfs {
     /// them: [`ResourceOrigin::Module`] names the module a copy came from, so
     /// two same-named areas stay distinguishable.
     ///
-    /// Errors match [`Self::for_each_resource`], since the tier walk is the
+    /// # Errors
+    ///
+    /// The same as [`Self::for_each_resource`], since the tier walk is the
     /// same one.
     ///
     /// A mounted save participates on the same terms as it does there, which
@@ -1411,6 +1466,11 @@ impl GameVfs {
     /// against that same module first before falling through to
     /// `Override/` and chitin. Primaries from other tiers resolve
     /// companions via the standard [`Self::resolve`] walk.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`Self::for_each_resource`]. A primary whose companion is
+    /// absent is yielded with `None` rather than skipped or reported.
     pub fn for_each_resource_pair<F>(
         &self,
         primary_type: ResourceType,
@@ -2049,6 +2109,12 @@ impl GameVfs {
     }
 
     /// Resolves one resource from raw query values.
+    ///
+    /// # Errors
+    ///
+    /// [`GameVfsError::InvalidResRef`] when `resref` is not a valid one. A
+    /// resref that is valid and resolves to nothing is `Ok(None)`, so the
+    /// error says the query was malformed rather than that the miss failed.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref, resource_type = resource_type_id)))]
     #[doc(hidden)]
     pub fn resolve_raw(
@@ -2064,6 +2130,11 @@ impl GameVfs {
     }
 
     /// Resolves one texture and optional `TXI` sidecar from raw query values.
+    ///
+    /// # Errors
+    ///
+    /// [`GameVfsError::InvalidResRef`] when `resref` is not a valid one. A
+    /// texture that resolves to nothing is `Ok(None)`.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref, texture_type = texture_type_id)))]
     pub fn resolve_texture_with_txi_raw(
         &self,
@@ -2079,6 +2150,12 @@ impl GameVfs {
 
     /// Resolves one `TPC` resource, parses it, and returns handoff-ready
     /// container parts plus an optional external `TXI` sidecar.
+    ///
+    /// # Errors
+    ///
+    /// [`TpcHandoffError::ParseTpc`] when the resource resolves and its bytes
+    /// are not a readable TPC. A miss is `Ok(None)`, so the error always means
+    /// a file that is there and wrong.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref)))]
     pub fn resolve_tpc_with_txi_handoff(
         &self,
@@ -2105,6 +2182,12 @@ impl GameVfs {
 
     /// Resolves one `TPC` resource and optional `TXI` sidecar from a raw query
     /// `resref`, returning parsed handoff-ready container parts.
+    ///
+    /// # Errors
+    ///
+    /// [`TpcHandoffError::InvalidResRef`] when `resref` is not a valid one,
+    /// and [`TpcHandoffError::ParseTpc`] on the terms
+    /// [`Self::resolve_tpc_with_txi_handoff`] gives.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref)))]
     pub fn resolve_tpc_with_txi_handoff_raw(
         &self,
@@ -2139,6 +2222,11 @@ impl GameVfs {
     }
 
     /// Resolves one MDL model and optional MDX companion from raw query values.
+    ///
+    /// # Errors
+    ///
+    /// [`GameVfsError::InvalidResRef`] when `resref` is not a valid one. An
+    /// MDL that resolves to nothing is `Ok(None)`, MDX or no MDX.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref)))]
     pub fn resolve_mdl_with_mdx_raw(
         &self,
@@ -2153,6 +2241,11 @@ impl GameVfs {
 
     /// Resolves one MDL model resource, parses it (with MDX vertex data if
     /// available), and returns a handoff-ready parsed model.
+    ///
+    /// # Errors
+    ///
+    /// [`MdlHandoffError::ParseMdl`] when the MDL resolves and will not parse.
+    /// An absent MDX is not an error: the model is read without vertex data.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref)))]
     pub fn resolve_mdl_with_mdx_handoff(
         &self,
@@ -2179,6 +2272,12 @@ impl GameVfs {
 
     /// Resolves one MDL model and optional MDX companion from a raw query
     /// `resref`, returning a parsed handoff-ready model.
+    ///
+    /// # Errors
+    ///
+    /// [`MdlHandoffError::InvalidResRef`] when `resref` is not a valid one,
+    /// and [`MdlHandoffError::ParseMdl`] on the terms
+    /// [`Self::resolve_mdl_with_mdx_handoff`] gives.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = resref)))]
     pub fn resolve_mdl_with_mdx_handoff_raw(
         &self,

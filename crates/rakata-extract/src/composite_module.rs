@@ -126,6 +126,17 @@ impl CompositeModule {
     ///
     /// Missing source files are treated as absent module parts.
     /// At least one of the three canonical part files must exist.
+    ///
+    /// # Errors
+    ///
+    /// [`CompositeModuleError::MissingAllSources`] when none of the three
+    /// parts is there, which is how a name that is not a module reports
+    /// itself.
+    /// [`CompositeModuleError::Io`] when a part exists and will not read, and
+    /// [`ParseRim`](CompositeModuleError::ParseRim) or
+    /// [`ParseErf`](CompositeModuleError::ParseErf) when one reads and is not
+    /// the archive its extension claims. Each names the part that failed, so
+    /// one damaged file does not read as a missing module.
     #[cfg_attr(
         feature = "tracing",
         tracing::instrument(level = "debug", skip(directory, module_root))
@@ -315,8 +326,12 @@ impl CompositeModule {
 
     /// Resolves a resource using composite precedence.
     ///
-    /// Returns `Ok(None)` when no source archive holds it. Errors only when a
-    /// matching entry exists but its bytes cannot be read.
+    /// Returns `Ok(None)` when no source archive holds it.
+    ///
+    /// # Errors
+    ///
+    /// Only when a matching entry exists and its bytes cannot be read, so an
+    /// error here means a damaged archive rather than a miss.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref, resource_type = resource_type.raw_id())))]
     pub fn resolve(
         &self,

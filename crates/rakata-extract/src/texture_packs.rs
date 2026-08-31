@@ -88,6 +88,11 @@ impl MountedPack {
     }
 
     /// Reads one entry by its position in the table.
+    ///
+    /// # Errors
+    ///
+    /// [`ErfBinaryError`] when `index` is past the end of the table, or when
+    /// the entry is listed and its payload will not read off disk.
     pub fn read_entry(&self, index: usize) -> Result<Vec<u8>, ErfBinaryError> {
         self.index.read_entry(index)
     }

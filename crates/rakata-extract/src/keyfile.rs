@@ -45,6 +45,14 @@ pub struct KeyFile {
 
 impl KeyFile {
     /// Reads a KEY file and binds BIF lookups to the KEY parent directory.
+    ///
+    /// A `key_path` with no parent binds to the working directory.
+    ///
+    /// # Errors
+    ///
+    /// [`KeyFileError::Io`] when the file will not read, and
+    /// [`KeyFileError::Key`] when it is not a KEY. The BIFs it names are not
+    /// opened here, so one that is missing surfaces at first lookup.
     #[cfg_attr(
         feature = "tracing",
         tracing::instrument(level = "debug", skip(key_path))
@@ -58,6 +66,14 @@ impl KeyFile {
     }
 
     /// Reads a KEY file and binds BIF lookups to an explicit base directory.
+    ///
+    /// For a layout where the BIFs do not sit beside the key.
+    ///
+    /// # Errors
+    ///
+    /// [`KeyFileError::Io`] when the file will not read, and
+    /// [`KeyFileError::Key`] when it is not a KEY. `bif_base_path` is not
+    /// checked here, so a wrong one surfaces at first lookup.
     #[cfg_attr(
         feature = "tracing",
         tracing::instrument(level = "debug", skip(key_path, bif_base_path))
@@ -160,6 +176,16 @@ impl KeyFile {
     }
 
     /// Reads one BIF archive by KEY BIF index.
+    ///
+    /// Loads the whole archive. [`Self::read_resource_by_seek`] is the way to
+    /// reach one resource without doing that.
+    ///
+    /// # Errors
+    ///
+    /// [`KeyFileError::MissingBifIndex`] when the KEY's BIF table has no such
+    /// index or the file it names is not on disk, [`KeyFileError::Io`] when it
+    /// is there and will not read, and [`KeyFileError::Bif`] when it reads and
+    /// is not a BIF.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self)))]
     pub fn read_bif_by_index(&self, bif_index: u32) -> Result<Bif, KeyFileError> {
         let path = self
@@ -179,6 +205,15 @@ impl KeyFile {
     /// This uses seek-based I/O to read only the requested resource from the
     /// BIF file, avoiding loading the entire (often hundreds of MB) BIF into
     /// memory.
+    ///
+    /// # Errors
+    ///
+    /// Only once the KEY has named an entry, so an error here is a broken
+    /// install rather than a miss: [`KeyFileError::MissingBifIndex`] when the
+    /// BIF it points at is absent, [`KeyFileError::Io`] when that file will
+    /// not read, and [`KeyFileError::Bif`] or
+    /// [`KeyFileError::MissingBifResource`] when it reads and does not hold
+    /// what the KEY promised.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resref = %resref, resource_type = resource_type.raw_id())))]
     pub fn resource(
         &self,
@@ -198,6 +233,13 @@ impl KeyFile {
     ///
     /// Repeat requests share one parsed table through the cache rather than
     /// re-reading it.
+    ///
+    /// # Errors
+    ///
+    /// [`KeyFileError::MissingBifIndex`] when the KEY's BIF table has no such
+    /// index or the file it names is not on disk, and [`KeyFileError::Bif`]
+    /// when the file is there and its entry table will not open. A failed
+    /// open is not cached.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self)))]
     pub fn bif_index(&self, bif_index: u32) -> Result<Arc<BifIndex<fs::File>>, KeyFileError> {
         // A poisoned lock means another thread panicked mid-cache-update. The
@@ -223,6 +265,12 @@ impl KeyFile {
     ///
     /// The BIF's entry table is parsed once and cached, so this costs a hash
     /// lookup plus one seek and read for every request after the first.
+    ///
+    /// # Errors
+    ///
+    /// Whatever [`Self::bif_index`] reports, plus [`KeyFileError::Bif`] when
+    /// the archive holds no entry for `resource_id` or its payload will not
+    /// read at the offset the table gives.
     #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(self), fields(resource_id = resource_id.raw())))]
     pub fn read_resource_by_seek(
         &self,

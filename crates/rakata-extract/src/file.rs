@@ -24,6 +24,14 @@ pub struct ResourceFile {
 
 impl ResourceFile {
     /// Creates a resource-file wrapper from an existing path.
+    ///
+    /// Reads no bytes. The identifier comes off the filename, so a path whose
+    /// extension names no resource type still opens.
+    ///
+    /// # Errors
+    ///
+    /// [`FileResourceError::Io`] when the path cannot be stat'd, and
+    /// [`FileResourceError::NotAFile`] for a directory or a symlink to one.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, FileResourceError> {
         let path = path.as_ref();
         let metadata = fs::metadata(path).map_err(|source| FileResourceError::io(path, source))?;
@@ -49,12 +57,23 @@ impl ResourceFile {
     }
 
     /// Returns the file contents.
+    ///
+    /// # Errors
+    ///
+    /// [`FileResourceError::Io`] when the read fails. The file was there when
+    /// [`Self::open`] ran and may not be now.
     pub fn read_bytes(&self) -> Result<Vec<u8>, FileResourceError> {
         fs::read(&self.path).map_err(|source| FileResourceError::io(&self.path, source))
     }
 }
 
 /// Reads one resource file and returns identifier + payload bytes.
+///
+/// # Errors
+///
+/// Whatever [`ResourceFile::open`] and [`ResourceFile::read_bytes`] report:
+/// [`FileResourceError::NotAFile`] for a directory, and
+/// [`FileResourceError::Io`] for anything the filesystem refuses.
 pub fn read_resource_file(path: impl AsRef<Path>) -> Result<ResourceFileData, FileResourceError> {
     let file = ResourceFile::open(path)?;
     let data = file.read_bytes()?;

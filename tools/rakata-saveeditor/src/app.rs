@@ -18,6 +18,8 @@ mod panels;
 mod review;
 mod schema;
 mod search;
+#[cfg(test)]
+mod testing;
 mod toolbar;
 mod widgets;
 mod wording;

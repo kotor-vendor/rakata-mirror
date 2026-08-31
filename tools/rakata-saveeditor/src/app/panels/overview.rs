@@ -253,15 +253,7 @@ mod tests {
             .expect("the address resolves");
     }
 
-    /// Runs one frame with no window and no input.
-    fn draw(contents: impl FnMut(&mut Ui)) {
-        let mut contents = contents;
-        let context = egui::Context::default();
-        context.set_fonts(egui::FontDefinitions::empty());
-        let _ = context.run(egui::RawInput::default(), |context| {
-            egui::CentralPanel::default().show(context, &mut contents);
-        });
-    }
+    use crate::app::testing::draw;
 
     fn session() -> SaveSession {
         SaveSession::open(

@@ -186,19 +186,7 @@ mod tests {
         failures: crate::app::edit::Failures,
     }
 
-    /// Runs one frame of a panel with no window and no user input.
-    ///
-    /// Enough to catch a widget that writes merely by being drawn, which is
-    /// not something reading the panel's data flow can tell you. Fonts are
-    /// emptied because nothing here looks at the pixels.
-    fn draw(contents: impl FnMut(&mut Ui)) {
-        let mut contents = contents;
-        let context = egui::Context::default();
-        context.set_fonts(egui::FontDefinitions::empty());
-        let _ = context.run(egui::RawInput::default(), |context| {
-            egui::CentralPanel::default().show(context, &mut contents);
-        });
-    }
+    use crate::app::testing::draw;
 
     /// Every address this panel builds has to resolve in the document, and to
     /// the value the typed view read at the same place.

@@ -129,6 +129,8 @@ pub(crate) struct SaveEditorApp {
     words: wording::Words,
     /// The find surface and what was last typed into it.
     search: search::SearchState,
+    /// The row the last jump sent somebody to, so its panel can point at it.
+    landing: Option<search::Landing>,
     /// The companion slot the party section is showing.
     party_slot: usize,
     /// Which module the world section is showing, and which list is open.
@@ -175,6 +177,7 @@ impl Default for SaveEditorApp {
             failures: edit::Failures::default(),
             words: wording::Words::build(),
             search: search::SearchState::default(),
+            landing: None,
             party_slot: 0,
             world: panels::WorldState::default(),
             status: DEFAULT_STATUS.to_string(),
@@ -224,6 +227,41 @@ impl SaveEditorApp {
     fn handle_find_key(&mut self, ctx: &Context) {
         if ctx.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
             self.search.open = true;
+        }
+    }
+
+    /// Puts a search hit on screen.
+    ///
+    /// Selecting the tab is not enough for the panels that list hundreds of
+    /// things: a global among several hundred and an item among a stash are
+    /// found by setting that panel's own filter, which is the control the user
+    /// would otherwise have to use themselves.
+    fn go_to(&mut self, going: search::Destination) {
+        // Set before the move, because a destination that marks nothing has to
+        // clear whatever the last jump left tinted.
+        self.landing = search::landing(&going);
+        match going {
+            search::Destination::Overview => self.selected_section = EditorSection::Overview,
+            search::Destination::Journal(_) => self.selected_section = EditorSection::Journal,
+            search::Destination::Globals(name) => {
+                self.selected_section = EditorSection::Globals;
+                self.globals_filter = name;
+            }
+            search::Destination::Party(slot) => {
+                self.selected_section = EditorSection::Party;
+                self.party_slot = slot;
+            }
+            search::Destination::Inventory(needle) => {
+                self.selected_section = EditorSection::Inventory;
+                self.inventory_filter = needle;
+            }
+            search::Destination::Raw(id, at) => {
+                self.selected_section = EditorSection::Raw;
+                self.raw.showing = Some(id);
+                // Every ancestor reopened, or the row is inside something shut
+                // and the tree would scroll to where it is not.
+                self.raw.collapsed.retain(|shut| !at.starts_with(shut));
+            }
         }
     }
 
@@ -1087,10 +1125,13 @@ impl eframe::App for SaveEditorApp {
                     return;
                 };
                 let editor = &mut edit::Editor::new(&mut self.history, &mut self.failures);
+                let landing = self.landing.as_mut();
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| panels::render_journal(ui, session, editor));
+                    .show(ui, |ui| {
+                        panels::render_journal(ui, session, editor, landing)
+                    });
             } else if selected_section == EditorSection::Globals {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be read.");
@@ -1145,7 +1186,7 @@ impl eframe::App for SaveEditorApp {
                 if state.showing.is_none() {
                     state.showing = Some(crate::session::DocumentId::metadata());
                 }
-                panels::render_raw(ui, session, state, history);
+                panels::render_raw(ui, session, state, history, self.landing.as_mut());
             }
         });
 
@@ -1161,7 +1202,10 @@ impl eframe::App for SaveEditorApp {
         }
 
         if let Some(session) = self.session.as_mut() {
-            search::render(ctx, session, &self.words, &mut self.search);
+            let going = search::render(ctx, session, &self.words, &mut self.search);
+            if let Some(going) = going {
+                self.go_to(going);
+            }
         }
         self.render_review(ctx);
         self.render_unsaved_changes_dialog(ctx);

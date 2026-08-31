@@ -349,6 +349,7 @@ pub(super) fn render_panel(
     session: &mut SaveSession,
     state: &mut RawState,
     history: &mut History,
+    landing: Option<&mut crate::app::search::Landing>,
 ) -> Option<(GffPath, GffValue)> {
     let choices = openable(session);
     ui.horizontal_wrapped(|ui| {
@@ -484,10 +485,22 @@ pub(super) fn render_panel(
     // be asked to scroll itself into view. Its row index times the line height
     // is where it sits, which is the same arithmetic the scroll area itself
     // does.
+    // Two things can ask for a scroll: stepping through the find, and a search
+    // hit sending somebody here. The find wins where both are live, because
+    // `stepping` is only set on the frame the user pressed it and a landing
+    // outlives the jump that made it.
+    let mut landing = landing;
     let target = state
         .stepping
         .then(|| state.found.get(state.at).cloned())
-        .flatten();
+        .flatten()
+        .or_else(|| {
+            let landing = landing.as_mut()?;
+            let row = rows.iter().find(|row| landing.marks(&id, &row.path))?;
+            landing
+                .take_scroll(&id, &row.path)
+                .then(|| row.path.clone())
+        });
     state.stepping = false;
     let jump = target.and_then(|at| {
         let index = rows.iter().position(|row| row.path == at)?;
@@ -508,7 +521,10 @@ pub(super) fn render_panel(
         for row in &rows[visible] {
             // The row somebody was sent to, tinted so a jump into a tree of
             // thousands lands visibly rather than merely nearby.
-            let landed = state.found.get(state.at) == Some(&row.path);
+            let landed = state.found.get(state.at) == Some(&row.path)
+                || landing
+                    .as_ref()
+                    .is_some_and(|landing| landing.marks(&id, &row.path));
             ui.horizontal(|ui| {
                 if landed {
                     ui.visuals_mut().override_text_color = Some(LANDED);

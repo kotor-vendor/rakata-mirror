@@ -79,9 +79,10 @@ pub(super) fn render_journal(
     ui: &mut Ui,
     session: &mut SaveSession,
     editor: &mut crate::app::edit::Editor,
+    landing: Option<&mut crate::app::search::Landing>,
 ) {
     ui.heading(EditorSection::Journal.label());
-    journal::render(ui, session, editor);
+    journal::render(ui, session, editor, landing);
 }
 
 /// The globals a change to one packed block actually moved.
@@ -123,9 +124,10 @@ pub(super) fn render_raw(
     session: &mut SaveSession,
     state: &mut raw::RawState,
     history: &mut crate::app::history::History,
+    landing: Option<&mut crate::app::search::Landing>,
 ) {
     ui.heading(EditorSection::Raw.label());
-    raw::render_panel(ui, session, state, history);
+    raw::render_panel(ui, session, state, history, landing);
 }
 
 pub(crate) use raw::RawState;

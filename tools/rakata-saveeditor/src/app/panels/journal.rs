@@ -22,6 +22,12 @@ use std::str::FromStr as _;
 use rakata_formats::GffPath;
 
 use crate::app::edit::Editor;
+
+/// What a row somebody was sent to is drawn in.
+///
+/// Distinct from the amber a dirty marker uses and the red a refusal uses,
+/// because arriving somewhere is not a warning about it.
+const LANDED: egui::Color32 = egui::Color32::from_rgb(0x50, 0xA0, 0xC0);
 use crate::session::{DocumentId, SaveSession};
 
 /// The address of one entry's field, for the document to edit through.
@@ -75,7 +81,12 @@ fn entries_or_message(ui: &mut Ui, session: &mut SaveSession) -> Option<Vec<(Str
 }
 
 /// Draws the journal.
-pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
+pub(super) fn render(
+    ui: &mut Ui,
+    session: &mut SaveSession,
+    editor: &mut Editor,
+    landing: Option<&mut crate::app::search::Landing>,
+) {
     let Some(entries) = entries_or_message(ui, session) else {
         return;
     };
@@ -96,6 +107,9 @@ pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor
     }
 
     let id = DocumentId::party_table();
+    // Taken here so the closures below borrow a plain option rather than the
+    // application's own state.
+    let mut landing = landing;
     let document = match session.document(&id) {
         Ok(document) => document,
         Err(error) => {
@@ -117,13 +131,27 @@ pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor
                     ui.end_row();
 
                     for (index, (plot, state)) in entries.iter().enumerate() {
+                        let at = entry_at(index, "JNL_State");
+                        // The row somebody was sent to, tinted so they can see
+                        // which of forty quests they asked for. Scrolled to
+                        // once: repeating it would drag the view back every
+                        // time they scrolled away.
+                        let landed = landing.as_ref().is_some_and(|l| l.marks(&id, &at));
+                        if let Some(landing) = landing.as_mut() {
+                            if landing.take_scroll(&id, &at) {
+                                ui.scroll_to_cursor(Some(egui::Align::Center));
+                            }
+                        }
+                        if landed {
+                            ui.visuals_mut().override_text_color = Some(LANDED);
+                        }
                         // The identifier is the truth and is always shown. A
                         // resolved title would sit beside it rather than
                         // replace it, for the reason every decorated value
                         // does.
                         ui.monospace(plot);
                         let mut staged = *state;
-                        editor.field(ui, &id, document, &entry_at(index, "JNL_State"), |ui| {
+                        editor.field(ui, &id, document, &at, |ui| {
                             // No range. A stage is an entry `ID` from the
                             // game's own journal, so the numbers a plot uses
                             // are whatever its author picked: the shipped
@@ -137,6 +165,7 @@ pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor
                                 .changed()
                                 .then_some(staged)
                         });
+                        ui.visuals_mut().override_text_color = None;
                         ui.end_row();
                     }
                 });
@@ -335,6 +364,7 @@ mod tests {
                 ui,
                 &mut session,
                 &mut Editor::new(&mut state.history, &mut state.failures),
+                None,
             )
         });
 

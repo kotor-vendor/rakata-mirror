@@ -197,6 +197,136 @@ fn globals(session: &mut SaveSession, needle: &str, found: &mut Found) {
     }
 }
 
+/// Where a hit lives, in terms of what the application has to do to show it.
+///
+/// Not a panel name. Taking somebody to a journal entry and taking them to a
+/// global are different operations: one selects a tab, the other selects a tab
+/// and sets that panel's filter so the variable is on screen among the several
+/// hundred it lists.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Destination {
+    /// The overview, which shows the handful of scalars it owns all at once.
+    Overview,
+    /// The journal, on one quest.
+    ///
+    /// Carries the address because the journal lists every quest and does not
+    /// filter: arriving on the tab leaves somebody looking at forty rows for
+    /// the one they asked for.
+    Journal(GffPath),
+    /// The globals panel, filtered to one variable.
+    Globals(String),
+    /// The party panel, on one companion's slot.
+    Party(usize),
+    /// The inventory panel, filtered to one item.
+    Inventory(String),
+    /// The raw tree, pointed at a document and scrolled to an address.
+    ///
+    /// The fallback, and the common case. Most of what a save holds has no
+    /// typed panel, and the tree can show any of it.
+    Raw(DocumentId, GffPath),
+}
+
+/// The row a jump sent somebody to.
+///
+/// Setting a tab is enough for the panels that show one thing or that filter
+/// down to it. It is not enough for a list: the journal draws every quest and
+/// the tree draws thousands of rows, and arriving at the top of either leaves
+/// the user doing the search again by eye.
+///
+/// So a panel drawing rows asks whether each is the one, and tints it. Held
+/// rather than flashed, because a highlight that fades is a timer, and a timer
+/// read against a frame loop is what split a drag into a hundred undo entries.
+/// A new jump replaces it.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Landing {
+    id: DocumentId,
+    at: GffPath,
+    /// Whether the panel has already scrolled to it.
+    ///
+    /// The scroll is the one part that must happen once: repeating it every
+    /// frame would drag the view back each time the user scrolled away.
+    scrolled: bool,
+}
+
+impl Landing {
+    /// Whether this row is the one somebody was sent to.
+    pub(super) fn marks(&self, id: &DocumentId, at: &GffPath) -> bool {
+        self.id == *id && self.at == *at
+    }
+
+    /// Whether this row still needs scrolling into view, claiming it if so.
+    ///
+    /// Answers `true` once per landing, for the panel that draws the row.
+    pub(super) fn take_scroll(&mut self, id: &DocumentId, at: &GffPath) -> bool {
+        if self.scrolled || !self.marks(id, at) {
+            return false;
+        }
+        self.scrolled = true;
+        true
+    }
+}
+
+/// What a destination marks, for the panel that will draw it.
+///
+/// `None` where the destination needs no marking: a filter has already reduced
+/// the panel to the one row, or the panel shows a handful of fields at once.
+pub(super) fn landing(going: &Destination) -> Option<Landing> {
+    let (id, at) = match going {
+        Destination::Journal(at) => (DocumentId::party_table(), at.clone()),
+        Destination::Raw(id, at) => (id.clone(), at.clone()),
+        Destination::Overview
+        | Destination::Globals(_)
+        | Destination::Party(_)
+        | Destination::Inventory(_) => return None,
+    };
+    Some(Landing {
+        id,
+        at,
+        scrolled: false,
+    })
+}
+
+/// Which panel owns a hit, and what it needs set to have the hit on screen.
+///
+/// The typed panels are named where one really shows the field, and everything
+/// else goes to the tree. Sending somebody to a panel that does not show what
+/// they clicked would be worse than the tree, which at least shows the thing.
+fn destination(hit: &Hit) -> Destination {
+    // Through the session's own recogniser rather than by comparing filenames
+    // here. The names live in one place, so a file this does not recognise is
+    // one no panel could open either, instead of the two disagreeing quietly.
+    let tree = || Destination::Raw(hit.id.clone(), hit.at.clone());
+    let route = hit.at.to_string();
+    match hit.id.well_known() {
+        Some(WellKnown::Globals) => Destination::Globals(hit.what.clone()),
+        Some(WellKnown::Metadata) => Destination::Overview,
+        Some(WellKnown::PartyTable) => {
+            if route.starts_with("JNL_Entries") {
+                Destination::Journal(hit.at.clone())
+            } else if let Some(slot) = index_in(&route, "PT_AVAIL_NPCS") {
+                Destination::Party(slot)
+            } else if matches!(route.as_str(), "PT_GOLD" | "PT_XP_POOL" | "PT_CHEAT_USED") {
+                Destination::Overview
+            } else {
+                // The party table holds a great deal no panel shows.
+                tree()
+            }
+        }
+        // Filtered on the value rather than the label, because the label is
+        // `TemplateResRef` on every row and the value is the item.
+        Some(WellKnown::Stash) => Destination::Inventory(hit.value.clone()),
+        Some(WellKnown::Companion(slot)) => Destination::Party(slot),
+        None => tree(),
+    }
+}
+
+/// The list index in a route like `PT_AVAIL_NPCS[3].PT_NPC_AVAIL`.
+fn index_in(route: &str, list: &str) -> Option<usize> {
+    let rest = route.strip_prefix(list)?.strip_prefix('[')?;
+    let (digits, _) = rest.split_once(']')?;
+    digits.parse().ok()
+}
+
 /// The search surface, and what was typed into it.
 ///
 /// Not a tab, for the reason change review is not one: it is a thing you do
@@ -218,10 +348,11 @@ pub(super) fn render(
     session: &mut SaveSession,
     words: &Words,
     state: &mut SearchState,
-) {
+) -> Option<Destination> {
     if !state.open {
-        return;
+        return None;
     }
+    let mut going = None;
     let mut open = state.open;
     egui::Window::new("Find")
         .open(&mut open)
@@ -271,12 +402,13 @@ pub(super) fn render(
                 .max_height(400.0)
                 .show(ui, |ui| {
                     egui::Grid::new("search-hits")
-                        .num_columns(3)
+                        .num_columns(4)
                         .striped(true)
                         .show(ui, |ui| {
                             ui.label("Field");
                             ui.label("Value");
                             ui.label("Where");
+                            ui.label("");
                             ui.end_row();
                             for hit in &state.found.hits {
                                 ui.label(&hit.what);
@@ -285,12 +417,21 @@ pub(super) fn render(
                                 // is what the tree navigates to and what a bug
                                 // report can be written against.
                                 ui.monospace(format!("{} {}", hit.id, hit.at));
+                                if ui.button("Go").clicked() {
+                                    going = Some(destination(hit));
+                                }
                                 ui.end_row();
                             }
                         });
                 });
         });
     state.open = open;
+    // Closed on a jump, because the window sits over the panel it just sent
+    // somebody to.
+    if going.is_some() {
+        state.open = false;
+    }
+    going
 }
 
 /// The last label of a path, which is the engine's name for the field.
@@ -475,6 +616,69 @@ mod tests {
             assert!(
                 reached.contains(id) || session.document(id).is_err(),
                 "{id} can be opened in the tree and is never searched"
+            );
+        }
+    }
+
+    /// A landing marks its own row and no other.
+    #[test]
+    fn a_landing_marks_one_row() {
+        let at = "JNL_Entries[3].JNL_State"
+            .parse::<GffPath>()
+            .expect("an address");
+        let landing = super::landing(&Destination::Journal(at.clone())).expect("a journal marks");
+
+        assert!(landing.marks(&DocumentId::party_table(), &at));
+        assert!(
+            !landing.marks(
+                &DocumentId::party_table(),
+                &"JNL_Entries[4].JNL_State".parse().expect("an address")
+            ),
+            "the neighbouring quest was marked too"
+        );
+        assert!(
+            !landing.marks(&DocumentId::metadata(), &at),
+            "the same address in another file was marked"
+        );
+    }
+
+    /// The scroll happens once, and the tint goes on lasting.
+    ///
+    /// Split for a reason: scrolling every frame would drag the view back each
+    /// time the user scrolled away from where they were sent, and a tint that
+    /// stopped with the scroll would leave them looking at an unmarked row.
+    #[test]
+    fn the_scroll_is_claimed_once_and_the_mark_is_not() {
+        let at = "JNL_Entries[3].JNL_State"
+            .parse::<GffPath>()
+            .expect("an address");
+        let mut landing = super::landing(&Destination::Journal(at.clone())).expect("a landing");
+        let id = DocumentId::party_table();
+
+        assert!(
+            landing.take_scroll(&id, &at),
+            "the first frame did not scroll"
+        );
+        assert!(!landing.take_scroll(&id, &at), "it scrolled again");
+        assert!(landing.marks(&id, &at), "the mark stopped with the scroll");
+    }
+
+    /// A destination a filter already reduces to one row marks nothing.
+    ///
+    /// Globals and inventory set their panel's own find box, so the row is the
+    /// only one drawn and a tint would be noise. Overview shows its fields all
+    /// at once.
+    #[test]
+    fn a_filtered_destination_marks_nothing() {
+        for going in [
+            Destination::Overview,
+            Destination::Globals("K_STAR_MAP".to_owned()),
+            Destination::Party(3),
+            Destination::Inventory("g_w_lghtsbr01".to_owned()),
+        ] {
+            assert!(
+                super::landing(&going).is_none(),
+                "{going:?} marks a row it does not need to"
             );
         }
     }

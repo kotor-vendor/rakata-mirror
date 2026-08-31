@@ -12,12 +12,15 @@
 //! It is not the default view. A tree is where you go when the panel does not
 //! have the field, which is a real and frequent case and not the ordinary one.
 //!
-//! # Only the rows on screen are built
+//! # What each frame costs
 //!
-//! A late-game module's dynamic state runs to tens of thousands of nodes.
-//! Nothing here builds a widget per node: the visible rows are flattened once
-//! per frame and the scroll area is told how many there are, so the cost tracks
-//! the window rather than the file.
+//! A late-game module's dynamic state runs to tens of thousands of nodes. The
+//! scroll area is told how many rows there are and asks for the visible ones,
+//! so widget construction tracks the window.
+//!
+//! Flattening the tree into rows reads the whole file, so it is done once and
+//! kept, and rebuilt when the document, its revision or the collapse set
+//! changes.
 
 use std::collections::BTreeSet;
 
@@ -131,10 +134,8 @@ fn label_of(path: &GffPath) -> String {
 /// be wrong in a way nobody would see: a row under a collapsed node still
 /// rendering, or a collapsed node swallowing its own siblings.
 ///
-/// The find does not narrow this. Finding in a document is stepping between
-/// matches with the tree left whole, rather than hiding everything that did not
-/// match: a filtered tree answers "what matched" and loses "where it sits",
-/// which in a tree is most of what the reader wanted.
+/// The find does not narrow this. Stepping between matches leaves the tree
+/// whole, so a hit is read where it sits.
 pub(super) fn rows(document: &GffDocument, collapsed: &BTreeSet<GffPath>) -> Vec<Row> {
     let mut found = Vec::new();
     let mut elements: BTreeSet<GffPath> = BTreeSet::new();
@@ -198,14 +199,8 @@ pub(super) fn rows(document: &GffDocument, collapsed: &BTreeSet<GffPath>) -> Vec
 
 /// Every address in the document matching `find`, in tree order.
 ///
-/// One walk. The filter this replaced asked, per row, whether anything beneath
-/// it matched, which walked the whole document again for every container: on a
-/// module GIT that is tens of thousands of walks over tens of thousands of
-/// nodes, per keystroke.
-///
-/// Only the node that really matches, rather than its ancestors too. Stepping
-/// to a hit expands what is above it, so a container has no reason to count as
-/// a match on its descendant's behalf.
+/// Only the node that matches, not the containers above it. Stepping to a hit
+/// expands what is above it.
 fn matching(document: &GffDocument, find: &str) -> Vec<GffPath> {
     let needle = find.trim().to_ascii_lowercase();
     if needle.is_empty() {
@@ -437,7 +432,7 @@ pub(super) fn render_panel(
     // Rescanned when the text changes. An edit can create or destroy a match,
     // so the document's own edited state is part of what the scan was of:
     // without it, changing a value under a live find leaves the count stale.
-    let scanned_for = format!("{}\u{0}{}", state.find, document.changes().len());
+    let scanned_for = format!("{}\u{0}{}", state.find, document.revision());
     if state.scanned != scanned_for {
         state.found = matching(document, &state.find);
         state.scanned = scanned_for;
@@ -453,7 +448,26 @@ pub(super) fn render_panel(
         }
     }
 
-    let rows = rows(document, &state.collapsed);
+    // The collapse set is cloned into the key: a handful of paths against the
+    // rows not being rebuilt.
+    let stale = state.flattened.as_ref().is_none_or(|flattened| {
+        flattened.of != id
+            || flattened.revision != document.revision()
+            || flattened.collapsed != state.collapsed
+    });
+    if stale {
+        state.flattened = Some(Flattened {
+            of: id.clone(),
+            revision: document.revision(),
+            collapsed: state.collapsed.clone(),
+            rows: rows(document, &state.collapsed),
+        });
+    }
+    let rows = &state
+        .flattened
+        .as_ref()
+        .expect("the rows were just built if they were not already there")
+        .rows;
     if rows.is_empty() {
         ui.label("This file holds nothing.");
         return None;
@@ -745,12 +759,27 @@ pub(crate) struct RawState {
     at: usize,
     /// What `found` was computed from, so a scan runs on a change.
     scanned: String,
+    /// The rows last built, and what they were built from.
+    flattened: Option<Flattened>,
     /// Whether the current match still needs bringing into view.
     ///
     /// Set when the user steps and cleared on the frame it is honoured. A
     /// scroll repeated every frame would pin the view to the match and make
     /// the tree unscrollable.
     stepping: bool,
+}
+
+/// A row list, and the state it describes.
+///
+/// The key is everything [`rows`] reads. The revision rather than the change
+/// map, because a mutation that returns a value to what the file held prunes
+/// its row and still moved the tree.
+#[derive(Debug, Clone, PartialEq)]
+struct Flattened {
+    of: DocumentId,
+    revision: u64,
+    collapsed: BTreeSet<GffPath>,
+    rows: Vec<Row>,
 }
 
 /// A container the user has asked to remove, and what removing it takes.
@@ -1254,13 +1283,54 @@ mod tests {
         );
     }
 
+    /// The row cache key moves with everything `rows` reads.
+    ///
+    /// A wrong cache is worse than a slow one: the tree would draw rows for a
+    /// document that no longer exists, every address on them would still
+    /// resolve, and an edit would land somewhere the user was not looking.
+    #[test]
+    fn the_row_cache_key_moves_with_everything_rows_reads() {
+        let mut document = document_of("000000 - QUICKSAVE", "PARTYTABLE.res");
+        let at = path("JNL_Entries[0].JNL_State");
+
+        let before = (document.revision(), rows(&document, &BTreeSet::new()).len());
+        let held = document.remove_at(&at).expect("the stage is there");
+        let after = (document.revision(), rows(&document, &BTreeSet::new()).len());
+        assert_ne!(before.0, after.0, "a removal did not move the revision");
+        assert_ne!(before.1, after.1, "a removal did not change the rows");
+
+        // Putting it back is another mutation even though the change map
+        // prunes to empty, so a key on the change map would read as unedited
+        // here while the tree had moved twice.
+        document.insert_at(&at, held).expect("it goes back");
+        assert!(
+            document.changes().is_empty(),
+            "the round trip left a change, so the pruned case is untested"
+        );
+        assert!(
+            document.revision() > after.0,
+            "the restoring mutation did not count"
+        );
+
+        // Collapsing changes the rows without touching the document, which is
+        // why the key carries the collapse set as well.
+        let container = rows(&document, &BTreeSet::new())
+            .into_iter()
+            .find(|row| row.expandable)
+            .expect("the fixture nests");
+        let mut shut = BTreeSet::new();
+        shut.insert(container.path);
+        assert_ne!(
+            rows(&document, &shut).len(),
+            rows(&document, &BTreeSet::new()).len(),
+            "collapsing changed nothing, so the key's third part is untested"
+        );
+    }
+
     /// A find names the nodes that match and nothing else.
     ///
-    /// The filter this replaced counted a container as a match when anything
-    /// beneath it matched, because a hit needed its ancestors present to hang
-    /// from. Stepping expands what is above a match instead, so a container
-    /// matching on its descendant's behalf would be a stop nobody asked for:
-    /// walking a hundred structs to reach one field.
+    /// A container counting as a match on a descendant's behalf would be a
+    /// stop nobody asked for: walking a hundred structs to reach one field.
     #[test]
     fn a_find_names_only_what_matches() {
         let document = document_of("000000 - QUICKSAVE", "PARTYTABLE.res");

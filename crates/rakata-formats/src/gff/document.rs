@@ -132,6 +132,7 @@ pub struct GffDocument {
     source: Vec<u8>,
     gff: Gff,
     changes: BTreeMap<GffPath, Change>,
+    revision: u64,
 }
 
 impl GffDocument {
@@ -146,7 +147,19 @@ impl GffDocument {
             gff: read_gff_from_bytes(source)?,
             source: source.to_vec(),
             changes: BTreeMap::new(),
+            revision: 0,
         })
+    }
+
+    /// How many times this document has been mutated.
+    ///
+    /// Zero on open, rising by one per mutation that the tree accepted. A
+    /// mutation returning a value to what the file held records no change and
+    /// still counts, so this moves when [`changes`](Self::changes) does not.
+    ///
+    /// For a consumer caching state derived from the tree.
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     /// The parsed tree, including everything no view models.
@@ -534,6 +547,8 @@ impl GffDocument {
         };
 
         let outcome = apply(&mut self.gff.root)?;
+        // After `apply` succeeded, so it rises exactly when the tree moved.
+        self.revision += 1;
         let current = self.gff.root.get(&at).ok().cloned();
 
         // Dropped after the mutation rather than before, so a failing `apply`
@@ -667,6 +682,50 @@ mod tests {
             untouched.save().expect("it encodes"),
             "a removal and its undo did not cancel out in the bytes"
         );
+    }
+
+    /// The revision rises on a mutation that records no change.
+    ///
+    /// The property that makes it usable as a cache key and the reason it is
+    /// not derived from the change map. Setting a value back to what the file
+    /// held prunes the row, so the map looks exactly as it did while the tree
+    /// has moved twice; a reader keyed on the map would hand back rows built
+    /// from a tree that no longer exists.
+    #[test]
+    fn a_mutation_that_records_nothing_still_counts() {
+        let mut document = open();
+        let at = GffPath::from_str(&labels(&document)[1]).expect("a label is an address");
+        let held = document.get_at(&at).expect("a field").clone();
+
+        // Removed and put back rather than set twice, so the mutation does not
+        // depend on guessing the field's width.
+        let start = document.revision();
+        document.remove_at(&at).expect("the field is there");
+        document.insert_at(&at, held).expect("it goes back");
+
+        assert!(
+            document.changes().is_empty(),
+            "the round trip left a change, so this is not testing the pruned case"
+        );
+        assert_eq!(
+            document.revision(),
+            start + 2,
+            "a pruned mutation did not count"
+        );
+    }
+
+    /// A failed mutation does not count, since the tree did not move.
+    #[test]
+    fn a_refused_mutation_does_not_count() {
+        let mut document = open();
+        let start = document.revision();
+        document
+            .set_at(
+                &GffPath::from_str("NoSuchField").expect("an address"),
+                GffValue::UInt32(1),
+            )
+            .expect_err("the address resolves to nothing");
+        assert_eq!(document.revision(), start, "a refused edit counted");
     }
 
     /// A field the file never had has no position to restore, so it goes on

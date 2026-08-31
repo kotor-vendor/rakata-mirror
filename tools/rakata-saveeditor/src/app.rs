@@ -17,6 +17,7 @@ mod landing;
 mod panels;
 mod review;
 mod schema;
+mod search;
 mod toolbar;
 mod wording;
 
@@ -126,6 +127,8 @@ pub(crate) struct SaveEditorApp {
     /// Built once at startup: resolving it enumerates every route in every
     /// schema the workspace declares, which is not a per-frame cost.
     words: wording::Words,
+    /// The find surface and what was last typed into it.
+    search: search::SearchState,
     /// The companion slot the party section is showing.
     party_slot: usize,
     /// Which module the world section is showing, and which list is open.
@@ -171,6 +174,7 @@ impl Default for SaveEditorApp {
             history: history::History::default(),
             failures: edit::Failures::default(),
             words: wording::Words::build(),
+            search: search::SearchState::default(),
             party_slot: 0,
             world: panels::WorldState::default(),
             status: DEFAULT_STATUS.to_string(),
@@ -215,6 +219,14 @@ impl SaveEditorApp {
     ///
     /// Read before the panels draw, so an undo lands in the same frame the key
     /// was pressed rather than showing up on the next one.
+    /// Opens the find surface, which is a thing you do while looking at a
+    /// panel rather than a place you go instead of one.
+    fn handle_find_key(&mut self, ctx: &Context) {
+        if ctx.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
+            self.search.open = true;
+        }
+    }
+
     fn handle_history_keys(&mut self, ctx: &Context) {
         let (undo, redo) = ctx.input_mut(|input| {
             (
@@ -467,6 +479,7 @@ impl SaveEditorApp {
         match action {
             ToolbarAction::LoadSave => self.request_load_save(),
             ToolbarAction::Reload => self.request_reload(),
+            ToolbarAction::Find => self.search.open = true,
             ToolbarAction::Save => self.action_review_and_save(),
             ToolbarAction::Undo => {
                 if let Some(session) = self.session.as_mut() {
@@ -948,6 +961,7 @@ impl eframe::App for SaveEditorApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
         self.handle_history_keys(ctx);
+        self.handle_find_key(ctx);
 
         TopBottomPanel::top("toolbar").show(ctx, |ui| {
             let undo = self.history.next_undo();
@@ -1151,6 +1165,9 @@ impl eframe::App for SaveEditorApp {
             self.history.end_frame(session, busy);
         }
 
+        if let Some(session) = self.session.as_mut() {
+            search::render(ctx, session, &self.words, &mut self.search);
+        }
         self.render_review(ctx);
         self.render_unsaved_changes_dialog(ctx);
         self.render_browser(ctx);

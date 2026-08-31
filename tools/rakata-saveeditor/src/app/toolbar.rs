@@ -15,6 +15,8 @@ pub(super) enum ToolbarAction {
     Undo,
     /// Put back the last undone action.
     Redo,
+    /// Open the find surface.
+    Find,
 }
 
 /// Render the toolbar and return the selected action, if any.
@@ -42,6 +44,14 @@ pub(super) fn render_toolbar(
             .clicked()
         {
             action = Some(ToolbarAction::Reload);
+        }
+
+        if ui
+            .add_enabled(can_reload, egui::Button::new("Find"))
+            .on_hover_text("Search this save (ctrl-F)")
+            .clicked()
+        {
+            action = Some(ToolbarAction::Find);
         }
 
         if ui

@@ -380,11 +380,7 @@ pub(super) fn render_panel(
                     }
                 }
             });
-        ui.label("Find");
-        ui.text_edit_singleline(&mut state.find);
-        if !state.find.is_empty() && ui.button("clear").clicked() {
-            state.find.clear();
-        }
+        crate::app::widgets::find_bar(ui, &mut state.find);
         if !state.find.trim().is_empty() {
             // Stepping rather than filtering, so the tree keeps its shape and a
             // match is read where it sits rather than in a list of survivors.

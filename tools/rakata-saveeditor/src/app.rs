@@ -19,6 +19,7 @@ mod review;
 mod schema;
 mod search;
 mod toolbar;
+mod widgets;
 mod wording;
 
 use std::path::Path;

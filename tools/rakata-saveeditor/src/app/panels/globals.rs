@@ -73,11 +73,7 @@ pub(super) fn render(
     };
 
     ui.horizontal(|ui| {
-        ui.label("Find");
-        ui.text_edit_singleline(filter);
-        if !filter.is_empty() && ui.button("clear").clicked() {
-            filter.clear();
-        }
+        crate::app::widgets::find_bar(ui, filter);
     });
     ui.separator();
 

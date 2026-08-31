@@ -95,11 +95,7 @@ pub(super) fn render(
     let rows = rows(session);
 
     ui.horizontal(|ui| {
-        ui.label("Find");
-        ui.text_edit_singleline(filter);
-        if !filter.is_empty() && ui.button("clear").clicked() {
-            filter.clear();
-        }
+        crate::app::widgets::find_bar(ui, filter);
     });
 
     // Opening the stash document is what makes this panel's file part of the

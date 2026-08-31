@@ -377,10 +377,9 @@ impl SaveSession {
     /// Writes every edited document back, and forgets what was open.
     ///
     /// Stages each edited document at its own file, commits once, and drops
-    /// the documents so the next ask reopens from what is now on disk. Doing
-    /// nothing when nothing is edited is deliberate rather than an
-    /// optimisation: a commit that rewrote an untouched save is the one thing
-    /// this path exists to make impossible.
+    /// the documents so the next ask reopens from what is now on disk. Does
+    /// nothing at all when nothing is edited, so a commit never rewrites an
+    /// untouched save.
     ///
     /// Returns the files replaced, in the order they were replaced.
     ///

@@ -107,17 +107,16 @@ pub struct GitCreature {
 // Sharing a "creature core" between the two would therefore draw a line
 // through the middle of character data based on which representation the save
 // writer happened to pick, which describes no real concept. So the overlapping
-// fields are spelled out here as well as in [`Utc`](crate::utc::Utc). The cost
-// is duplication; the benefit is that each type writes exactly the field set
-// it enumerates, with no hand-maintained list of exceptions.
+// fields are spelled out here as well as in [`Utc`](crate::utc::Utc), and each
+// type writes exactly the field set it enumerates with no hand-maintained list
+// of exceptions.
 //
-// If you go looking to quantify that overlap, note that "a root-level field of
-// [`Utc`](crate::utc::Utc)" is not a well-defined set. Its list helpers handle
-// both the list's own label and the labels of the elements inside it, so
-// whether `Spell`, `Feat` or `Rank` counts as root or nested depends entirely
-// on how you slice the source. Counts derived that way do not reconcile and
-// are not worth deriving. The field *names* on either side are exact; the
-// arithmetic over them is not, and nothing here depends on it.
+// The size of that overlap is not a number worth deriving. "A root-level field
+// of [`Utc`](crate::utc::Utc)" is not a well-defined set: its list helpers
+// handle both a list's own label and the labels of the elements inside it, so
+// whether `Spell`, `Feat` or `Rank` counts as root or nested depends on how
+// the source is sliced. The field *names* on either side are exact and nothing
+// here depends on the arithmetic over them.
 //
 // ## What is not modelled yet
 //

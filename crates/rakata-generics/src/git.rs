@@ -456,7 +456,7 @@ pub trait GitElement: Sized {
 /// for them are identical. A later measurement that parts them breaks the
 /// share rather than quietly answering for the wrong list.
 ///
-/// `ObjectId` used to sit here and does not, because it is not shared: every
+/// `ObjectId` is deliberately not here, because it is not shared: every
 /// saved form carries it, no static form does, and the party stash carries it
 /// on none of its items. It is declared by the saved arms instead, so a list
 /// that has no runtime id does not gain one on the way back out.
@@ -473,7 +473,7 @@ pub struct GitObjectPlacement {
     /// Held as the absence rather than resolved to a value because writing it
     /// back is what the resolution would cost. The engine's own answer for an
     /// absent label is on the schema entry beside this one, and it is
-    /// `INVALID` rather than the zero every reader here used to produce.
+    /// `INVALID` rather than zero.
     #[gff(ObjectId, stamped = ObjectId::INVALID, optional = ObjectId)]
     pub object_id: Option<ObjectId>,
     /// X position (`XPosition`).

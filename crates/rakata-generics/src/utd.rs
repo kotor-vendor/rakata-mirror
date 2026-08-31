@@ -22,12 +22,12 @@
 //! ## The lock and saving-throw fields are declared here, not shared
 //!
 //! A door and a placeable carry the same seven lock labels and the same three
-//! saving throws, and both used to read them through one block in `shared`.
-//! The blocks cannot carry a schema: every one of those ten labels is recorded
-//! `constructed` on the door against `stamped` on the placeable, so a single
-//! entry would state the wrong mechanism for one of them. Across the whole
-//! audit that pattern is not confined to the mechanism -- a fifth of the paths
-//! two views share resolve to a different value depending on the owning type.
+//! saving throws, and a shared block cannot carry a schema for them: every one
+//! of those ten labels is recorded `constructed` on the door against `stamped`
+//! on the placeable, so a single entry would state the wrong mechanism for one
+//! of them. Across the whole audit that pattern is not confined to the
+//! mechanism. A fifth of the paths two views share resolve to a different
+//! value depending on the owning type.
 //! A shared reader is still right, since the value is the same; the record of
 //! how the engine reaches it is not shareable.
 
@@ -370,11 +370,12 @@ pub fn author_utd_to_vec(utd: &Utd) -> Result<Vec<u8>, UtdError> {
 mod tests {
     #[test]
     fn a_transition_destination_survives_a_round_trip() {
-        // Both halves of this were previously dead: the reader only tried
-        // `TransitionDestination`, which exceeds the 16-byte GFF label limit
-        // and so can never appear, and the writer's condition tested the
-        // freshly-built output struct rather than any source, so it never
-        // fired. A door's transition text was dropped on read and on write.
+        // Both halves can go dead without failing. `TransitionDestination`
+        // exceeds the 16-byte GFF label limit and so never appears, so a
+        // reader trying only that spelling finds nothing; a writer whose
+        // condition tests the freshly-built output struct rather than the
+        // source never fires. Together they drop a door's transition text on
+        // read and on write.
         let mut root = GffStruct::new(-1);
         root.push_field(
             gff_label!("TransitionDestin"),

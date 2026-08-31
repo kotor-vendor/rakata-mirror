@@ -222,11 +222,9 @@ const DISPATCH_FLAGS: &[&str] = &["UseTemplates"];
 /// callers does not work. `populate` fills each field with a distinct value,
 /// so a `BYTE` dispatch flag arrives as an arbitrary non-zero and the whole
 /// file reads as one branch, with the other never constructed and nothing
-/// about the run looking wrong. Three guards were written against the
-/// single-file helper and all three inherited that, including one written
-/// after the first two were found and fixed. A remedy each caller has to
-/// remember is a remedy that gets forgotten, so the type no longer offers a
-/// single file to forget it with.
+/// about the run looking wrong. A remedy each caller has to remember is a
+/// remedy that gets forgotten, so this helper offers no single-file form to
+/// forget it with.
 ///
 /// Every view accepts the generic `GFF ` magic alongside its own.
 pub fn populated_variants(schema: &[Described]) -> Vec<(String, Gff)> {

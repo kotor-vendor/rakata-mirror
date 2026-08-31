@@ -464,7 +464,7 @@ struct UtcSkillRank {
 ///
 /// The two flags beside the id are written and never read back. They are here
 /// because the view emits them, and a schema that left them out would say this
-/// list holds one label when the file and our own writer both carry three.
+/// list holds one label when the file and this crate's writer both carry three.
 #[derive(Debug, Clone, PartialEq, Eq, GffModel)]
 struct UtcKnownPower {
     #[gff(Spell, unexamined)]

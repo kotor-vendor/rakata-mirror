@@ -16,10 +16,9 @@
 //! between this crate and the raw container:
 //!
 //! **`from_gff` followed by `to_gff` does not round-trip byte for byte.**
-//! Anything the view does not model is dropped, because the view has nowhere to
-//! keep it. That is intended rather than a limitation to work around: the point
-//! of a typed view is to say what the engine reads, and silently carrying
-//! unmodelled data would make it a worse answer to that question.
+//! Anything the view does not model is dropped, because the view has nowhere
+//! to keep it. Carrying unmodelled data along silently would make the view a
+//! worse answer to the question it exists for.
 //!
 //! So pick by what the job needs. **Reading or editing engine-meaningful
 //! fields**, which is validation, inspection and most editing, is what these
@@ -37,11 +36,10 @@
 //!
 //! ## Clone discipline in `to_gff()` methods
 //!
-//! Serialization methods take `&self` and must hand owned data to
-//! `GffValue` variants (which store owned `String`, `GffLocalizedString`,
-//! `Vec<_>`, etc.). Cloning is necessary because `&self` cannot move
-//! fields out. This is a uniform pattern across all typed generics and
-//! is not flagged per-clone.
+//! Serialization methods take `&self` and hand owned data to `GffValue`
+//! variants, which store an owned `String`, `GffLocalizedString` or `Vec<_>`.
+//! `&self` cannot move fields out, so the clone is unavoidable. Uniform across
+//! every typed view here, and not flagged per-clone.
 
 #![forbid(unsafe_code)]
 #![warn(clippy::as_conversions)]

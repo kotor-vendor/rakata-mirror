@@ -219,7 +219,7 @@ pub struct Ifo {
     /// Player list (`Mod_PlayerList`, save-only).
     ///
     /// Every element carries `0xbead`, a hand-picked marker rather than a
-    /// count, an index or a slot. Zero is what we wrote before anybody looked.
+    /// count, an index or a slot.
     #[gff(Mod_PlayerList, manual_write, not_a_constant, list = IfoPlayer, element_id = 0xbead)]
     pub player_list: Vec<IfoPlayer>,
     /// Token list (`Mod_Tokens`).

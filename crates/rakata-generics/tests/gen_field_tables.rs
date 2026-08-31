@@ -315,8 +315,7 @@ fn cell(text: &str) -> String {
 /// format with no fields, so this is the one case worth constructing by hand.
 ///
 /// Pointed at `render_model`, which is the renderer that writes the committed
-/// tables. It used to name a second renderer that no longer had callers, so
-/// the guard it exercised was not the guard that runs.
+/// tables. Naming any other one exercises a guard that does not run.
 #[test]
 #[should_panic(expected = "produced no entries")]
 fn an_empty_schema_is_a_failure_rather_than_an_empty_table() {

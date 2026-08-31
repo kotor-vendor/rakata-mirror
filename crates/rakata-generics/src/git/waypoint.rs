@@ -30,11 +30,10 @@ use crate::shared::ObjectId;
 /// trio unless `MapNote` itself was there, so neither half alone produces a
 /// note and there is no state to model between them.
 ///
-/// Read the flag, not the text. An earlier version keyed the note off
-/// `MapNote` alone because the two never disagree in the fixture saves, which
-/// a larger corpus does not support; `docs/src/testing.md` carries that
-/// correction as a worked example of a corpus too small to tell a relationship
-/// from a constant.
+/// Read the flag, not the text. Keying the note off `MapNote` alone passes
+/// against the fixture saves, where the two never disagree, and a larger
+/// corpus does not support it. `docs/src/testing.md` carries that as a worked
+/// example of a corpus too small to tell a relationship from a constant.
 #[derive(Debug, Clone, PartialEq, GffModel)]
 #[gff_entry(Appearance, wire = u8, read_only_dead = "a waypoint has no rendered model to select, and no waypoint load path reads the field", unexamined)]
 #[gff_entry(Description, wire = GffLocalizedString, read_only_dead = "a waypoint resolves no template, so this value has no source anywhere rather than one that goes unread", unexamined)]

@@ -21,11 +21,10 @@
 //! ## The lock and saving-throw fields are declared here, not shared
 //!
 //! A placeable and a door carry the same seven lock labels and the same three
-//! saving throws, and both used to read them through one block in `shared`.
-//! Every one of those ten is recorded `stamped` here against `constructed` on
-//! the door, so a single entry would state the wrong mechanism for one of
-//! them. A shared reader is still right, since the value is the same; the
-//! record of how the engine reaches it is not shareable.
+//! saving throws. Every one of those ten is recorded `stamped` here against
+//! `constructed` on the door, so one shared entry would state the wrong
+//! mechanism for one of them. A shared reader is still right, since the value
+//! is the same; the record of how the engine reaches it is not shareable.
 
 use std::io::{Cursor, Read, Write};
 

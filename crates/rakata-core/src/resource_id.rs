@@ -49,6 +49,12 @@ impl ResourceId {
     }
 
     /// Packs `(bif_index, resource_index)` into a `ResourceId`.
+    ///
+    /// # Errors
+    ///
+    /// [`ResourceIdError::InvalidParts`] when either half is too wide for its
+    /// field. A resource id gives the BIF index twelve bits and the resource
+    /// index twenty, so neither part survives being packed unchecked.
     #[cfg_attr(
         feature = "tracing",
         tracing::instrument(level = "debug", fields(bif_index, resource_index))

@@ -103,6 +103,13 @@ impl ResourceIdentifier {
     }
 
     /// Converts the resource name into a validated [`ResRef`].
+    ///
+    /// # Errors
+    ///
+    /// Whatever [`ResRef::new`] reports: a name longer than sixteen bytes once
+    /// encoded, or one carrying a character Windows-1252 cannot hold. An
+    /// identifier can be built from a name that is not a legal resref, so this
+    /// is where that shows up.
     pub fn resref(&self) -> Result<ResRef, crate::ResRefError> {
         ResRef::new(&self.resname)
     }

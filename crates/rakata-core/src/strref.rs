@@ -32,6 +32,12 @@ impl StrRef {
     }
 
     /// Creates a string reference from a non-negative TLK index.
+    ///
+    /// # Errors
+    ///
+    /// [`StrRefError::IndexOverflow`] above [`i32::MAX`]. The on-disk value is
+    /// signed because `-1` is the unset sentinel, so the top half of the `u32`
+    /// range has nowhere to go.
     pub fn from_index(index: u32) -> Result<Self, StrRefError> {
         let raw = i32::try_from(index).map_err(|_| StrRefError::IndexOverflow(index))?;
         Ok(Self(raw))

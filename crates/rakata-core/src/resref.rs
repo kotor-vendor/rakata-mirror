@@ -75,11 +75,15 @@ impl ResRef {
     ///
     /// The input is transcoded from UTF-8 to Windows-1252 (the engine's
     /// native encoding); ASCII letters are lowercased for the
-    /// engine's case-insensitive lookup. Returns
+    /// engine's case-insensitive lookup. An empty string produces a
+    /// blank ResRef.
+    ///
+    /// # Errors
+    ///
     /// [`ResRefError::InvalidChar`] when a character has no
-    /// Windows-1252 mapping (Chinese, emoji, etc.) and
-    /// [`ResRefError::TooLong`] when the encoded form exceeds 16 bytes.
-    /// An empty string produces a blank ResRef.
+    /// Windows-1252 mapping (Chinese, emoji). [`ResRefError::TooLong`]
+    /// when the encoded form exceeds 16 bytes, which is measured after
+    /// transcoding, so a name of 16 characters can still be too long.
     pub fn new(value: impl AsRef<str>) -> Result<Self, ResRefError> {
         let encoded = encode_text(value.as_ref(), TextEncoding::Windows1252)?;
         if encoded.len() > MAX_RESREF_LEN {
@@ -106,6 +110,13 @@ impl ResRef {
     /// Restricted to ASCII-only input (Windows-1252 transcoding is
     /// not const-friendly). Use [`Self::new`] for runtime input
     /// that may contain extended Windows-1252 characters.
+    ///
+    /// # Errors
+    ///
+    /// [`ResRefError::TooLong`] above 16 bytes, and
+    /// [`ResRefError::InvalidChar`] for any non-ASCII byte. That second
+    /// case is narrower than [`Self::new`]'s: a character this rejects
+    /// may well be one the engine can store.
     pub const fn const_new(value: &str) -> Result<Self, ResRefError> {
         let raw = value.as_bytes();
         if raw.len() > MAX_RESREF_LEN {

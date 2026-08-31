@@ -37,6 +37,12 @@ impl TwoDaName {
     /// Windows-1252 acceptance, since extended-character 2DA names
     /// would not round-trip through `chitin.key`'s ASCII-only
     /// filename table anyway.
+    ///
+    /// # Errors
+    ///
+    /// Whatever [`ResRef::new`] reports, plus [`ResRefError::InvalidChar`] for
+    /// a Windows-1252 character outside ASCII, naming the first one. A name
+    /// `ResRef` accepts can therefore still be refused here.
     pub fn new(name: impl AsRef<str>) -> Result<Self, ResRefError> {
         let resref = ResRef::new(name)?;
         if !resref.as_bytes().iter().all(u8::is_ascii) {
@@ -84,6 +90,12 @@ impl TwoDaName {
     /// for hardcoded vanilla / known table names whose validity you
     /// can verify by inspection -- runtime-discovered names should
     /// go through [`Self::new`] instead.
+    ///
+    /// # Panics
+    ///
+    /// Panics where `name` is longer than sixteen bytes or is not ASCII. In a
+    /// `const` context that is a compile error rather than a runtime one,
+    /// which is the whole reason to reach for this over [`Self::new`].
     pub const fn from_static(name: &'static str) -> Self {
         match ResRef::const_new(name) {
             Ok(resref) => Self(resref),

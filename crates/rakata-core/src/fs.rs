@@ -14,6 +14,11 @@ use crate::ascii::cmp_ascii_case_insensitive;
 /// deterministic winner by sorting candidates on:
 /// 1. lowercase filename
 /// 2. original filename bytes
+///
+/// # Errors
+///
+/// Propagates the [`io::Error`] from reading `directory` or one of its
+/// entries. A directory that exists and holds no match is `Ok(None)`.
 pub fn find_case_insensitive_file(
     directory: &Path,
     expected_file_name: &str,
@@ -60,6 +65,11 @@ pub fn find_case_insensitive_file(
 /// Used for resolving canonical install paths like `Override/`,
 /// `modules/`, and `lips/` that mods or platform copies frequently
 /// case-fold differently.
+///
+/// # Errors
+///
+/// Propagates the [`io::Error`] from reading `directory` or one of its
+/// entries. A directory that exists and holds no match is `Ok(None)`.
 pub fn find_case_insensitive_directory(
     directory: &Path,
     expected_name: &str,

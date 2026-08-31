@@ -9,6 +9,7 @@
 #![warn(clippy::as_conversions)]
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
+#![deny(clippy::missing_errors_doc)]
 
 /// ASCII string utilities shared across KotOR crates.
 pub mod ascii;

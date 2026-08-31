@@ -82,8 +82,11 @@ pub fn decode_text(bytes: &[u8], encoding: TextEncoding) -> String {
 
 /// Decodes bytes into Unicode text using strict lossless behavior.
 ///
-/// If the input contains malformed byte sequences for the target encoding,
-/// this function returns [`DecodeTextError`] instead of inserting replacements.
+/// # Errors
+///
+/// [`DecodeTextError`] where the input holds a byte sequence `encoding` cannot
+/// represent, naming the first offending byte's index. Nothing is replaced;
+/// use [`decode_text`] for the lossy reading.
 pub fn decode_text_strict(bytes: &[u8], encoding: TextEncoding) -> Result<String, DecodeTextError> {
     let codec = encoding_rs_codec(encoding);
     let Some(decoded) = codec.decode_without_bom_handling_and_without_replacement(bytes) else {
@@ -98,8 +101,10 @@ pub fn decode_text_strict(bytes: &[u8], encoding: TextEncoding) -> Result<String
 
 /// Encodes Unicode text into bytes using strict lossless behavior.
 ///
-/// If any input character is not representable in the selected encoding, this
-/// function returns [`EncodeTextError`] instead of replacing data.
+/// # Errors
+///
+/// [`EncodeTextError`] where a character is not representable in `encoding`,
+/// naming the first one and its index. Nothing is substituted.
 pub fn encode_text(input: &str, encoding: TextEncoding) -> Result<Vec<u8>, EncodeTextError> {
     let codec = encoding_rs_codec(encoding);
     let (encoded, _actual, had_errors) = codec.encode(input);
@@ -119,6 +124,13 @@ pub fn encode_text(input: &str, encoding: TextEncoding) -> Result<Vec<u8>, Encod
 ///
 /// This mapping is shared by TLK and GFF localized-string paths so behavior
 /// stays centralized and avoids cross-crate drift.
+///
+/// # Errors
+///
+/// [`LanguageEncodingError`] for language IDs 70 through 72, the Armenian,
+/// Georgian and Tamil legacy codepages, which are the only ones deliberately
+/// left unmapped. Every other unrecognised ID falls back to Windows-1252
+/// rather than failing.
 pub fn text_encoding_for_language(
     language_id: impl Into<LanguageId>,
 ) -> Result<TextEncoding, LanguageEncodingError> {

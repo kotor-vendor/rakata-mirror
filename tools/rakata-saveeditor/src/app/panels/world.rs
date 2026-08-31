@@ -176,7 +176,7 @@ fn lists(ui: &mut Ui, document: &GffDocument, state: &mut WorldState) {
                     let path = format!("{label}[{at}]");
                     if let Ok(parsed) = path.parse() {
                         if dirty::under(document, &parsed) {
-                            ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), "*");
+                            ui.colored_label(crate::app::widgets::DIRTY, "*");
                         }
                     }
                     ui.monospace(describe(element, at));

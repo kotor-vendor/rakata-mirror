@@ -11,6 +11,14 @@
 //! reaching for `ui.label` and `ui.text_edit_singleline` to build one of these
 //! again is the thing this exists to stop.
 //!
+//! # A colour is named for what it means, not for what it is
+//!
+//! Three of the names below share a value. That is deliberate: a dirty marker,
+//! an item the installation cannot name, and a note about truncated results are
+//! three things a user learns separately, and they were three uses of one hex
+//! literal spelled out at each site. Naming them apart is what lets one of them
+//! change without a hunt through the panels for which amber meant which.
+//!
 //! # They draw into the caller's layout
 //!
 //! Nothing here opens its own [`egui::Ui::horizontal`]. A panel's find bar sits
@@ -18,7 +26,32 @@
 //! button, so the layout is the caller's to decide and only the control is
 //! shared.
 
-use egui::{Response, Ui};
+use egui::{Color32, Response, Ui};
+
+/// Something did not work.
+///
+/// A resource that will not read, a save that did not unpack, a write the
+/// document refused, a slot the load menu could not open.
+pub(super) const WRONG: Color32 = Color32::from_rgb(0xC0, 0x50, 0x30);
+
+/// Changed since the file was opened, and not yet written.
+pub(super) const DIRTY: Color32 = Color32::from_rgb(0xC0, 0x90, 0x30);
+
+/// Shown, but the installation could not confirm what it is.
+///
+/// An item whose blueprint is not there, which is what a modded save opened
+/// against vanilla looks like. Distinct from [`WRONG`]: the save is intact and
+/// this editor cannot name what it holds.
+pub(super) const UNRESOLVED: Color32 = Color32::from_rgb(0xC0, 0x90, 0x30);
+
+/// A note about what is on screen rather than about the data.
+///
+/// Results that stopped short of everything matching, or a choice explained
+/// before it is confirmed.
+pub(super) const NOTE: Color32 = Color32::from_rgb(0xC0, 0x90, 0x30);
+
+/// The row a jump sent somebody to.
+pub(super) const LANDED: Color32 = Color32::from_rgb(0x50, 0xA0, 0xC0);
 
 /// The find bar: a label, a box, and a clear that appears once there is
 /// something to clear.

@@ -36,11 +36,7 @@ use crate::app::schema;
 use crate::app::schema::ElementIdChoice;
 use crate::session::{DocumentId, SaveSession};
 
-/// What a row somebody was sent to is drawn in.
-///
-/// Distinct from the amber a dirty marker uses and the red a refusal uses,
-/// because arriving somewhere is not a warning about it.
-const LANDED: egui::Color32 = egui::Color32::from_rgb(0x50, 0xA0, 0xC0);
+use crate::app::widgets::LANDED;
 
 /// One line of the tree as drawn.
 #[derive(Debug, Clone, PartialEq)]
@@ -555,7 +551,7 @@ pub(super) fn render_panel(
                     _ => dirty::at(document, &row.path).is_some(),
                 };
                 if marked {
-                    ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), "*");
+                    ui.colored_label(crate::app::widgets::DIRTY, "*");
                 }
                 ui.monospace(&row.label);
                 // Real buttons rather than painted glyphs, so each has a
@@ -1084,7 +1080,7 @@ fn field_dialog(
             // field naming a thing rather than counting one it is not neutral.
             match &start {
                 schema::StartingValue::Unmodelled(_) => {
-                    ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), start.explain());
+                    ui.colored_label(crate::app::widgets::NOTE, start.explain());
                 }
                 schema::StartingValue::Engine(_) | schema::StartingValue::Ours(_) => {
                     ui.weak(start.explain());
@@ -1152,7 +1148,7 @@ fn delete_dialog(ui: &mut Ui, deleting: &Deletion) -> Decision<GffPath> {
                 // inside it before now does not survive the round trip.
                 ui.separator();
                 ui.colored_label(
-                    egui::Color32::from_rgb(0xC0, 0x90, 0x30),
+                    crate::app::widgets::NOTE,
                     "Something inside this has been edited. Undoing the removal restores what \
                      the file held, so those edits will not come back with it.",
                 );

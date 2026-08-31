@@ -103,7 +103,7 @@ pub(super) fn render(ui: &mut Ui, session: &SaveSession) {
             .show(ui, |ui| {
                 for finding in &findings {
                     ui.monospace(finding.origin);
-                    ui.colored_label(egui::Color32::from_rgb(0xC0, 0x50, 0x30), &finding.what);
+                    ui.colored_label(crate::app::widgets::WRONG, &finding.what);
                     ui.end_row();
                 }
             });

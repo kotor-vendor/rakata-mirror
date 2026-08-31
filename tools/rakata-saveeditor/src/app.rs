@@ -840,10 +840,7 @@ impl SaveEditorApp {
                                         ui.weak("--");
                                     }
                                 }
-                                ui.colored_label(
-                                    Color32::from_rgb(0xC0, 0x50, 0x30),
-                                    trouble(slot),
-                                );
+                                ui.colored_label(widgets::WRONG, trouble(slot));
                                 ui.end_row();
                             }
                         });

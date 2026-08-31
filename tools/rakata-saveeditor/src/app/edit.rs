@@ -45,8 +45,7 @@ use crate::app::dirty;
 use crate::app::history::History;
 use crate::session::DocumentId;
 
-/// What a refused write and an unreadable resource are both drawn in.
-const REFUSED: egui::Color32 = egui::Color32::from_rgb(0xC0, 0x50, 0x30);
+use crate::app::widgets::WRONG;
 
 /// The places whose last write did not land, and why.
 ///
@@ -326,7 +325,7 @@ impl<'a> Editor<'a> {
         // text rather than an icon: the reason is the useful part and a symbol
         // the user has to hover to read is one they will not.
         if let Some(reason) = self.failures.seen.get(&key(id, spot)) {
-            ui.colored_label(REFUSED, reason)
+            ui.colored_label(WRONG, reason)
                 .on_hover_text(format!("{spot} was not written"));
         }
     }

@@ -23,11 +23,7 @@ use rakata_formats::GffPath;
 
 use crate::app::edit::Editor;
 
-/// What a row somebody was sent to is drawn in.
-///
-/// Distinct from the amber a dirty marker uses and the red a refusal uses,
-/// because arriving somewhere is not a warning about it.
-const LANDED: egui::Color32 = egui::Color32::from_rgb(0x50, 0xA0, 0xC0);
+use crate::app::widgets::LANDED;
 use crate::session::{DocumentId, SaveSession};
 
 /// The address of one entry's field, for the document to edit through.
@@ -113,7 +109,7 @@ pub(super) fn render(
     let document = match session.document(&id) {
         Ok(document) => document,
         Err(error) => {
-            ui.colored_label(egui::Color32::from_rgb(0xC0, 0x50, 0x30), error.to_string());
+            ui.colored_label(crate::app::widgets::WRONG, error.to_string());
             return;
         }
     };

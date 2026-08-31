@@ -390,7 +390,7 @@ pub(super) fn render(
             }
             if state.found.hidden > 0 {
                 ui.colored_label(
-                    egui::Color32::from_rgb(0xC0, 0x90, 0x30),
+                    crate::app::widgets::NOTE,
                     format!(
                         "{} more matches in files that had over {MOST_PER_FILE}. \
                          Narrow the search to see them.",

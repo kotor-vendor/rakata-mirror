@@ -67,7 +67,7 @@ pub(super) fn render(
     let globals = match document.view::<GlobalVars>() {
         Ok(globals) => globals,
         Err(error) => {
-            ui.colored_label(egui::Color32::from_rgb(0xC0, 0x50, 0x30), error.to_string());
+            ui.colored_label(crate::app::widgets::WRONG, error.to_string());
             return;
         }
     };

@@ -105,7 +105,7 @@ pub(super) fn render(
     match session.document(&DocumentId::stash()) {
         Ok(_) => {}
         Err(error) => {
-            ui.colored_label(egui::Color32::from_rgb(0xC0, 0x50, 0x30), error.to_string());
+            ui.colored_label(crate::app::widgets::WRONG, error.to_string());
         }
     }
     ui.separator();
@@ -161,11 +161,11 @@ pub(super) fn render(
                         let shown_name = decoration.name().map(str::to_owned);
                         let cell = match shown_name {
                             Some(name) if flagged => {
-                                ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), name)
+                                ui.colored_label(crate::app::widgets::UNRESOLVED, name)
                             }
                             Some(name) => ui.label(name),
                             None if flagged => {
-                                ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), "?")
+                                ui.colored_label(crate::app::widgets::UNRESOLVED, "?")
                             }
                             None => ui.weak("--"),
                         };

@@ -202,7 +202,7 @@ pub(super) fn render_list(
     }
     if matches!(discovery, Discovery::Failed) {
         ui.colored_label(
-            egui::Color32::from_rgb(0xC0, 0x50, 0x30),
+            crate::app::widgets::WRONG,
             "The search for installations did not finish. The log has the detail.",
         );
         return None;

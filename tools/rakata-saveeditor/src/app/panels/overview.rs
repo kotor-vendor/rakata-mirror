@@ -84,7 +84,7 @@ fn facts(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
     if damaged {
         ui.separator();
         ui.colored_label(
-            egui::Color32::from_rgb(0xC0, 0x50, 0x30),
+            crate::app::widgets::WRONG,
             format!("This save did not unpack cleanly: {defects} resources unreadable"),
         );
     }
@@ -117,7 +117,7 @@ fn metadata_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) 
     let document = match session.document(&id) {
         Ok(document) => document,
         Err(error) => {
-            ui.colored_label(egui::Color32::from_rgb(0xC0, 0x50, 0x30), error.to_string());
+            ui.colored_label(crate::app::widgets::WRONG, error.to_string());
             return None;
         }
     };
@@ -168,7 +168,7 @@ fn purse_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
     let document = match session.document(&id) {
         Ok(document) => document,
         Err(error) => {
-            ui.colored_label(egui::Color32::from_rgb(0xC0, 0x50, 0x30), error.to_string());
+            ui.colored_label(crate::app::widgets::WRONG, error.to_string());
             return;
         }
     };

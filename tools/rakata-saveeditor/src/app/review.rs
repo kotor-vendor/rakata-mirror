@@ -70,7 +70,7 @@ pub(super) fn render(
             if let Some(hazard) = hazard {
                 if !*confirmed_hazard {
                     ui.colored_label(
-                        egui::Color32::from_rgb(0xC0, 0x50, 0x30),
+                        crate::app::widgets::WRONG,
                         format!("Before anything is written: {}.", hazard.describe()),
                     );
                     ui.label(

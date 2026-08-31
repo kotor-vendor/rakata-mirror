@@ -7,18 +7,16 @@
 //! # Why this exists at all
 //!
 //! The save editor reads the user's own installation rather than shipping
-//! extracted game data. That is only a reasonable trade if finding the
-//! installation is automatic, because the alternative is a path to type, and a
-//! path to type is what makes the tools in this space unpleasant to set up. So
-//! this crate is what stops a redistribution problem becoming a setup one.
+//! extracted game data. That trade only works if finding the installation is
+//! automatic; the alternative is a path to type, which is what makes the tools
+//! in this space unpleasant to set up.
 //!
 //! # It reports candidates, it does not choose
 //!
-//! [`discover`] returns a list. The machine this was written on carries
-//! several of each game, which is ordinary rather than exotic: anyone who mods
-//! keeps a clean copy. A function returning "the installation" would have no
-//! correct answer, so each candidate carries enough to choose between and the
-//! choice belongs to the caller.
+//! [`discover`] returns a list. Anyone who mods keeps a clean copy, so several
+//! installations of one game is the ordinary case and a function returning
+//! "the installation" would have no correct answer. Each candidate carries
+//! enough to choose between, and the choice belongs to the caller.
 //!
 //! # It does not model layouts
 //!
@@ -50,12 +48,10 @@
 //!
 //! # Case
 //!
-//! Every lookup here is case insensitive, and this is not defensive
-//! programming. Across the installations measured, `Override` and
-//! `TexturePacks` are capitalised on some and lowercase on others, and
-//! `StreamVoice` is capitalised on the GOG copy and lowercase on the Aspyr
-//! one. The difference has already produced one wrong conclusion in this
-//! project.
+//! Every lookup here is case insensitive. Across the installations measured,
+//! `Override` and `TexturePacks` are capitalised on some and lowercase on
+//! others, and `StreamVoice` is capitalised on the GOG copy and lowercase on
+//! the Aspyr one.
 //!
 //! It follows that casing says nothing about whether an install is vanilla.
 //! Where it correlated, it correlated with what had edited the folder rather

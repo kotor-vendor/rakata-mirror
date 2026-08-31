@@ -14,8 +14,8 @@
 //! breaking.
 //!
 //! So a caller whose game is somewhere else points at it, through
-//! [`examine_directory`](crate::examine_directory) or the environment variable.
-//! That covers the same user in a second and promises nothing.
+//! [`examine_directory`](crate::examine_directory) or the environment
+//! variable.
 //!
 //! Windows is a different mechanism rather than a harder version of this one:
 //! the registry names exact directories and the game root is at depth zero, so
@@ -38,14 +38,13 @@ pub const GAME_DIR_VARIABLE: &str = "RAKATA_K1_GAME_DIR";
 ///
 /// Declared rather than half-written. Facts about both are on record: the
 /// Windows registry keys for the retail, GOG and Steam installations of each
-/// game, and the several places a macOS bundle keeps its data. But nothing
-/// here has ever run on either, and a probe that has never run is a probe
-/// whose passing means nothing.
+/// game, and the several places a macOS bundle keeps its data. Nothing here
+/// has ever run on either, and a probe that has never run is a probe whose
+/// passing means nothing.
 ///
-/// The [`game_root`](crate::examine) rule is the part that would otherwise
-/// have needed the most per platform work, and it already covers what is known
-/// of both: a wrapped Windows build inside a macOS bundle is found by looking
-/// for `chitin.key`, the same as everything else.
+/// The [`game_root`](crate::examine) rule already covers what is known of
+/// both: a wrapped Windows build inside a macOS bundle is found by looking for
+/// `chitin.key`, the same as everything else.
 pub const UNIMPLEMENTED: &[&str] = &["windows", "macos"];
 
 /// Every directory worth examining, with how it was reached.

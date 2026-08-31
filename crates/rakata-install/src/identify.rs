@@ -120,17 +120,11 @@ pub struct Identified {
 /// [`SEARCH_DEPTH`] is the whole test for whether a directory is an
 /// installation; see [`Search`] for why not finding one has two answers.
 pub(crate) fn game_root(directory: &Path) -> Search {
-    // Breadth first, which is both the faster order and the right answer.
-    //
-    // Faster because every real installation answers within a few directories
-    // of the one it was found at, so a search that widens before it deepens
-    // stops almost at once, where one that deepens first walks a whole
-    // unrelated subtree before coming back up.
-    //
-    // Right because it finds the shallowest key. A directory holding both an
-    // installation and a copy of one inside it should resolve to the outer,
-    // and depth first would take whichever the filesystem happened to sort
-    // first.
+    // Breadth first finds the shallowest key: a directory holding both an
+    // installation and a copy of one inside it resolves to the outer, where
+    // depth first takes whichever the filesystem sorted first. It is also the
+    // faster order, since a real installation answers within a few directories
+    // of the one it was found at.
     let mut queue: VecDeque<(PathBuf, usize)> = VecDeque::new();
     queue.push_back((directory.to_path_buf(), 0));
     let mut budget = SEARCH_BUDGET;
@@ -144,11 +138,10 @@ pub(crate) fn game_root(directory: &Path) -> Search {
         }
         budget -= 1;
 
-        // One listing answers both questions. Asking whether the key is here
-        // and then asking what the children are used to read the directory
-        // twice, and the second read is over exactly the entries the first one
-        // already had in hand. On a Steam library that doubling is most of the
-        // cost, because almost every directory visited is some other game's.
+        // One listing answers both questions. Testing for the key and then
+        // listing the children would read the directory twice, and on a Steam
+        // library that doubling is most of the cost: almost every directory
+        // visited belongs to some other game.
         let Ok(entries) = std::fs::read_dir(&directory) else {
             continue;
         };
@@ -157,13 +150,10 @@ pub(crate) fn game_root(directory: &Path) -> Search {
         for entry in entries.flatten() {
             let path = entry.path();
             // Symlinked children are not descended into. A compatibility
-            // prefix keeps a `dosdevices` directory whose entries map drive
-            // letters onto real paths, and on this machine one of them maps
-            // `x:` to the whole home directory. Following it walks out of the
-            // prefix and finds whatever else is on the disk: it reported a
-            // stray `chitin.key` in a downloads folder as an installation. A
-            // symlink is never the only way to reach a real install, so
-            // refusing to follow one costs nothing.
+            // prefix's `dosdevices` maps drive letters onto real paths, and
+            // one mapping `x:` to the home directory walked out of the prefix
+            // and reported a stray `chitin.key` in a downloads folder as an
+            // installation. No real install is reachable only by symlink.
             let Ok(meta) = std::fs::symlink_metadata(&path) else {
                 continue;
             };

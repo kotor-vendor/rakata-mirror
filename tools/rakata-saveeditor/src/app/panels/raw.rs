@@ -23,7 +23,6 @@ use std::collections::BTreeSet;
 
 use egui::Ui;
 
-use rakata_core::{ResRef, ResourceType};
 use rakata_formats::gff::GffLabel;
 use rakata_formats::schema::GffType;
 use rakata_formats::{GffDocument, GffPath, GffPathSegment, GffStruct, GffValue};
@@ -33,6 +32,12 @@ use crate::app::history::History;
 use crate::app::schema;
 use crate::app::schema::ElementIdChoice;
 use crate::session::{DocumentId, SaveSession};
+
+/// What a row somebody was sent to is drawn in.
+///
+/// Distinct from the amber a dirty marker uses and the red a refusal uses,
+/// because arriving somewhere is not a warning about it.
+const LANDED: egui::Color32 = egui::Color32::from_rgb(0x50, 0xA0, 0xC0);
 
 /// One line of the tree as drawn.
 #[derive(Debug, Clone, PartialEq)]
@@ -119,18 +124,18 @@ fn label_of(path: &GffPath) -> String {
     }
 }
 
-/// The rows a tree shows, given what is collapsed and what is being searched
-/// for.
+/// The rows a tree shows, given what is collapsed.
 ///
 /// The walk yields the whole tree in file order; this drops what a collapsed
 /// ancestor hides. Kept apart from the drawing because it is the part that can
 /// be wrong in a way nobody would see: a row under a collapsed node still
 /// rendering, or a collapsed node swallowing its own siblings.
 ///
-/// A find narrows to matching rows and every ancestor of one, so a hit deep in
-/// a collapsed subtree is still reachable rather than filtered into nothing.
-pub(super) fn rows(document: &GffDocument, collapsed: &BTreeSet<GffPath>, find: &str) -> Vec<Row> {
-    let needle = find.to_ascii_lowercase();
+/// The find does not narrow this. Finding in a document is stepping between
+/// matches with the tree left whole, rather than hiding everything that did not
+/// match: a filtered tree answers "what matched" and loses "where it sits",
+/// which in a tree is most of what the reader wanted.
+pub(super) fn rows(document: &GffDocument, collapsed: &BTreeSet<GffPath>) -> Vec<Row> {
     let mut found = Vec::new();
     let mut elements: BTreeSet<GffPath> = BTreeSet::new();
 
@@ -157,7 +162,7 @@ pub(super) fn rows(document: &GffDocument, collapsed: &BTreeSet<GffPath>, find: 
             let hidden = collapsed
                 .iter()
                 .any(|shut| element != *shut && element.starts_with(shut));
-            if hidden || !needle.is_empty() {
+            if hidden {
                 continue;
             }
             found.push(Row {
@@ -180,9 +185,6 @@ pub(super) fn rows(document: &GffDocument, collapsed: &BTreeSet<GffPath>, find: 
         if hidden {
             continue;
         }
-        if !needle.is_empty() && !matches_here(document, &path, value, &needle) {
-            continue;
-        }
         found.push(Row {
             depth: path.segments().len().saturating_sub(1),
             label: label_of(&path),
@@ -194,22 +196,31 @@ pub(super) fn rows(document: &GffDocument, collapsed: &BTreeSet<GffPath>, find: 
     found
 }
 
-/// Whether a row matches a find, itself or through something under it.
+/// Every address in the document matching `find`, in tree order.
 ///
-/// A container matching only through a descendant still shows, or a hit inside
-/// it would have nowhere to hang.
-fn matches_here(document: &GffDocument, path: &GffPath, value: &GffValue, needle: &str) -> bool {
-    if label_of(path).to_ascii_lowercase().contains(needle)
-        || render(value).to_ascii_lowercase().contains(needle)
-    {
-        return true;
+/// One walk. The filter this replaced asked, per row, whether anything beneath
+/// it matched, which walked the whole document again for every container: on a
+/// module GIT that is tens of thousands of walks over tens of thousands of
+/// nodes, per keystroke.
+///
+/// Only the node that really matches, rather than its ancestors too. Stepping
+/// to a hit expands what is above it, so a container has no reason to count as
+/// a match on its descendant's behalf.
+fn matching(document: &GffDocument, find: &str) -> Vec<GffPath> {
+    let needle = find.trim().to_ascii_lowercase();
+    if needle.is_empty() {
+        return Vec::new();
     }
-    expandable(value)
-        && document.gff().root.walk().any(|(under, value)| {
-            under.starts_with(path)
-                && (label_of(&under).to_ascii_lowercase().contains(needle)
-                    || render(value).to_ascii_lowercase().contains(needle))
+    document
+        .gff()
+        .root
+        .walk()
+        .filter(|(path, value)| {
+            label_of(path).to_ascii_lowercase().contains(&needle)
+                || render(value).to_ascii_lowercase().contains(&needle)
         })
+        .map(|(path, _)| path)
+        .collect()
 }
 
 /// Every document in the save whose tree can be opened, grouped as a save is.
@@ -224,46 +235,18 @@ fn matches_here(document: &GffDocument, path: &GffPath, value: &GffValue, needle
 /// carry a `CORRUPT.res`, and offering a tree over either would open on an
 /// error rather than on a tree.
 fn openable(session: &SaveSession) -> Vec<(String, DocumentId)> {
-    let save = session.save();
-    let mut found = Vec::new();
-
-    for file in save.files() {
-        let name = file.name();
-        // The archive is the container the other two tiers come out of, and
-        // the screenshot is an image. Neither is a tree.
-        if name.eq_ignore_ascii_case("SAVEGAME.sav") || name.eq_ignore_ascii_case("Screen.tga") {
-            continue;
-        }
-        found.push((
-            format!("sidecar  {name}"),
-            DocumentId::Sidecar(name.to_owned()),
-        ));
-    }
-
-    // By name alone, and deduplicated, because a session document is keyed by
-    // name alone: two archive entries sharing a resref are one document as far
-    // as anything here can address, and listing it twice would offer a choice
-    // that is not one.
-    let mut named = BTreeSet::new();
-    for (resref, _type) in save.session_resources() {
-        if named.insert(resref) {
-            found.push((format!("session  {resref}"), DocumentId::Session(resref)));
-        }
-    }
-
-    let modules: Vec<ResRef> = save.modules().copied().collect();
-    for module in modules {
-        for resource in [ResourceType::Ifo, ResourceType::Are, ResourceType::Git] {
-            found.push((
-                format!("{module}  {resource:?}"),
-                DocumentId::Module {
-                    module,
-                    resource: resource.into(),
-                },
-            ));
-        }
-    }
-    found
+    session
+        .documents()
+        .into_iter()
+        .map(|id| {
+            let kind = match &id {
+                DocumentId::Sidecar(_) => "sidecar",
+                DocumentId::Session(_) => "session",
+                DocumentId::Module { .. } => "module",
+            };
+            (format!("{kind}  {id}"), id)
+        })
+        .collect()
 }
 
 /// Draws a value as something that can be changed, answering the new one.
@@ -406,6 +389,28 @@ pub(super) fn render_panel(
         if !state.find.is_empty() && ui.button("clear").clicked() {
             state.find.clear();
         }
+        if !state.find.trim().is_empty() {
+            // Stepping rather than filtering, so the tree keeps its shape and a
+            // match is read where it sits rather than in a list of survivors.
+            let total = state.found.len();
+            if total == 0 {
+                ui.weak("no matches");
+            } else {
+                if ui
+                    .small_button("<")
+                    .on_hover_text("previous match")
+                    .clicked()
+                {
+                    state.at = (state.at + total - 1) % total;
+                    state.stepping = true;
+                }
+                if ui.small_button(">").on_hover_text("next match").clicked() {
+                    state.at = (state.at + 1) % total;
+                    state.stepping = true;
+                }
+                ui.weak(format!("{} of {total}", state.at + 1));
+            }
+        }
         // The root is the one struct with no row of its own, so its add lives
         // here. Without it a file's top level would be the only struct in the
         // tree nothing could be added to.
@@ -429,9 +434,28 @@ pub(super) fn render_panel(
         return None;
     };
 
-    let rows = rows(document, &state.collapsed, &state.find);
+    // Rescanned when the text changes. An edit can create or destroy a match,
+    // so the document's own edited state is part of what the scan was of:
+    // without it, changing a value under a live find leaves the count stale.
+    let scanned_for = format!("{}\u{0}{}", state.find, document.changes().len());
+    if state.scanned != scanned_for {
+        state.found = matching(document, &state.find);
+        state.scanned = scanned_for;
+        state.at = 0;
+        state.stepping = !state.found.is_empty();
+    }
+
+    // Every ancestor of the match reopened, or it sits inside something shut
+    // and the tree would scroll to where it is not.
+    if state.stepping {
+        if let Some(at) = state.found.get(state.at).cloned() {
+            state.collapsed.retain(|shut| !at.starts_with(shut));
+        }
+    }
+
+    let rows = rows(document, &state.collapsed);
     if rows.is_empty() {
-        ui.label("Nothing here matches that.");
+        ui.label("This file holds nothing.");
         return None;
     }
 
@@ -442,107 +466,135 @@ pub(super) fn render_panel(
     let mut deleting: Option<GffPath> = None;
     let mut retype: Option<(GffPath, i32)> = None;
     let line = ui.text_style_height(&egui::TextStyle::Monospace) + 6.0;
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show_rows(ui, line, rows.len(), |ui, visible| {
-            for row in &rows[visible] {
-                ui.horizontal(|ui| {
-                    // Through a narrow integer rather than a cast. A tree
-                    // deep enough to overflow it would be unreadable long
-                    // before, so clamping is the honest floor.
-                    let steps = u16::try_from(row.depth).unwrap_or(u16::MAX);
-                    ui.add_space(f32::from(steps) * 14.0);
-                    if row.expandable {
-                        let shut = state.collapsed.contains(&row.path);
-                        if ui.small_button(if shut { "+" } else { "-" }).clicked() {
-                            toggled = Some(row.path.clone());
+    // The list is virtualised, so a target that is not currently built cannot
+    // be asked to scroll itself into view. Its row index times the line height
+    // is where it sits, which is the same arithmetic the scroll area itself
+    // does.
+    let target = state
+        .stepping
+        .then(|| state.found.get(state.at).cloned())
+        .flatten();
+    state.stepping = false;
+    let jump = target.and_then(|at| {
+        let index = rows.iter().position(|row| row.path == at)?;
+        // `f32::from` is the only lossless integer conversion and it takes a
+        // `u16`, so the index is split rather than cast. Clamping to `u16`
+        // instead would send a tree past 65,535 rows to the bottom rather than
+        // to the row somebody asked for.
+        let index = u32::try_from(index).unwrap_or(u32::MAX);
+        let high = u16::try_from(index >> 16).expect("a u32 shifted right 16 fits a u16");
+        let low = u16::try_from(index & 0xFFFF).expect("a u32 masked to 16 bits fits a u16");
+        Some((f32::from(high) * 65_536.0 + f32::from(low)) * line)
+    });
+    let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]);
+    if let Some(offset) = jump {
+        area = area.vertical_scroll_offset(offset);
+    }
+    area.show_rows(ui, line, rows.len(), |ui, visible| {
+        for row in &rows[visible] {
+            // The row somebody was sent to, tinted so a jump into a tree of
+            // thousands lands visibly rather than merely nearby.
+            let landed = state.found.get(state.at) == Some(&row.path);
+            ui.horizontal(|ui| {
+                if landed {
+                    ui.visuals_mut().override_text_color = Some(LANDED);
+                }
+                // Through a narrow integer rather than a cast. A tree
+                // deep enough to overflow it would be unreadable long
+                // before, so clamping is the honest floor.
+                let steps = u16::try_from(row.depth).unwrap_or(u16::MAX);
+                ui.add_space(f32::from(steps) * 14.0);
+                if row.expandable {
+                    let shut = state.collapsed.contains(&row.path);
+                    if ui.small_button(if shut { "+" } else { "-" }).clicked() {
+                        toggled = Some(row.path.clone());
+                    }
+                } else {
+                    ui.add_space(20.0);
+                }
+                // A container carries the mark of anything under it, or a
+                // change inside a collapsed node would be invisible exactly
+                // when it matters most.
+                let marked = match row.kind {
+                    // An element's id records against its list, so nothing
+                    // is keyed at the element's own address. Derived from
+                    // the list's recorded `before` rather than given a
+                    // second record, which is what the review row and the
+                    // revert action already do.
+                    RowKind::Element => {
+                        dirty::under(document, &row.path)
+                            || dirty::element_id_moved(document, &row.path)
+                    }
+                    _ if row.expandable => dirty::under(document, &row.path),
+                    _ => dirty::at(document, &row.path).is_some(),
+                };
+                if marked {
+                    ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), "*");
+                }
+                ui.monospace(&row.label);
+                // Real buttons rather than painted glyphs, so each has a
+                // response and an accessibility node behind it.
+                match row.kind {
+                    RowKind::List => {
+                        if ui
+                            .small_button("add element")
+                            .on_hover_text("append an element to this list")
+                            .clicked()
+                        {
+                            opening = Some(row.path.clone());
                         }
-                    } else {
-                        ui.add_space(20.0);
                     }
-                    // A container carries the mark of anything under it, or a
-                    // change inside a collapsed node would be invisible exactly
-                    // when it matters most.
-                    let marked = match row.kind {
-                        // An element's id records against its list, so nothing
-                        // is keyed at the element's own address. Derived from
-                        // the list's recorded `before` rather than given a
-                        // second record, which is what the review row and the
-                        // revert action already do.
-                        RowKind::Element => {
-                            dirty::under(document, &row.path)
-                                || dirty::element_id_moved(document, &row.path)
+                    RowKind::Struct | RowKind::Element => {
+                        if ui
+                            .small_button("add field")
+                            .on_hover_text("add a field to this struct")
+                            .clicked()
+                        {
+                            opening_field = Some(row.path.clone());
                         }
-                        _ if row.expandable => dirty::under(document, &row.path),
-                        _ => dirty::at(document, &row.path).is_some(),
-                    };
-                    if marked {
-                        ui.colored_label(egui::Color32::from_rgb(0xC0, 0x90, 0x30), "*");
                     }
-                    ui.monospace(&row.label);
-                    // Real buttons rather than painted glyphs, so each has a
-                    // response and an accessibility node behind it.
-                    match row.kind {
-                        RowKind::List => {
-                            if ui
-                                .small_button("add element")
-                                .on_hover_text("append an element to this list")
-                                .clicked()
-                            {
-                                opening = Some(row.path.clone());
-                            }
+                    RowKind::Scalar => {}
+                }
+                // Offered on every row, containers included. A container
+                // removal is one change entry whose `before` holds the
+                // whole subtree, so it reverts exactly and in one row.
+                if ui
+                    .small_button("delete")
+                    .on_hover_text("remove this from the file")
+                    .clicked()
+                {
+                    deleting = Some(row.path.clone());
+                }
+                // An element's own value is its struct id, which several
+                // formats give meaning to and no field repeats. `get_at`
+                // cannot serve this row, so the id is what it shows.
+                if row.kind == RowKind::Element {
+                    if let Ok(held) = document.struct_id_at(&row.path) {
+                        ui.label("struct id");
+                        let mut staged = held;
+                        if ui.add(egui::DragValue::new(&mut staged)).changed() {
+                            retype = Some((row.path.clone(), staged));
                         }
-                        RowKind::Struct | RowKind::Element => {
-                            if ui
-                                .small_button("add field")
-                                .on_hover_text("add a field to this struct")
-                                .clicked()
-                            {
-                                opening_field = Some(row.path.clone());
-                            }
-                        }
-                        RowKind::Scalar => {}
                     }
-                    // Offered on every row, containers included. A container
-                    // removal is one change entry whose `before` holds the
-                    // whole subtree, so it reverts exactly and in one row.
-                    if ui
-                        .small_button("delete")
-                        .on_hover_text("remove this from the file")
-                        .clicked()
-                    {
-                        deleting = Some(row.path.clone());
+                    return;
+                }
+                // A container is described rather than edited; its
+                // contents are its own rows.
+                if row.expandable {
+                    if let Ok(value) = document.get_at(&row.path) {
+                        ui.weak(render(value));
                     }
-                    // An element's own value is its struct id, which several
-                    // formats give meaning to and no field repeats. `get_at`
-                    // cannot serve this row, so the id is what it shows.
-                    if row.kind == RowKind::Element {
-                        if let Ok(held) = document.struct_id_at(&row.path) {
-                            ui.label("struct id");
-                            let mut staged = held;
-                            if ui.add(egui::DragValue::new(&mut staged)).changed() {
-                                retype = Some((row.path.clone(), staged));
-                            }
-                        }
-                        return;
-                    }
-                    // A container is described rather than edited; its
-                    // contents are its own rows.
-                    if row.expandable {
-                        if let Ok(value) = document.get_at(&row.path) {
-                            ui.weak(render(value));
-                        }
-                        return;
-                    }
-                    let Ok(value) = document.get_at(&row.path) else {
-                        return;
-                    };
-                    if let Some(staged) = editor(ui, value) {
-                        edit = Some((row.path.clone(), staged));
-                    }
-                });
-            }
-        });
+                    return;
+                }
+                let Ok(value) = document.get_at(&row.path) else {
+                    return;
+                };
+                if let Some(staged) = editor(ui, value) {
+                    edit = Some((row.path.clone(), staged));
+                }
+            });
+        }
+    });
 
     if let Some(path) = toggled {
         if !state.collapsed.remove(&path) {
@@ -684,6 +736,21 @@ pub(crate) struct RawState {
     pub(crate) adding_field: Option<AddField>,
     /// A container removal waiting on an answer.
     pub(crate) deleting: Option<Deletion>,
+    /// Every address matching the find, in tree order.
+    ///
+    /// Recomputed when the text changes rather than per frame, and when the
+    /// document is edited, since an edit can create or destroy a match.
+    found: Vec<GffPath>,
+    /// Which match the tree is showing, when there are any.
+    at: usize,
+    /// What `found` was computed from, so a scan runs on a change.
+    scanned: String,
+    /// Whether the current match still needs bringing into view.
+    ///
+    /// Set when the user steps and cleared on the frame it is honoured. A
+    /// scroll repeated every frame would pin the view to the match and make
+    /// the tree unscrollable.
+    stepping: bool,
 }
 
 /// A container the user has asked to remove, and what removing it takes.
@@ -1117,7 +1184,7 @@ mod tests {
     #[test]
     fn an_open_tree_is_the_file_plus_a_row_per_element() {
         let document = document_of("000000 - QUICKSAVE", "PARTYTABLE.res");
-        let shown = rows(&document, &BTreeSet::new(), "");
+        let shown = rows(&document, &BTreeSet::new());
 
         let walked: BTreeSet<GffPath> = document.gff().root.walk().map(|(path, _)| path).collect();
         assert!(
@@ -1156,7 +1223,7 @@ mod tests {
     #[test]
     fn a_collapsed_node_hides_its_own_subtree_and_no_more() {
         let document = document_of("000000 - QUICKSAVE", "PARTYTABLE.res");
-        let open = rows(&document, &BTreeSet::new(), "");
+        let open = rows(&document, &BTreeSet::new());
 
         let container = open
             .iter()
@@ -1172,7 +1239,7 @@ mod tests {
 
         let mut shut = BTreeSet::new();
         shut.insert(container.clone());
-        let closed = rows(&document, &shut, "");
+        let closed = rows(&document, &shut);
 
         assert_eq!(closed.len(), open.len() - under, "the wrong rows went");
         assert!(
@@ -1187,43 +1254,102 @@ mod tests {
         );
     }
 
-    /// A find keeps the rows that match and the containers they hang from.
+    /// A find names the nodes that match and nothing else.
     ///
-    /// Filtering to matches alone would leave a hit at depth three with no
-    /// ancestor above it, which reads as a flat list of orphans.
+    /// The filter this replaced counted a container as a match when anything
+    /// beneath it matched, because a hit needed its ancestors present to hang
+    /// from. Stepping expands what is above a match instead, so a container
+    /// matching on its descendant's behalf would be a stop nobody asked for:
+    /// walking a hundred structs to reach one field.
     #[test]
-    fn a_find_keeps_the_path_to_each_hit() {
+    fn a_find_names_only_what_matches() {
         let document = document_of("000000 - QUICKSAVE", "PARTYTABLE.res");
-        let all = rows(&document, &BTreeSet::new(), "");
+        let all = rows(&document, &BTreeSet::new());
         let deep = all
             .iter()
             .find(|row| row.depth > 0 && !row.expandable)
             .expect("the fixture nests")
             .clone();
 
-        let hits = rows(&document, &BTreeSet::new(), &deep.label);
-        assert!(hits.len() < all.len(), "the find narrowed nothing");
+        let hits = matching(&document, &deep.label);
         assert!(
-            hits.iter().any(|row| row.path == deep.path),
-            "the row searched for is not in its own results"
+            hits.contains(&deep.path),
+            "the row searched for is not among its own matches"
         );
-
-        // Every hit's ancestors are present, so nothing dangles.
-        for row in &hits {
-            for taken in 1..row.path.segments().len() {
-                let ancestor = GffPath::new(row.path.segments()[..taken].to_vec());
-                // Only field-terminated prefixes are rows; an index prefix is
-                // part of the row below it rather than a line of its own.
-                if !matches!(ancestor.segments().last(), Some(GffPathSegment::Field(_))) {
-                    continue;
-                }
-                assert!(
-                    hits.iter().any(|candidate| candidate.path == ancestor),
-                    "`{}` is shown without `{ancestor}` above it",
-                    row.path
-                );
-            }
+        for hit in &hits {
+            assert!(
+                label_of(hit)
+                    .to_ascii_lowercase()
+                    .contains(&deep.label.to_ascii_lowercase())
+                    || document.get_at(hit).is_ok_and(|value| render(value)
+                        .to_ascii_lowercase()
+                        .contains(&deep.label.to_ascii_lowercase())),
+                "`{hit}` matches neither by label nor by value"
+            );
         }
+    }
+
+    /// The tree keeps its shape while a find is live.
+    ///
+    /// The whole difference between finding and filtering. A filtered tree
+    /// answers what matched and loses where it sits, and where it sits is most
+    /// of what a tree is for.
+    #[test]
+    fn a_find_does_not_narrow_the_tree() {
+        let document = document_of("000000 - QUICKSAVE", "PARTYTABLE.res");
+        let before = rows(&document, &BTreeSet::new()).len();
+        let deep = rows(&document, &BTreeSet::new())
+            .into_iter()
+            .find(|row| row.depth > 0 && !row.expandable)
+            .expect("the fixture nests");
+
+        assert!(
+            !matching(&document, &deep.label).is_empty(),
+            "the needle matches nothing, so this proves nothing"
+        );
+        assert_eq!(
+            rows(&document, &BTreeSet::new()).len(),
+            before,
+            "the tree lost rows to a find"
+        );
+    }
+
+    /// Matches come back in tree order, so stepping goes down the file.
+    #[test]
+    fn matches_arrive_in_tree_order() {
+        let document = document_of("000000 - QUICKSAVE", "PARTYTABLE.res");
+        let order: Vec<GffPath> = rows(&document, &BTreeSet::new())
+            .into_iter()
+            .map(|row| row.path)
+            .collect();
+
+        let hits = matching(&document, "JNL");
+        assert!(hits.len() > 2, "too few matches to have an order");
+        let mut last = None;
+        for hit in &hits {
+            let Some(seen) = order.iter().position(|row| row == hit) else {
+                continue;
+            };
+            if let Some(last) = last {
+                assert!(seen > last, "`{hit}` came back out of tree order");
+            }
+            last = Some(seen);
+        }
+    }
+
+    /// A find matches a value, not only a label.
+    ///
+    /// Somebody looking for a quest they know is at stage 30 types 30.
+    #[test]
+    fn a_find_matches_a_value() {
+        let document = document_of("000000 - QUICKSAVE", "PARTYTABLE.res");
+        let at = path("JNL_Entries[0].JNL_State");
+        let stage = render(document.get_at(&at).expect("a stage"));
+
+        assert!(
+            matching(&document, &stage).contains(&at),
+            "searching for a stage's own value did not find it"
+        );
     }
 
     /// A container carries the mark of a change under it, so an edit inside a
@@ -1296,7 +1422,7 @@ mod tests {
     #[test]
     fn an_empty_list_still_offers_somewhere_to_add() {
         let document = one_of_each();
-        let shown = rows(&document, &BTreeSet::new(), "");
+        let shown = rows(&document, &BTreeSet::new());
 
         let empty = shown
             .iter()

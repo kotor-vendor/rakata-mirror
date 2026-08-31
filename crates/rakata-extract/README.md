@@ -4,7 +4,7 @@ Tiered resource VFS and game-installation access.
 
 ## Scope
 
-Higher-level lookup composition built on `rakata-formats` and `rakata-core`. Handles the realities of finding K1 resources on disk: composite modules (the `.rim` + `_s.rim` + `_dlg.erf` triple), override directories, KEY/BIF chains, and the lazy-loaded 2DA cache resolved typed views borrow at construction and the linter holds for a pass.
+Higher-level lookup composition built on `rakata-formats` and `rakata-core`. Handles the realities of finding K1 resources on disk: composite modules (the `.rim` + `_s.rim` + `_dlg.erf` triple), override directories, KEY/BIF chains, and the lazy-loaded 2DA cache that `InstallContent` and the linter hold for a pass.
 
 ## Key Features
 
@@ -24,6 +24,6 @@ Higher-level lookup composition built on `rakata-formats` and `rakata-core`. Han
 
 ## Out of Scope
 
-Game-installation detection / probing -- downstream consumers own platform-specific discovery (Steam libraries, GOG paths, Linux Wine prefixes, etc.).
+Game-installation detection / probing. `rakata-install` owns platform-specific discovery (Steam libraries, GOG manifests, Linux compatibility prefixes) and hands back the game root `GameVfs::from_game_root` takes. This crate knows nothing about operating systems.
 
 The save *domain* also lives elsewhere. This crate mounts a save's bytes and serves them through the tier ladder; the folder model (which file in a save folder is the archive, what the sidecars are called, how a folder name encodes a slot), the sidecar typed views, and per-module saved state all belong to the save crate above it.

@@ -4,7 +4,7 @@ K1 save-game backend APIs.
 
 ## Scope
 
-Read and write helpers for the canonical K1 split-save layout: `SAVEGAME.sav`, `savenfo.res`, `PARTYTABLE.res`, `GLOBALVARS.res` and `Screen.tga` in one save directory. Pairs with `rakata-saveeditor` (the GUI frontend) but is usable on its own from any application.
+Read and write helpers for the canonical K1 split-save layout: `SAVEGAME.sav` and the sidecars beside it in one save directory. `savenfo.res`, `PARTYTABLE.res` and `GLOBALVARS.res` are always there; `Screen.tga`, the autosave-only `pifo.ifo` and the `CORRUPT.res` marker are each conditional, so a folder carrying only some of them is ordinary rather than damaged. Pairs with `rakata-saveeditor` (the GUI frontend) but is usable on its own from any application.
 
 ## Key Features
 

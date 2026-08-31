@@ -44,6 +44,7 @@
 #![forbid(unsafe_code)]
 #![warn(clippy::as_conversions)]
 #![deny(missing_docs)]
+#![deny(clippy::missing_errors_doc)]
 
 /// Typed ARE (`.are`) area environment and conversion helpers.
 pub mod are;

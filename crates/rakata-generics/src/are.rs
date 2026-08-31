@@ -594,6 +594,12 @@ pub enum AreError {
 }
 
 /// Reads typed ARE data from a reader at the current stream position.
+///
+/// # Errors
+///
+/// [`AreError::Gff`] when the stream is not a readable GFF, and
+/// [`AreError::UnsupportedFileType`] when it is a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -604,6 +610,12 @@ pub fn read_are<R: Read>(reader: &mut R) -> Result<Are, AreError> {
 }
 
 /// Reads typed ARE data directly from bytes.
+///
+/// # Errors
+///
+/// [`AreError::Gff`] when `bytes` are not a readable GFF, and
+/// [`AreError::UnsupportedFileType`] when they are a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
@@ -614,6 +626,12 @@ pub fn read_are_from_bytes(bytes: &[u8]) -> Result<Are, AreError> {
 }
 
 /// Authors the ARE file the typed view describes, into a writer.
+///
+/// # Errors
+///
+/// [`AreError::Gff`] when the writer fails or a value will not encode. The
+/// typed view fixes the file type, so `UnsupportedFileType` cannot arise on
+/// this side.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, are))
@@ -625,6 +643,11 @@ pub fn author_are<W: Write>(writer: &mut W, are: &Are) -> Result<(), AreError> {
 }
 
 /// Authors the ARE file the typed view describes, as bytes.
+///
+/// # Errors
+///
+/// [`AreError::Gff`] when a value will not encode. Writing into a `Vec` has no
+/// I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(are)))]
 pub fn author_are_to_vec(are: &Are) -> Result<Vec<u8>, AreError> {
     let mut cursor = Cursor::new(Vec::new());

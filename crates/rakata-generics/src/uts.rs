@@ -212,6 +212,12 @@ pub enum UtsError {
 }
 
 /// Reads typed UTS data from a reader at the current stream position.
+///
+/// # Errors
+///
+/// [`UtsError::Gff`] when the stream is not a readable GFF, and
+/// [`UtsError::UnsupportedFileType`] when it is a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -222,6 +228,12 @@ pub fn read_uts<R: Read>(reader: &mut R) -> Result<Uts, UtsError> {
 }
 
 /// Reads typed UTS data directly from bytes.
+///
+/// # Errors
+///
+/// [`UtsError::Gff`] when `bytes` are not a readable GFF, and
+/// [`UtsError::UnsupportedFileType`] when they are a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
@@ -232,6 +244,12 @@ pub fn read_uts_from_bytes(bytes: &[u8]) -> Result<Uts, UtsError> {
 }
 
 /// Authors the UTS file the typed view describes, into a writer.
+///
+/// # Errors
+///
+/// [`UtsError::Gff`] when the writer fails or a value will not encode. The
+/// typed view fixes the file type, so `UnsupportedFileType` cannot arise on
+/// this side.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, uts))
@@ -243,6 +261,11 @@ pub fn author_uts<W: Write>(writer: &mut W, uts: &Uts) -> Result<(), UtsError> {
 }
 
 /// Authors the UTS file the typed view describes, as bytes.
+///
+/// # Errors
+///
+/// [`UtsError::Gff`] when a value will not encode. Writing into a `Vec` has no
+/// I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(uts)))]
 pub fn author_uts_to_vec(uts: &Uts) -> Result<Vec<u8>, UtsError> {
     let mut cursor = Cursor::new(Vec::new());

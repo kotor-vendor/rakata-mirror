@@ -773,6 +773,12 @@ pub enum UtcError {
 }
 
 /// Reads typed UTC data from a reader at the current stream position.
+///
+/// # Errors
+///
+/// [`UtcError::Gff`] when the stream is not a readable GFF, and
+/// [`UtcError::UnsupportedFileType`] when it is a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -783,6 +789,12 @@ pub fn read_utc<R: Read>(reader: &mut R) -> Result<Utc, UtcError> {
 }
 
 /// Reads typed UTC data directly from bytes.
+///
+/// # Errors
+///
+/// [`UtcError::Gff`] when `bytes` are not a readable GFF, and
+/// [`UtcError::UnsupportedFileType`] when they are a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
@@ -793,6 +805,12 @@ pub fn read_utc_from_bytes(bytes: &[u8]) -> Result<Utc, UtcError> {
 }
 
 /// Authors the UTC file the typed view describes, into a writer.
+///
+/// # Errors
+///
+/// [`UtcError::Gff`] when the writer fails or a value will not encode. The
+/// typed view fixes the file type, so `UnsupportedFileType` cannot arise on
+/// this side.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, utc))
@@ -804,6 +822,11 @@ pub fn author_utc<W: Write>(writer: &mut W, utc: &Utc) -> Result<(), UtcError> {
 }
 
 /// Authors the UTC file the typed view describes, as bytes.
+///
+/// # Errors
+///
+/// [`UtcError::Gff`] when a value will not encode. Writing into a `Vec` has no
+/// I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(utc)))]
 pub fn author_utc_to_vec(utc: &Utc) -> Result<Vec<u8>, UtcError> {
     let mut cursor = Cursor::new(Vec::new());

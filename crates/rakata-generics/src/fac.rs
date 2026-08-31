@@ -129,6 +129,12 @@ impl Fac {
     ///
     /// Only pairs whose *effective* standing is the default are dropped, so a
     /// deliberately out-of-range value is still written out.
+    ///
+    /// # Panics
+    ///
+    /// Panics where the reputation list holds more than [`i32::MAX`] entries,
+    /// since an element's struct id is its own index. A table that large
+    /// cannot be built from any file this crate reads.
     pub fn to_gff(&self) -> Gff {
         let mut root = GffStruct::new(-1);
         self.write_declared(&mut root);
@@ -301,6 +307,12 @@ pub enum FacError {
 }
 
 /// Reads typed FAC data from a reader at the current stream position.
+///
+/// # Errors
+///
+/// [`FacError::Gff`] when the stream is not a readable GFF, and
+/// [`FacError::UnsupportedFileType`] when it is a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -311,6 +323,12 @@ pub fn read_fac<R: Read>(reader: &mut R) -> Result<Fac, FacError> {
 }
 
 /// Reads typed FAC data directly from bytes.
+///
+/// # Errors
+///
+/// [`FacError::Gff`] when `bytes` are not a readable GFF, and
+/// [`FacError::UnsupportedFileType`] when they are a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
@@ -321,6 +339,12 @@ pub fn read_fac_from_bytes(bytes: &[u8]) -> Result<Fac, FacError> {
 }
 
 /// Authors the FAC file the typed view describes, into a writer.
+///
+/// # Errors
+///
+/// [`FacError::Gff`] when the writer fails or a value will not encode. The
+/// typed view fixes the file type, so `UnsupportedFileType` cannot arise on
+/// this side.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, fac))
@@ -332,6 +356,11 @@ pub fn author_fac<W: Write>(writer: &mut W, fac: &Fac) -> Result<(), FacError> {
 }
 
 /// Authors the FAC file the typed view describes, as bytes.
+///
+/// # Errors
+///
+/// [`FacError::Gff`] when a value will not encode. Writing into a `Vec` has no
+/// I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(fac)))]
 pub fn author_fac_to_vec(fac: &Fac) -> Result<Vec<u8>, FacError> {
     let mut cursor = Cursor::new(Vec::new());

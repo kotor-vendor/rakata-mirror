@@ -487,6 +487,12 @@ pub enum DlgError {
 }
 
 /// Reads typed DLG data from a reader at the current stream position.
+///
+/// # Errors
+///
+/// [`DlgError::Gff`] when the stream is not a readable GFF, and
+/// [`DlgError::UnsupportedFileType`] when it is a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -497,6 +503,12 @@ pub fn read_dlg<R: Read>(reader: &mut R) -> Result<Dlg, DlgError> {
 }
 
 /// Reads typed DLG data directly from bytes.
+///
+/// # Errors
+///
+/// [`DlgError::Gff`] when `bytes` are not a readable GFF, and
+/// [`DlgError::UnsupportedFileType`] when they are a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
@@ -507,6 +519,12 @@ pub fn read_dlg_from_bytes(bytes: &[u8]) -> Result<Dlg, DlgError> {
 }
 
 /// Authors the DLG file the typed view describes, into a writer.
+///
+/// # Errors
+///
+/// [`DlgError::Gff`] when the writer fails or a value will not encode. The
+/// typed view fixes the file type, so `UnsupportedFileType` cannot arise on
+/// this side.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, dlg))
@@ -518,6 +536,11 @@ pub fn author_dlg<W: Write>(writer: &mut W, dlg: &Dlg) -> Result<(), DlgError> {
 }
 
 /// Authors the DLG file the typed view describes, as bytes.
+///
+/// # Errors
+///
+/// [`DlgError::Gff`] when a value will not encode. Writing into a `Vec` has no
+/// I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(dlg)))]
 pub fn author_dlg_to_vec(dlg: &Dlg) -> Result<Vec<u8>, DlgError> {
     let mut cursor = Cursor::new(Vec::new());

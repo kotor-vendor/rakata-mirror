@@ -415,6 +415,12 @@ pub enum IfoError {
 }
 
 /// Reads typed IFO data from a reader at the current stream position.
+///
+/// # Errors
+///
+/// [`IfoError::Gff`] when the stream is not a readable GFF, and
+/// [`IfoError::UnsupportedFileType`] when it is a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -425,6 +431,12 @@ pub fn read_ifo<R: Read>(reader: &mut R) -> Result<Ifo, IfoError> {
 }
 
 /// Reads typed IFO data directly from bytes.
+///
+/// # Errors
+///
+/// [`IfoError::Gff`] when `bytes` are not a readable GFF, and
+/// [`IfoError::UnsupportedFileType`] when they are a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
@@ -435,6 +447,12 @@ pub fn read_ifo_from_bytes(bytes: &[u8]) -> Result<Ifo, IfoError> {
 }
 
 /// Authors the IFO file the typed view describes, into a writer.
+///
+/// # Errors
+///
+/// [`IfoError::Gff`] when the writer fails or a value will not encode. The
+/// typed view fixes the file type, so `UnsupportedFileType` cannot arise on
+/// this side.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, ifo))
@@ -446,6 +464,11 @@ pub fn author_ifo<W: Write>(writer: &mut W, ifo: &Ifo) -> Result<(), IfoError> {
 }
 
 /// Authors the IFO file the typed view describes, as bytes.
+///
+/// # Errors
+///
+/// [`IfoError::Gff`] when a value will not encode. Writing into a `Vec` has no
+/// I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(ifo)))]
 pub fn author_ifo_to_vec(ifo: &Ifo) -> Result<Vec<u8>, IfoError> {
     let mut cursor = Cursor::new(Vec::new());

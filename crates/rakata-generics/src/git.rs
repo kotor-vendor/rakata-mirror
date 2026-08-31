@@ -547,6 +547,12 @@ pub enum GitError {
 }
 
 /// Reads typed GIT data from a reader at the current stream position.
+///
+/// # Errors
+///
+/// [`GitError::Gff`] when the stream is not a readable GFF, and
+/// [`GitError::UnsupportedFileType`] when it is a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -557,6 +563,12 @@ pub fn read_git<R: Read>(reader: &mut R) -> Result<Git, GitError> {
 }
 
 /// Reads typed GIT data directly from bytes.
+///
+/// # Errors
+///
+/// [`GitError::Gff`] when `bytes` are not a readable GFF, and
+/// [`GitError::UnsupportedFileType`] when they are a GFF of some other format,
+/// carrying the fourcc that was found.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
@@ -567,6 +579,12 @@ pub fn read_git_from_bytes(bytes: &[u8]) -> Result<Git, GitError> {
 }
 
 /// Authors the GIT file the typed view describes, into a writer.
+///
+/// # Errors
+///
+/// [`GitError::Gff`] when the writer fails or a value will not encode. The
+/// typed view fixes the file type, so `UnsupportedFileType` cannot arise on
+/// this side.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, git))
@@ -578,6 +596,11 @@ pub fn author_git<W: Write>(writer: &mut W, git: &Git) -> Result<(), GitError> {
 }
 
 /// Authors the GIT file the typed view describes, as bytes.
+///
+/// # Errors
+///
+/// [`GitError::Gff`] when a value will not encode. Writing into a `Vec` has no
+/// I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(git)))]
 pub fn author_git_to_vec(git: &Git) -> Result<Vec<u8>, GitError> {
     let mut cursor = Cursor::new(Vec::new());

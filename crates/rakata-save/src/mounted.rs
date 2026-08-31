@@ -6,68 +6,61 @@
 //!
 //! # What a save holds
 //!
-//! Two kinds of thing, and the split is the engine's rather than ours. The
-//! **flat session resources** belong to the playthrough: the faction table,
-//! one snapshot per recruited companion, and the party's shared stash. The
-//! **per-module state** belongs to one area the player visited, and a save
-//! carries a copy for every module visited rather than only the current one.
+//! Two kinds of thing, and the split is the engine's. **Flat session
+//! resources** belong to the playthrough: the faction table, one snapshot per
+//! recruited companion, and the party's shared stash. **Per-module state**
+//! belongs to one area, and a save carries a copy for every module the player
+//! visited rather than only the current one.
 //!
-//! The flat set is open. Both save writers import the whole working directory
-//! into the archive unconditionally, so a file some unrelated engine path left
-//! sitting there rides along. A `PC` creature snapshot from a party-leader swap
-//! is the known case and one committed fixture carries it. Those are neither
-//! served by a named accessor nor treated as damage; they reach a caller
+//! The flat set is open-ended. Both save writers import the whole working
+//! directory into the archive unconditionally, so a file some unrelated engine
+//! path left sitting there rides along; a `PC` creature snapshot from a
+//! party-leader swap is the known case, and one committed fixture carries it.
+//! Those are not damage and have no named accessor. They reach a caller
 //! through [`MountedSave::archive`].
 //!
 //! # Every typed view here describes the file as it was opened
 //!
-//! Nothing on this type re-reads. The views below are decoded once when the
-//! save is mounted and again after a commit, so they answer for the bytes on
-//! disk rather than for edits somebody is part way through making.
+//! Nothing on this type re-reads. The views below decode once at mount and
+//! again after a commit, so they answer for the bytes on disk rather than for
+//! edits somebody is part way through making.
 //!
-//! That matters to anything editing. A caller holding a
-//! [`GffDocument`](rakata_formats::GffDocument) over one of these files has
-//! two readings of it, and only the document's is current. Binding a control
-//! to the value read here produces one that visibly ignores what is typed into
-//! it: the edit lands in the document, the next redraw reads the mount, and the
-//! old value comes back.
+//! A caller holding a [`GffDocument`](rakata_formats::GffDocument) over one of
+//! these files therefore has two readings of it, and only the document's is
+//! current. Bind a control to the value read here and it visibly ignores what
+//! is typed into it: the edit lands in the document, the next redraw reads the
+//! mount, and the old value comes back.
 //!
 //! # Writing is explicit and partial
 //!
 //! Nothing is written that a caller did not stage, and staging takes bytes
 //! rather than a typed view. [`MountedSave::stage`] and
-//! [`MountedSave::commit`] are the whole surface, and [`crate::commit`] has
-//! why each half is shaped that way.
+//! [`MountedSave::commit`] are the whole surface; [`crate::commit`] has why
+//! each half is shaped that way.
 //!
 //! Three things can be staged: a whole loose file, a resource stored directly
 //! in `SAVEGAME.sav`, and a resource inside one module's nested archive. The
-//! last two mean rebuilding an archive around them rather than replacing a
-//! file, and only the nested archive that changed is rebuilt.
+//! last two rebuild an archive rather than replace a file, and only the nested
+//! archive that changed is rebuilt.
 //!
 //! Committing anything rereads the save. A rename replaces the archive rather
 //! than editing it, so the handle behind the mount would otherwise go on
 //! serving the bytes that were there when it was opened, without failing.
 //!
-//! Two file sets, because they answer different questions.
-//! [`MountedSave::files`] is what the save consists of, which is what a caller
-//! needs before editing and cannot derive from a folder they reasonably expect
-//! to be one file. [`MountedSave::dirty_files`] is what a commit is about to
-//! replace.
+//! [`MountedSave::files`] is what the save consists of, which a caller needs
+//! before editing and cannot derive from a folder they reasonably expect to be
+//! one file. [`MountedSave::dirty_files`] is what a commit is about to replace.
 //!
 //! # The window a per-file rename leaves open
 //!
-//! Worth stating here rather than beside the write path, because it is a
-//! property of the save's shape rather than of any implementation. One logical
-//! change can span several files: editing a creature touches a module `GIT`
-//! inside the archive while editing party gold touches `PARTYTABLE.res` beside
-//! it. Renaming each file into place atomically makes every individual file
-//! whole, and gives no atomicity across them, so a crash between two renames
-//! leaves a folder that is wrong rather than corrupt.
+//! One logical change can span several files: editing a creature touches a
+//! module `GIT` inside the archive while editing party gold touches
+//! `PARTYTABLE.res` beside it. Renaming each file into place atomically makes
+//! every individual file whole and gives no atomicity across them, so a crash
+//! between two renames leaves a folder that is wrong rather than corrupt.
 //!
-//! Closing that properly would mean swapping the whole directory, which costs
-//! copying every untouched file, hundreds of megabytes to change two fields.
-//! The honest position is that the window exists and is small, not that the
-//! rename made it safe.
+//! Closing that would mean swapping the whole directory, which copies every
+//! untouched file: hundreds of megabytes to change two fields.
 //!
 //! # Damage is per resource
 //!
@@ -456,25 +449,21 @@ impl MountedSave {
     ///
     /// # Backups are not this layer's
     ///
-    /// Nothing here copies anything. Whether to keep a copy, where it goes,
-    /// how many are kept and whether a user can turn it off are policy, and a
-    /// library creating files nobody asked for is hard to opt out of. A tool
-    /// batching a hundred saves wants no backup folders; an editor working on
-    /// one probably does. With this set in hand the copy is a few lines and
-    /// the policy stays where it belongs.
+    /// Nothing here copies anything. How many copies to keep, where they go
+    /// and whether a user can turn them off are policy, and a library creating
+    /// files nobody asked for is hard to opt out of. With this set in hand the
+    /// copy is a few lines on the caller's side.
     pub fn files(&self) -> &[SaveFile] {
         &self.files
     }
 
     /// What is staged for the next commit.
     ///
-    /// The dirty subset, against [`Self::files`]'s complete one. The two
-    /// answer different questions: what this commit is about to write, and
-    /// what the save consists of. A caller taking a backup wants the second,
-    /// since restoring a copy of only what changed over a save edited since
-    /// reproduces the mixed folder a commit works to avoid.
+    /// The dirty subset of [`Self::files`]. A caller taking a backup wants the
+    /// complete set instead: restoring a copy of only what changed, over a
+    /// save edited since, reproduces the mixed folder a commit works to avoid.
     ///
-    /// Empty until something is staged, and staging is explicit throughout:
+    /// Empty until something is staged. Staging is explicit throughout, so
     /// nothing here tracks what a caller has touched.
     pub fn staged(&self) -> &Staged {
         &self.staged
@@ -517,10 +506,9 @@ impl MountedSave {
     /// Replacing anything rereads the save, so what a caller reads back after
     /// this is what was just written.
     ///
-    /// Returns the files replaced, in the order they were replaced. Doing
-    /// nothing when nothing is staged is deliberate rather than an
-    /// optimisation: a commit that rewrote an untouched save would be the one
-    /// thing this path exists to make impossible.
+    /// Returns the files replaced, in the order they were replaced. Does
+    /// nothing at all when nothing is staged, so a commit never rewrites an
+    /// untouched save.
     ///
     /// # Errors
     ///
@@ -545,13 +533,11 @@ impl MountedSave {
 
     /// Rereads the save from disk, remounting the archive.
     ///
-    /// A commit replaces whole files rather than editing them, so everything
-    /// this mount decoded describes the files it was opened with, and a rename
+    /// A commit replaces whole files rather than editing them, so a rename
     /// leaves the handle behind the archive serving bytes whose file is gone.
-    /// Nothing fails; the reads just answer from before the write. That is the
-    /// trap this closes: read a `GIT`, edit it, commit, read it again, and
-    /// without this the second read hands back the version without the edit,
-    /// so an edit built on it drops the first one.
+    /// Nothing fails; the reads just answer from before the write. Without
+    /// this, reading a `GIT` back after committing an edit to it hands back
+    /// the version without the edit, and the next edit drops the first one.
     fn reread(&mut self) -> Result<(), MountedSaveError> {
         mount_archive(&self.folder, &mut self.vfs)?;
         self.slot = SaveSlot::read(&self.folder);
@@ -659,10 +645,9 @@ impl MountedSave {
     /// Every resource stored flat in the archive, by name and type.
     ///
     /// The session tier: the companion snapshots, the party's stash, the
-    /// faction table, and whatever else a build of the engine put there. Named
-    /// rather than guessed, because which resources a save carries at this
-    /// level varies with how far the player has got and a list written here
-    /// would be a list of what one save happened to hold.
+    /// faction table, and whatever else a build of the engine put there. Which
+    /// resources a save carries at this level varies with how far the player
+    /// has got, so this enumerates rather than naming a fixed set.
     ///
     /// A module's nested archive is not one of these. It sits at the same level
     /// of the file and is a container rather than a resource: it holds the
@@ -688,9 +673,8 @@ impl MountedSave {
     /// open, because a caller listing saves wants the metadata and none of the
     /// pictures.
     ///
-    /// Hands back [`Tga`] itself. Width, height and the RGBA pixels are all
-    /// already on it, and a struct carrying copies of the three would be a
-    /// copy and nothing else.
+    /// Hands back [`Tga`] itself, which already carries the width, height and
+    /// RGBA pixels.
     ///
     /// `Ok(None)` is a save with no screenshot, which is ordinary: the
     /// autosave writer places none, and every committed autosave fixture is
@@ -715,11 +699,10 @@ impl MountedSave {
 
     /// The party staged in `pifo.ifo`, when the save carries one.
     ///
-    /// A folder sidecar rather than anything inside the archive, and it could
-    /// not be otherwise: the autosave writer copies it in after the archive is
-    /// finished and torn down, so it arrives too late to be swept in even in
-    /// principle. Looking for `pifo` among the archive's resources finds
-    /// nothing, whatever the save.
+    /// A folder sidecar rather than anything inside the archive: the autosave
+    /// writer copies it in after the archive is finished and torn down, so
+    /// looking for `pifo` among the archive's resources finds nothing,
+    /// whatever the save.
     ///
     /// Written by that path alone. Crossing a module boundary stages the party
     /// out to a scratch `pifo` on the way and reads it back on the way in, and
@@ -731,8 +714,8 @@ impl MountedSave {
     /// snapshots wrapped in what `SavePlayers` adds: a community name, the
     /// primary-player flag, first and last names, an object id. Both autosaves
     /// this was checked against, the committed fixture and one on the vanilla
-    /// install, carry the bare snapshot and none of the five. Each holds a
-    /// single member, so nothing here says what a fuller party looks like.
+    /// install, carry the bare snapshot and none of those. Each holds a single
+    /// member, so nothing here says what a fuller party looks like.
     ///
     /// So this is a separate answer from a module roster rather than a copy of
     /// one, and which of the two describes the party depends on when the save
@@ -988,9 +971,9 @@ mod tests {
 
     /// A roster is read under the documented label and no other.
     ///
-    /// The bare `PlayerList` is what the code this replaced also accepted. It
-    /// is in no documentation page and in none of the saves on this machine,
-    /// and the read side is where a write side would learn the habit.
+    /// The bare `PlayerList` is in no documentation page and in none of the
+    /// saves on this machine. The read side is where a write side would learn
+    /// the habit.
     #[test]
     fn only_the_documented_spelling_names_a_roster() {
         assert_eq!(roster_in(&roster_of(ROSTER)).len(), 1);

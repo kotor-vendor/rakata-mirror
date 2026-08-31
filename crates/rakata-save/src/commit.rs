@@ -19,10 +19,10 @@
 //!
 //! Never a typed view. A view models what the engine reads and drops the rest,
 //! so staging one would discard every field it does not know about, which is
-//! the failure [`GffDocument`](rakata_formats::GffDocument) exists to prevent
-//! arriving by another door. A caller holding a document passes
-//! `document.save()?`; a caller holding a view passes the output of the view's
-//! own `author_` function and has thereby said what they are doing.
+//! the loss [`GffDocument`](rakata_formats::GffDocument) exists to prevent. A
+//! caller holding a document passes `document.save()?`; a caller holding a
+//! view passes the output of the view's own `author_` function and has thereby
+//! said what they are doing.
 //!
 //! # The archive is rebuilt around what changed
 //!
@@ -51,11 +51,10 @@
 //! untouched, and the only window where the folder can be half-updated is the
 //! rename sequence itself.
 //!
-//! That window is real and is not closed here. Per-file rename makes each file
-//! whole and gives no atomicity across files, so a crash between two renames
-//! leaves a folder that is wrong rather than corrupt. Closing it would mean
-//! swapping the whole directory, which costs copying every untouched file in
-//! the save. The honest position is that the window exists and is small.
+//! That window is not closed here. Per-file rename makes each file whole and
+//! gives no atomicity across files, so a crash between two renames leaves a
+//! folder that is wrong rather than corrupt. Closing it would mean swapping
+//! the whole directory, which copies every untouched file in the save.
 //!
 //! # A temp left behind says what it is
 //!

@@ -3,12 +3,11 @@
 //! ## The macro emits the schema here and nothing else
 //!
 //! Every other view in this crate has the reader and writer generated from
-//! the declarations. This one has neither, and that is the file's fault
-//! rather than the macro's: a global's value is not a field. Three of the
-//! four types store their values in a `VOID` blob, positionally, and the
-//! model pairs each value with the catalogue name that selects it. So there
-//! is no label whose reader is `get_<width>` and no label whose writer is one
-//! `upsert_field`.
+//! the declarations. This one has neither, because a global's value is not a
+//! field. Three of the four types store their values in a `VOID` blob,
+//! positionally, and the model pairs each value with the catalogue name that
+//! selects it. So there is no label whose reader is `get_<width>` and no label
+//! whose writer is one `upsert_field`.
 //!
 //! What the macro still buys is the schema entries with their citations, the
 //! catalogue and string-value element types, and `Default`.
@@ -47,8 +46,8 @@
 //! document means replacing a whole value block, and the change that records
 //! is `ValBoolean` going from one blob to another.
 //!
-//! So the shape here is deliberately different, and it is the exception rather
-//! than a second way of doing things:
+//! So the shape here is the exception rather than a second way of doing
+//! things:
 //!
 //! - The typed view is the editing surface. `GlobalVars::set` changes one
 //!   slot, and `GlobalVars::to_gff` re-encodes the file.
@@ -203,28 +202,16 @@ type GvtValueBytes = Vec<u8>;
 #[gff_entry(ValLocation, wire = GvtValueBytes, live, not_a_constant)]
 #[gff_entry(ValString, list = GvtStringValue, element_id = positional, live, not_a_constant)]
 pub struct GlobalVars {
-    /// `CatBoolean`, paired with the contents of `ValBoolean`.
-    ///
-    /// The codec is hand-written: a global's value is not a field, it is a
-    /// position in `ValBoolean`, so nothing here is one `get_*` call.
+    /// `CatBoolean`, paired positionally with the bits of `ValBoolean`.
     #[gff(CatBoolean, live, not_a_constant, list = GvtCatalogueEntry, element_id = positional, manual_read, manual_write)]
     pub booleans: Vec<BooleanGlobal>,
-    /// `CatNumber`, paired with the contents of `ValNumber`.
-    ///
-    /// The codec is hand-written: a global's value is not a field, it is a
-    /// position in `ValNumber`, so nothing here is one `get_*` call.
+    /// `CatNumber`, paired positionally with the bytes of `ValNumber`.
     #[gff(CatNumber, live, not_a_constant, list = GvtCatalogueEntry, element_id = positional, manual_read, manual_write)]
     pub numbers: Vec<NumberGlobal>,
-    /// `CatLocation`, paired with the contents of `ValLocation`.
-    ///
-    /// The codec is hand-written: a global's value is not a field, it is a
-    /// position in `ValLocation`, so nothing here is one `get_*` call.
+    /// `CatLocation`, paired positionally with the slots of `ValLocation`.
     #[gff(CatLocation, live, not_a_constant, list = GvtCatalogueEntry, element_id = positional, manual_read, manual_write)]
     pub locations: Vec<LocationGlobal>,
-    /// `CatString`, paired with the contents of `ValString`.
-    ///
-    /// The codec is hand-written: a global's value is not a field, it is a
-    /// position in `ValString`, so nothing here is one `get_*` call.
+    /// `CatString`, paired positionally with the elements of `ValString`.
     #[gff(CatString, live, not_a_constant, list = GvtCatalogueEntry, element_id = positional, manual_read, manual_write)]
     pub strings: Vec<StringGlobal>,
 }
@@ -868,10 +855,8 @@ mod tests {
 
     /// Nothing in this schema is in the state meaning nobody looked.
     ///
-    /// The old form asserted a citation on every entry, which was the same
-    /// assertion by a different route: `Unexamined` was the only variant
-    /// carrying none. Citations left the schema for the format pages, so the
-    /// property is stated directly.
+    /// Every field of this file has been audited, so `Unexamined` appearing
+    /// anywhere below means a new declaration went in without one.
     #[test]
     fn no_entry_is_in_the_state_meaning_nobody_looked() {
         fn check(schema: &'static [Field], prefix: &str, reached: &mut usize) {

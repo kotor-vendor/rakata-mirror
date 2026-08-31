@@ -887,8 +887,8 @@ fn test_mdx_all_attributes_roundtrip() -> Result<(), Box<dyn std::error::Error>>
 
 #[test]
 fn test_mdx_double_roundtrip_byte_exact() -> Result<(), Box<dyn std::error::Error>> {
-    // Write a model with MDX, read it back, write again - MDX bytes must be identical.
-    // This proves our terminator formula produces stable, byte-exact self-roundtrip.
+    // Write a model with MDX, read it back, write again: the MDX bytes must be
+    // identical, which is what makes the terminator formula self-stable.
     let mdl = create_test_model();
     let result1 = write_mdl_with_mdx_to_vec(&mdl)?;
 

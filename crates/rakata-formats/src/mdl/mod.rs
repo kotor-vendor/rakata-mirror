@@ -816,8 +816,8 @@ pub(crate) mod dangly_offsets {
 /// i.e. byte 0x19C from the node base, immediately after the TriMesh header).
 ///
 /// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`).
-/// kotorblender's saber reading path names these fields differently; ours are
-/// our own.
+/// kotorblender's saber reading path names these fields differently; the
+/// names below are this crate's own.
 /// See `docs/src/internals/mdl_deep_dive.md` "Node types in depth".
 pub(crate) mod saber_offsets {
     /// Saber vertex positions pointer (u32, relocated). Extra +0x00.
@@ -926,8 +926,8 @@ pub struct MdlNode {
     ///
     /// Some vanilla nodes (especially in supermodel combat animations) carry
     /// a controller data array with no corresponding controller key headers.
-    /// The engine reads both arrays independently, so we must preserve the
-    /// data bytes for roundtrip fidelity even though no keys reference them.
+    /// The engine reads both arrays independently, so the data bytes have to
+    /// be preserved for roundtrip even though no keys reference them.
     pub orphan_controller_data: Vec<f32>,
     /// Padding bytes from node header +0x02..+0x03 (between flags and node_id).
     ///

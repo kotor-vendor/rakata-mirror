@@ -269,7 +269,7 @@ mod serde_impl {
             // Interoperability Convention:
             // The first column in 2DA CSVs is reserved for the row label.
             // Some tools explicitly name it "label", while others leave it implicit.
-            // We always strip the first column from the header list to treat it as metadata.
+            // The first column is always stripped from the header list and treated as metadata.
             let actual_headers = if headers.is_empty() {
                 Vec::new()
             } else {

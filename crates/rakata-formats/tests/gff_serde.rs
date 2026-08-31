@@ -108,8 +108,8 @@ mod tests {
 
         let parsed = read_gff_from_json(&json).expect("read json");
 
-        // Note: Field order in original root might be different from parsed root
-        // because we used BTreeMap for fields in serialization.
+        // Field order is not preserved: serialization puts fields in a
+        // BTreeMap, so each is looked up by label rather than by position.
 
         assert_eq!(original.file_type, parsed.file_type);
         assert_eq!(original.root.struct_id, parsed.root.struct_id);
@@ -119,10 +119,8 @@ mod tests {
                 .root
                 .field(field.label.as_str())
                 .expect("field missing in parsed");
-            // Vector3 float comparison might be tricky if not bit-exact, but GffValue derives PartialEq
-            // which usually does bitwise equality for floats or strict equality.
-            // Since we just roundtripped via text, precision might drift slightly if not careful,
-            // but standard JSON float parsing usually handles roundtrip well for standard values.
+            // Exact equality, floats included: the values here have short
+            // decimal forms, so the trip through JSON text is lossless.
             assert_eq!(&field.value, parsed_val, "Field mismatch: {}", field.label);
         }
     }

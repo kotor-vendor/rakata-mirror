@@ -390,9 +390,9 @@ mod tests {
     #[test]
     fn unknown_command_is_preserved_verbatim() {
         // The engine silently ignores unknown commands (Ghidra: `CAurTextureBasic::ParseField`
-        // `0x00422390` -- no match -> silent return). Our parser stores them as `TxiDirective`
-        // and the writer re-emits them unchanged for fidelity. A `trace_warn!` is emitted when
-        // the `tracing` feature is enabled, but that does not affect parsing or roundtrip.
+        // `0x00422390`, no match -> silent return). This parser stores them as `TxiDirective`
+        // and the writer re-emits them unchanged. A `trace_warn!` is emitted when the
+        // `tracing` feature is enabled, which does not affect parsing or roundtrip.
         let bytes = b"mipmap 0\nunknown_cmd foo bar\n";
         let txi = read_txi_from_bytes(bytes).expect("must parse");
         assert_eq!(txi.entries.len(), 2);

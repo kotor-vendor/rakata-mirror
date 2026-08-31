@@ -383,7 +383,7 @@ impl<R> BifIndex<R> {
 /// table instead, which is why it has to be supplied here.
 ///
 /// The header is read from the payload rather than assumed. Hardcoding the
-/// observed values would decode the archives we happen to have looked at and
+/// observed values would decode the archives that have been looked at and
 /// silently mis-decode any encoder that chose differently.
 #[cfg(feature = "bzf")]
 fn decompress_payload(payload: &[u8], expected: usize) -> Result<Vec<u8>, BifBinaryError> {
@@ -627,8 +627,9 @@ mod tests {
     ///
     /// Shipping archives cannot be committed here, so this is opt-in: point
     /// `RAKATA_BZF_FIXTURE` at an extracted `.bzf` and the test runs against
-    /// ground truth instead of our own encoder's output. Skipped otherwise,
-    /// because a synthesized fixture can only prove we agree with ourselves.
+    /// ground truth instead of this crate's own encoder output. Skipped
+    /// otherwise: a synthesized fixture only proves the encoder and the
+    /// decoder agree with each other.
     #[cfg(feature = "bzf")]
     #[test]
     fn a_real_compressed_archive_decodes_when_one_is_provided() {

@@ -16,7 +16,7 @@
 //!
 //! The fixed table is a format feature nothing uses: `fixed_count` is zero in
 //! all 26 archives of a vanilla install, and the engine ignores the scalar
-//! anyway. We parse the table when it is present so such a file round-trips.
+//! anyway. The table is parsed when present so such a file round-trips.
 //!
 //! Compressed `.bzf` archives are gated behind the crate feature `bzf` and read
 //! through [`BifIndex`](crate::bif::BifIndex), which takes the container kind

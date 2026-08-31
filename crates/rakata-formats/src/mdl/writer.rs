@@ -328,7 +328,7 @@ impl MdlWriter {
         // Trim trailing 16-byte alignment padding from the last mesh's
         // terminator. The MDX file ends right after the last terminator,
         // without alignment padding. The writer tracks the pre-alignment
-        // position so we can truncate precisely.
+        // position to truncate precisely.
         // See mdl_mdx.md §MDX Per-Mesh Terminator Rows (Finding 3).
         let trim_to =
             usize::try_from(self.mdx_pre_align_pos).expect("mdx_pre_align_pos fits in usize");
@@ -1484,10 +1484,10 @@ impl MdlWriter {
         // Determine the effective vertex count for MDX output.
         //
         // The mesh header declares `vertex_count` which may be larger than
-        // the number of vertices we actually have data for. This happens in
-        // vanilla K1 item models (e.g., i_adrnaline_001) where the MDX offset
+        // the number of vertices there is data for. This happens in vanilla
+        // K1 item models such as `i_adrnaline_001`, where the MDX offset
         // points deep into a shared MDX buffer and the reader truncates when
-        // data runs out. The writer must only emit the vertices we have.
+        // data runs out. The writer emits only the vertices with data.
         //
         // All populated attribute arrays must have the same length - if they
         // disagree, that's an actual data error.

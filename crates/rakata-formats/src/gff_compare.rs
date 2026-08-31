@@ -41,7 +41,7 @@
 //!
 //! The closure is within `CResGFF`, which is the only GFF parser found across
 //! the tracing done so far rather than one proven unique against the whole
-//! binary. If a second reader exists, the exposure is that we write `0` where
+//! binary. If a second reader exists, the exposure is writing `0` where
 //! vanilla writes something and nothing reads it, which is the risk already
 //! taken on `CameraList` and the two encounter-nested lists.
 //!

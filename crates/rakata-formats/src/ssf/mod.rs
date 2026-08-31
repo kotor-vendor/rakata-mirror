@@ -12,7 +12,7 @@
 //!
 //! Byte-level field maps live in `docs/src/formats/audio/ssf.md`, with the
 //! engine's own load sequence and a note on the trailing entries, whose count
-//! we match to a community tool rather than to anything measured.
+//! matches a community tool rather than anything measured.
 
 mod reader;
 mod writer;

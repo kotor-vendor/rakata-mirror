@@ -19,9 +19,9 @@
 //! surface payload follows directly. The prefix replaces the DDS header rather
 //! than preceding it.
 //!
-//! We read both and write only the standard form, deliberately -- emitting the
-//! prefixed variant would reproduce a container the engine reads and nothing
-//! else does. Prefix field map and the engine's own read are in
+//! Both are read and only the standard form is written. Emitting the prefixed
+//! variant would reproduce a container the engine reads and nothing else does.
+//! The prefix field map and the engine's own read are in
 //! `docs/src/formats/textures/dds.md`.
 
 mod reader;

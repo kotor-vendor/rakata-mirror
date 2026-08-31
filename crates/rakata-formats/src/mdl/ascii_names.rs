@@ -184,8 +184,8 @@ pub fn controller_from_ascii_name(name: &str, ctx: NodeTypeContext) -> Option<Md
 
 /// Classification byte-to-string mapping.
 ///
-/// The eight codes are independently ours: all eight are attested in models
-/// indexed by a retail `chitin.key`.
+/// The eight codes are independently established: all eight are attested in
+/// models indexed by a retail `chitin.key`.
 ///
 /// The **name strings** cannot be attested, and that is a finding rather than
 /// an outstanding task. `swkotor.exe` carries no ASCII name for any

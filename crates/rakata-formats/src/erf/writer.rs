@@ -104,7 +104,7 @@ pub fn write_erf_with_options<W: Write>(
         // rewritten archive: the engine spells most keys uppercase and its
         // extractor takes an extracted file's name straight off this field.
         // An entry built rather than read has nothing to put back and gets the
-        // derived form, which is what we would have written anyway.
+        // derived form, which is what this writer would produce anyway.
         let key = resource
             .name_as_read
             .unwrap_or_else(|| resource.resref.to_padded());

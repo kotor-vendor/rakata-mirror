@@ -147,7 +147,7 @@ impl<R: Read + Seek> Read for SectionReader<R> {
 
         // A poisoned lock means another thread panicked while holding it. The
         // handle itself is still usable here because every read seeks first,
-        // so a stale cursor left behind by that panic cannot affect us.
+        // so a stale cursor left behind by that panic cannot affect this read.
         let mut source = self
             .source
             .lock()

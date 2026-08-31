@@ -19,8 +19,8 @@ use rakata_core::ResRef;
 ///
 /// `from_gff_value` for `i16` accepting an `Int32` is that type's business,
 /// stated once, rather than a coercion ladder repeated at every read site. The
-/// engine tolerates more encodings than it writes, and our job includes
-/// inspecting files it merely tolerates.
+/// engine tolerates more encodings than it writes, and this crate has to read
+/// the files it merely tolerates.
 ///
 /// `to_gff_value` is the other half and is not its inverse: it emits the one
 /// encoding the engine's own writer produces. A type that reads three widths

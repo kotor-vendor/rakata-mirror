@@ -1,25 +1,24 @@
-//! What we know about one GFF field, and the vocabulary for saying it.
+//! What is established about one GFF field, and the vocabulary for saying it.
 //!
-//! Replaces an earlier vocabulary that grew a slot per defect as each was
-//! found, and which is deleted. This one is shaped by what a field *is*.
+//! The shape follows what a field *is*, rather than growing a slot per defect
+//! as each is found.
 //!
 //! # Nine facts
 //!
 //! Two are about the file: the label and, inside [`Shape`], the GFF type.
 //! Five are about the engine: [`Life`], [`Absent`], `required`,
-//! [`Constraint`] and [`Omission`]. Two are about us: the [`Substitute`] our
-//! reader produces where the engine's answer names no value, and `modelled`,
-//! whether this layer holds a member for the label at all.
+//! [`Constraint`] and [`Omission`]. Two are about this crate: the
+//! [`Substitute`] its reader produces where the engine's answer names no
+//! value, and `modelled`, whether this layer holds a member for the label at
+//! all.
 //!
 //! # What is deliberately not here
 //!
-//! **Provenance.** Entries used to carry a citation naming the page a claim
-//! came from. It was introduced when `Live` was what an entry said if nobody
-//! had looked, so a table printed "reads it" a thousand times over claims
-//! nobody had checked. [`Life::Unexamined`] is now its own variant, which is
-//! the structural fix, and a citation beside it enforces nothing: it catches
-//! an empty string and never a false one. Provenance lives on the pages under
-//! `docs/src/formats/`, keyed by the same labels these entries declare.
+//! **Provenance.** A citation beside an entry enforces nothing: it catches an
+//! empty string and never a false one. [`Life::Unexamined`] is the structural
+//! answer to a field nobody has looked at. Provenance itself lives on the
+//! pages under `docs/src/formats/`, keyed by the same labels these entries
+//! declare.
 //!
 //! **The Rust type.** A field's type decides how to read it, how to write it
 //! and which GFF type it maps to. Recording that mapping makes a closed table
@@ -72,7 +71,7 @@ impl Field {
     /// Whether the writer may leave this label out when it holds `value`.
     ///
     /// The engine's own writer omits some labels at some values, and matching
-    /// it is what lets a file we author round-trip against one it wrote. A
+    /// it is what lets an authored file round-trip against one it wrote. A
     /// field declaring no omission answers `false`, so a missing opt-in costs
     /// a redundant label rather than a dropped value.
     ///
@@ -200,14 +199,12 @@ pub enum ElementId {
     ///
     /// What an entry declaring a label and modelling no element behind it gets.
     /// There is no element schema to hang an id on and this layer writes no
-    /// element there, so an id would be a claim about a list we do not touch.
+    /// element there, so an id would be a claim about an untouched list.
     ///
-    /// The default rather than a fourth option nobody reaches. The axis used to
-    /// have no way of saying this and the derive picked [`Positional`] for every
-    /// such entry, which put an answer in ten slots where the question had never
-    /// been asked. A modelled list has to declare one and the derive refuses it
-    /// otherwise, so this variant means the entry models nothing rather than
-    /// that somebody forgot.
+    /// The default, so that an axis with no way of saying this cannot silently
+    /// answer [`Positional`] for every such entry. A modelled list has to
+    /// declare an id and the derive refuses it otherwise, so this variant
+    /// means the entry models nothing rather than that somebody forgot.
     ///
     /// [`Positional`]: Self::Positional
     Unexamined,
@@ -273,7 +270,7 @@ pub enum Life {
 
 /// What the engine does when the label is missing.
 ///
-/// The engine's finding and our reader's substitute are facts about different
+/// The engine's finding and this crate's substitute are facts about different
 /// actors, and one slot cannot hold both without one standing in for the
 /// other. Splitting them is also what makes a substitute unrepresentable where
 /// the engine already has a value: [`Absent::Resolves`] has no room for one.
@@ -281,24 +278,24 @@ pub enum Life {
 pub enum Absent {
     /// The engine resolves the missing label to a value.
     ///
-    /// [`Taken`] says whether our reader takes it. There is no slot for a
-    /// value of our own: a reader either takes the engine's or keeps the
-    /// absence, and inventing a third answer stays unrepresentable.
+    /// [`Taken`] says whether this crate's reader takes it. There is no slot
+    /// for a value of its own: a reader either takes the engine's or keeps the
+    /// absence, so a third answer stays unrepresentable.
     Resolves(Resolution, Produced, Taken),
     /// The engine's answer names no value, so the reader decides for itself.
     Silent(Silence, Substitute),
 }
 
-/// What our reader does with a value the engine resolves.
+/// What this crate's reader does with a value the engine resolves.
 ///
 /// Holds no value of its own, which is what keeps the axis closed: a consumer
-/// can read that our reader declined the engine's answer, never an
-/// alternative number in its place.
+/// can read that the reader declined the engine's answer, never an alternative
+/// number in its place.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Taken {
-    /// Our reader hands back the engine's value.
+    /// The reader hands back the engine's value.
     Same,
-    /// Our model holds the absence instead, because absence and the engine's
+    /// The model holds the absence instead, because absence and the engine's
     /// value are both real in the corpus and collapsing them would lose one.
     PresenceKept,
 }
@@ -328,19 +325,20 @@ pub enum Silence {
     Unexamined,
 }
 
-/// What our reader hands back where the engine's answer names no value.
+/// What this crate's reader hands back where the engine's answer names no
+/// value.
 ///
-/// Ours, not the engine's. Recording it stops a reader inventing a number in
-/// an `unwrap_or` beside an entry that says no value is known, which is how
-/// twelve non-obvious literals came to sit in readers with nothing recording
-/// them.
+/// This crate's answer, not the engine's. Recording it stops a reader
+/// inventing a number in an `unwrap_or` beside an entry that says no value is
+/// known, which is how twelve non-obvious literals came to sit in readers with
+/// nothing recording them.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Substitute {
     /// The field's Rust type decided, so a rebuild regenerates it.
     ///
     /// Carries the value anyway. A consumer that can name the state but not
-    /// the value can only print "the type decides", and the two consumers that
-    /// dropped a substitute did so because the cell had nothing to say.
+    /// the value has only "the type decides" to print, which is a cell with
+    /// nothing in it.
     TypeDefault(Produced),
     /// A specific value this layer chose. Not an engine fact.
     Ours(Produced),
@@ -438,14 +436,13 @@ pub enum OmitWhen {
     /// Elements the writer leaves out, so what it produces is a shorter list
     /// than the one it read.
     ///
-    /// [`Empty`](Self::Empty) used to call itself the only test a list has,
-    /// and this is what parts them: whether to write the label at all and
-    /// which elements go in it are different questions. A faction table is the
-    /// case. `CFactionManager::SaveReputations` emits a `RepList` entry only
-    /// for a pair that is not at the friendly baseline, and a toolset-authored
-    /// `.fac` carries entries that are, so reading one and writing it back
-    /// produces fewer elements without losing anything: an entry at the
-    /// baseline overrides the baseline with itself.
+    /// Distinct from [`Empty`](Self::Empty): whether to write the label at all
+    /// and which elements go in it are different questions. A faction table is
+    /// the case. `CFactionManager::SaveReputations` emits a `RepList` entry
+    /// only for a pair that is not at the friendly baseline, and a
+    /// toolset-authored `.fac` carries entries that are, so reading one and
+    /// writing it back produces fewer elements without losing anything: an
+    /// entry at the baseline overrides the baseline with itself.
     ///
     /// Carries the test in words rather than a predicate. The filter runs on
     /// the typed element, where the value it tests is reachable, and nothing

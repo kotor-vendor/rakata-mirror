@@ -169,8 +169,8 @@ fn write_node<W: Write>(
     writeln!(w, "node {type_str} {}", node.name)?;
     writeln!(w, "  parent {parent_str}")?;
 
-    // Check if position/orientation controllers exist -- if so, they'll be
-    // written as controller values below and we skip the header defaults.
+    // A position or orientation controller writes its own values below, so
+    // the header defaults are skipped wherever one exists.
     let has_pos_ctrl = node
         .controllers
         .iter()
@@ -424,7 +424,7 @@ fn write_skin_fields<W: Write>(
     // The bonemap has one entry per node (in tree order). Each entry is a float
     // (stored as u32 bits) giving the MDX bone index that maps to that tree
     // position. -1.0 marks unused slots. So bonemap[tree_pos] = mdx_bone_idx.
-    // We need the reverse: mdx_bone_idx -> node_name[tree_pos].
+    // The reverse is what is wanted here: mdx_bone_idx -> node_name[tree_pos].
     let node_names = collect_node_names(model_root);
     let mut bone_index_to_name: Vec<Option<String>> = Vec::new();
     for (tree_pos, &raw) in skin.bonemap.iter().enumerate() {
@@ -880,8 +880,8 @@ fn write_anim_node<W: Write>(
 
     // Animation node controllers are always keyed (multi-key block)
     // Use Base context since anim nodes are type-agnostic.
-    // However, we need to check all contexts for name resolution since
-    // animation nodes can carry light/emitter/mesh controllers.
+    // Name resolution still checks every context, since animation nodes
+    // can carry light, emitter and mesh controllers.
     for ctrl in &node.controllers {
         write_anim_controller(w, ctrl, geo_pos)?;
     }
@@ -1005,7 +1005,7 @@ fn format_float(v: f32) -> String {
     let s = v.to_string();
 
     // Rust's Display may output scientific notation for edge cases;
-    // normalize to our format.
+    // normalize to the ASCII grammar's decimal form.
     if let Some(e_pos) = s.find('e') {
         let mantissa = &s[..e_pos];
         let exp_str = &s[e_pos + 1..];

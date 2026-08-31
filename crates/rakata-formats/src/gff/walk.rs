@@ -22,7 +22,7 @@
 
 use super::{GffPath, GffPathSegment, GffStruct, GffValue};
 
-/// A pending struct: where it sits, what it is, and how far through it we are.
+/// A pending struct: where it sits, what it is, and how far the walk has got.
 type Frame<'a> = (GffPath, &'a GffStruct, usize);
 
 /// Every value in a GFF tree, in the order the file carries them.

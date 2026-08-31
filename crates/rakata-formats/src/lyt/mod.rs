@@ -10,10 +10,10 @@
 //! entries follow as whitespace-separated fields. Doorhooks are the odd one,
 //! carrying a quaternion as well as a position.
 //!
-//! We read more loosely than the engine: it skips only the preamble before
-//! `beginlayout`, while this parser ignores any line it does not recognise as a
-//! known count section, wherever it sits. That tolerance is deliberate and one
-//! directional -- output is canonical.
+//! This parser reads more loosely than the engine. The engine skips only the
+//! preamble before `beginlayout`, while this ignores any line it does not
+//! recognise as a known count section, wherever it sits. The tolerance runs
+//! one way. Output is canonical.
 //!
 //! Text is decoded and encoded as Windows-1252. The grammar and the per-section
 //! field lists are in `docs/src/formats/text/lyt.md`, with the engine's own

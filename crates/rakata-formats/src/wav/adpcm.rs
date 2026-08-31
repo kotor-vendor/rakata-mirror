@@ -71,7 +71,7 @@ fn decode_ms_adpcm(wav: &Wav) -> Result<Vec<f32>, AdpcmError> {
     }
 
     // The `fmt` chunk extra bytes (where custom predictor coefficients live) are not
-    // stored in the `Wav` struct, so we fall back to the 7 standard MS ADPCM coefficients.
+    // stored in the `Wav` struct, so this falls back to the 7 standard MS ADPCM coefficients.
     // KotOR audio files universally use these standard coefficients.
     //
     // TODO: store extra `fmt` bytes in `Wav` to support non-standard coefficient tables.

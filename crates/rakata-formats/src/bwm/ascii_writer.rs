@@ -19,7 +19,7 @@ pub fn write_bwm_ascii<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmAsc
         bwm.position.x, bwm.position.y, bwm.position.z
     )?;
 
-    // Orientation (Default identity as we don't store it)
+    // Identity, since the binary form carries no orientation to round-trip.
     writeln!(writer, "  orientation 0.0 0.0 0.0 1.0")?;
 
     // Vertices
@@ -32,8 +32,8 @@ pub fn write_bwm_ascii<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmAsc
     writeln!(writer, "  faces {}", bwm.faces.len())?;
     for face in &bwm.faces {
         // Output format: v1 v2 v3 adj1 adj2 adj3 adj4 material
-        // ASCII format requires 4 adjacency indices, but the engine recomputes them.
-        // We write `-1` placeholders.
+        // ASCII format requires 4 adjacency indices, but the engine recomputes
+        // them, so `-1` placeholders go out instead.
 
         writeln!(
             writer,

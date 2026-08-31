@@ -144,7 +144,7 @@ fn the_key_and_resource_tables_stay_paired_when_the_source_permutes_them() {
     );
     let mut bytes = rakata_formats::write_erf_to_vec(&erf).expect("archive writes");
 
-    // Our writer emits `resource_id == n`; swap both the ids and the rows so
+    // The writer emits `resource_id == n`; swap both the ids and the rows so
     // the pairing is preserved while the positions no longer line up.
     let keys_offset = 160_usize;
     let resources_offset = keys_offset + 2 * 24;

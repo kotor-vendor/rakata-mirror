@@ -8,11 +8,11 @@
 //! ## Rust Representation
 //!
 //! The engine's C++ code uses an inheritance hierarchy (`MdlNodeSkin` extends
-//! `MdlNodeTriMesh` extends `MdlNode`). We represent this as a flat enum
-//! with composition -- mesh-derived variants contain an [`MdlMesh`] field
-//! rather than inheriting from a base class. This is idiomatic Rust: the
-//! enum discriminant replaces the C++ vtable, and shared mesh data is
-//! accessed through the composed struct.
+//! `MdlNodeTriMesh` extends `MdlNode`). This maps to a flat enum with
+//! composition: mesh-derived variants hold an [`MdlMesh`] field rather
+//! than inheriting from a base class, so the enum discriminant replaces
+//! the C++ vtable and shared mesh data is reached through the composed
+//! struct.
 //!
 //! ```text
 //! MdlNodeData (enum)
@@ -985,8 +985,8 @@ pub struct AabbNode {
 ///
 /// kotorblender names these `off_saber_verts`, `off_saber_uv`,
 /// `off_saber_normals`, `inv_count1` and `inv_count2`. Noted for
-/// cross-reference; our own identifiers are our own, and the last two are
-/// named for what the fields hold rather than for what they were once
+/// cross-reference; the identifiers below are this crate's own, and the last
+/// two are named for what the fields hold rather than for what they were once
 /// mistaken for.
 ///
 /// Verified via `InputBinary::ResetLightsaber` (`0x004a0460`) and

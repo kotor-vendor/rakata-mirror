@@ -141,9 +141,8 @@ pub fn read_bwm_ascii<R: Read>(reader: &mut R) -> Result<Bwm, BwmAsciiError> {
                 }
             }
 
-            // Consume subsequent lines until we hit a keyword or end of block
+            // Consume subsequent lines until a keyword or the end of the block
             loop {
-                // Peek next line
                 let should_break = if let Some(Ok(next_line)) = lines.peek() {
                     let next_trimmed = next_line.trim_start();
                     next_trimmed.starts_with("node")

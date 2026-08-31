@@ -143,8 +143,8 @@ fn validate_name_token(field: &'static str, value: &str) -> Result<(), LytError>
 /// Ghidra evidence (`CLYT::LoadLayout` `0x005de900`): the engine parses floats with
 /// plain `%f` (C sscanf), which accepts any valid decimal representation including
 /// `"0"` and `"100"`. The `.0` suffix is therefore **not required for engine
-/// compatibility**. We append it anyway to match vanilla Aurora Toolset output
-/// conventions (`"0.0"`, `"100.0"`, `"3688.0"` observed in game LYT files).
+/// compatibility**. It is appended anyway to match vanilla Aurora Toolset
+/// output (`"0.0"`, `"100.0"`, `"3688.0"` observed in game LYT files).
 fn fmt_f32(v: f32) -> String {
     let s = format!("{v}");
     if s.contains('.') || s.contains('e') || s.contains('E') {

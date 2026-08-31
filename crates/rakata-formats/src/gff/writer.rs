@@ -252,8 +252,8 @@ impl GffWriterState {
             GffValue::ResRef(v) => {
                 let offset = to_u32(self.field_data.len(), "field_data_offset")?;
                 // ResRef already stores Windows-1252 bytes (the GFF
-                // on-disk encoding for resref fields), so we write
-                // them straight without going back through encode.
+                // on-disk encoding for resref fields), so they go
+                // straight out without going back through encode.
                 let encoded = v.as_bytes();
                 let len_u8 = u8::try_from(encoded.len())
                     .map_err(|_| GffBinaryError::ValueOverflow("resref_length"))?;

@@ -7,6 +7,14 @@ use crate::binary::write_u32;
 use super::{Rim, RimBinaryError, FILE_HEADER_SIZE, KEY_ENTRY_SIZE, RIM_MAGIC, RIM_VERSION_V10};
 
 /// Writes a RIM archive to a writer.
+///
+/// # Errors
+///
+/// [`RimBinaryError::ValueOverflow`] when the entry count, a key-table offset
+/// or the running data offset will not fit the `u32` the format gives it,
+/// naming the field. An archive can therefore be valid in memory and too
+/// large to write. [`RimBinaryError::Io`] when the writer fails, which can
+/// leave a partial archive.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, rim))
@@ -62,6 +70,11 @@ pub fn write_rim<W: Write>(writer: &mut W, rim: &Rim) -> Result<(), RimBinaryErr
 }
 
 /// Serializes a RIM archive to bytes.
+///
+/// # Errors
+///
+/// [`RimBinaryError::ValueOverflow`] on the terms [`write_rim`] gives. The
+/// `Vec` target has no I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(rim)))]
 pub fn write_rim_to_vec(rim: &Rim) -> Result<Vec<u8>, RimBinaryError> {
     let mut cursor = Cursor::new(Vec::new());

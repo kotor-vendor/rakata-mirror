@@ -5,6 +5,11 @@ use std::io::Read;
 use super::{expected_payload_size, read_header, Tpc, TpcBinaryError, FILE_HEADER_SIZE};
 
 /// Reads TPC data from a reader.
+///
+/// # Errors
+///
+/// [`TpcBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`read_tpc_from_bytes`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -17,6 +22,15 @@ pub fn read_tpc<R: Read>(reader: &mut R) -> Result<Tpc, TpcBinaryError> {
 }
 
 /// Reads TPC data from bytes.
+///
+/// # Errors
+///
+/// [`TpcBinaryError::InvalidHeader`] when `bytes` are shorter than the header
+/// or its declared sizes run past the end,
+/// [`TpcBinaryError::UnsupportedPixelType`] for an encoding this reader has no
+/// layout for, and [`TpcBinaryError::InvalidData`] when the payload does not
+/// match the dimensions the header gives. TPC carries no magic, so a file that
+/// is not one fails on its declared sizes rather than on a signature.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

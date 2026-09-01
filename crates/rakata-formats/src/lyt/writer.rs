@@ -10,6 +10,11 @@ const LYT_LINE_SEP: &str = "\r\n";
 const LYT_INDENT: &str = "   ";
 
 /// Writes a LYT layout to a writer.
+///
+/// # Errors
+///
+/// [`LytBinaryError::Io`] when the writer fails. A partial file may already
+/// have been written.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, lyt))
@@ -118,6 +123,12 @@ pub fn write_lyt<W: Write>(writer: &mut W, lyt: &Lyt) -> Result<(), LytError> {
 }
 
 /// Serializes a LYT layout to bytes.
+///
+/// # Errors
+///
+/// Nothing in practice: LYT is a text format with no width limits, and the
+/// `Vec` target has no I/O to fail at. The `Result` matches the shape every
+/// other `write_*_to_vec` has.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(lyt)))]
 pub fn write_lyt_to_vec(lyt: &Lyt) -> Result<Vec<u8>, LytError> {
     let mut cursor = Cursor::new(Vec::new());

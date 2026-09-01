@@ -7,6 +7,12 @@ use crate::binary;
 use super::{Vis, VisError};
 
 /// Writes a VIS graph to a writer.
+///
+/// # Errors
+///
+/// [`VisBinaryError::MissingRoom`] when a room lists a neighbour the graph
+/// does not carry, checked before writing, and [`VisBinaryError::Io`] when the
+/// writer fails.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, vis))
@@ -34,6 +40,11 @@ pub fn write_vis<W: Write>(writer: &mut W, vis: &Vis) -> Result<(), VisError> {
 }
 
 /// Serializes a VIS graph to bytes.
+///
+/// # Errors
+///
+/// [`VisBinaryError::MissingRoom`] when a room lists a neighbour the graph
+/// does not carry. The `Vec` target has no I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(vis)))]
 pub fn write_vis_to_vec(vis: &Vis) -> Result<Vec<u8>, VisError> {
     let mut cursor = Cursor::new(Vec::new());

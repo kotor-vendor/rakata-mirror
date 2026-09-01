@@ -7,6 +7,11 @@ use rakata_core::{decode_text_strict, TextEncoding};
 use super::{Lyt, LytDoorHook, LytError, LytObstacle, LytRoom, LytTrack, Quaternion, Vec3};
 
 /// Reads a LYT layout from a reader.
+///
+/// # Errors
+///
+/// [`LytError::Io`] when the stream will not read to end, and whatever
+/// [`read_lyt_from_bytes`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -18,6 +23,13 @@ pub fn read_lyt<R: Read>(reader: &mut R) -> Result<Lyt, LytError> {
 }
 
 /// Reads a LYT layout from bytes.
+///
+/// # Errors
+///
+/// [`LytError::TextDecoding`] when `bytes` are not Windows-1252 text, and
+/// [`LytError::InvalidData`] when a count section's rows do not parse. An
+/// unrecognised line is skipped rather than reported, so a file that is not a
+/// LYT at all can read as an empty layout.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

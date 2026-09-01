@@ -18,6 +18,11 @@ const CRESDDS_DXT1_CODE: u8 = 3;
 const CRESDDS_DXT5_CODE: u8 = 4;
 
 /// Reads DDS data from a reader.
+///
+/// # Errors
+///
+/// [`DdsBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`read_dds_from_bytes`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -29,6 +34,14 @@ pub fn read_dds<R: Read>(reader: &mut R) -> Result<Dds, DdsBinaryError> {
 }
 
 /// Reads DDS data from bytes.
+///
+/// # Errors
+///
+/// [`DdsBinaryError::InvalidHeader`] when `bytes` are neither a standard `DDS `
+/// container nor the engine's prefixed variant, and
+/// [`DdsBinaryError::Ddsfile`] when the standard header parses as malformed.
+/// Which of the two forms was read is recorded on the result, so a round trip
+/// re-emits the one it came from.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

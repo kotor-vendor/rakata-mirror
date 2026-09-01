@@ -5,6 +5,13 @@ use std::io::{Cursor, Write};
 use super::{expected_payload_size, write_header, Tpc, TpcBinaryError};
 
 /// Writes TPC data to a writer.
+///
+/// # Errors
+///
+/// [`TpcBinaryError::ValueOverflow`] when a dimension or payload size exceeds
+/// its on-disk width, [`TpcBinaryError::UnsupportedPixelType`] for an encoding
+/// with no on-disk form, and [`TpcBinaryError::Io`] when the writer fails. A
+/// partial file may already have been written in the last case.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(
@@ -34,6 +41,12 @@ pub fn write_tpc<W: Write>(writer: &mut W, tpc: &Tpc) -> Result<(), TpcBinaryErr
 }
 
 /// Serializes TPC data to a byte vector.
+///
+/// # Errors
+///
+/// [`TpcBinaryError::ValueOverflow`] and
+/// [`TpcBinaryError::UnsupportedPixelType`] on the terms [`write_tpc`] gives.
+/// The `Vec` target has no I/O to fail at.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(

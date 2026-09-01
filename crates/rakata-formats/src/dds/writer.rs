@@ -14,6 +14,13 @@ use super::{
 /// `CResDDS` prefix header, the output is re-emitted in that format
 /// (20-byte prefix + raw payload).  Otherwise the standard `DDS `
 /// container is written.
+///
+/// # Errors
+///
+/// [`DdsBinaryError::InvalidHeader`] when a standard container carries a D3D
+/// format outside the canonical set, and [`DdsBinaryError::Io`] or
+/// [`DdsBinaryError::Ddsfile`] when the write fails. The format check runs
+/// before anything is written; the other two can leave a partial file.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, dds))
@@ -58,6 +65,11 @@ fn write_cresdds_prefix<W: Write>(
 }
 
 /// Serializes DDS data to a byte vector.
+///
+/// # Errors
+///
+/// [`DdsBinaryError::InvalidHeader`] on the terms [`write_dds`] gives. The
+/// `Vec` target has no I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(dds)))]
 pub fn write_dds_to_vec(dds: &Dds) -> Result<Vec<u8>, DdsBinaryError> {
     let mut cursor = Cursor::new(Vec::new());

@@ -10,6 +10,10 @@ use super::{
 };
 
 /// Reads TGA data from a reader.
+///
+/// # Errors
+///
+/// The same as [`read_tga_with_options`] under the default options.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -19,6 +23,11 @@ pub fn read_tga<R: Read>(reader: &mut R) -> Result<Tga, TgaBinaryError> {
 }
 
 /// Reads TGA data from a reader with explicit options.
+///
+/// # Errors
+///
+/// [`TgaBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`read_tga_from_bytes_with_options`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader, options))
@@ -33,6 +42,10 @@ pub fn read_tga_with_options<R: Read>(
 }
 
 /// Reads TGA data from bytes.
+///
+/// # Errors
+///
+/// The same as [`read_tga_from_bytes_with_options`] under the default options.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
@@ -42,6 +55,15 @@ pub fn read_tga_from_bytes(bytes: &[u8]) -> Result<Tga, TgaBinaryError> {
 }
 
 /// Reads TGA data from bytes with explicit options.
+///
+/// # Errors
+///
+/// [`TgaBinaryError::InvalidHeader`] when `bytes` are shorter than the header
+/// or its dimensions run past the end, [`TgaBinaryError::Parse`] for an image
+/// or colour-map type this reader has no decoder for, and
+/// [`TgaBinaryError::InvalidData`] when the pixel data is short for the
+/// dimensions declared. TGA carries no magic, so a file that is not one fails
+/// on its declared layout rather than on a signature.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes, options), fields(bytes_len = bytes.len()))

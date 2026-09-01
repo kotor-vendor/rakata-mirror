@@ -7,6 +7,11 @@ use rakata_core::{decode_text_strict, TextEncoding};
 use super::{canonical_room, Vis, VisError};
 
 /// Reads a VIS graph from a reader.
+///
+/// # Errors
+///
+/// [`VisBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`read_vis_from_bytes`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -18,6 +23,13 @@ pub fn read_vis<R: Read>(reader: &mut R) -> Result<Vis, VisError> {
 }
 
 /// Reads a VIS graph from bytes.
+///
+/// # Errors
+///
+/// [`VisBinaryError::InvalidData`] when a line is not the room-and-count
+/// grammar, and [`VisBinaryError::InvalidRoom`] when a visible-room name is
+/// malformed. VIS is a text format with no header, so there is no magic to
+/// reject: bytes that are not a VIS fail on their first line instead.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

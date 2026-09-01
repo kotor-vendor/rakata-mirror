@@ -72,6 +72,12 @@ impl Vis {
     }
 
     /// Renames a room and updates all references to it.
+    ///
+    /// # Errors
+    ///
+    /// [`VisError::MissingRoom`] when `old` names no room, carrying the name.
+    /// Nothing is renamed in that case. `new` is not checked for whitespace,
+    /// which the grammar cannot represent; the writer refuses that instead.
     pub fn rename_room(&mut self, old: &str, new: &str) -> Result<(), VisError> {
         let old = canonical_room(old);
         let new = canonical_room(new);
@@ -92,6 +98,12 @@ impl Vis {
     }
 
     /// Sets visibility between two rooms.
+    ///
+    /// # Errors
+    ///
+    /// [`VisError::MissingRoom`] when either name is not a room in the graph,
+    /// carrying the one that is missing. Visibility is directional, so both
+    /// have to exist and only the named direction changes.
     pub fn set_visible(
         &mut self,
         when_inside: &str,
@@ -120,6 +132,12 @@ impl Vis {
     }
 
     /// Returns whether one room is visible from another.
+    ///
+    /// # Errors
+    ///
+    /// [`VisError::MissingRoom`] when `when_inside` names no room. A `show`
+    /// that is not visible from it is `Ok(false)` rather than an error, so
+    /// this distinguishes "not visible" from "not a room".
     pub fn get_visible(&self, when_inside: &str, show: &str) -> Result<bool, VisError> {
         let when_inside = canonical_room(when_inside);
         let show = canonical_room(show);

@@ -10,6 +10,10 @@ use super::{
 };
 
 /// Reads TXI data from a reader.
+///
+/// # Errors
+///
+/// The same as [`read_txi_with_options`] under the default options.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -19,6 +23,11 @@ pub fn read_txi<R: Read>(reader: &mut R) -> Result<Txi, TxiError> {
 }
 
 /// Reads TXI data from a reader with explicit parse options.
+///
+/// # Errors
+///
+/// [`TxiError::Io`] when the stream will not read to end, and whatever
+/// [`read_txi_from_bytes_with_options`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader, options))
@@ -33,6 +42,10 @@ pub fn read_txi_with_options<R: Read>(
 }
 
 /// Reads TXI data from bytes.
+///
+/// # Errors
+///
+/// The same as [`read_txi_from_bytes_with_options`] under the default options.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
@@ -42,6 +55,16 @@ pub fn read_txi_from_bytes(bytes: &[u8]) -> Result<Txi, TxiError> {
 }
 
 /// Reads TXI data from bytes with explicit parse options.
+///
+/// # Errors
+///
+/// [`TxiError::TextDecoding`] when `bytes` are not valid text in the parse
+/// encoding, and [`TxiError::InvalidData`] when a coordinate block declares
+/// more rows than follow it.
+///
+/// An unrecognised command is not an error. The engine ignores one silently
+/// and this stores it verbatim so the writer can re-emit it, so a file full of
+/// commands nothing here knows still round-trips.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes, options), fields(bytes_len = bytes.len()))

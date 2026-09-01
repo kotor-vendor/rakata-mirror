@@ -163,6 +163,12 @@ pub struct Tga {
 
 impl Tga {
     /// Creates a canonical RGBA image.
+    ///
+    /// # Errors
+    ///
+    /// [`TgaBinaryError::InvalidData`] when `rgba_pixels` is not exactly
+    /// `width * height * 4` bytes, and [`TgaBinaryError::ValueOverflow`] when
+    /// that product will not fit `usize`.
     pub fn new_rgba(width: u16, height: u16, rgba_pixels: Vec<u8>) -> Result<Self, TgaBinaryError> {
         validate_rgba_len(width, height, &rgba_pixels)?;
 

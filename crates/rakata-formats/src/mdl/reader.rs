@@ -43,6 +43,11 @@ use super::{
 /// Reads an MDL file from the given reader.
 ///
 /// This buffers the entire stream to memory.
+///
+/// # Errors
+///
+/// [`MdlError::Io`] when the stream will not read to end, and whatever
+/// [`read_mdl_from_bytes`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader, mdx_bytes))
@@ -59,6 +64,19 @@ pub fn read_mdl<R: Read>(reader: &mut R, mdx_bytes: Option<&[u8]>) -> Result<Mdl
 /// Accepts an optional `mdx_bytes` slice for external geometry data.
 /// This currently supports reading the node hierarchy, names, transforms,
 /// and basic mesh headers (vertex counts).
+///
+/// # Errors
+///
+/// [`MdlError::InvalidHeader`] when `bytes` are shorter than the MDL header or
+/// a declared section runs past the end, [`MdlError::InvalidData`] when the
+/// node tree does not hang together, [`MdlError::ValueOverflow`] when a
+/// declared offset or count will not fit `usize`, and [`MdlError::Binary`]
+/// when a primitive read runs off the end.
+///
+/// An absent `mdx_bytes` is not an error: the model reads without vertex data,
+/// which is what a caller inspecting node structure wants. An MDX that is
+/// present and too short truncates the affected mesh rather than failing, the
+/// way vanilla K1 item models sharing one MDX buffer require.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes, mdx_bytes), fields(bytes_len = bytes.len()))

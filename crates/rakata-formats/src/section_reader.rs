@@ -107,6 +107,13 @@ impl<R: Read + Seek> SectionReader<R> {
     /// Independent of the current position: this always reads the whole
     /// window. Intended for the common archive case of pulling one complete
     /// entry out in a single locked pass.
+    ///
+    /// # Errors
+    ///
+    /// [`io::ErrorKind::InvalidData`] when the window's length exceeds
+    /// addressable memory, and whatever the backing source reports otherwise.
+    /// A short read is [`io::ErrorKind::UnexpectedEof`], since the window's
+    /// length is what was asked for.
     pub fn read_all(&self) -> io::Result<Vec<u8>> {
         let capacity = usize::try_from(self.len).map_err(|_| {
             io::Error::new(

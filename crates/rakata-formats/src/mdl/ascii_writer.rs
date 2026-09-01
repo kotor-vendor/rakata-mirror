@@ -66,6 +66,12 @@ impl From<std::io::Error> for MdlAsciiError {
 ///
 /// The output follows the engine's native ASCII MDL grammar and is compatible
 /// with mdledit, kotorblender, and the engine's own text-mode parser.
+///
+/// # Errors
+///
+/// [`MdlAsciiError::Io`] when the writer fails, and
+/// [`MdlAsciiError::InvalidData`] when the model holds something the ASCII
+/// grammar cannot express.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(w, mdl))
@@ -144,6 +150,11 @@ pub fn write_mdl_ascii<W: Write>(w: &mut W, mdl: &Mdl) -> Result<(), MdlAsciiErr
 }
 
 /// Serializes an MDL to an ASCII string.
+///
+/// # Errors
+///
+/// The same as [`write_mdl_ascii`] apart from the I/O arm, which writing into
+/// a `String` cannot reach.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(mdl)))]
 pub fn write_mdl_ascii_to_string(mdl: &Mdl) -> Result<String, MdlAsciiError> {
     let mut buf = Vec::new();

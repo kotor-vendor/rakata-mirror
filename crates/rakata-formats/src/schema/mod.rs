@@ -508,6 +508,14 @@ pub trait FromGff: Sized {
     const MAGIC: [u8; 4];
 
     /// Reads the view. Anything the view does not model stays in `gff`.
+    ///
+    /// # Errors
+    ///
+    /// [`Self::Error`], on terms the implementing view decides. Every view in
+    /// this workspace refuses a container whose file type is not
+    /// [`Self::MAGIC`], and otherwise reports only what the underlying GFF
+    /// read reports: a field of an unexpected type is taken where the type
+    /// tolerates it and dropped where it does not, rather than failing.
     fn from_gff(gff: &Gff) -> Result<Self, Self::Error>;
 }
 

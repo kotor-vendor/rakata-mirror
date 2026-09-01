@@ -33,6 +33,13 @@ use super::{
 // ---------------------------------------------------------------------------
 
 /// Reads an ASCII MDL model from a buffered reader.
+///
+/// # Errors
+///
+/// [`MdlAsciiError::Io`] when the reader fails, [`MdlAsciiError::Parse`] for a
+/// line the grammar does not accept or a number that will not parse, and
+/// [`MdlAsciiError::InvalidData`] when the node tree the file describes does
+/// not hang together.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -54,6 +61,11 @@ pub fn read_mdl_ascii<R: BufRead>(reader: R) -> Result<Mdl, MdlAsciiError> {
 }
 
 /// Reads an ASCII MDL model from a string.
+///
+/// # Errors
+///
+/// The same as [`read_mdl_ascii`] apart from the I/O arm, which reading from a
+/// string cannot reach.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(s), fields(bytes_len = s.len()))

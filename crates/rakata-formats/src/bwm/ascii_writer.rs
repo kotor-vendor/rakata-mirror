@@ -9,6 +9,12 @@ use super::ascii_reader::BwmAsciiError;
 use super::{Bwm, BwmType};
 
 /// Writes a BWM to an ASCII writer.
+///
+/// # Errors
+///
+/// [`BwmAsciiError::Io`] when the writer fails. The ASCII grammar has no
+/// widths to overflow and the adjacency columns are written as `-1`
+/// placeholders, so nothing in the walkmesh itself can be refused here.
 pub fn write_bwm_ascii<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmAsciiError> {
     writeln!(writer, "node aabb")?;
 

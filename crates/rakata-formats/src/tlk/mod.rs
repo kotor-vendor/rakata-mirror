@@ -203,21 +203,42 @@ mod serde_impl {
     use serde_json::{from_slice, from_str, to_string_pretty, to_vec};
 
     /// Serializes a TLK to JSON string.
+    ///
+    /// # Errors
+    ///
+    /// [`TlkBinaryError::Io`] wrapping the `serde_json` message, which is the
+    /// variant this reaches for rather than one of its own. A `Tlk` holds
+    /// nothing that resists serialization, so it is not reachable in practice.
     pub fn write_tlk_to_json(tlk: &Tlk) -> Result<String, TlkBinaryError> {
         to_string_pretty(tlk).map_err(|e| TlkBinaryError::Io(std::io::Error::other(e)))
     }
 
     /// Serializes a TLK to JSON bytes.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`write_tlk_to_json`].
     pub fn write_tlk_to_json_vec(tlk: &Tlk) -> Result<Vec<u8>, TlkBinaryError> {
         to_vec(tlk).map_err(|e| TlkBinaryError::Io(std::io::Error::other(e)))
     }
 
     /// Deserializes a TLK from JSON string.
+    ///
+    /// # Errors
+    ///
+    /// [`TlkBinaryError::Io`] wrapping the `serde_json` message, for JSON that
+    /// is malformed or does not have a `Tlk`'s shape. Nothing checks the
+    /// result against the binary format's limits, so a table this accepts can
+    /// still be refused by [`write_tlk`](crate::tlk::write_tlk).
     pub fn read_tlk_from_json(json: &str) -> Result<Tlk, TlkBinaryError> {
         from_str(json).map_err(|e| TlkBinaryError::Io(std::io::Error::other(e)))
     }
 
     /// Deserializes a TLK from JSON bytes.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`read_tlk_from_json`].
     pub fn read_tlk_from_json_bytes(bytes: &[u8]) -> Result<Tlk, TlkBinaryError> {
         from_slice(bytes).map_err(|e| TlkBinaryError::Io(std::io::Error::other(e)))
     }

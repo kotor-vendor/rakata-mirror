@@ -9,6 +9,16 @@ use crate::binary::{write_f32, write_u32};
 use super::{Tlk, TlkBinaryError, ENTRY_SIZE, FILE_HEADER_SIZE, TLK_MAGIC, TLK_VERSION_V3};
 
 /// Writes a TLK to a writer in KotOR TLK V3.0 binary format.
+///
+/// # Errors
+///
+/// [`TlkBinaryError::UnsupportedLanguageEncoding`] when the table's language
+/// id maps to no codepage, and [`TlkBinaryError::TextEncoding`] when an
+/// entry's text has no form in it.
+///
+/// [`TlkBinaryError::ValueOverflow`] when the entry count or a string offset
+/// or length will not fit its `u32`, and [`TlkBinaryError::Io`] when the
+/// writer fails, which can leave a partial file.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, tlk))
@@ -77,6 +87,11 @@ pub fn write_tlk<W: Write>(writer: &mut W, tlk: &Tlk) -> Result<(), TlkBinaryErr
 }
 
 /// Serializes a TLK to a byte vector in KotOR TLK V3.0 format.
+///
+/// # Errors
+///
+/// Every non-I/O failure [`write_tlk`] describes. The `Vec` target has no I/O
+/// to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(tlk)))]
 pub fn write_tlk_to_vec(tlk: &Tlk) -> Result<Vec<u8>, TlkBinaryError> {
     let mut cursor = Cursor::new(Vec::new());

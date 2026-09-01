@@ -7,6 +7,10 @@ use crate::binary;
 use super::{Txi, TxiEntry, TxiError, TxiWriteOptions};
 
 /// Writes TXI data to a writer.
+///
+/// # Errors
+///
+/// The same as [`write_txi_with_options`] under the default options.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, txi))
@@ -16,6 +20,12 @@ pub fn write_txi<W: Write>(writer: &mut W, txi: &Txi) -> Result<(), TxiError> {
 }
 
 /// Writes TXI data to a writer with explicit serialization options.
+///
+/// # Errors
+///
+/// [`TxiError::TextEncoding`] when a command or its arguments have no form in
+/// the target encoding, and [`TxiError::Io`] when the writer fails. TXI is
+/// plain text with no widths to overflow, so those are the only two.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, txi, _options))
@@ -63,12 +73,21 @@ pub fn write_txi_with_options<W: Write>(
 }
 
 /// Serializes TXI data to bytes.
+///
+/// # Errors
+///
+/// The same as [`write_txi_to_vec_with_options`] under the default options.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(txi)))]
 pub fn write_txi_to_vec(txi: &Txi) -> Result<Vec<u8>, TxiError> {
     write_txi_to_vec_with_options(txi, TxiWriteOptions::default())
 }
 
 /// Serializes TXI data to bytes with explicit serialization options.
+///
+/// # Errors
+///
+/// [`TxiError::TextEncoding`] on the terms [`write_txi_with_options`] gives.
+/// The `Vec` target has no I/O to fail at.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(txi, options))

@@ -34,6 +34,13 @@ struct MeshRef<'a> {
 }
 
 /// Writes an MDL file structure to a writer.
+///
+/// # Errors
+///
+/// [`MdlError::ValueOverflow`] when a node count, offset or array length will
+/// not fit its on-disk width, and [`MdlError::InvalidData`] when the node tree
+/// does not describe a writable model. [`MdlError::Io`] when the writer fails,
+/// which can leave a partial file.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, mdl))
@@ -46,6 +53,11 @@ pub fn write_mdl<W: Write>(writer: &mut W, mdl: &Mdl) -> Result<(), MdlError> {
 }
 
 /// Writes an MDL file structure to a byte vector.
+///
+/// # Errors
+///
+/// Every non-I/O failure [`write_mdl`] describes. The `Vec` target has no I/O
+/// to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(mdl)))]
 pub fn write_mdl_to_vec(mdl: &Mdl) -> Result<Vec<u8>, MdlError> {
     let writer = MdlWriter::new();
@@ -59,6 +71,13 @@ pub fn write_mdl_to_vec(mdl: &Mdl) -> Result<Vec<u8>, MdlError> {
 /// Unlike [`write_mdl_to_vec`], this function computes the MDX vertex buffer
 /// layout (stride, flags, per-attribute offsets) from the mesh vertex data and
 /// writes interleaved vertex attributes into a separate MDX buffer.
+///
+/// # Errors
+///
+/// Everything [`write_mdl_to_vec`] reports, plus the MDX layout's own
+/// [`MdlError::ValueOverflow`] and [`MdlError::InvalidData`]: a mesh declaring
+/// more vertices than it has attribute data for is the case vanilla K1 item
+/// models actually hit.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(mdl)))]
 pub fn write_mdl_with_mdx_to_vec(mdl: &Mdl) -> Result<super::MdlWriteResult, MdlError> {
     let writer = MdlWriter::new_with_mdx();

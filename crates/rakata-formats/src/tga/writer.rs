@@ -10,6 +10,16 @@ use super::{validate_rgba_len, Tga, TgaBinaryError};
 ///
 /// Output is always canonical: uncompressed true-color 32-bit BGRA with
 /// top-left origin and 8-bit alpha.
+///
+/// # Errors
+///
+/// [`TgaBinaryError::InvalidHeader`] when the image id is longer than the 255
+/// bytes its length field holds, and [`TgaBinaryError::Io`] when the writer
+/// fails, which can leave a partial file.
+///
+/// The input's own compression and colour-map settings are not errors. Output
+/// is always the canonical form, so a run-length encoded image read in comes
+/// back out uncompressed.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, tga))
@@ -20,6 +30,11 @@ pub fn write_tga<W: Write>(writer: &mut W, tga: &Tga) -> Result<(), TgaBinaryErr
 }
 
 /// Serializes TGA data into a byte vector.
+///
+/// # Errors
+///
+/// [`TgaBinaryError::InvalidHeader`] on the terms [`write_tga`] gives. The
+/// `Vec` target has no I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(tga)))]
 pub fn write_tga_to_vec(tga: &Tga) -> Result<Vec<u8>, TgaBinaryError> {
     let mut cursor = Cursor::new(Vec::new());

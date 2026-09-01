@@ -284,6 +284,23 @@ impl FieldRoute {
     /// arms of a [`Split`](super::Split) together. Which arm a file takes
     /// depends on a sibling's value, which a route does not carry, so a label
     /// declared by one arm resolves and one declared by both is refused.
+    ///
+    /// # Errors
+    ///
+    /// [`RouteError::NoSuchField`] when `parts` declares no such label at that
+    /// point, [`RouteError::NotAList`] when the route indexes something that
+    /// is not one, [`RouteError::NotAStruct`] when it descends into something
+    /// with no fields under it, and [`RouteError::NamesNoField`] when the
+    /// route ends at a list element rather than at something the element
+    /// holds. An empty route is that last one.
+    ///
+    /// [`RouteError::AmbiguousArm`] when both arms of a [`Split`](super::Split)
+    /// declare the label. Which arm a file takes turns on a sibling's value,
+    /// which a route does not carry, so this is refused rather than guessed.
+    ///
+    /// [`RouteError::IndexCount`] when the route's index count does not match
+    /// what its steps need. That is a malformed route rather than a schema
+    /// that disagrees with it.
     pub fn field_under(
         &self,
         parts: &[&'static [Field]],

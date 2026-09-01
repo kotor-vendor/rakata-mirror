@@ -9,6 +9,11 @@ use super::{
 };
 
 /// Reads WAV data from a reader.
+///
+/// # Errors
+///
+/// [`WavError::Io`] when the stream will not read to end, and whatever
+/// [`read_wav_from_bytes`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -20,6 +25,15 @@ pub fn read_wav<R: Read>(reader: &mut R) -> Result<Wav, WavError> {
 }
 
 /// Reads WAV data from bytes.
+///
+/// # Errors
+///
+/// [`WavError::InvalidHeader`] when `bytes` are not a RIFF/WAVE container, and
+/// [`WavError::InvalidChunk`] when a chunk's declared length runs past the end
+/// or a required chunk is absent.
+///
+/// The engine's SFX prefix is optional on read: a file carrying one and a file
+/// without both read, since the engine does not require it either.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

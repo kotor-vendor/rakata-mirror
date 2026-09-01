@@ -97,6 +97,13 @@ pub struct CResDdsHeader {
 
 impl Dds {
     /// Creates a DDS container with a D3D format.
+    ///
+    /// # Errors
+    ///
+    /// [`DdsBinaryError::InvalidHeader`] when `params.format` is DXT3, which
+    /// vanilla never writes and this crate refuses to produce, and
+    /// [`DdsBinaryError::Ddsfile`] when the dimensions or mipmap count do not
+    /// describe a buildable surface.
     pub fn new_d3d(params: DdsNewD3dParams) -> Result<Self, DdsBinaryError> {
         validate_canonical_standard_d3d_format(params.format)?;
         let dds = DdsFile::new_d3d(params).map_err(DdsBinaryError::from)?;

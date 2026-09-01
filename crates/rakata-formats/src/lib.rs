@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 #![warn(clippy::as_conversions)]
 #![deny(missing_docs)]
+#![deny(clippy::missing_errors_doc)]
 
 #[cfg(feature = "tracing")]
 macro_rules! trace_debug {

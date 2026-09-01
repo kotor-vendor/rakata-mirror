@@ -26,6 +26,13 @@ pub enum PcmError {
 ///
 /// Samples are interleaved (e.g., L, R, L, R for stereo).
 /// Normalized samples are in the range `[-1.0, 1.0]`.
+///
+/// # Errors
+///
+/// [`PcmError::UnsupportedEncoding`] when the `fmt` chunk does not declare
+/// plain PCM, [`PcmError::UnsupportedBitDepth`] for a width this decoder has
+/// no conversion for, and [`PcmError::MisalignedData`] when the data length is
+/// not a whole number of samples.
 pub fn decode_pcm_as_float(wav: &Wav) -> Result<Vec<f32>, PcmError> {
     let encoding = wav.encoding.known();
 

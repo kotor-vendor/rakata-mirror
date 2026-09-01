@@ -15,6 +15,11 @@ use super::{
 /// Reads a TLK from a reader.
 ///
 /// The stream is consumed from its current position.
+///
+/// # Errors
+///
+/// [`TlkBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`read_tlk_from_bytes`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -26,6 +31,21 @@ pub fn read_tlk<R: Read>(reader: &mut R) -> Result<Tlk, TlkBinaryError> {
 }
 
 /// Reads a TLK from in-memory bytes.
+///
+/// # Errors
+///
+/// [`TlkBinaryError::InvalidMagic`] when the signature is not `TLK `, and
+/// [`TlkBinaryError::InvalidVersion`] for a version other than `V3.0`.
+///
+/// [`TlkBinaryError::InvalidHeader`] when the header is truncated or an
+/// entry's string offset and length run past the end of `bytes`.
+/// [`TlkBinaryError::UnsupportedLanguageEncoding`] when the header's language
+/// id maps to no codepage, and [`TlkBinaryError::TextDecoding`] when an entry's
+/// text is not valid in that codepage.
+///
+/// [`TlkBinaryError::InvalidSoundResRef`] for an entry's sound resref that is
+/// not a valid one. The language id is read from the header, so one bad id
+/// fails the whole table rather than a single entry.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

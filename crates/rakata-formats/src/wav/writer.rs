@@ -8,6 +8,10 @@ use super::{
 };
 
 /// Writes WAV data to a writer using [`WavWriteMode::Game`].
+///
+/// # Errors
+///
+/// The same as [`write_wav_with_options`] under that mode.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, wav))
@@ -17,6 +21,14 @@ pub fn write_wav<W: Write>(writer: &mut W, wav: &Wav) -> Result<(), WavError> {
 }
 
 /// Writes WAV data to a writer with explicit options.
+///
+/// # Errors
+///
+/// [`WavError::InvalidChunk`] when a derived header field overflows its
+/// on-disk width: the data size, the byte rate from sample rate times block
+/// align, the RIFF size, or the block align from channels times bytes per
+/// sample. The payload is built before anything is written, so these leave
+/// the writer untouched. [`WavError::Io`] when the writer fails.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, wav, options))
@@ -40,12 +52,21 @@ pub fn write_wav_with_options<W: Write>(
 }
 
 /// Serializes WAV data to a byte vector using [`WavWriteMode::Game`].
+///
+/// # Errors
+///
+/// The same as [`write_wav_to_vec_with_options`] under that mode.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(wav)))]
 pub fn write_wav_to_vec(wav: &Wav) -> Result<Vec<u8>, WavError> {
     write_wav_to_vec_with_options(wav, WavWriteOptions::default())
 }
 
 /// Serializes WAV data to a byte vector with explicit options.
+///
+/// # Errors
+///
+/// [`WavError::InvalidChunk`] on the terms [`write_wav_with_options`] gives.
+/// The `Vec` target has no I/O to fail at.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(wav, options))

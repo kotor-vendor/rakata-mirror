@@ -26,6 +26,12 @@ pub enum BwmAsciiError {
 }
 
 /// Reads an ASCII BWM from a reader.
+///
+/// # Errors
+///
+/// [`BwmAsciiError::Io`] when the reader fails, [`BwmAsciiError::Parse`] for a
+/// number that will not parse, and [`BwmAsciiError::Structure`] when the
+/// blocks the file declares do not describe a walkmesh.
 pub fn read_bwm_ascii<R: Read>(reader: &mut R) -> Result<Bwm, BwmAsciiError> {
     let mut buffer = Vec::new();
     reader.read_to_end(&mut buffer)?;

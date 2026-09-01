@@ -11,6 +11,11 @@ use super::{
 };
 
 /// Writes a binary 2DA (`2DA V2.b`) to a writer.
+///
+/// # Errors
+///
+/// The same as [`write_twoda_with_options`] under the default options, which
+/// encode text as Windows-1252.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, twoda))
@@ -20,6 +25,23 @@ pub fn write_twoda<W: Write>(writer: &mut W, twoda: &TwoDa) -> Result<(), TwoDaB
 }
 
 /// Writes a binary 2DA (`2DA V2.b`) to a writer with explicit text options.
+///
+/// # Errors
+///
+/// [`TwoDaBinaryError::InvalidTable`] for a table the format cannot express,
+/// checked in full before anything is written: a column name or row label
+/// holding a NUL or a tab, a cell holding a NUL, or a row whose width does not
+/// match the column count. Those three bytes are the format's own delimiters.
+///
+/// [`TwoDaBinaryError::ValueOverflow`] when the row count exceeds `u32`, or
+/// when a cell offset or the total cell-data size exceeds the `u16` the
+/// format gives it. A table can therefore be valid in memory and too large to
+/// write.
+///
+/// [`TwoDaBinaryError::TextEncoding`] when a value has no form in
+/// `options.text_encoding`, naming which one, and
+/// [`TwoDaBinaryError::Io`] when the writer fails. Either can leave a partial
+/// file, since both are raised during the write rather than before it.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, twoda, options))
@@ -104,12 +126,21 @@ pub fn write_twoda_with_options<W: Write>(
 }
 
 /// Serializes a binary 2DA to a byte vector.
+///
+/// # Errors
+///
+/// The same as [`write_twoda_to_vec_with_options`] under the default options.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(twoda)))]
 pub fn write_twoda_to_vec(twoda: &TwoDa) -> Result<Vec<u8>, TwoDaBinaryError> {
     write_twoda_to_vec_with_options(twoda, TwoDaBinaryOptions::default())
 }
 
 /// Serializes a binary 2DA to a byte vector with explicit text options.
+///
+/// # Errors
+///
+/// Every non-I/O failure [`write_twoda_with_options`] describes. The `Vec`
+/// target has no I/O to fail at.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(twoda, options))

@@ -91,6 +91,13 @@ impl TwoDa {
     }
 
     /// Appends a row, validating that cell count matches header count.
+    ///
+    /// # Errors
+    ///
+    /// [`TwoDaBinaryError::InvalidTable`] when `cells` is not as wide as the
+    /// header list, naming both widths. Nothing is appended in that case. The
+    /// cell contents are not checked here; a NUL or a tab inside one is
+    /// refused later, by the writer.
     pub fn push_row(
         &mut self,
         label: impl Into<String>,
@@ -252,6 +259,14 @@ mod serde_impl {
         use std::io::{Cursor, Write};
 
         /// Reads a 2DA from CSV format.
+        ///
+        /// # Errors
+        ///
+        /// [`TwoDaBinaryError::InvalidTable`] for everything: a CSV the parser
+        /// rejects, a record it cannot read, and a row whose width does not
+        /// match the header row. The underlying `csv` error is carried as its
+        /// text rather than as a typed source, so a caller can show it and not
+        /// match on it.
         pub fn read_twoda_from_csv<R: Read>(reader: &mut R) -> Result<TwoDa, TwoDaBinaryError> {
             let mut csv_reader = ReaderBuilder::new()
                 .has_headers(true)
@@ -305,6 +320,14 @@ mod serde_impl {
         }
 
         /// Writes a 2DA to CSV format.
+        ///
+        /// # Errors
+        ///
+        /// [`TwoDaBinaryError::InvalidTable`] for a table the binary format
+        /// cannot express, checked in full before anything is written, and
+        /// for a write or flush the `csv` writer refuses. The same validation
+        /// as the binary writer, so a table that will not round-trip through
+        /// one will not round-trip through the other.
         pub fn write_twoda_to_csv<W: Write>(
             writer: &mut W,
             twoda: &TwoDa,
@@ -343,6 +366,10 @@ mod serde_impl {
         }
 
         /// Serializes a 2DA to a CSV byte vector.
+        ///
+        /// # Errors
+        ///
+        /// The same as [`write_twoda_to_csv`].
         pub fn write_twoda_to_csv_vec(twoda: &TwoDa) -> Result<Vec<u8>, TwoDaBinaryError> {
             let mut cursor = Cursor::new(Vec::new());
             write_twoda_to_csv(&mut cursor, twoda)?;
@@ -350,6 +377,10 @@ mod serde_impl {
         }
 
         /// Parses a 2DA from CSV bytes.
+        ///
+        /// # Errors
+        ///
+        /// The same as [`read_twoda_from_csv`].
         pub fn read_twoda_from_csv_bytes(bytes: &[u8]) -> Result<TwoDa, TwoDaBinaryError> {
             let mut cursor = Cursor::new(bytes);
             read_twoda_from_csv(&mut cursor)
@@ -361,21 +392,42 @@ mod serde_impl {
         use serde_json::{from_slice, from_str, to_string_pretty, to_vec};
 
         /// Serializes a 2DA to JSON.
+        ///
+        /// # Errors
+        ///
+        /// [`TwoDaBinaryError::InvalidTable`] carrying the `serde_json`
+        /// message. A `TwoDa` is strings all the way down, so nothing in it
+        /// resists serialization and this arm is not reachable in practice.
         pub fn write_twoda_to_json(twoda: &TwoDa) -> Result<String, TwoDaBinaryError> {
             to_string_pretty(twoda).map_err(|e| TwoDaBinaryError::InvalidTable(e.to_string()))
         }
 
         /// Serializes a 2DA to JSON bytes.
+        ///
+        /// # Errors
+        ///
+        /// The same as [`write_twoda_to_json`].
         pub fn write_twoda_to_json_vec(twoda: &TwoDa) -> Result<Vec<u8>, TwoDaBinaryError> {
             to_vec(twoda).map_err(|e| TwoDaBinaryError::InvalidTable(e.to_string()))
         }
 
         /// Deserializes a 2DA from JSON.
+        ///
+        /// # Errors
+        ///
+        /// [`TwoDaBinaryError::InvalidTable`] carrying the `serde_json`
+        /// message, for JSON that is malformed or does not have a `TwoDa`'s
+        /// shape. No 2DA-level validation runs here, so a table this accepts
+        /// can still be refused by the writer.
         pub fn read_twoda_from_json(json: &str) -> Result<TwoDa, TwoDaBinaryError> {
             from_str(json).map_err(|e| TwoDaBinaryError::InvalidTable(e.to_string()))
         }
 
         /// Deserializes a 2DA from JSON bytes.
+        ///
+        /// # Errors
+        ///
+        /// The same as [`read_twoda_from_json`].
         pub fn read_twoda_from_json_bytes(bytes: &[u8]) -> Result<TwoDa, TwoDaBinaryError> {
             from_slice(bytes).map_err(|e| TwoDaBinaryError::InvalidTable(e.to_string()))
         }
@@ -398,6 +450,15 @@ pub use serde_impl::json_impl::{
 /// - `.2da`, `.bif`, `.mod`, `.erf`, `.rim` (or unknown) -> binary 2DA
 /// - `.csv` -> CSV format
 /// - `.json` -> JSON format
+///
+/// # Errors
+///
+/// Whatever the format it dispatches to reports. Without the `serde` feature,
+/// `.csv` and `.json` are [`TwoDaBinaryError::InvalidTable`] saying the
+/// feature is needed, rather than falling through to the binary reader.
+///
+/// An unrecognised extension is read as binary rather than refused, so a name
+/// that names no format fails as a bad 2DA rather than as a bad name.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))

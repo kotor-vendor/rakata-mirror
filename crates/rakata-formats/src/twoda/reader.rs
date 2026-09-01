@@ -11,6 +11,11 @@ use super::{
 /// Reads a binary 2DA from a reader.
 ///
 /// The stream is consumed from its current position.
+///
+/// # Errors
+///
+/// The same as [`read_twoda_with_options`] under the default options, which
+/// decode text as Windows-1252.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -22,6 +27,11 @@ pub fn read_twoda<R: Read>(reader: &mut R) -> Result<TwoDa, TwoDaBinaryError> {
 /// Reads a binary 2DA from a reader with explicit text options.
 ///
 /// The stream is consumed from its current position.
+///
+/// # Errors
+///
+/// [`TwoDaBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`read_twoda_from_bytes_with_options`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader, options))
@@ -36,6 +46,11 @@ pub fn read_twoda_with_options<R: Read>(
 }
 
 /// Reads a binary 2DA (`2DA V2.b`) from in-memory bytes.
+///
+/// # Errors
+///
+/// The same as [`read_twoda_from_bytes_with_options`] under the default
+/// options, which decode text as Windows-1252.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
@@ -45,6 +60,21 @@ pub fn read_twoda_from_bytes(bytes: &[u8]) -> Result<TwoDa, TwoDaBinaryError> {
 }
 
 /// Reads a binary 2DA (`2DA V2.b`) from in-memory bytes with explicit text options.
+///
+/// # Errors
+///
+/// [`TwoDaBinaryError::InvalidMagic`] when the signature is not `2DA `, and
+/// [`TwoDaBinaryError::InvalidVersion`] for a version other than `V2.b`.
+///
+/// [`TwoDaBinaryError::InvalidHeader`] covers every structural failure, and
+/// it is the arm most malformed files land on: a truncated header, a missing
+/// terminator for the column list or a row label, an offset table or cell
+/// region running past the end of `bytes`, a cell offset outside the cell
+/// region, a cell with no NUL terminator, and any cursor arithmetic that
+/// overflows. The message names which one.
+///
+/// [`TwoDaBinaryError::TextDecoding`] when a column name, row label or cell
+/// is not valid text in `options.text_encoding`, naming which one.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes, options), fields(bytes_len = bytes.len()))

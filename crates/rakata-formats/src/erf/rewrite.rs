@@ -153,9 +153,28 @@ pub enum ErfRewriteError {
 /// there. Every other entry is copied verbatim, as are the header, the
 /// localized string block and both tables.
 ///
-/// Errors when a substitution names an entry the archive does not have or
-/// names one twice, when an entry that is not being replaced cannot be read,
-/// when the source's layout is not one this can copy, or on I/O failure.
+/// # Errors
+///
+/// [`ErfRewriteError::NoSuchEntry`] and
+/// [`ErfRewriteError::DuplicateSubstitution`] for a bad substitution set,
+/// both checked before anything is written.
+///
+/// [`ErfRewriteError::UnreadableEntry`] when an entry that is *not* being
+/// replaced cannot be read. Supplying its bytes as a substitution is the way
+/// past this, which is how a damaged archive gets repaired rather than
+/// refused. [`ErfRewriteError::TruncatedEntry`] when such an entry reads and
+/// runs out before its declared size, and
+/// [`ErfRewriteError::OverlappingPayload`] when two entries claim the same
+/// bytes.
+///
+/// [`ErfRewriteError::RegionOutsidePrefix`] when the source's string block or
+/// key table sits outside the span copied verbatim, since copying it would
+/// truncate them, and [`ErfRewriteError::KeyNamesMissingResourceRow`] when a
+/// key points at a row the resource table does not have.
+///
+/// [`ErfRewriteError::ValueOverflow`] when a recomputed offset or size will
+/// not fit its on-disk width, and [`ErfRewriteError::Io`] from either side.
+/// The I/O arm can leave a partial archive.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(source, substitutions, writer))
@@ -244,7 +263,12 @@ where
 
 /// Serializes a rewritten archive to bytes.
 ///
-/// See [`rewrite_erf`] for the semantics and the failure conditions.
+/// See [`rewrite_erf`] for the semantics.
+///
+/// # Errors
+///
+/// The same as [`rewrite_erf`]. The `Vec` target has no I/O to fail at, but
+/// [`ErfRewriteError::Io`] still arrives from reading `source`.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(source, substitutions))

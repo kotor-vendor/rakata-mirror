@@ -12,6 +12,11 @@ use super::{
 };
 
 /// Writes an ERF/MOD/HAK archive to a writer.
+///
+/// # Errors
+///
+/// The same as [`write_erf_with_options`] under the default options, which
+/// write `MOD ` archives tightly packed.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, erf))
@@ -21,6 +26,19 @@ pub fn write_erf<W: Write>(writer: &mut W, erf: &Erf) -> Result<(), ErfBinaryErr
 }
 
 /// Writes an ERF/MOD/HAK archive to a writer with explicit layout options.
+///
+/// # Errors
+///
+/// [`ErfBinaryError::ValueOverflow`] is the arm nearly everything lands on,
+/// naming the field: the entry count, the language count, any table offset or
+/// size, and the running data offset all live in `u32` on disk, so an archive
+/// large enough to push one past that cannot be written. The offsets are
+/// computed before any byte goes out, so an overflow there leaves the writer
+/// untouched.
+///
+/// [`ErfBinaryError::TextEncoding`] when a localized string has no
+/// Windows-1252 form, naming its index, and [`ErfBinaryError::Io`] when the
+/// writer fails. The I/O arm can leave a partial archive.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, erf), fields(file_type = ?erf.file_type, mod_layout = ?options.mod_layout))
@@ -158,6 +176,11 @@ pub fn write_erf_with_options<W: Write>(
 /// Writes a save archive to a writer.
 ///
 /// Output is canonicalized to the KotOR `MOD ` header signature.
+///
+/// # Errors
+///
+/// The same as [`write_erf`]. The signature is rewritten rather than checked,
+/// so an `Erf` carrying any file type writes as a save.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, erf))
@@ -169,12 +192,21 @@ pub fn write_save_archive<W: Write>(writer: &mut W, erf: &Erf) -> Result<(), Erf
 }
 
 /// Serializes an ERF/MOD/HAK archive to bytes.
+///
+/// # Errors
+///
+/// The same as [`write_erf_to_vec_with_options`] under the default options.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(erf)))]
 pub fn write_erf_to_vec(erf: &Erf) -> Result<Vec<u8>, ErfBinaryError> {
     write_erf_to_vec_with_options(erf, ErfWriteOptions::default())
 }
 
 /// Serializes an ERF/MOD/HAK archive to bytes with explicit layout options.
+///
+/// # Errors
+///
+/// Every non-I/O failure [`write_erf_with_options`] describes. The `Vec`
+/// target has no I/O to fail at.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(erf), fields(file_type = ?erf.file_type, mod_layout = ?options.mod_layout))
@@ -196,6 +228,11 @@ pub fn write_erf_to_vec_with_options(
 /// Serializes a save archive to bytes.
 ///
 /// Output is canonicalized to the KotOR `MOD ` header signature.
+///
+/// # Errors
+///
+/// Every non-I/O failure [`write_save_archive`] describes. The `Vec` target
+/// has no I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(erf)))]
 pub fn write_save_archive_to_vec(erf: &Erf) -> Result<Vec<u8>, ErfBinaryError> {
     let mut cursor = Cursor::new(Vec::new());

@@ -82,12 +82,20 @@ pub struct ErfIndex<R = File> {
 impl ErfIndex<File> {
     /// Opens an archive from disk and indexes it.
     ///
-    /// Errors when the file cannot be opened or its tables do not parse.
+    /// # Errors
+    ///
+    /// The same as [`Self::open_with_options`] under the default options.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, ErfBinaryError> {
         Self::open_with_options(path, ErfReadOptions::default())
     }
 
     /// Opens an archive from disk with explicit read options.
+    ///
+    /// # Errors
+    ///
+    /// [`ErfBinaryError::Io`] when `path` will not open or its length cannot
+    /// be read, and whatever [`Self::new_with_options`] reports for the file
+    /// it opened.
     pub fn open_with_options(
         path: impl AsRef<Path>,
         options: ErfReadOptions,
@@ -103,6 +111,10 @@ impl ErfIndex<File> {
 
 impl<R: Read + Seek> ErfIndex<R> {
     /// Indexes the archive occupying `section`.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`Self::new_with_options`] under the default options.
     pub fn new(section: SectionReader<R>) -> Result<Self, ErfBinaryError> {
         Self::new_with_options(section, ErfReadOptions::default())
     }
@@ -113,6 +125,22 @@ impl<R: Read + Seek> ErfIndex<R> {
     /// not parse fails here, because nothing about the archive is knowable
     /// without it. An entry whose declared byte range escapes the archive
     /// does not: it is marked with a defect and the rest stays readable.
+    ///
+    /// # Errors
+    ///
+    /// [`ErfBinaryError::InvalidHeader`] when the header or either table
+    /// escapes the section's bounds, [`ErfBinaryError::InvalidMagic`] and
+    /// [`ErfBinaryError::InvalidVersion`] for a signature or version
+    /// `options.input` does not accept, and [`ErfBinaryError::InvalidData`]
+    /// when a key names a resource id past the entry count.
+    ///
+    /// [`ErfBinaryError::InvalidResRef`] for an entry name that is not a valid
+    /// resref, [`ErfBinaryError::TextDecoding`] for a localized string that is
+    /// not valid text in the archive's encoding, and [`ErfBinaryError::Io`]
+    /// when the backing source fails.
+    ///
+    /// An entry whose declared data range escapes the archive is not one of
+    /// these. It carries a defect instead, and only reading that entry fails.
     pub fn new_with_options(
         section: SectionReader<R>,
         options: ErfReadOptions,
@@ -190,8 +218,12 @@ impl<R: Read + Seek> ErfIndex<R> {
 
     /// Reads the bytes of the resource named `resref` with `resource_type`.
     ///
-    /// Returns `Ok(None)` when the archive holds no such resource, and `Err`
-    /// only when a matching entry exists but its bytes cannot be read.
+    /// Returns `Ok(None)` when the archive holds no such resource.
+    ///
+    /// # Errors
+    ///
+    /// Only once the lookup has matched, so an error here means a damaged
+    /// archive rather than a miss: the terms [`Self::read_entry`] gives.
     pub fn resolve(
         &self,
         resref: &ResRef,
@@ -205,8 +237,13 @@ impl<R: Read + Seek> ErfIndex<R> {
 
     /// Reads the bytes of the entry at `index` in table order.
     ///
-    /// Errors when `index` is out of range, the entry carries a defect, or
-    /// the read itself fails.
+    /// # Errors
+    ///
+    /// [`ErfBinaryError::InvalidData`] when `index` is past the end of the
+    /// table or the backing read comes up short,
+    /// [`ErfBinaryError::InvalidHeader`] when the entry carries the defect
+    /// [`Self::new_with_options`] leaves on one whose range escapes the
+    /// archive, and [`ErfBinaryError::Io`] when the source fails.
     pub fn read_entry(&self, index: usize) -> Result<Vec<u8>, ErfBinaryError> {
         let entry = self.entries.get(index).ok_or_else(|| {
             ErfBinaryError::InvalidData(format!("resource index {index} is out of range"))

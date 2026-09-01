@@ -8,6 +8,12 @@ use super::{binary, Erf, ErfBinaryError, ErfFileType, ErfReadMode, ErfReadOption
 /// Reads an ERF/MOD/HAK archive from a reader.
 ///
 /// The stream is consumed from its current position.
+///
+/// # Errors
+///
+/// The same as [`read_erf_with_options`] under
+/// [`ErfReadMode::CanonicalK1`](crate::erf::ErfReadMode::CanonicalK1), which
+/// accepts `ERF `, `MOD ` and `HAK ` at `V1.0` and refuses `SAV `.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -17,6 +23,11 @@ pub fn read_erf<R: Read>(reader: &mut R) -> Result<Erf, ErfBinaryError> {
 }
 
 /// Reads an ERF-family archive from a reader with explicit read options.
+///
+/// # Errors
+///
+/// [`ErfBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`read_erf_from_bytes_with_options`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -32,6 +43,11 @@ pub fn read_erf_with_options<R: Read>(
 }
 
 /// Reads an ERF/MOD/HAK archive from bytes.
+///
+/// # Errors
+///
+/// The same as [`read_erf_from_bytes_with_options`] under
+/// [`ErfReadMode::CanonicalK1`](crate::erf::ErfReadMode::CanonicalK1).
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
@@ -41,6 +57,27 @@ pub fn read_erf_from_bytes(bytes: &[u8]) -> Result<Erf, ErfBinaryError> {
 }
 
 /// Reads an ERF-family archive from bytes with explicit read options.
+///
+/// # Errors
+///
+/// [`ErfBinaryError::InvalidMagic`] and [`ErfBinaryError::InvalidVersion`] for
+/// a signature or version `options.input` does not accept. Which set that is
+/// differs by mode, so the same archive can read under
+/// [`CompatibilityAurora`](crate::erf::ErfReadMode::CompatibilityAurora) and
+/// be refused under `CanonicalK1`.
+///
+/// [`ErfBinaryError::InvalidHeader`] when the header is truncated or a table
+/// size it declares overflows, and [`ErfBinaryError::InvalidData`] when a
+/// declared region is not there: the localized-string block, either table, a
+/// key naming a resource id the resource table does not hold, or a resource
+/// whose data slice runs past the end.
+///
+/// [`ErfBinaryError::InvalidResRef`] for an entry name that is not a valid
+/// resref, and [`ErfBinaryError::TextDecoding`] for a localized string that is
+/// not valid text in the archive's encoding.
+///
+/// Payload bytes are not validated. An entry whose contents are not the format
+/// its type claims reads without complaint.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(
@@ -156,6 +193,15 @@ pub fn read_erf_from_bytes_with_options(
 /// This helper accepts both `MOD ` (canonical KotOR) and `SAV ` (compatibility)
 /// signatures on input, then normalizes the in-memory [`ErfFileType`] to
 /// [`ErfFileType::Mod`].
+///
+/// # Errors
+///
+/// Reads through
+/// [`CompatibilityAurora`](crate::erf::ErfReadMode::CompatibilityAurora), so
+/// everything [`read_erf_with_options`] reports under that mode, plus
+/// [`ErfBinaryError::InvalidData`] for an archive that reads and carries an
+/// `ERF ` or `HAK ` signature. That is the one refusal this adds: a save is
+/// one of the two signatures or it is not a save.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -182,6 +228,10 @@ pub fn read_save_archive<R: Read>(reader: &mut R) -> Result<Erf, ErfBinaryError>
 ///
 /// This helper accepts both `MOD ` and `SAV ` signatures on input and
 /// normalizes the in-memory [`ErfFileType`] to [`ErfFileType::Mod`].
+///
+/// # Errors
+///
+/// The same as [`read_save_archive`], which this reads through.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

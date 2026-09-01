@@ -44,6 +44,18 @@ impl GffLabel {
     /// Creates and validates a new GFF label.
     ///
     /// Accepted characters are ASCII alphanumerics, underscores, and spaces.
+    ///
+    /// # Errors
+    ///
+    /// [`GffLabelError::TooLong`] above 16 bytes, which is the fixed width the
+    /// on-disk label table gives every entry, and
+    /// [`GffLabelError::InvalidChar`] for anything outside the accepted set,
+    /// naming the character.
+    ///
+    /// The length is the trap: a format's documented label can be longer than
+    /// the file can hold, and the file wins. `TransitionDestination` and
+    /// `PT_CONTROLLED_NPC` are both cases, and neither appears in any real
+    /// file under the name the page gives it.
     pub fn new(value: impl AsRef<str>) -> Result<Self, GffLabelError> {
         let raw = value.as_ref();
         if raw.len() > MAX_GFF_LABEL_LEN {

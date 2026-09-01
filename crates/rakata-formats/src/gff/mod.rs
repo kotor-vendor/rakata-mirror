@@ -411,24 +411,49 @@ pub mod serde_json_fmt {
     use serde_json::{from_slice, from_str, to_string_pretty, to_vec};
 
     /// Serializes a GFF to JSON.
+    ///
+    /// # Errors
+    ///
+    /// [`GffBinaryError::InvalidData`] carrying the `serde_json` message. The
+    /// DTO is built from the tree first and holds nothing that resists
+    /// serialization, so this arm is not reachable in practice.
     pub fn write_gff_to_json(gff: &Gff) -> Result<String, GffBinaryError> {
         let dto = GffDto::from(gff);
         to_string_pretty(&dto).map_err(|e| GffBinaryError::InvalidData(e.to_string()))
     }
 
     /// Serializes a GFF to JSON bytes.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`write_gff_to_json`].
     pub fn write_gff_to_json_vec(gff: &Gff) -> Result<Vec<u8>, GffBinaryError> {
         let dto = GffDto::from(gff);
         to_vec(&dto).map_err(|e| GffBinaryError::InvalidData(e.to_string()))
     }
 
     /// Deserializes a GFF from JSON.
+    ///
+    /// # Errors
+    ///
+    /// [`GffBinaryError::InvalidData`] carrying the `serde_json` message, for
+    /// JSON that is malformed or does not have the DTO's shape, and
+    /// [`GffBinaryError::InvalidHeader`] when the DTO reads and does not
+    /// convert to a tree.
+    ///
+    /// The JSON form keys fields by label, so a struct carrying one label
+    /// several times does not survive the round trip. A vanilla `.dlg` node
+    /// carries `SoundExists` six times over.
     pub fn read_gff_from_json(json: &str) -> Result<Gff, GffBinaryError> {
         let dto: GffDto = from_str(json).map_err(|e| GffBinaryError::InvalidData(e.to_string()))?;
         Gff::try_from(dto)
     }
 
     /// Deserializes a GFF from JSON bytes.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`read_gff_from_json`].
     pub fn read_gff_from_json_bytes(bytes: &[u8]) -> Result<Gff, GffBinaryError> {
         let dto: GffDto =
             from_slice(bytes).map_err(|e| GffBinaryError::InvalidData(e.to_string()))?;

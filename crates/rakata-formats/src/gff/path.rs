@@ -379,6 +379,23 @@ impl GffStruct {
     /// The read counterpart to [`Self::set`], and the way to do a
     /// read-modify-write over a large file without building a typed view per
     /// field.
+    ///
+    /// # Errors
+    ///
+    /// Every operation here walks the path the same way and can fail the same
+    /// way partway along it: [`GffPathError::EmptyPath`] for a path with no
+    /// segments, [`GffPathError::IndexAtRoot`] for one starting with an index,
+    /// [`GffPathError::NotAStruct`] or [`GffPathError::NotAList`] when a
+    /// segment's value is not the kind the next segment needs,
+    /// [`GffPathError::IndexOutOfRange`] when a list is shorter than the index,
+    /// [`GffPathError::NoSuchField`] when a struct does not carry the label,
+    /// and [`GffPathError::AmbiguousLabel`] when it carries it more than once.
+    /// That last one is a refusal rather than a first match; see the module
+    /// docs.
+    ///
+    /// On top of those, [`GffPathError::WrongSegmentKind`] when `path` ends in
+    /// an index. That lands on a bare [`GffStruct`], which is not a
+    /// [`GffValue`]; [`Self::struct_id`] is the call that takes such a path.
     pub fn get(&self, path: &GffPath) -> Result<&GffValue, GffPathError> {
         let segments = path.segments();
         if segments.is_empty() {
@@ -434,6 +451,13 @@ impl GffStruct {
     ///
     /// To change a field's type on purpose, [`remove`](Self::remove) it and
     /// [`insert`](Self::insert) it back.
+    ///
+    /// # Errors
+    ///
+    /// The walk failures [`Self::get`] lists, plus
+    /// [`GffPathError::TypeMismatch`] when `value` is not the type the field
+    /// already holds. [`GffPathError::NoSuchField`] is the ordinary way a
+    /// mistyped label arrives here rather than becoming a new field.
     pub fn set(&mut self, path: &GffPath, value: GffValue) -> Result<GffValue, GffPathError> {
         let depth = path.segments().len() - 1;
         let (structure, label) = self.field_parent_mut(path, "set")?;
@@ -463,6 +487,13 @@ impl GffStruct {
     /// so adding a second field to a one-field struct changes the struct's
     /// encoded shape. Nothing here has to arrange that: the writer picks the
     /// shape from the field count when it encodes.
+    ///
+    /// # Errors
+    ///
+    /// The walk failures [`Self::get`] lists for the path's parent, plus
+    /// [`GffPathError::AlreadyExists`] when the struct already carries that
+    /// label. Adding a second copy is refused rather than done, because the
+    /// original would go on winning every lookup.
     pub fn insert(&mut self, path: &GffPath, value: GffValue) -> Result<(), GffPathError> {
         self.insert_at_position(path, value, usize::MAX)
     }
@@ -477,6 +508,11 @@ impl GffStruct {
     /// them in that order, so restoring a removed field by appending produces a
     /// file that differs from the original everywhere after the hole, which is
     /// what an undo of a deletion did before.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`Self::insert`]. `position` is clamped rather than
+    /// checked, so it is never the reason this fails.
     pub fn insert_at_position(
         &mut self,
         path: &GffPath,
@@ -529,6 +565,11 @@ impl GffStruct {
     /// Removing an element does not renumber its siblings. No list in the
     /// engine reads an element's struct id as a position, so the ids that
     /// remain still mean what they meant.
+    ///
+    /// # Errors
+    ///
+    /// The walk failures [`Self::get`] lists. Nothing is removed when any of
+    /// them fires, so a failed remove leaves the tree as it was.
     pub fn remove(&mut self, path: &GffPath) -> Result<GffValue, GffPathError> {
         let segments = path.segments();
         let Some(last) = segments.last() else {
@@ -563,6 +604,13 @@ impl GffStruct {
     /// constant and silently skip an element that does not match, and which
     /// constant belongs to which list is per-format knowledge that lives above
     /// this crate.
+    ///
+    /// # Errors
+    ///
+    /// The walk failures [`Self::get`] lists, with
+    /// [`GffPathError::NotAList`] the one that means `path` named a field
+    /// that is not a list. The element's `struct_id` is not checked against
+    /// anything, since nothing here knows which list wants which id.
     pub fn push_element(
         &mut self,
         path: &GffPath,
@@ -585,6 +633,13 @@ impl GffStruct {
     /// which slot an item occupies is exactly this call.
     ///
     /// [`get`]: Self::get
+    ///
+    /// # Errors
+    ///
+    /// The walk failures [`Self::get`] lists, plus
+    /// [`GffPathError::WrongSegmentKind`] when `path` ends in a label rather
+    /// than an index. That is the mirror of `get`'s refusal: this call takes
+    /// exactly the paths that one will not.
     pub fn struct_id(&self, path: &GffPath) -> Result<i32, GffPathError> {
         let (list, index) = self.element_parent(path)?;
         list.get(index)
@@ -606,6 +661,11 @@ impl GffStruct {
     /// engine compare the id against a per-list constant and silently skip an
     /// element that does not match, and that mapping is per-format knowledge
     /// living above this crate.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`Self::struct_id`]. `struct_id` itself is not validated,
+    /// so an id no list accepts is written without complaint.
     pub fn set_struct_id(&mut self, path: &GffPath, struct_id: i32) -> Result<i32, GffPathError> {
         let index = self.element_index(path)?;
         let at = path.prefix(path.segments().len() - 1);

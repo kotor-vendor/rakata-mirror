@@ -11,6 +11,22 @@ use super::{
 };
 
 /// Writes a GFF in binary V3.2 format.
+///
+/// # Errors
+///
+/// [`GffBinaryError::ValueOverflow`] when a table offset or size will not fit
+/// its `u32`, naming the field. The whole layout is computed before anything
+/// is written, so an overflow leaves the writer untouched.
+///
+/// [`GffBinaryError::LabelTooLong`] when a label exceeds the 16 bytes the
+/// label table gives it, measured after encoding, and
+/// [`GffBinaryError::TextEncoding`] when a label or string has no form in its
+/// target encoding. [`GffBinaryError::UnsupportedLanguageEncoding`] for a
+/// localized substring whose language id maps to no codepage.
+///
+/// [`GffBinaryError::InvalidData`] when the root struct does not build as
+/// index 0, and [`GffBinaryError::Io`] when the writer fails, which can leave
+/// a partial file.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, gff), fields(file_type = ?gff.file_type))
@@ -120,6 +136,11 @@ pub fn write_gff<W: Write>(writer: &mut W, gff: &Gff) -> Result<(), GffBinaryErr
 }
 
 /// Serializes a GFF to a byte vector.
+///
+/// # Errors
+///
+/// Every non-I/O failure [`write_gff`] describes. The `Vec` target has no I/O
+/// to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(gff)))]
 pub fn write_gff_to_vec(gff: &Gff) -> Result<Vec<u8>, GffBinaryError> {
     let mut cursor = Cursor::new(Vec::new());

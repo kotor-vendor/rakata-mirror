@@ -13,6 +13,12 @@ use super::{
 /// Reads a KEY index from a reader.
 ///
 /// The stream is consumed from its current position.
+///
+/// # Errors
+///
+/// The same as [`read_key_with_options`] under
+/// [`KeyReadMode::CanonicalK1`](crate::key::KeyReadMode::CanonicalK1), which
+/// takes `V1  ` alone.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -22,6 +28,11 @@ pub fn read_key<R: Read>(reader: &mut R) -> Result<Key, KeyBinaryError> {
 }
 
 /// Reads a KEY index from a reader with explicit options.
+///
+/// # Errors
+///
+/// [`KeyBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`read_key_from_bytes_with_options`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -37,6 +48,11 @@ pub fn read_key_with_options<R: Read>(
 }
 
 /// Reads a KEY index from bytes.
+///
+/// # Errors
+///
+/// The same as [`read_key_from_bytes_with_options`] under
+/// [`KeyReadMode::CanonicalK1`](crate::key::KeyReadMode::CanonicalK1).
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
@@ -46,6 +62,23 @@ pub fn read_key_from_bytes(bytes: &[u8]) -> Result<Key, KeyBinaryError> {
 }
 
 /// Reads a KEY index from bytes with explicit options.
+///
+/// # Errors
+///
+/// [`KeyBinaryError::InvalidMagic`] when the signature is not `KEY `, and
+/// [`KeyBinaryError::InvalidVersion`] for a version `options.input` does not
+/// accept: `CanonicalK1` takes `V1  ` alone, where
+/// [`CompatibilityAurora`](crate::key::KeyReadMode::CompatibilityAurora) also
+/// takes `V1.1`.
+///
+/// [`KeyBinaryError::InvalidHeader`] when the header is truncated, either
+/// table's size overflows, or a table or a BIF filename runs past the end of
+/// `bytes`. [`KeyBinaryError::TextDecoding`] for a BIF filename that is not
+/// valid text in the KEY's encoding.
+///
+/// The BIFs a KEY names are not opened, so a KEY pointing at files that are
+/// not on disk reads without complaint. That failure arrives at first lookup
+/// instead.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

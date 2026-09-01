@@ -13,6 +13,17 @@ use super::{
 };
 
 /// Writes a BIF archive to a writer.
+///
+/// # Errors
+///
+/// [`BifBinaryError::BzfFeatureDisabled`] when `bif.container` is
+/// [`BifContainer::Bzf`](crate::bif::BifContainer::Bzf) and the crate was
+/// built without the `bzf` feature, raised before anything is written.
+///
+/// [`BifBinaryError::ValueOverflow`] when either entry count, a table offset
+/// or size, or the running data offset will not fit its `u32`, naming the
+/// field. [`BifBinaryError::Io`] when the writer fails, which can leave a
+/// partial archive.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, bif))
@@ -42,6 +53,11 @@ pub fn write_bif<W: Write>(writer: &mut W, bif: &Bif) -> Result<(), BifBinaryErr
 }
 
 /// Serializes a BIF archive to bytes.
+///
+/// # Errors
+///
+/// Every non-I/O failure [`write_bif`] describes. The `Vec` target has no I/O
+/// to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(bif), fields(container = ?bif.container)))]
 pub fn write_bif_to_vec(bif: &Bif) -> Result<Vec<u8>, BifBinaryError> {
     let mut cursor = Cursor::new(Vec::new());

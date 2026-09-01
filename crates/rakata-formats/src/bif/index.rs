@@ -96,8 +96,9 @@ impl BifIndex<File> {
     /// signature is `BIFF` either way — so it is read here rather than
     /// guessed from content.
     ///
-    /// Errors when the file cannot be opened, its tables do not parse, or it
-    /// is compressed and the `bzf` feature is off.
+    /// # Errors
+    ///
+    /// The same as [`Self::open_with_options`] under the default options.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, BifBinaryError> {
         Self::open_with_options(path, BifReadOptions::default())
     }
@@ -105,6 +106,13 @@ impl BifIndex<File> {
     /// Opens an archive from disk with explicit read options.
     ///
     /// Compression is inferred from the path as in [`Self::open`].
+    ///
+    /// # Errors
+    ///
+    /// [`BifBinaryError::Io`] when `path` will not open or its length cannot
+    /// be read, and whatever [`Self::new_with_options`] reports for the file
+    /// it opened. A `.bzf` path with the `bzf` feature off fails there, as
+    /// [`BifBinaryError::BzfFeatureDisabled`].
     pub fn open_with_options(
         path: impl AsRef<Path>,
         options: BifReadOptions,
@@ -136,6 +144,12 @@ fn container_for_path(path: &Path) -> BifContainer {
 
 impl<R: Read + Seek> BifIndex<R> {
     /// Indexes an uncompressed archive occupying `section`.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`Self::new_with_options`] for a
+    /// [`BifContainer::Biff`](crate::bif::BifContainer::Biff) archive under
+    /// the default options.
     pub fn new(section: SectionReader<R>) -> Result<Self, BifBinaryError> {
         Self::new_with_options(section, BifContainer::Biff, BifReadOptions::default())
     }
@@ -144,6 +158,10 @@ impl<R: Read + Seek> BifIndex<R> {
     ///
     /// Windowed constructors take the kind explicitly because a window has no
     /// filename to read it from.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`Self::new_with_options`] under the default options.
     pub fn new_with_container(
         section: SectionReader<R>,
         container: BifContainer,
@@ -157,6 +175,21 @@ impl<R: Read + Seek> BifIndex<R> {
     /// fails here, because nothing about the archive is knowable without it.
     /// An entry whose declared byte range escapes the archive does not: it is
     /// marked with a defect and the rest stays readable.
+    ///
+    /// # Errors
+    ///
+    /// [`BifBinaryError::InvalidHeader`] when the header or either table
+    /// escapes the section's bounds or the two entry counts sum past `u32`,
+    /// and [`BifBinaryError::InvalidMagic`] or
+    /// [`BifBinaryError::InvalidVersion`] for a signature or version
+    /// `options.input` does not accept.
+    ///
+    /// [`BifBinaryError::BzfFeatureDisabled`] when `container` is
+    /// [`Bzf`](crate::bif::BifContainer::Bzf) and the crate was built without
+    /// the `bzf` feature. Indexing does not decompress anything, so this is
+    /// refused up front rather than at the first read.
+    ///
+    /// [`BifBinaryError::Io`] when the backing source fails.
     pub fn new_with_options(
         section: SectionReader<R>,
         container: BifContainer,
@@ -245,6 +278,19 @@ impl<R: Read + Seek> BifIndex<R> {
     ///
     /// This is the lookup a KEY table drives: its rows carry the resource's
     /// position within the BIF.
+    ///
+    /// # Errors
+    ///
+    /// [`BifBinaryError::InvalidData`] when `position` is past the end of the
+    /// table or the backing read comes up short, and
+    /// [`BifBinaryError::InvalidHeader`] when the entry carries the defect
+    /// [`Self::new_with_options`] leaves on one whose range escapes the
+    /// archive.
+    ///
+    /// For a `BZF ` archive the payload is decompressed here rather than at
+    /// index time, so [`BifBinaryError::InvalidData`] also covers a declared
+    /// length beyond addressable memory and an LZMA stream that will not
+    /// decode. A plain `BIFF` entry has neither failure.
     pub fn read_entry(&self, position: usize) -> Result<Vec<u8>, BifBinaryError> {
         let entry = self.entries.get(position).ok_or_else(|| {
             BifBinaryError::InvalidData(format!("resource index {position} is out of range"))
@@ -291,8 +337,12 @@ impl<R: Read + Seek> BifIndex<R> {
 
     /// Reads the bytes of the resource carrying `resource_id`.
     ///
-    /// Returns `Ok(None)` when no entry carries that id, and `Err` only when a
-    /// matching entry exists but its bytes cannot be read.
+    /// Returns `Ok(None)` when no entry carries that id.
+    ///
+    /// # Errors
+    ///
+    /// Only once the lookup has matched, so an error here means a damaged
+    /// archive rather than a miss: the terms [`Self::read_entry`] gives.
     pub fn resolve_by_id(
         &self,
         resource_id: ResourceId,

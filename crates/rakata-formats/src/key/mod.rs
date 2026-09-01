@@ -120,6 +120,11 @@ impl KeyResourceEntry {
     }
 
     /// Constructs an entry from explicit BIF/resource indexes.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`pack_resource_id`]: the two indexes share one `u32`, so
+    /// either can be too wide for its half of it.
     pub fn from_indices(
         resref: ResRef,
         resource_type: ResourceTypeCode,
@@ -309,6 +314,13 @@ impl From<binary::BinaryLayoutError> for KeyBinaryError {
 }
 
 /// Packs `(bif_index, resource_index)` into KEY `resource_id` format.
+///
+/// # Errors
+///
+/// [`KeyBinaryError::ValueOverflow`] when either index is too wide for its
+/// share of the packed `u32`. The BIF index gets the top twelve bits and the
+/// resource index the low twenty, so the resource index is the one an
+/// ordinary install can push against.
 pub fn pack_resource_id(bif_index: u32, resource_index: u32) -> Result<u32, KeyBinaryError> {
     ResourceId::from_parts(bif_index, resource_index)
         .map(|resource_id| resource_id.raw())

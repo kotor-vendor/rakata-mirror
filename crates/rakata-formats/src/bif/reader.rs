@@ -10,6 +10,13 @@ use super::{binary, Bif, BifBinaryError, BifContainer, BifReadOptions, BifResour
 /// Reads a BIF archive from a reader.
 ///
 /// The stream is consumed from its current position.
+///
+/// # Errors
+///
+/// The same as [`read_bif_with_options`] under
+/// [`BifReadMode::CanonicalK1`](crate::bif::BifReadMode::CanonicalK1), which
+/// requires `V1  ` and loads only variable-table entries, the way the K1
+/// runtime does.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -19,6 +26,11 @@ pub fn read_bif<R: Read>(reader: &mut R) -> Result<Bif, BifBinaryError> {
 }
 
 /// Reads a BIF archive from a reader with explicit options.
+///
+/// # Errors
+///
+/// [`BifBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`read_bif_from_bytes_with_options`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -34,6 +46,11 @@ pub fn read_bif_with_options<R: Read>(
 }
 
 /// Reads a BIF archive from bytes.
+///
+/// # Errors
+///
+/// The same as [`read_bif_from_bytes_with_options`] under
+/// [`BifReadMode::CanonicalK1`](crate::bif::BifReadMode::CanonicalK1).
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))
@@ -43,6 +60,27 @@ pub fn read_bif_from_bytes(bytes: &[u8]) -> Result<Bif, BifBinaryError> {
 }
 
 /// Reads a BIF archive from bytes with explicit options.
+///
+/// # Errors
+///
+/// [`BifBinaryError::InvalidMagic`] when the signature is neither `BIFF` nor
+/// `BZF `, and [`BifBinaryError::InvalidVersion`] for a version
+/// `options.input` does not accept: `CanonicalK1` takes `V1  ` alone, where
+/// [`CompatibilityAurora`](crate::bif::BifReadMode::CompatibilityAurora) also
+/// takes `V1.1`.
+///
+/// [`BifBinaryError::InvalidHeader`] when the header is truncated, either
+/// table runs past the end of `bytes`, or the two entry counts sum past
+/// `u32`. [`BifBinaryError::InvalidData`] when an entry's declared data slice
+/// escapes the archive.
+///
+/// [`BifBinaryError::BzfFeatureDisabled`] for a `BZF ` archive when the crate
+/// was built without the `bzf` feature. The signature is recognised either
+/// way, so this says the payload cannot be decompressed rather than that the
+/// file is unknown.
+///
+/// A BIF names no resources: the resrefs live in the `chitin.key` that points
+/// at it, so nothing here can fail on a name.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

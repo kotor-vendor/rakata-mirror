@@ -11,6 +11,19 @@ use super::{
 };
 
 /// Writes a KEY index to a writer.
+///
+/// # Errors
+///
+/// [`KeyBinaryError::InvalidData`] when a BIF filename holds a NUL, which the
+/// null-terminated filename table cannot represent.
+///
+/// [`KeyBinaryError::ValueOverflow`] when either count, a table offset or
+/// size, or a filename's on-disk length will not fit its field, naming which.
+/// The filename length is a `u16`, so it is the narrowest of these.
+///
+/// [`KeyBinaryError::TextEncoding`] when a filename has no form in the KEY's
+/// encoding, and [`KeyBinaryError::Io`] when the writer fails, which can leave
+/// a partial file.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, key))
@@ -129,6 +142,11 @@ pub fn write_key<W: Write>(writer: &mut W, key: &Key) -> Result<(), KeyBinaryErr
 }
 
 /// Serializes a KEY index to bytes.
+///
+/// # Errors
+///
+/// Every non-I/O failure [`write_key`] describes. The `Vec` target has no I/O
+/// to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(key)))]
 pub fn write_key_to_vec(key: &Key) -> Result<Vec<u8>, KeyBinaryError> {
     let mut cursor = Cursor::new(Vec::new());

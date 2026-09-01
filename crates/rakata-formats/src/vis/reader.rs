@@ -10,7 +10,7 @@ use super::{canonical_room, Vis, VisError};
 ///
 /// # Errors
 ///
-/// [`VisBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`VisError::Io`] when the stream will not read to end, and whatever
 /// [`read_vis_from_bytes`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
@@ -26,10 +26,10 @@ pub fn read_vis<R: Read>(reader: &mut R) -> Result<Vis, VisError> {
 ///
 /// # Errors
 ///
-/// [`VisBinaryError::InvalidData`] when a line is not the room-and-count
-/// grammar, and [`VisBinaryError::InvalidRoom`] when a visible-room name is
-/// malformed. VIS is a text format with no header, so there is no magic to
-/// reject: bytes that are not a VIS fail on their first line instead.
+/// [`VisError::TextDecoding`] when `bytes` are not Windows-1252 text, and
+/// [`VisError::InvalidData`] when a line is not the room-and-count grammar or
+/// a room's child list runs off the end. VIS carries no header, so bytes that
+/// are not a VIS fail on their first line rather than on a signature.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

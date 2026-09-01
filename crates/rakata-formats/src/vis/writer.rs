@@ -10,9 +10,10 @@ use super::{Vis, VisError};
 ///
 /// # Errors
 ///
-/// [`VisBinaryError::MissingRoom`] when a room lists a neighbour the graph
-/// does not carry, checked before writing, and [`VisBinaryError::Io`] when the
-/// writer fails.
+/// [`VisError::InvalidRoom`] when a room name is empty or holds whitespace,
+/// which the line-per-room grammar has no way to represent,
+/// [`VisError::TextEncoding`] when a name has no Windows-1252 form, and
+/// [`VisError::Io`] when the writer fails.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, vis))
@@ -43,8 +44,8 @@ pub fn write_vis<W: Write>(writer: &mut W, vis: &Vis) -> Result<(), VisError> {
 ///
 /// # Errors
 ///
-/// [`VisBinaryError::MissingRoom`] when a room lists a neighbour the graph
-/// does not carry. The `Vec` target has no I/O to fail at.
+/// [`VisError::InvalidRoom`] and [`VisError::TextEncoding`] on the terms
+/// [`write_vis`] gives. The `Vec` target has no I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(vis)))]
 pub fn write_vis_to_vec(vis: &Vis) -> Result<Vec<u8>, VisError> {
     let mut cursor = Cursor::new(Vec::new());

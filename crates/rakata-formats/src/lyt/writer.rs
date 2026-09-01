@@ -13,8 +13,10 @@ const LYT_INDENT: &str = "   ";
 ///
 /// # Errors
 ///
-/// [`LytBinaryError::Io`] when the writer fails. A partial file may already
-/// have been written.
+/// [`LytError::InvalidName`] when a room or track name holds whitespace,
+/// which the whitespace-separated grammar cannot represent,
+/// [`LytError::TextEncoding`] when a name has no Windows-1252 form, and
+/// [`LytError::Io`] when the writer fails.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, lyt))
@@ -126,9 +128,8 @@ pub fn write_lyt<W: Write>(writer: &mut W, lyt: &Lyt) -> Result<(), LytError> {
 ///
 /// # Errors
 ///
-/// Nothing in practice: LYT is a text format with no width limits, and the
-/// `Vec` target has no I/O to fail at. The `Result` matches the shape every
-/// other `write_*_to_vec` has.
+/// [`LytError::InvalidName`] and [`LytError::TextEncoding`] on the terms
+/// [`write_lyt`] gives. The `Vec` target has no I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(lyt)))]
 pub fn write_lyt_to_vec(lyt: &Lyt) -> Result<Vec<u8>, LytError> {
     let mut cursor = Cursor::new(Vec::new());

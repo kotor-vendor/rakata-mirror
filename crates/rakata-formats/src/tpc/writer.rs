@@ -8,10 +8,14 @@ use super::{expected_payload_size, write_header, Tpc, TpcBinaryError};
 ///
 /// # Errors
 ///
-/// [`TpcBinaryError::ValueOverflow`] when a dimension or payload size exceeds
-/// its on-disk width, [`TpcBinaryError::UnsupportedPixelType`] for an encoding
-/// with no on-disk form, and [`TpcBinaryError::Io`] when the writer fails. A
-/// partial file may already have been written in the last case.
+/// Everything except the I/O failure is raised while sizing the payload,
+/// before any byte is written: [`TpcBinaryError::InvalidHeader`] for a zero
+/// dimension or a zero mipmap count, [`TpcBinaryError::UnsupportedPixelType`]
+/// for a pixel-format code with no known layout,
+/// [`TpcBinaryError::ValueOverflow`] when `data_size` will not fit `usize`,
+/// and [`TpcBinaryError::InvalidData`] when the payload length disagrees with
+/// the size the header implies. [`TpcBinaryError::Io`] comes from the writer
+/// and can leave a partial file.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(
@@ -44,9 +48,8 @@ pub fn write_tpc<W: Write>(writer: &mut W, tpc: &Tpc) -> Result<(), TpcBinaryErr
 ///
 /// # Errors
 ///
-/// [`TpcBinaryError::ValueOverflow`] and
-/// [`TpcBinaryError::UnsupportedPixelType`] on the terms [`write_tpc`] gives.
-/// The `Vec` target has no I/O to fail at.
+/// Every non-I/O failure [`write_tpc`] describes. The `Vec` target has no I/O
+/// to fail at.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(

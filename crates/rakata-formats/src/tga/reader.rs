@@ -62,8 +62,9 @@ pub fn read_tga_from_bytes(bytes: &[u8]) -> Result<Tga, TgaBinaryError> {
 /// or its dimensions run past the end, [`TgaBinaryError::Parse`] for an image
 /// or colour-map type this reader has no decoder for, and
 /// [`TgaBinaryError::InvalidData`] when the pixel data is short for the
-/// dimensions declared. TGA carries no magic, so a file that is not one fails
-/// on its declared layout rather than on a signature.
+/// dimensions declared. [`TgaBinaryError::ValueOverflow`] when those
+/// dimensions multiply past `usize`. TGA carries no magic, so a file that is
+/// not one fails on its declared layout rather than on a signature.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes, options), fields(bytes_len = bytes.len()))

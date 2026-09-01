@@ -14,9 +14,11 @@ use super::{
 ///
 /// # Errors
 ///
-/// [`BwmBinaryError::ValueOverflow`] when a section count or offset exceeds
-/// its on-disk width, and [`BwmBinaryError::Io`] when the writer fails. A
-/// partial file may already have been written in the second case.
+/// [`BwmBinaryError::InvalidData`] when a face names a vertex index past the
+/// end of the vertex list, checked for every face before anything is written,
+/// and [`BwmBinaryError::ValueOverflow`] when a section count or the size it
+/// implies will not fit the `u32` the header gives it. [`BwmBinaryError::Io`]
+/// comes from the writer and can leave a partial file.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, bwm))
@@ -152,8 +154,8 @@ pub fn write_bwm<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBinaryErr
 ///
 /// # Errors
 ///
-/// [`BwmBinaryError::ValueOverflow`] when a section count or offset exceeds
-/// its on-disk width. The `Vec` target has no I/O to fail at.
+/// [`BwmBinaryError::InvalidData`] and [`BwmBinaryError::ValueOverflow`] on
+/// the terms [`write_bwm`] gives. The `Vec` target has no I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(bwm)))]
 pub fn write_bwm_to_vec(bwm: &Bwm) -> Result<Vec<u8>, BwmBinaryError> {
     let mut cursor = Cursor::new(Vec::new());

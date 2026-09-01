@@ -12,9 +12,10 @@ use super::{
 ///
 /// # Errors
 ///
-/// [`LtrBinaryError::UnsupportedLetterCount`] when the alphabet size has no
-/// on-disk table shape, and [`LtrBinaryError::Io`] when the writer fails. A
-/// partial file may already have been written in the second case.
+/// [`LtrBinaryError::Io`] when the writer fails, which is the only way this
+/// can fail: the letter count is a constant of the format and the probability
+/// tables are fixed-size arrays, so there is no value here to reject. A
+/// partial file may already have been written.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, ltr))
@@ -41,8 +42,8 @@ pub fn write_ltr<W: Write>(writer: &mut W, ltr: &Ltr) -> Result<(), LtrBinaryErr
 ///
 /// # Errors
 ///
-/// [`LtrBinaryError::UnsupportedLetterCount`] when the alphabet size has no
-/// on-disk table shape. The `Vec` target has no I/O to fail at.
+/// Nothing in practice. [`write_ltr`] fails only on I/O and the `Vec` target
+/// has none, so the `Result` is here for shape.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(ltr)))]
 pub fn write_ltr_to_vec(ltr: &Ltr) -> Result<Vec<u8>, LtrBinaryError> {
     let mut cursor = Cursor::new(Vec::new());

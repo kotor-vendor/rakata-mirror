@@ -33,8 +33,10 @@ pub fn read_lip<R: Read>(reader: &mut R) -> Result<Lip, LipBinaryError> {
 ///
 /// [`LipBinaryError::InvalidHeader`] when `bytes` are shorter than the header
 /// or its keyframe count runs past the end, [`LipBinaryError::InvalidMagic`]
-/// when the signature is not `LIP `, and [`LipBinaryError::InvalidVersion`]
-/// for a version other than v1.0.
+/// when the signature is not `LIP `, [`LipBinaryError::InvalidVersion`] for a
+/// version other than v1.0, and [`LipBinaryError::InvalidData`] when a
+/// keyframe's shape byte falls off the end. A shape code the engine does not
+/// define is kept rather than rejected, so an unknown one round-trips.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

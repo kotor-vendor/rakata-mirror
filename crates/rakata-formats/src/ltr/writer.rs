@@ -9,6 +9,12 @@ use super::{
 };
 
 /// Writes an LTR file to a writer.
+///
+/// # Errors
+///
+/// [`LtrBinaryError::UnsupportedLetterCount`] when the alphabet size has no
+/// on-disk table shape, and [`LtrBinaryError::Io`] when the writer fails. A
+/// partial file may already have been written in the second case.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, ltr))
@@ -32,6 +38,11 @@ pub fn write_ltr<W: Write>(writer: &mut W, ltr: &Ltr) -> Result<(), LtrBinaryErr
 }
 
 /// Serializes an LTR file into a byte vector.
+///
+/// # Errors
+///
+/// [`LtrBinaryError::UnsupportedLetterCount`] when the alphabet size has no
+/// on-disk table shape. The `Vec` target has no I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(ltr)))]
 pub fn write_ltr_to_vec(ltr: &Ltr) -> Result<Vec<u8>, LtrBinaryError> {
     let mut cursor = Cursor::new(Vec::new());

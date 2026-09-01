@@ -12,6 +12,11 @@ use super::{
 /// Reads an LTR file from a reader.
 ///
 /// The stream is consumed from its current position.
+///
+/// # Errors
+///
+/// [`LtrBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`read_ltr_from_bytes`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -23,6 +28,14 @@ pub fn read_ltr<R: Read>(reader: &mut R) -> Result<Ltr, LtrBinaryError> {
 }
 
 /// Reads an LTR file directly from bytes.
+///
+/// # Errors
+///
+/// [`LtrBinaryError::InvalidMagic`] and [`LtrBinaryError::InvalidVersion`] for
+/// a header that is not an LTR of a supported version,
+/// [`LtrBinaryError::UnsupportedLetterCount`] for an alphabet size this reader
+/// has no table shape for, and [`LtrBinaryError::InvalidHeader`] when the
+/// probability tables run past the end of `bytes`.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

@@ -12,6 +12,11 @@ use super::{
 /// Reads a LIP file from a reader.
 ///
 /// The stream is consumed from its current position.
+///
+/// # Errors
+///
+/// [`LipBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`read_lip_from_bytes`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -23,6 +28,13 @@ pub fn read_lip<R: Read>(reader: &mut R) -> Result<Lip, LipBinaryError> {
 }
 
 /// Reads a LIP file directly from bytes.
+///
+/// # Errors
+///
+/// [`LipBinaryError::InvalidHeader`] when `bytes` are shorter than the header
+/// or its keyframe count runs past the end, [`LipBinaryError::InvalidMagic`]
+/// when the signature is not `LIP `, and [`LipBinaryError::InvalidVersion`]
+/// for a version other than v1.0.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

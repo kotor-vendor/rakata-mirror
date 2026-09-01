@@ -11,6 +11,12 @@ use super::{
 };
 
 /// Writes BWM data to a writer.
+///
+/// # Errors
+///
+/// [`BwmBinaryError::ValueOverflow`] when a section count or offset exceeds
+/// its on-disk width, and [`BwmBinaryError::Io`] when the writer fails. A
+/// partial file may already have been written in the second case.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(writer, bwm))
@@ -143,6 +149,11 @@ pub fn write_bwm<W: Write>(writer: &mut W, bwm: &Bwm) -> Result<(), BwmBinaryErr
 }
 
 /// Serializes BWM data to a byte vector.
+///
+/// # Errors
+///
+/// [`BwmBinaryError::ValueOverflow`] when a section count or offset exceeds
+/// its on-disk width. The `Vec` target has no I/O to fail at.
 #[cfg_attr(feature = "tracing", tracing::instrument(level = "debug", skip(bwm)))]
 pub fn write_bwm_to_vec(bwm: &Bwm) -> Result<Vec<u8>, BwmBinaryError> {
     let mut cursor = Cursor::new(Vec::new());

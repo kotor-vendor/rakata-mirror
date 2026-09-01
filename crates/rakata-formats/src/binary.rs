@@ -38,6 +38,11 @@ pub trait DecodeBinary: Sized {
     type Error;
 
     /// Decodes a value from raw bytes.
+    ///
+    /// # Errors
+    ///
+    /// [`Self::Error`], on terms the implementing format decides. Trailing
+    /// bytes past the value are the implementation's to accept or refuse.
     fn decode_binary(bytes: &[u8]) -> Result<Self, Self::Error>;
 }
 
@@ -47,10 +52,20 @@ pub trait EncodeBinary {
     type Error;
 
     /// Encodes a value into an owned byte buffer.
+    ///
+    /// # Errors
+    ///
+    /// [`Self::Error`], on terms the implementing format decides. There is no
+    /// I/O here, so a failure is a value the format cannot represent.
     fn encode_binary(&self) -> Result<Vec<u8>, Self::Error>;
 }
 
 /// Validates that `[offset, offset + size)` is within `total_len`.
+///
+/// # Errors
+///
+/// [`BinaryLayoutError::BoundsExceeded`] carrying `label`, both for a range
+/// that runs past the end and for one whose end overflows `usize`.
 pub fn check_range_in_bounds(
     total_len: usize,
     offset: usize,
@@ -64,6 +79,11 @@ pub fn check_range_in_bounds(
 }
 
 /// Validates that `[offset, offset + size)` is within `bytes`.
+///
+/// # Errors
+///
+/// [`BinaryLayoutError::BoundsExceeded`] carrying `label`, on the terms
+/// [`check_range_in_bounds`] gives.
 pub fn check_slice_in_bounds(
     bytes: &[u8],
     offset: usize,
@@ -74,19 +94,31 @@ pub fn check_slice_in_bounds(
 }
 
 /// Converts a 32-bit offset/count value to `usize` with overflow checking.
+///
+/// # Errors
+///
+/// [`BinaryLayoutError::Overflow`] carrying `field` where `usize` is narrower
+/// than 32 bits. Unreachable on the targets this workspace builds for, and
+/// checked so that a 16-bit one would fail rather than truncate.
 pub fn checked_to_usize(value: u32, field: &'static str) -> Result<usize, BinaryLayoutError> {
     usize::try_from(value).map_err(|_| BinaryLayoutError::Overflow(field))
 }
 
 /// Reads a 4-byte tag at `offset`.
+///
+/// # Errors
+///
+/// [`BinaryLayoutError::UnexpectedEof`] when fewer than four bytes remain.
 pub fn read_fourcc(bytes: &[u8], offset: usize) -> Result<[u8; 4], BinaryLayoutError> {
     read_array::<4>(bytes, offset, "fourcc")
 }
 
 /// Validates that a parsed fourcc exactly matches `expected`.
 ///
-/// Returns `Err(actual)` so callers can map mismatches into format-specific
-/// error variants without re-reading the source bytes.
+/// # Errors
+///
+/// `Err(actual)` on a mismatch, so callers can map it into a format-specific
+/// error variant without re-reading the source bytes.
 pub fn expect_fourcc(actual: [u8; 4], expected: [u8; 4]) -> Result<(), [u8; 4]> {
     if actual == expected {
         Ok(())
@@ -97,7 +129,9 @@ pub fn expect_fourcc(actual: [u8; 4], expected: [u8; 4]) -> Result<(), [u8; 4]> 
 
 /// Validates that a parsed fourcc matches one of `expected`.
 ///
-/// Returns `Err(actual)` when no candidate matches.
+/// # Errors
+///
+/// `Err(actual)` when no candidate matches.
 pub fn expect_any_fourcc(actual: [u8; 4], expected: &[[u8; 4]]) -> Result<(), [u8; 4]> {
     if expected.contains(&actual) {
         Ok(())
@@ -107,66 +141,119 @@ pub fn expect_any_fourcc(actual: [u8; 4], expected: &[[u8; 4]]) -> Result<(), [u
 }
 
 /// Reads little-endian `u16` at `offset`.
+///
+/// # Errors
+///
+/// [`BinaryLayoutError::UnexpectedEof`] when fewer than two bytes remain.
 pub fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, BinaryLayoutError> {
     Ok(u16::from_le_bytes(read_array::<2>(bytes, offset, "u16")?))
 }
 
 /// Reads a single byte at `offset`.
+///
+/// # Errors
+///
+/// [`BinaryLayoutError::UnexpectedEof`] when `offset` is past the end.
 pub fn read_u8(bytes: &[u8], offset: usize) -> Result<u8, BinaryLayoutError> {
     read_array::<1>(bytes, offset, "u8").map(|[b]| b)
 }
 
 /// Reads little-endian `u32` at `offset`.
+///
+/// # Errors
+///
+/// [`BinaryLayoutError::UnexpectedEof`] when fewer than four bytes remain.
 pub fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, BinaryLayoutError> {
     Ok(u32::from_le_bytes(read_array::<4>(bytes, offset, "u32")?))
 }
 
 /// Reads little-endian `u64` at `offset`.
+///
+/// # Errors
+///
+/// [`BinaryLayoutError::UnexpectedEof`] when fewer than eight bytes remain.
 pub fn read_u64(bytes: &[u8], offset: usize) -> Result<u64, BinaryLayoutError> {
     Ok(u64::from_le_bytes(read_array::<8>(bytes, offset, "u64")?))
 }
 
 /// Reads little-endian `i32` at `offset`.
+///
+/// # Errors
+///
+/// [`BinaryLayoutError::UnexpectedEof`] when fewer than four bytes remain.
 pub fn read_i32(bytes: &[u8], offset: usize) -> Result<i32, BinaryLayoutError> {
     Ok(i32::from_le_bytes(read_array::<4>(bytes, offset, "i32")?))
 }
 
 /// Reads little-endian `f32` at `offset`.
+///
+/// # Errors
+///
+/// [`BinaryLayoutError::UnexpectedEof`] when fewer than four bytes remain. Any
+/// four bytes decode, `NaN` and the infinities included.
 pub fn read_f32(bytes: &[u8], offset: usize) -> Result<f32, BinaryLayoutError> {
     Ok(f32::from_le_bytes(read_array::<4>(bytes, offset, "f32")?))
 }
 
 /// Writes a single byte.
+///
+/// # Errors
+///
+/// Propagates the writer's I/O error.
 pub fn write_u8<W: Write>(writer: &mut W, value: u8) -> std::io::Result<()> {
     writer.write_all(&[value])
 }
 
 /// Writes little-endian `u16`.
+///
+/// # Errors
+///
+/// Propagates the writer's I/O error.
 pub fn write_u16<W: Write>(writer: &mut W, value: u16) -> std::io::Result<()> {
     writer.write_all(&value.to_le_bytes())
 }
 
 /// Writes little-endian `u32`.
+///
+/// # Errors
+///
+/// Propagates the writer's I/O error.
 pub fn write_u32<W: Write>(writer: &mut W, value: u32) -> std::io::Result<()> {
     writer.write_all(&value.to_le_bytes())
 }
 
 /// Writes little-endian `i32`.
+///
+/// # Errors
+///
+/// Propagates the writer's I/O error.
 pub fn write_i32<W: Write>(writer: &mut W, value: i32) -> std::io::Result<()> {
     writer.write_all(&value.to_le_bytes())
 }
 
 /// Writes little-endian `u64`.
+///
+/// # Errors
+///
+/// Propagates the writer's I/O error.
 pub fn write_u64<W: Write>(writer: &mut W, value: u64) -> std::io::Result<()> {
     writer.write_all(&value.to_le_bytes())
 }
 
 /// Writes little-endian `f32`.
+///
+/// # Errors
+///
+/// Propagates the writer's I/O error.
 pub fn write_f32<W: Write>(writer: &mut W, value: f32) -> std::io::Result<()> {
     writer.write_all(&value.to_le_bytes())
 }
 
 /// Writes a 4-byte tag.
+///
+/// # Errors
+///
+/// Propagates the writer's I/O error.
 pub fn write_fourcc<W: Write>(writer: &mut W, tag: [u8; 4]) -> std::io::Result<()> {
     writer.write_all(&tag)
 }
@@ -202,6 +289,11 @@ pub fn read_c_string(bytes: &[u8], offset: usize) -> String {
 ///
 /// Truncates `s` to `field_size - 1` bytes to guarantee a null terminator.
 /// The remaining bytes are filled with zeros.
+///
+/// # Errors
+///
+/// Propagates the writer's I/O error. Truncation is not one: an over-long `s`
+/// is cut silently.
 pub fn write_fixed_c_string<W: Write>(
     writer: &mut W,
     s: &str,
@@ -219,8 +311,12 @@ pub fn write_fixed_c_string<W: Write>(
 
 /// Encodes `text` as Windows-1252 and writes it to `writer`.
 ///
-/// Format modules can pass a format-specific mapper for text-encoding failures,
-/// while I/O errors are converted via `From<std::io::Error>`.
+/// # Errors
+///
+/// Whatever `map_text_error` builds from `context` where a character has no
+/// Windows-1252 form, and the writer's I/O error converted through
+/// `From<std::io::Error>`. Encoding runs first, so a text failure writes
+/// nothing.
 pub fn write_cp1252<W: Write, E, F>(
     writer: &mut W,
     text: &str,

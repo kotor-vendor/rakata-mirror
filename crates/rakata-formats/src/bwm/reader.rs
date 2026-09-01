@@ -10,6 +10,11 @@ use super::{
 };
 
 /// Reads BWM data from a reader.
+///
+/// # Errors
+///
+/// [`BwmBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`read_bwm_from_bytes`] reports for the bytes it collected.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(reader))
@@ -21,6 +26,14 @@ pub fn read_bwm<R: Read>(reader: &mut R) -> Result<Bwm, BwmBinaryError> {
 }
 
 /// Reads BWM data from bytes.
+///
+/// # Errors
+///
+/// [`BwmBinaryError::InvalidMagic`] and [`BwmBinaryError::InvalidVersion`] for
+/// a header that is not a BWM of a supported version,
+/// [`BwmBinaryError::InvalidHeader`] when a section's offset and count run
+/// past the end of `bytes`, and [`BwmBinaryError::InvalidData`] when the
+/// sections read and do not describe a walkmesh.
 #[cfg_attr(
     feature = "tracing",
     tracing::instrument(level = "debug", skip(bytes), fields(bytes_len = bytes.len()))

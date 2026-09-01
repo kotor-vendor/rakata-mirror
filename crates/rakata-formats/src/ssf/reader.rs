@@ -14,6 +14,11 @@ use super::{
 /// Reads an SSF file from a reader.
 ///
 /// The stream is consumed from its current position.
+///
+/// # Errors
+///
+/// [`SsfBinaryError::Io`] when the stream will not read to end, and whatever
+/// [`read_ssf_from_bytes`] reports for the bytes it collected.
 pub fn read_ssf<R: Read>(reader: &mut R) -> Result<Ssf, SsfBinaryError> {
     let mut bytes = Vec::new();
     reader.read_to_end(&mut bytes)?;
@@ -21,6 +26,13 @@ pub fn read_ssf<R: Read>(reader: &mut R) -> Result<Ssf, SsfBinaryError> {
 }
 
 /// Reads an SSF file directly from bytes.
+///
+/// # Errors
+///
+/// [`SsfBinaryError::InvalidMagic`] and [`SsfBinaryError::InvalidVersion`] for
+/// a header that is not an SSF v1.1, and [`SsfBinaryError::InvalidHeader`]
+/// when the sound-table offset overlaps the header or its entries run past
+/// the end of `bytes`.
 pub fn read_ssf_from_bytes(bytes: &[u8]) -> Result<Ssf, SsfBinaryError> {
     if bytes.len() < FILE_HEADER_SIZE {
         return Err(SsfBinaryError::InvalidHeader(

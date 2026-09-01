@@ -7,6 +7,13 @@ use crate::binary::{checked_to_usize, write_u32};
 use super::{Ssf, SsfBinaryError, FILE_HEADER_SIZE, SSF_MAGIC, SSF_VERSION_V11};
 
 /// Writes an SSF file to a writer.
+///
+/// # Errors
+///
+/// [`SsfBinaryError::InvalidHeader`] when the sound-table offset would overlap
+/// the header, which is checked before anything is written, and
+/// [`SsfBinaryError::Io`] when the writer fails. A partial file may already
+/// have been written in the second case.
 pub fn write_ssf<W: Write>(writer: &mut W, ssf: &Ssf) -> Result<(), SsfBinaryError> {
     let sound_table_offset = checked_to_usize(ssf.sound_table_offset, "sound_table_offset")?;
     if sound_table_offset < FILE_HEADER_SIZE {
@@ -35,6 +42,11 @@ pub fn write_ssf<W: Write>(writer: &mut W, ssf: &Ssf) -> Result<(), SsfBinaryErr
 }
 
 /// Serializes an SSF file into bytes.
+///
+/// # Errors
+///
+/// [`SsfBinaryError::InvalidHeader`] when the sound-table offset would overlap
+/// the header. The `Vec` target has no I/O to fail at.
 pub fn write_ssf_to_vec(ssf: &Ssf) -> Result<Vec<u8>, SsfBinaryError> {
     let mut cursor = Cursor::new(Vec::new());
     write_ssf(&mut cursor, ssf)?;

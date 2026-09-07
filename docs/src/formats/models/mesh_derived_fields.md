@@ -1,8 +1,6 @@
 # TriMesh Derived & Computed Fields Reference
 
-This document catalogs derived or computable fields specifically impacting TriMesh generation for MDL/MDX structures.
-
-> This page documents which TriMesh fields the engine actually recomputes at load time versus which ones a writer must supply correctly, so a hand-built mesh doesn't silently mismatch what the engine reconstructs. Evidence is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against vanilla `.mdl`/`.mdx` assets. The tables below are lookup surfaces, meant to be searched rather than read start to end.
+> This page documents which TriMesh fields the engine recomputes at load time versus which ones a writer must supply correctly, so a hand-built mesh doesn't silently mismatch what the engine reconstructs. It covers every field on `MdlMesh` and `MdlFace` that can be derived from geometry: what each one means, how community tools handle it, and the algorithm needed to recompute it. Evidence is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against vanilla `.mdl`/`.mdx` assets. The tables below are lookup surfaces, meant to be searched rather than read start to end, and they are the reference for future model-editing API work.
 
 ### At a Glance
 | Property | Value |
@@ -10,13 +8,6 @@ This document catalogs derived or computable fields specifically impacting TriMe
 | **Extension(s)** | `.mdl` |
 | **Domain** | Geometry Math / Model Reconstruction |
 | **Rust Reference** | [View `rakata_formats::MdlNodeTriMesh` in Rustdocs](/rakata/api/rakata_formats/) |
-
-### Engine Audits & Decompilation
-
-This document catalogues every field on `MdlMesh` and `MdlFace` that can be
-derived from geometry, documenting what each field means, how community tools
-handle it, and what algorithm is needed to recompute it. This is the reference
-for future model-editing API work.
 
 ## Field Categories
 
@@ -34,7 +25,7 @@ The five CExoArrayList slots in the TriMesh header form a coordinated GL index
 buffer submission system. Each stores a 12-byte header (ptr/count/alloc) in the
 mesh header plus a single u32 data value in the content blob.
 
-### 1.1 vertex_indices (+0x98) -- Dead in KotOR
+### 1.1 vertex_indices (+0x98): Dead in KotOR
 
 **What it is**: A legacy engine array block. In BioWare's older titles (like Neverwinter Nights), this block pointed to vertex index data. In KOTOR, the engine never actually looks at this field at all.
 
@@ -49,17 +40,16 @@ mesh header plus a single u32 data value in the content blob.
 **Rakata Processing Rule**: Store as `[u8; 12]` for lossless preservation, or zero on
 write. No computation needed.
 
-### 1.2 left_over_faces (+0xA4) -- Dead in KotOR
+### 1.2 left_over_faces (+0xA4): Dead in KotOR
 
-**What it is**: Another legacy array block. In NWN, this stored "left over" face geometry. In KOTOR, the engine updates the pointer location dynamically but completely forgets to actually use or read the data during the OpenGL rendering cycle.
-rendering loop.
+**What it is**: Another legacy array block. In NWN, this stored "left over" face geometry. In KOTOR, the engine updates the pointer as it loads but never reads the data back during the rendering cycle.
 
 **Community tools**:
 - mdledit: Misidentifies as `cTexture4` (12-byte string). Byte-exact preserve.
 - mdlops: Reads as raw bytes via darray struct. Points to the packed u16 vertex
   index data (mdlops uses this as the indirection to find face indices).
 - PyKotor: Reads as `indices_offsets`. Byte-exact preserve.
-- xoreos: Only field it actually follows -- reads the pointer to find packed u16
+- xoreos: The only field it actually follows. Reads the pointer to find packed u16
   face vertex indices.
 - reone: Reads as `indicesOffsetArrayDef`. Uses first element as pointer to u16
   index data.
@@ -75,7 +65,7 @@ model indexed by a retail `chitin.key`.
 
 **Rakata Processing Rule**: Store the raw pointer and count variables. The pointer is content-relative and must be explicitly backpatched on write to point to the packed `u16` face index data block.
 
-### 1.3 vertex_indices_count (+0xB0) -- Derivable
+### 1.3 vertex_indices_count (+0xB0): Derivable
 
 **What it is**: Single u32 value = total number of u16 vertex indices in the
 face index buffer.
@@ -89,7 +79,7 @@ face index buffer.
 
 **Rakata Processing Rule**: Dynamically derive from `faces.len() * 3`. Never store a static value in the struct.
 
-### 1.4 mdx_offsets (+0xBC) -- Derivable (pointer)
+### 1.4 mdx_offsets (+0xBC): Derivable (pointer)
 
 **What it is**: Single u32 value = content-relative offset to the packed u16
 face vertex index data in the MDL content blob.
@@ -101,9 +91,9 @@ face vertex index data in the MDL content blob.
 
 **Rakata Processing Rule**: Compute strictly at serialization time via the binary writer. Never store a static value in the struct.
 
-### 1.5 index_buffer_pools / Inverted Counter (+0xC8) -- Preserve or Derive
+### 1.5 index_buffer_pools / Inverted Counter (+0xC8): Preserve or Derive
 
-**What it is**: A standard 32-bit number. On the physical hard drive, this acts exclusively as a sequence counter that numbers meshes using a bizarre "inverted" counting pattern. However, the moment the engine loads the file into memory, it deletes this number and overwrites the exact memory space with an OpenGL hardware connection handle.
+**What it is**: A `u32`. On disk it is a sequence counter that numbers meshes in an inverted pattern. At load the engine overwrites that same memory with an OpenGL handle, so the stored value never survives into the running model.
 
 **The value function**, derived from the retail corpus. Read as shape, the sequence is a set of **checkpoints** at `100 x 2^k` where the value equals the counter, separated by runs that **descend** between them:
 
@@ -120,7 +110,7 @@ else:           value = T + T/2 - c
 
 **Example sequence**: 98, 97, 96, ..., 1, 0, 100, 199, 198, ..., 101, 200, ...
 
-Two properties hold across the range tested. The function is **injective**, and **the value `99` is never produced** -- the first run descends to zero and the first checkpoint is `100`, so that gap is a real discontinuity rather than an off-by-one.
+Two properties hold across the range tested. The function is **injective**, and **the value `99` is never produced**: the first run descends to zero and the first checkpoint is `100`, so that gap is a real discontinuity rather than an off-by-one.
 
 > [!WARNING]
 > **mdledit's formula for this field is wrong above counter 299**
@@ -132,7 +122,7 @@ Two properties hold across the range tested. The function is **injective**, and 
 > **Which counter a mesh gets is not recoverable from the file**
 > The function above turns a counter into a value. It does not tell you which counter a given mesh takes, and nothing in the file does either.
 >
-> Stored values are distinct within every model, so the field is a genuine per-model identifier. But the counter is not a function of mesh ordinal: single-mesh models carry twenty-five different values rather than always the first of the sequence, and the counter matches DFS ordinal in only about a fifth of mesh-bearing models. No ordering tried makes the value set contiguous -- not DFS, not node offset, not reverse DFS, not name index, not sabers-last. Models exist whose five meshes carry counters 2, 5, 3, 1 and 8, so the sequence numbers more meshes than the file contains.
+> Stored values are distinct within every model, so the field is a genuine per-model identifier. But the counter is not a function of mesh ordinal: single-mesh models carry twenty-five different values rather than always the first of the sequence, and the counter matches DFS ordinal in only about a fifth of mesh-bearing models. No ordering tried makes the value set contiguous: not DFS, not node offset, not reverse DFS, not name index, not sabers-last. Models exist whose five meshes carry counters 2, 5, 3, 1 and 8, so the sequence numbers more meshes than the file contains.
 >
 > The economical reading is that the counter indexes the authoring scene's mesh list, including meshes never exported, which the binary does not carry.
 >
@@ -156,7 +146,7 @@ Two properties hold across the range tested. The function is **injective**, and 
 
 ## 2. Packed u16 Face Vertex Indices
 
-**What it is**: A tightly packed list of `u16` index triplets (yielding exactly 6 bytes per face). Each 3-piece triplet tells the renderer which three vertex dots to connect to draw one flat triangle. This entire block is physically uploaded straight to the graphics card to render the final model.
+**What it is**: A tightly packed list of `u16` index triplets, exactly 6 bytes per face. Each triplet names the three vertices of one triangle, and the whole block is uploaded to the graphics card as the index buffer.
 
 **Relationship to MdlFace**: The packed u16 data is identical to
 `MdlFace.vertex_indices` for each face, laid out sequentially. It is fully
@@ -174,7 +164,7 @@ redundant with the face array.
 
 ## 3. Face Fields (MdlFace, 32 bytes per face)
 
-### 3.1 plane_normal (`[f32; 3]`) -- Derivable
+### 3.1 plane_normal (`[f32; 3]`): Derivable
 
 **What it is**: The geometric direction the triangle's flat surface is facing (a unit normal vector).
 
@@ -187,9 +177,9 @@ normal = normalize(cross(edge1, edge2))
 
 **Community tools**: All tools that recompute adjacency also recompute normals.
 
-### 3.2 plane_distance (f32) -- Derivable
+### 3.2 plane_distance (f32): Derivable
 
-**What it is**: The raw distance measured straight from the physical center of the world (origin) to the face's flat surface along its normal vector.
+**What it is**: The distance from the origin to the face's plane, measured along the normal.
 
 **Formula**: `plane_distance = -dot(plane_normal, positions[v0])`
 
@@ -199,14 +189,14 @@ positions[v0])` and never `+dot`. The handful that match neither are
 degenerate faces, the same ones this page records as carrying NaN. The formula
 above is what vanilla carries.
 
-### 3.3 surface_id (u32) -- User-authored
+### 3.3 surface_id (u32): User-authored
 
 **What it is**: Material/surface type identifier. Determines footstep sounds,
 walkability, etc. in walkmeshes; material properties in render meshes.
 
-**Not derivable** -- assigned by the modeller or inherited from the source asset.
+**Not derivable**. Assigned by the modeller or inherited from the source asset.
 
-### 3.4 adjacent (`[u16; 3]`) -- Derivable
+### 3.4 adjacent (`[u16; 3]`): Derivable
 
 **What it is**: For each edge of the triangle, the index of the face sharing
 that edge. `0xFFFF` means no adjacent face (boundary edge).
@@ -245,7 +235,7 @@ that edge. `0xFFFF` means no adjacent face (boundary edge).
 vertex group. Effectively O(F) for well-behaved meshes.
 
 **No-neighbor sentinel**: `0xFFFF` (u16::MAX). All tools agree except PyKotor
-which incorrectly uses `0` (bug -- face 0 is a valid index).
+which incorrectly uses `0` (a bug: face 0 is a valid index).
 
 **Non-manifold edges**: When more than 2 faces share an edge, tools differ:
 - mdledit: First match wins, logs a warning.
@@ -259,19 +249,19 @@ Meshes commonly have duplicate vertices at the same position with different
 normals/UVs (hard edges, UV seams). Index-based matching would miss adjacency
 across these seams.
 
-### 3.5 vertex_indices (`[u16; 3]`) -- User-authored
+### 3.5 vertex_indices (`[u16; 3]`): User-authored
 
 **What it is**: The three vertex indices forming this triangle.
 
-**Not derivable** -- defines the mesh topology.
+**Not derivable**. It defines the mesh topology.
 
 ---
 
-## 4. Mesh Bounding Geometry -- Derivable
+## 4. Mesh Bounding Geometry: Derivable
 
 ### 4.1 bounding_min / bounding_max (`[f32; 3]`)
 
-**What it is**: A perfect, square box drawn tightly around every single vertex dot in the model (an Axis-Aligned Bounding Box).
+**What it is**: The axis-aligned bounding box enclosing every vertex in the mesh.
 
 **Formula**:
 ```
@@ -308,9 +298,9 @@ total_surface_area = sum of all face areas
 
 ---
 
-## 5. AABB Tree -- Derivable (complex)
+## 5. AABB Tree: Derivable (complex)
 
-**What it is**: A mathematical collision-detection tree (Binary Space Partition) built over the faces of the mesh. It recursively slices the physics block into smaller and smaller floating boxes so the engine can quickly determine if a player bumps into a wall, saving it from checking collision against every single polygon.
+**What it is**: A collision-detection tree built over the faces of the mesh. It recursively subdivides them into nested boxes, so a collision query tests a handful of faces instead of every polygon.
 
 **When needed**: Only for `MdlNodeData::Aabb` nodes (walkmesh-like collision
 geometry). Regular render meshes don't have AABB trees.
@@ -331,14 +321,14 @@ geometry). Regular render meshes don't have AABB trees.
 4. Split at median into left/right subsets.
 5. Recurse on each subset until single-face leaves.
 
-Community tools generally don't rebuild AABB trees from scratch -- they preserve
+Community tools generally don't rebuild AABB trees from scratch. They preserve
 the existing tree or require external tooling to generate it.
 
 ---
 
 ## 6. Fields That Are NOT Derivable
 
-These distinct fields are explicitly user-authored or carried over from tooling. Rakata must treat them strictly as rigid payload endpoints. They are never mathematically recomputed across the pipeline:
+These fields are user-authored or carried over from tooling. Rakata preserves them verbatim and never recomputes them:
 
 | Field | Source |
 |-------|--------|
@@ -393,7 +383,7 @@ A critical distinction for anyone working with both formats:
 | Purpose | GL rendering hints | Pathfinding / collision |
 
 BWM's edge-encoded adjacency tells you not just WHICH face is adjacent, but
-WHICH EDGE of that face connects -- needed for the pathfinding walk algorithm.
+WHICH EDGE of that face connects, which the pathfinding walk algorithm needs.
 MDL only needs to know which face, not which edge.
 
 ---

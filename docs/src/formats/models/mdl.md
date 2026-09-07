@@ -1,6 +1,6 @@
 # MDL Format (Model Hierarchy)
 
-The `.mdl` format serves as the overarching structural spine for 3D model geometry. Rather than storing literal vertex positions directly, it recursively structures a tree of generalized nodes (Bones, Trimeshes, Lights, Emitters) into a unified visual mesh. It delegates vertex geometry out, binds textures, links dynamic controllers (keyframe transformations), and maps bounding sphere matrices directly to the model's rigid physical space.
+An `.mdl` file is a model's structure: a tree of nodes, meaning bones, meshes, lights and emitters, each carrying its transform, its textures, and the controllers that animate it. The vertex data is not here. It lives in the companion [`.mdx`](mdx.md), which each mesh node addresses by offset.
 
 ### At a Glance
 | Property | Value |
@@ -14,7 +14,7 @@ The `.mdl` format serves as the overarching structural spine for 3D model geomet
 
 A binary MDL is one contiguous blob behind a 12-byte wrapper, and almost nothing in it sits at a fixed address. Past the two headers, every block is found by reading a pointer back out of an earlier one, so a reader navigates rather than walks.
 
-Two things make this format unlike the archive formats. The pointers are **content-relative**, counted from the byte after the wrapper rather than from the start of the file, so a reader adds `0x0C` to every one of them. And the vertex data is not here at all -- it lives in the companion `.mdx`, addressed by byte offsets that are relative to *that* file.
+Two things make this format unlike the archive formats. The pointers are **content-relative**, counted from the byte after the wrapper rather than from the start of the file, so a reader adds `0x0C` to every one of them. And the vertex data is not here at all. It lives in the companion `.mdx`, addressed by byte offsets that are relative to *that* file.
 
 | Block | Size | Located by |
 |---|---|---|
@@ -89,7 +89,7 @@ That chain is not a guess about how the blocks are usually arranged. Followed on
 | `+0x84` | `animation_scale` | `f32` | |
 | `+0x88` | `supermodel_name` | `char[32]` | NUL-terminated, spanning `+0x88..+0xA8`. Uses the literal string `NULL` for "none". |
 | `+0xA8` | `off_anim_root` | `u32` | Content-relative. Equals `root_node_ptr` in the large majority of models. |
-| `+0xAC` | padding | `u32` | Zero in every retail model. |
+| `+0xAC` | loader-populated | `u32` | Zero in every retail model. The loaded struct uses it as the MDX vertex-pool source offset; see the [deep dive's model header](../../internals/mdl_deep_dive.md#model-header). |
 | `+0xB0` | `mdx_size` | `u32` | Matches the companion file's real length in every retail model. |
 | `+0xB4` | `mdx_offset` | `u32` | Zero in every retail model. |
 | `+0xB8` | `name_offsets_ptr` | `u32` | Content-relative, to an array of `u32` string offsets. |
@@ -152,7 +152,7 @@ No retail model combines two of them, so in practice the byte reads as a single 
 
 > [!WARNING]
 > **`node_count` counts the supermodel chain, not this file**
-> A reader that validates `node_count` against the nodes it can actually reach will reject every retail model that names a supermodel -- hundreds of correct files.
+> A reader that validates `node_count` against the nodes it can actually reach will reject every retail model that names a supermodel, which is hundreds of correct files.
 >
 > For a model whose `supermodel_name` is `NULL`, the field does equal the number of reachable nodes, exactly. For a model naming a real supermodel it equals its own reachable nodes plus the supermodel's `node_count` plus one, with no exceptions anywhere in retail content. Since the supermodel's own count is itself cumulative, the value describes the whole resolved inheritance chain rather than anything present in the file holding it.
 >
@@ -169,8 +169,8 @@ No retail model combines two of them, so in practice the byte reads as a single 
 ### Node types
 
 Which of these a node is comes from the type flags above, and the flags also
-decide how many bytes the node occupies. Two of the eleven are defined by the
-engine and used by no retail model.
+decide how many bytes the node occupies. Two are defined by the engine and used
+by no retail model, marked as such in the table.
 
 | Type | What it is |
 |---|---|
@@ -190,40 +190,40 @@ engine and used by no retail model.
 
 > **Deep Dive**: For an exhaustive archive of the Ghidra decompilation notes detailing the exact byte-level layout of the binary MDL format and engine loading pipeline, refer to the [MDL & MDX Deep Dive](../../internals/mdl_deep_dive.md).
 
-The following information documents the engine's exact load sequence for genuine Binary MDL models. All behavior was mapped from natively analyzing `swkotor.exe` execution pipelines via Ghidra.
+*Read from `Input::Read` (`0x004a14b0`) and `InputBinary::ResetMdlNode` (`0x004a0900`) in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
-#### Loading and Wrapper Validation
-Read initially via `Input::Read` (`0x004a14b0`).
+### Loading and Wrapper Validation
 
-| Pipeline Event | Ghidra Provenance & Engine Behavior |
+| Pipeline Event | Ghidra Provenance & Engine Behaviour |
 |---|---|
-| **Binary vs ASCII Detection** | The engine checks the exact *first byte* of the file. If it hits a `\0` (NULL), it dispatches the asset entirely to the `InputBinary` track. If it hits text (`"filedependancy"` or `"newmodel"`), it loops into the `FuncInterp` ASCII parser track. |
-| **Wrapper Mapping** | The Binary format evaluates the initial 12 bytes as an abstract Wrapper block defining explicit sizes for the `.MDL` and the associated `.MDX` geometry. | 
-| **In-Memory Heap Dump** | The engine allocates the sizes noted in the wrapper, runs `memcpy` on both the `.MDL` and `.MDX` assets blindly into memory, and then runs the recursive `Reset` path to relocate spatial internal pointer offsets to absolute memory addresses. |
+| **Binary vs ASCII Detection** | The engine checks the file's first byte. A `\0` sends the asset down the `InputBinary` path; text (`"filedependancy"` or `"newmodel"`) sends it to the `FuncInterp` ASCII parser instead. |
+| **Wrapper Mapping** | The first 12 bytes are the wrapper, giving the sizes of the `.mdl` content and the companion `.mdx`. |
+| **In-Memory Heap Dump** | The engine allocates the sizes the wrapper gives, `memcpy`s both the `.mdl` and the `.mdx` into memory, then runs the recursive `Reset` path to rewrite the content-relative offsets as absolute addresses. |
 
-#### Node Dispatch Architecture
-Read initially via `InputBinary::ResetMdlNode` (`0x004a0900`). The engine recursively navigates downwards matching against a constant 16-bit node-type flag lookup spanning from `0x0001` (Base Node) to `0x0821` (Lightsaber). 
+### Node Dispatch Architecture
 
-| Mapped Property | Engine Behavior |
+`InputBinary::ResetMdlNode` walks the tree downward, matching each node against a 16-bit type flag running from `0x0001` (base node) to `0x0821` (lightsaber).
+
+| Mapped Property | Engine Behaviour |
 |---|---|
-| **Sub-node Allocation Sizes** | Nodes are dynamically allocated varying byte lengths strictly based on their type-mask. A root Base node only evaluates 80 contiguous bytes, but an Emitter allocates 304, and a Skin allocates 512. |
-| **Parent/Child Graph Resolution** | Engine structures evaluate nodes continuously downward via embedded raw pointer arrays. These arrays branch a group of distinct sub-children implicitly off their master parent. At load time, the engine must safely rewrite all relative file offsets into absolute physical memory locations, otherwise the entire hierarchy will instantly detach. |
+| **Sub-node Allocation Sizes** | A node's allocation size follows its type mask. A base node takes 80 bytes, an Emitter 304, and a Skin 512. |
+| **Parent/Child Graph Resolution** | Each node reaches its children through a pointer array embedded in the node. Those pointers are content-relative on disk, so the `Reset` pass has to rewrite every one into an absolute address; a node whose pointer is left unrelocated is unreachable from its parent. |
 
-#### Mapped Behavior Quirks
-| Mapped Property | Ghidra Provenance & Engine Behavior |
+### Mapped Behaviour Quirks
+
+| Mapped Property | Ghidra Provenance & Engine Behaviour |
 |---|---|
-| **LOD Suffix Generation** | The engine natively evaluates if the `cullWithLOD` property is set. If true, it explicitly triggers string concatenations for `FindModel(name + "_x")` and `FindModel(name + "_z")` sequentially to dynamically attach lower-quality auxiliary geometry instances based on viewport distance. |
-| **Animation Bone Binding** | When building the live hierarchy tree for a rendering sequence, the engine explicitly ignores the node's textual string name. Instead, it rigidly evaluates physical pairings against a mapped `node_id` integer. If the bone isn't properly sequenced to that numeric ID array, it detaches from the runtime arrays entirely. |
-| **Self-Describing Keyframes** | Unlike older properties that rely on rigid dictionaries, KOTOR determines how an animation was saved dynamically by reading the keyframe's controller type integer. It applies a bitwise AND check against the type's lowest hex digit (`& 0x0F`) to instantly dictate whether the loaded keyframe is a single float (like scaling), 3 floats (like an XYZ positional vector), or 4 floats (for a Slerp quaternion rotation). |
-
+| **LOD Suffix Generation** | Where `cullWithLOD` is set, the engine calls `FindModel(name + "_x")` and then `FindModel(name + "_z")`, attaching lower-detail geometry chosen by viewport distance. |
+| **Animation Bone Binding** | Building the live hierarchy, the engine matches bones on the `node_id` integer and never on the node's name string. A bone whose id does not appear in that array is not bound to the runtime hierarchy. |
+| **Self-Describing Keyframes** | A keyframe's width comes from its own controller type rather than a table: the engine masks the type with `& 0x0F` to decide whether the value is one float (a scale), three (a position), or four (a quaternion). |
 
 ## Proposed Linter Rules (Rakata-Lint)
 
-While `rakata-lint` currently only evaluates GFF formats and does not yet parse `.mdl` models dynamically, the engine behaviors above hint at some suggested lint diagnostics:
+`rakata-lint` reads GFF formats only and does not parse `.mdl` yet. The behaviours above suggest these diagnostics:
 
 **Planned Lint Diagnostics:**
 
-1. **Skeleton / Animation Tracing:** Flags animation nodes where the internal skeletal `node_number` binding parameter implicitly equals `0`, ensuring the mesh does not hard freeze via pointing to the rigid root spine.
-2. **Controller Mask Encoding:** Validates that generic Controller properties properly bit-mask against the Bezier indicator (`0x10`) rather than reading explicitly raw quaternion values (which causes cascading loop failures through the rest of the array block).
-3. **Emitter Detonation Allocation:** Flags interactive `Emitter` nodes attempting to bind the `detonate` key (Controller `502`) while structurally mis-identifying as `"Fountain"`. The engine native only maps controller 502 data to strict `"Explosion"` memory paths, resulting in an aggressive Access Violation engine crash otherwise.
-4. **Name Graph Sanitization:** Notifies developers if the node graph contains artificially un-referenced graph pointers mapped under the unified Name Table. (BioWare notoriously shipped identical shared name tables compiling `.pwk` and `.wok` models into `.mdl` nodes natively throughout the 2003 pipeline).
+1. **Skeleton / Animation Tracing:** Flags animation nodes whose `node_number` is `0`, since every keyframe then targets the root bone and the model holds its bind pose instead of animating. This is the bug the [deep dive](../../internals/mdl_deep_dive.md#animation-node_number-at-0x02) records as freezing characters in T-pose.
+2. **Controller Mask Encoding:** Checks that a controller's type is masked against the Bezier bit (`0x10`) before its rows are read, since taking the raw value misreads the row width and the misalignment carries through the rest of the block.
+3. **Emitter Detonation Allocation:** Flags an `Emitter` binding the `detonate` key (controller `502`) while declaring itself a `"Fountain"`. The engine routes controller `502` only through its `"Explosion"` path.
+4. **Name Graph Sanitization:** Reports name-table entries no node references. These are walkmesh node names left over from the build pipeline, and the engine only ever looks the table up by `name_index`, so they are inert; see [the deep dive](../../internals/mdl_deep_dive.md#name-table-dead-entries) for what they are and why Rakata does not preserve them.

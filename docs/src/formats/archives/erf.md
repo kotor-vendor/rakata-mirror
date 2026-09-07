@@ -1,12 +1,12 @@
 # ERF (Encapsulated Resource File)
 
-ERFs are the heavy lifters for standard game modules (`.mod`) and save game architectures (`.sav`). Unlike BIFs, which rely entirely on an external KEY file to resolve their resource identities, ERFs are completely self-contained entities that carry their own internal file tables, localized descriptions, and asset payloads.
+An ERF is a self-contained archive: it carries its own table of what is inside it, so unlike a [BIF](bif.md) it needs no external [KEY](key.md) index to resolve a resource. Modules (`.mod`) and save games (`.sav`) are both ERFs.
 
 ### At a Glance
 | Property | Value |
 |---|---|
 | **Extension(s)** | `.erf`, `.mod`, `.hak`, `.sav` |
-| **Magic Signatures** | `ERF `, `MOD `, `HAK ` (version `V1.0`). **Not `SAV `** -- see below. |
+| **Magic Signatures** | `ERF `, `MOD `, `HAK ` (version `V1.0`). **Not `SAV `**, see below. |
 | **Type** | Self-Contained Archive |
 | **Rust Reference** | [View `rakata_formats::Erf` in Rustdocs](/rakata/api/rakata_formats/erf/) |
 
@@ -94,7 +94,7 @@ The engine identifies the offending resource by name internally when it happens,
 
 ## Quirks
 
-Five things about this format surprise people, and each of them changes what a reader or a writer has to do.
+Each of these changes what a reader or a writer has to do.
 
 ### A `.sav` file does not contain `SAV ` magic
 
@@ -128,18 +128,19 @@ The version field has a second value in the wild, `V1.1`, from later Aurora-fami
 
 *Read from `CExoEncapsulatedFile::LoadHeader` at `0x0040e1f0` in `swkotor.exe`, with each subsection naming its own function below. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
-#### Capsule Header Initialization (`CExoEncapsulatedFile::LoadHeader`)
+### Capsule Header Initialization (`CExoEncapsulatedFile::LoadHeader`)
+
 *Mapped from `0x0040e1f0`.*
 
-| Action | Engine Behavior |
+| Action | Engine Behaviour |
 |---|---|
-| **Signature Check** | Explicitly validates the header against exactly matching `ERF `, `MOD `, or `HAK ` signatures, paired with the mandatory `V1.0` version string. |
-| **Unchecked Saves** | The engine completely lacks a validation branch for `.sav` files. If a file is loaded as a Save Game (param flag 1), the engine falls through the validation tree and explicitly mandates the file use the `MOD ` magic string natively. An ERF file with `SAV ` magic will physically crash or reject here! |
-| **Header Truncation** | The loader pulls the entire 160-byte header into scope (`CExoFile::Read(..., 0xa0)`) and then reads a **set** of offsets rather than a range: `0x00`, `0x04`, `0x08`, `0x0C`, `0x10`, `0x14` and `0x1C`. **`0x18` (`keys_offset`) is skipped even though it sits inside that span** -- traced by reading every dereference of the buffer in this function, where `0x18` never appears as a load, seek or comparison. Nothing from `0x20` onward is touched either. The buffer is retained for the object's lifetime rather than discarded, it is simply never read past `0x1C`. |
+| **Signature Check** | The header must match `ERF `, `MOD ` or `HAK ` exactly, paired with the `V1.0` version string. |
+| **Unchecked Saves** | There is no validation branch for a `SAV ` signature. A file loaded as a save game (param flag 1) falls through the same tree and is still required to carry `MOD `, so an archive with `SAV ` magic fails validation here rather than being read leniently. |
+| **Header Truncation** | The loader pulls the entire 160-byte header into scope (`CExoFile::Read(..., 0xa0)`) and then reads a **set** of offsets rather than a range: `0x00`, `0x04`, `0x08`, `0x0C`, `0x10`, `0x14` and `0x1C`. **`0x18` (`keys_offset`) is skipped even though it sits inside that span**, traced by reading every dereference of the buffer in this function, where `0x18` never appears as a load, seek or comparison. Nothing from `0x20` onward is touched either. The buffer is retained for the object's lifetime rather than discarded, it is simply never read past `0x1C`. |
 
 > [!TIP]
 > **The dead zone is larger than the reserved block, and it is not discarded**
-> The obvious dead region is `0x2C` to `0xA0`, 116 bytes of old BioWare build metadata. The engine's actual unread set is bigger: `0x18` is skipped, and so is everything from `0x20` on, which folds `build_year`, `build_day` and `description_strref` into it. Unread is not the same as unwritten -- see the note above on the dates the save writer puts there. Nor is any of it discarded -- the whole 160-byte buffer lives as long as the object does and is simply never read past `0x1C`.
+> The obvious dead region is `0x2C` to `0xA0`, 116 bytes of old BioWare build metadata. The engine's actual unread set is bigger: `0x18` is skipped, and so is everything from `0x20` on, which folds `build_year`, `build_day` and `description_strref` into it. Unread is not the same as unwritten: see the note above on the dates the save writer puts there. Nor is any of it discarded, since the whole 160-byte buffer lives as long as the object does and is simply never read past `0x1C`.
 >
 > **How `keys_offset` being unread squares with the archive working.** Resource lookups in this class index the resource-list array built from `0x1C` by raw numeric position, never by name, so nothing in it needs the key table. `keys_offset` is correct in every vanilla file and should be written correctly regardless, because the engine's own writer uses it to place entries even though no reader consults it.
 

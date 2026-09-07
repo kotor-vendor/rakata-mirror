@@ -48,15 +48,13 @@ Array index on the left, since that is what the file uses. Scripts address these
 > **The trailing count is not uniform, and Rakata currently normalises it**
 > Real files carry extra `-1` values after the 28 slots, and the count varies: **most carry 12 trailing entries and a minority carry 21**, giving 172-byte and 208-byte files respectively. Rakata emits twelve regardless, a figure inherited from the PyKotor writer rather than measured, so round-tripping one of the larger ones rewrites it into a shape it does not have. A writer should preserve the count it read.
 >
-> **The engine does not care either way, and that is now traced rather than assumed.** `CSoundSet::GetStrres` (`0x00678820`) bounds its lookup at `index != 0 && index < 29`, so only slot indices 1 through 28 are ever dereferenced -- exactly the documented slots and nothing past them. It resolves the slot address by reading `sound_table_offset` live out of the loaded buffer rather than assuming a fixed position. Its only caller, `GetSoundSetStrres` (`0x0060b8a0`), and `PlaySoundSetSound` (`0x00611470`) add no further indexing or length check.
+> **The engine does not care either way, and that is now traced rather than assumed.** `CSoundSet::GetStrres` (`0x00678820`) bounds its lookup at `index != 0 && index < 29`, so only slot indices 1 through 28 are ever dereferenced, exactly the documented slots and nothing past them. It resolves the slot address by reading `sound_table_offset` live out of the loaded buffer rather than assuming a fixed position. Its only caller, `GetSoundSetStrres` (`0x0060b8a0`), and `PlaySoundSetSound` (`0x00611470`) add no further indexing or length check.
 >
 > The load and unload hooks parse nothing at all: `CResSSF::OnResourceServiced` (`0x006db690`) checks the data pointer is non-null and flips a flag, reading no header field past offset zero. Nothing anywhere in the traced call graph treats a 12-entry file differently from a 21-entry one, so the trailing bytes are inert to this build regardless of which count a file carries.
 >
 > That makes preserving the count purely a round-trip-fidelity choice on our side, with no engine behaviour riding on it. Why two counts exist at all is not traced, and no struct in the program's type database models the file beyond the 28 slots.
 
 ## Engine Audits & Decompilation
-
-The following documents the engine's exact load sequence for Sound Set mappings mapped from `swkotor.exe`.
 
 *Read from `CSoundSet::GetStrres` at `0x00678820` in `swkotor.exe`. **Provenance: derived, not attested** unless a claim says otherwise: the rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance). Individual claims below may carry a level of their own, and where one does it overrides this line for that claim.*
 

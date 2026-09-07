@@ -12,7 +12,7 @@ LTR files contain matrices defining the probabilistic sequence groupings of lett
 
 ## File Layout
 
-A 9-byte header followed by three probability blocks, one per Markov order. Nothing points anywhere -- every block's size falls out of `letter_count`, so the whole file is positional.
+A 9-byte header followed by three probability blocks, one per Markov order. Nothing points anywhere: every block's size falls out of `letter_count`, so the whole file is positional.
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
@@ -36,13 +36,13 @@ Each run is a **cumulative** distribution, not per-letter probabilities: values 
 
 `0.0` is a **sentinel meaning the letter cannot occur in that context**, rather than a probability of zero folded into the running total. That distinction is what makes the array look non-monotonic on a naive read: a run like `0.066, 0.115, 0.197, 0.23, 0.0, 0.246` is ascending once the sentinel is skipped, and a reader that treats the `0.0` as a cumulative value will conclude the data is corrupt.
 
-Most runs are entirely zero, which is simply a context that never occurs in the source names -- unsurprising at the triples order, where the great majority of three-letter contexts are unattested. A handful of shipped runs are not perfectly ordered even after skipping sentinels; a reader should tolerate that rather than reject the file, since the engine does.
+Most runs are entirely zero, which is simply a context that never occurs in the source names, unsurprising at the triples order, where the great majority of three-letter contexts are unattested. A handful of shipped runs are not perfectly ordered even after skipping sentinels; a reader should tolerate that rather than reject the file, since the engine does.
 
-The recurring `3` is the position within a name: start, middle and end each get their own distribution, which is how the generator knows that some letters are plausible openers and others only ever appear inside a word. The three blocks are the first, second and third Markov orders -- the singles say what letter comes next given nothing, the doubles given one preceding letter, the triples given two.
+The recurring `3` is the position within a name: start, middle and end each get their own distribution, which is how the generator knows that some letters are plausible openers and others only ever appear inside a word. The three blocks are the first, second and third Markov orders: the singles say what letter comes next given nothing, the doubles given one preceding letter, the triples given two.
 
 ### The alphabet
 
-Every index in every block refers to a position in this sequence, and nothing in the file states it -- a table indexed by letter with the letters left implicit:
+Every index in every block refers to a position in this sequence, and nothing in the file states it: a table indexed by letter with the letters left implicit:
 
 | Index | Letter | Index | Letter |
 |---|---|---|---|
@@ -56,8 +56,6 @@ The two non-alphabetic entries are what let the generator produce names like `Be
 > Nothing in the format is variable-length once `letter_count` is fixed, so at the 28 letters KotOR uses, the total is `9 + 336 + 9,408 + 263,424`. The engine closes its read by asserting that the final parse offset equals the buffer length, as the audit below records, which means a file even one byte off that figure is rejected outright rather than partially accepted. A generator producing these has no slack whatsoever.
 
 ## Engine Audits & Decompilation
-
-The following documents the engine's exact load sequence for Letter Frequency structures mapped from `swkotor.exe`.
 
 *Read from `CResLTR::OnResourceServiced` at `0x00712410` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 

@@ -26,7 +26,7 @@ Six blocks, none of them located by an offset. Everything is found by parsing se
 
 ### Three delimiting conventions in one file
 
-The block table is worth reading before the field map because the header run is terminated by a NUL, the rows are counted by a `u32`, and the headers and row labels are delimited one by one. See [counted, terminated, or neither](../index.md#counted-terminated-or-neither). Assuming one convention throughout is the single easiest way to misparse this format.
+The header run is terminated by a NUL, the rows are counted by a `u32`, and the headers and row labels are delimited one by one. See [counted, terminated, or neither](../index.md#counted-terminated-or-neither). Assuming one convention throughout is the single easiest way to misparse this format.
 
 ### The string-table size field
 
@@ -54,7 +54,7 @@ The block table is worth reading before the field map because the header run is 
 
 > [!WARNING]
 > **`u16` cell offsets cap the string table at 64 KiB**
-> Every cell points into the string table with a two-byte offset, so no cell's text can begin beyond byte 65,535 of that block. Deduplication is what keeps real tables comfortably inside it -- repeated strings share one entry, and a 2DA column is usually a handful of distinct values repeated down thousands of rows. A generator that writes each cell's string separately can overflow a table the game ships without trouble.
+> Every cell points into the string table with a two-byte offset, so no cell's text can begin beyond byte 65,535 of that block. Deduplication is what keeps real tables comfortably inside it: repeated strings share one entry, and a 2DA column is usually a handful of distinct values repeated down thousands of rows. A generator that writes each cell's string separately can overflow a table the game ships without trouble.
 
 The text form (`V2.0`) carries the same logical table with none of this machinery: no offset matrix and no shared string table, just whitespace-separated cells, with `****` standing in for an empty one.
 
@@ -78,15 +78,13 @@ A line matching neither spelling is not an error. The parser moves straight on t
 
 ## Engine Audits & Decompilation
 
-The following documents the engine's exact load sequence for 2D Arrays mapped from `swkotor.exe`.
-
 *Read from `C2DA::Load2DArray` at `0x004143b0` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|
 | **Magic/Version Gate** | The engine first checks for the `"2DA "` signature. It then branches down a binary parsing path for `"V2.b"` or a text parsing path for `"V2.0"`. Any other version string triggers an instant load failure. |
 | **Binary Load (`V2.b`)** | The parser starts with an 8-byte skip into the file (`data_ptr = raw_data_ptr + 8`), jumping right past the header to the starting newline character. Column headers are a delimited run closed by a NUL; the delimiter itself is a tab in some copies and a NUL in others, as measured above. The cell offsets are then parsed as an array of `u16` integers (`rows × cols`) in row-major order. |
-| **Text Load (`V2.0`)** | The text parser strips whitespace and newlines, reads an optional `DEFAULT:` block off the line after the version, then column headers, then rows. It runs `_strlwr` on all column headers to convert them to lowercase -- but this never breaks a mixed-case column lookup, because [column-name resolution is case-insensitive on both load paths](../gff/uti.md#property-table-dispatch), not just on this one. Two separate conventions produce a blank-looking cell; see below. |
+| **Text Load (`V2.0`)** | The text parser strips whitespace and newlines, reads an optional `DEFAULT:` block off the line after the version, then column headers, then rows. It runs `_strlwr` on all column headers to convert them to lowercase, but this never breaks a mixed-case column lookup, because [column-name resolution is case-insensitive on both load paths](../gff/uti.md#property-table-dispatch), not just on this one. Two separate conventions produce a blank-looking cell; see below. |
 
 > [!TIP]
 > **Orphaned Size Field**: In binary row blocks, the engine steps over the 2-byte `cell_data_size` `u16` with a `+2` and neither reads nor validates it. That is a statement about the loader only; what a writer should put there is above.

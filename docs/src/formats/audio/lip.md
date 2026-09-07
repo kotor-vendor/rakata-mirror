@@ -30,7 +30,7 @@ Two blocks and no offsets to follow: a 16-byte header, then the keyframe array i
 
 ### The 16 visemes
 
-Every one of these occurs across a full install's 1,073,460 keyframes, and no value outside the range appears anywhere. The names are phonetic groupings rather than individual sounds -- one mouth shape serves every consonant made the same way.
+Every one of these occurs across a full install's 1,073,460 keyframes, and no value outside the range appears anywhere. The names are phonetic groupings rather than individual sounds: one mouth shape serves every consonant made the same way.
 
 | # | Shape | # | Shape | # | Shape | # | Shape |
 |---|---|---|---|---|---|---|---|
@@ -44,8 +44,6 @@ Every one of these occurs across a full install's 1,073,460 keyframes, and no va
 > As the audit below records, the engine does not parse the keyframe array at all. It points an internal pointer at file offset `0x10` and animates directly off the raw buffer. That makes the five-byte stride load-bearing in a way most formats' are not: there is no padding to the natural four-byte alignment a `f32` would normally want, and adding any would not produce a slightly different file, it would produce one the engine reads as garbage from the second keyframe onward.
 
 ## Engine Audits & Decompilation
-
-The following documents the engine's exact load sequence for Lip Synching animations mapped from `swkotor.exe`.
 
 *Read from `CLIP::LoadLip` at `0x0070c590` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 

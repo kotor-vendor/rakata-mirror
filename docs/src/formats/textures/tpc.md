@@ -40,7 +40,7 @@ There is **no magic signature**. A `.tpc` is identified by its extension and by 
 > **`mipmap_count` is the one header field a writer cannot get away with approximating**
 > It is not descriptive. The loader uses it as the iteration count of the loop that accumulates the mip chain's size, on both the compressed and the uncompressed path, and there is nothing else in that function deriving a level count from `width` and `height`. The stored byte is simply trusted, with **no bounds check against how many levels the dimensions could actually support**.
 >
-> So this value is how the engine learns where the pixel data ends. Everything after the pixel data -- the TXI tail this page describes further down -- is found by starting where the mip chain stopped. **A writer must emit the exact number of levels it actually wrote, all the way down to 1x1.** Write a count that is too small and the trailer is read from inside the pixel data; too large and the loop walks off the end of it. Either way every offset past the payload is wrong, and the failure is silent rather than a rejection.
+> So this value is how the engine learns where the pixel data ends. Everything after the pixel data, meaning the TXI tail this page describes further down, is found by starting where the mip chain stopped. **A writer must emit the exact number of levels it actually wrote, all the way down to 1x1.** Write a count that is too small and the trailer is read from inside the pixel data; too large and the loop walks off the end of it. Either way every offset past the payload is wrong, and the failure is silent rather than a rejection.
 >
 > The unclamped arithmetic in the next box is what turns that count into byte offsets, so the two rules are one rule in practice: emit every level, count every level.
 >
@@ -107,8 +107,6 @@ That is the same tiling check that settles [GFF](../gff/index.md) and [LIP](../a
 > The 114-byte reserved region is zero in every file tested, at every byte position.
 
 ## Engine Audits & Decompilation
-
-The following documents the engine's exact load sequence for TPC textures mapped from `swkotor.exe`.
 
 *Read from `CAuroraProcessedTexture::ReadProcessedTextureHeader` at `0x0070f590` in `swkotor.exe`. **Provenance: derived, not attested** for the rows below, which have not been separately re-derived and sit on the [reverse-engineering queue](../index.md#provenance). The file layout above is no longer in that class: it is **measured**, against the archives under `TexturePacks/`.*
 

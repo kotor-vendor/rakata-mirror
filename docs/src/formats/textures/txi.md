@@ -27,7 +27,7 @@ lowerrightcoords <count>
 
 Two commands break the one-line rule. `upperleftcoords` and `lowerrightcoords` declare a count and are followed by that many coordinate triples on their own lines, which is the only place the format has structure beyond a flat list. A list here takes *either* that counted form or an `endlist` terminator, which is the one format in the manual that does both; see [counted, terminated, or neither](../index.md#counted-terminated-or-neither).
 
-Empty lines are ignored, and command matching is case-insensitive. Text is Windows-1252. Rakata offers two write modes: a policy-normalised one that **lowercases the command token**, and a source-preserving one that keeps whatever casing the input used, for round-tripping someone else's file without editorialising it. Neither mode consults a list of known commands, because there is no such list -- the reader is deliberately a tolerant key-and-arguments parser, matching the engine, which as the audit below records bypasses anything it does not recognise without complaint.
+Empty lines are ignored, and command matching is case-insensitive. Text is Windows-1252. Rakata offers two write modes: a policy-normalised one that **lowercases the command token**, and a source-preserving one that keeps whatever casing the input used, for round-tripping someone else's file without editorialising it. Neither mode consults a list of known commands, because there is no such list: the reader is deliberately a tolerant key-and-arguments parser, matching the engine, which as the audit below records bypasses anything it does not recognise without complaint.
 
 ## The recognised vocabulary
 
@@ -72,11 +72,9 @@ A directive from the wrong controller's set is not an error. It falls through to
 
 > [!TIP]
 > **An unknown directive is not an error anywhere in the chain**
-> The engine bypasses commands it does not recognise without logging or failing the texture load, as the audit below records. That makes TXI unusually safe to extend and unusually easy to get silently wrong -- a typo'd command name behaves exactly like a command that does nothing, with no diagnostic on either side. The boolean-parsing note further down is the sharpest case of this.
+> The engine bypasses commands it does not recognise without logging or failing the texture load, as the audit below records. That makes TXI unusually safe to extend and unusually easy to get silently wrong: a typo'd command name behaves exactly like a command that does nothing, with no diagnostic on either side. The boolean-parsing note further down is the sharpest case of this.
 
 ## Engine Audits & Decompilation
-
-The following documents the engine's exact load sequence for TXI text configurations mapped from `swkotor.exe`.
 
 *Read from `CAurTextureBasic::ParseField` at `0x00422390` in `swkotor.exe`. **Provenance: derived, not attested** unless a claim says otherwise: the rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance). Individual claims below may carry a level of their own, and where one does it overrides this line for that claim.*
 

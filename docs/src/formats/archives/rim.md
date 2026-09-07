@@ -25,12 +25,12 @@ Three blocks: a fixed 120-byte header, a single key table, and the payload. The 
 > Measured across every static RIM in a retail install, a shipped archive has structure between its payloads that a naive writer will not reproduce:
 >
 > - Every `data_offset` is **4-byte aligned**, without exception.
-> - Consecutive resources follow `next_offset == round_up_4(prev_end) + 16` in all but a handful of non-empty archives -- a **mandatory 16-byte gap** on top of the alignment padding.
+> - Consecutive resources follow `next_offset == round_up_4(prev_end) + 16` in all but a handful of non-empty archives, a **mandatory 16-byte gap** on top of the alignment padding.
 > - Interior gaps are **zero-filled**, never left as stale bytes.
 > - An **8-byte zero gap** separates the key table from the first payload, widening to 72 bytes in two outliers.
 > - **Every archive ends with exactly 10 zero bytes** past the last payload.
 >
-> A writer that packs tightly produces a structurally valid file the engine will read, and one that resembles no archive BioWare shipped. Since offsets are read from the table rather than inferred, the padding is not load-bearing for a reader -- but it is what a byte-comparison against vanilla will trip on, and it is what tells you a file was generated rather than shipped.
+> A writer that packs tightly produces a structurally valid file the engine will read, and one that resembles no archive BioWare shipped. Since offsets are read from the table rather than inferred, the padding is not load-bearing for a reader. It is what a byte-comparison against vanilla trips on, and what tells you a file was generated rather than shipped.
 
 The leanness compared to [ERF](erf.md) is structural rather than cosmetic. An ERF splits its bookkeeping across two parallel tables, one saying what each resource *is* and another saying where its bytes are. **A RIM has one table that does both jobs**, which is why its entries are 32 bytes where an ERF's are 24 plus 8. There is also no localized string block and no description, which is the metadata a RIM gives up in exchange.
 
@@ -66,15 +66,13 @@ The leanness compared to [ERF](erf.md) is structural rather than cosmetic. An ER
 > **`type_id` is four bytes wide holding a two-byte value**
 > Resource type codes are 16-bit everywhere else in the engine, including in `KEY` and `ERF`, but a RIM key entry gives the field a full four bytes.
 >
-> **The engine truncates.** `CExoKeyTable::AddResourceImageContents` (`0x0040f990`) copies all four bytes out of the entry unmasked, then passes the value to `AddKey` (`0x0040e990`) through an explicit two-byte cast. Everything after that point sees the truncated value: it is what gets hashed, what gets compared against existing entries, and what is stored into the live table's two-byte type field. There is no bounds check anywhere on either side of the cast and no rejection path at all, so an out-of-range value does not fail -- it silently aliases to whatever survives the truncation.
+> **The engine truncates.** `CExoKeyTable::AddResourceImageContents` (`0x0040f990`) copies all four bytes out of the entry unmasked, then passes the value to `AddKey` (`0x0040e990`) through an explicit two-byte cast. Everything after that point sees the truncated value: it is what gets hashed, what gets compared against existing entries, and what is stored into the live table's two-byte type field. There is no bounds check anywhere on either side of the cast and no rejection path at all, so an out-of-range value does not fail. It silently aliases to whatever survives the truncation.
 >
 > **No vanilla file exercises it.** Across every key entry in every static RIM archive the upper half is zero, and every type value present is a real resource type code. That means the corpus is *silent* on the question rather than agreeing with the engine: it never produces a value the truncation would change. The population is a retail install's `modules/` and `rims/`; saves contain no RIMs and were not searched.
 >
 > Rakata's reader rejects any value that does not fit a `u16`. That remains our own strictness rather than a match for engine behaviour, and now in a specific direction: the engine would have accepted such a file and quietly mangled the type, where we refuse it. Keeping the rejection is the right call, but it is a choice to be stricter, not conformance.
 
 ## Engine Audits & Decompilation
-
-The following information documents the KOTOR engine's exact load sequence and field requirements for genuine `.rim` capsule variants.
 
 *Read from `CExoKeyTable::AddResourceImageContents` at `0x0040f990` in `swkotor.exe`, with each subsection naming its own function below. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 

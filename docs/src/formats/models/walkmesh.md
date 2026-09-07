@@ -1,6 +1,6 @@
 # Walkmesh (BWM / WOK)
 
-Walkmeshes govern physical collision and pathfinding across an area. They dictate exactly where a character can stand, what slopes they can climb, and what physical materials block their path.
+A walkmesh is where a character may stand. It carries the collision and pathfinding surface for an area, the slopes that can be climbed, and the material under each footstep.
 
 ## The pieces, and what each is for
 
@@ -20,15 +20,15 @@ Three kinds of file share this layout. **`.wok`** is a room's floor, **`.dwk`** 
 
 ---
 
-## BWM Binary 
+## BWM Binary
 
-The binary implementation of the Walkmesh is entirely designed to be dumped straight into memory. Instead of smoothly parsing the file piece-by-piece, the engine constantly jumps around the file using a complex array of offsets located at the very top.
+The binary walkmesh is meant to be read straight into memory. Rather than parsing the file front to back, the engine reaches each block through an offset held in the header.
 
 ### At a Glance
 | Property | Value |
 |---|---|
-| **Extension(s)** | `.bwm`, `.wok` |
-| **Magic Signature** | None standard header block |
+| **Extension(s)** | `.bwm`, `.wok`, `.dwk`, `.pwk` |
+| **Magic Signature** | `BWM ` / `V1.0`, present in every file but not checked by `LoadMeshBinary` |
 | **Type** | Memory-Mapped Collision Net |
 | **Rust Reference** | [View `rakata_formats::Bwm` in Rustdocs](/rakata/api/rakata_formats/bwm/) |
 
@@ -38,15 +38,15 @@ A 136-byte header, then nine data blocks, each located by its own offset out of 
 
 | Block | Element | Located by |
 |---|---|---|
-| **Vertices** | `3 × f32` (12 B) -- a position | `vertex_offset`, counted by `vertex_count` |
-| **Face indices** | `3 × u32` (12 B) -- vertex indices, **zero-based** | `face_indices_offset`, counted by `face_count` |
-| **Face materials** | `u32` (4 B) -- a `surfacemat.2da` row | `materials_offset`, `face_count` again |
+| **Vertices** | `3 × f32` (12 B), a position | `vertex_offset`, counted by `vertex_count` |
+| **Face indices** | `3 × u32` (12 B), vertex indices, **zero-based** | `face_indices_offset`, counted by `face_count` |
+| **Face materials** | `u32` (4 B), a `surfacemat.2da` row | `materials_offset`, `face_count` again |
 | **Face normals** | `3 × f32` (12 B) | `normals_offset`, `face_count` |
 | **Planar distances** | `f32` (4 B) | `planar_distances_offset`, `face_count` |
 | **AABB nodes** | 44-byte record, laid out below | `aabb_offset`, counted by `aabb_count` |
 | **Adjacency** | `3 × i32` (12 B), laid out below | `adjacency_offset`, counted by `adjacency_count` |
 | **Edge transitions** | `u32` + `i32` (8 B), laid out below | `edges_offset`, counted by `edge_count` |
-| **Perimeters** | `u32` (4 B) -- an end index into the edge block | `perimeters_offset`, counted by `perimeter_count` |
+| **Perimeters** | `u32` (4 B), an end index into the edge block | `perimeters_offset`, counted by `perimeter_count` |
 
 Face vertex indices are zero-based, which is measurable rather than assumed: across every walkmesh in `chitin.key` carrying geometry, the largest index in the block is exactly one below the file's `vertex_count`, never equal to it and never negative.
 
@@ -57,7 +57,7 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 | Offset | Field | Type | Notes |
 |---|---|---|---|
 | **Adjacency record** | | 12 bytes | One per walkable face, three slots, one per edge |
-| `0x00` | slot 0 | `i32` | See below -- **not a face index** |
+| `0x00` | slot 0 | `i32` | See below. **Not a face index** |
 | `0x04` | slot 1 | `i32` | |
 | `0x08` | slot 2 | `i32` | |
 | **Edge record** | | 8 bytes | One per mesh-boundary edge |
@@ -78,7 +78,7 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 >
 > Measured across every walkmesh in `chitin.key` carrying perimeters: **the values are strictly increasing and the last one always equals `edge_count`**, without exception. So the array tiles the edge block exactly, and a mesh with one perimeter has a single entry equal to `edge_count`. Most have one; a few have two to four.
 >
-> Each run is most likely one closed boundary loop, an outer perimeter plus a hole for each additional entry. *(Provenance: **inferred** -- the bytes establish the partition, not the geometry.)*
+> Each run is most likely one closed boundary loop, an outer perimeter plus a hole for each additional entry. *(Provenance: **inferred**. The bytes establish the partition, not the geometry.)*
 >
 > **The block's length is not free.** The last entry must equal `edge_count`, so a mesh whose edges you have laid out already determines its own final perimeter value.
 
@@ -98,7 +98,7 @@ Note that one `face_count` sizes four separate blocks. Indices, materials, norma
 
 > [!WARNING]
 > **`adjacency_count` counts *walkable* faces, not all faces, and the index space follows**
-> Adjacency values do not index the face array. They index **edge slots of the walkable faces**, so the valid range is `[0, 3 × adjacency_count)`. Bounds-checking them against `face_count` accepts out-of-range data on every mesh that has non-walkable geometry, and every area mesh does.
+> Adjacency values do not index the face array. They index **edge slots of the walkable faces**, so the valid range is `[0, 3 x adjacency_count)`. Bounds-checking them against `face_count` accepts out-of-range data on every mesh that has non-walkable geometry, and every area mesh does.
 >
 > Measured across the base archives, `adjacency_count` equals the walkable-face count in almost every walkmesh, and where it does not every face is walkable so the two readings coincide. Every adjacency entry is in range, with `-1` the only negative value that occurs anywhere.
 >
@@ -164,11 +164,11 @@ This half of the header is **verified against a real file rather than assumed**.
 >
 > That is exactly why the corpus splits the way it does. Placeables populate only the first pair because nothing ever consumes the second for them; doors populate all four because the door loader actively prefers the absolute values when present. A reader treating all four as one array of hooks gets four positions where the engine has two.
 >
-> They are use positions in the gameplay sense -- where a creature stands to interact. A placeable transforms both slots into world space and picks whichever is nearer the querying creature, falling back to its own object position when slot 1 is zero.
+> They are use positions in the gameplay sense, meaning where a creature stands to interact. A placeable transforms both slots into world space and picks whichever is nearer the querying creature, falling back to its own object position when slot 1 is zero.
 
 Both halves are now measured across **every vanilla walkmesh in the base archives**, `.wok`, `.pwk` and `.dwk` alike, rather than from the two fixtures.
 
-`0x08` is a **kind discriminator**, not a count: it holds `1` in every `.wok` and `0` in every `.pwk` and `.dwk`, invariant within kind and unrelated to any file's vertex count. And the hook region is populated in **most vanilla walkmeshes** -- every `.dwk`, nearly every `.pwk`, and the large majority of `.wok` -- so the fixtures that show it zeroed are the outliers. A door walkmesh such as `dor_lda010` yields five planar `vec3`s across `0x0C`–`0x44`, exactly the four-hooks-plus-position shape above, and a placeable populates only the first two, which is consistent with a placeable carrying fewer attachment points than a door.
+`0x08` is a **kind discriminator**, not a count: it holds `1` in every `.wok` and `0` in every `.pwk` and `.dwk`, invariant within kind and unrelated to any file's vertex count. And the hook region is populated in **most vanilla walkmeshes**, every `.dwk`, nearly every `.pwk`, and the large majority of `.wok`, so the fixtures that show it zeroed are the outliers. A door walkmesh such as `dor_lda010` yields five planar `vec3`s across `0x0C`–`0x44`, exactly the four-hooks-plus-position shape above, and a placeable populates only the first two, which is consistent with a placeable carrying fewer attachment points than a door.
 
 **The blocks tile the file exactly, with nothing left over.** Every walkmesh carrying geometry is contiguous from byte 136 and ends precisely at the last block. There is no trailing region and no alignment padding anywhere in the format.
 
@@ -198,25 +198,23 @@ A reader should follow the traced meaning rather than the measurement: **start t
 
 ### Engine Audits & Decompilation
 
-The following documents the engine's exact load sequence and field requirements for Binary Walkmeshes mapped from `swkotor.exe`.
-
 *Read from `CSWCollisionMesh::LoadMeshBinary` at `0x00597120` in `swkotor.exe`. **Provenance: derived, not attested** unless a claim says otherwise: the rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance). Individual claims below may carry a level of their own, and where one does it overrides this line for that claim.*
 
-| Pipeline Event | Ghidra Provenance & Engine Behavior |
+| Pipeline Event | Ghidra Provenance & Engine Behaviour |
 |---|---|
-| **Pointer Jumping** | The engine doesn't read the file linearly from top to bottom. Instead, it uses direct memory math (pointer arithmetic) to aggressively jump between the header and the raw data payload. |
-| **Ignoring the Magic ID** | **Magic bypass:** Magic and version identifiers (`BWM `) are actually ignored natively during the `LoadMeshBinary` process. It relies on a different system entirely to verify file signatures beforehand. |
-| **Read-Only Format** | **One-Way Flow:** Vanilla KOTOR contains strictly read-only capabilities for BWM binaries. Developers removed any functionality needed to compile or save collision data dynamically! |
+| **Pointer Jumping** | The engine does not read the file front to back. It reaches each block by pointer arithmetic from the header. |
+| **Ignoring the Magic ID** | `LoadMeshBinary` does not check the `BWM ` magic or the version. Signature verification happens elsewhere, before this function runs. |
+| **Read-Only Format** | Nothing in the shipped game writes a BWM. The binary path reads only, so collision data cannot be compiled or saved at runtime. |
 
 > [!NOTE]
 > **Nothing has independently confirmed the three rows above**
-> They are decompilation-only, and this table is one of the two in the manual whose rows have been refuted by measurement -- the offsets and spans that measurement settled are in the header tables further up this page, and the incident is recorded with [the provenance ladder](../index.md#provenance). Treat what remains as **derived, not attested**: the field map above it is the measured half of this page, and these three rows are not.
+> They are decompilation-only, and this table is one of the two in the manual whose rows have been refuted by measurement. The offsets and spans that measurement settled are in the header tables further up this page, and the incident is recorded with [the provenance ladder](../index.md#provenance). Treat what remains as **derived, not attested**: the field map above it is the measured half of this page, and these three rows are not.
 
 ---
 
 ## BWM ASCII
 
-For tooling purposes, BioWare engine modules support a raw ASCII readable version of the walkmesh that can be dynamically parsed at runtime at a massive performance cost.
+The engine can also read a walkmesh as plain text, parsed line by line at load rather than mapped into memory. No shipped file uses it, so everything below describes what the parser accepts rather than what real files contain.
 
 ### At a Glance
 | Property | Value |
@@ -252,13 +250,13 @@ endnode
 |---|---|---|
 | `node trimesh <name>` | keyword match on `node` followed by `" trimesh "`, both spaces required | Opens a mesh body |
 | `node dummy <name>` | as above with `" dummy "` | See the use-position note below |
-| `node <anything else>` | -- | Skipped, not rejected |
+| `node <anything else>` | n/a | Skipped, not rejected |
 | `endnode` | keyword | Closes a mesh body |
 | `position` | three floats | Meaning depends on the enclosing node; see below |
 | `orientation` | four floats, axis then angle, built into a quaternion | See the asymmetry note |
 | `verts` or `vertices` | a count, then that many lines of three floats each | Both spellings accepted, and both are case-sensitive |
 | `faces` | a count, then that many lines of **exactly eight integers** | See below |
-| `aabb` | -- | Recognised; the tree is rebuilt rather than trusted |
+| `aabb` | n/a | Recognised; the tree is rebuilt rather than trusted |
 
 **A face line is eight integers and only four of them survive.** Three are the vertex indices and the eighth is the material index. The four in between are parsed into locals and never stored anywhere, and nothing downstream reads them, so a writer emitting zeros there loses nothing.
 
@@ -288,9 +286,7 @@ endnode
 
 ### Engine Audits & Decompilation
 
-The following documents the engine's exact load sequence and constraints for ASCII text walkmeshes mapped from `swkotor.exe`.
-
-*Read from three sibling `LoadMeshText` overrides -- `CSWRoomSurfaceMesh::LoadMeshText` (`0x00582d70`), `CSWPlaceableSurfaceMesh::LoadMeshText` (`0x005cdad0`, the `.dwk`/`.pwk` reader) and the base `CSWCollisionMesh::LoadMeshText` (`0x00596890`, a stub that only sets the text-versus-binary flag) -- plus the shared line reader `CSWCollisionMesh::LoadMeshString` (`0x005968a0`). **Provenance: traced.** The grammar above and the rows below come from reading those functions.*
+*Read from three sibling `LoadMeshText` overrides, `CSWRoomSurfaceMesh::LoadMeshText` (`0x00582d70`), `CSWPlaceableSurfaceMesh::LoadMeshText` (`0x005cdad0`, the `.dwk`/`.pwk` reader) and the base `CSWCollisionMesh::LoadMeshText` (`0x00596890`, a stub that only sets the text-versus-binary flag), plus the shared line reader `CSWCollisionMesh::LoadMeshString` (`0x005968a0`). **Provenance: traced.** The grammar above and the rows below come from reading those functions.*
 
 *There is still nothing to check any of it against. **Every walkmesh resource in a retail install's archives opens with the binary `BWM ` signature, and none is ASCII**, so no shipped file can confirm or refute a claim on this half of the page. That is why the grammar is stated at the level of what the parser does rather than what files look like.*
 

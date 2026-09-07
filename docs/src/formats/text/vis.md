@@ -40,8 +40,6 @@ One further shape occurs. A single shipped file carries an observer line with no
 
 ## Engine Audits & Decompilation
 
-The following documents the engine's exact load sequence for Visibility graphs mapped from `swkotor.exe`.
-
 *Read from `Scene::LoadVisibility` at `0x004568d0` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |

@@ -19,7 +19,7 @@ Two container variants share the extension, and which one you have is decided by
 | **Standard DDS** | Begins with the `DDS ` magic | 4-byte magic, then a 124-byte D3D9-era header, then the surface payload |
 | **`CResDDS` prefixed** | No magic at all | A 20-byte proprietary prefix, then the surface payload directly |
 
-The prefixed variant is the one vanilla resource paths use, and it does not contain a DDS header in any form -- the twenty bytes replace it rather than preceding it.
+The prefixed variant is the one vanilla resource paths use, and it does not contain a DDS header in any form: the twenty bytes replace it rather than preceding it.
 
 ### The 20-byte prefix
 
@@ -43,8 +43,6 @@ Each width comes from the load instruction rather than from the field's apparent
 > The `TexturePacks/` archives are named explicitly because they are the family a sweep starting from `chitin.key` walks straight past, which is how TPC's own shipped corpus went unopened for so long. They hold no `.dds`. Saves were not searched, and nothing here rules out a `.dds` appearing in one.
 
 Rakata reads both and **writes only the standard form**. That is a deliberate limit rather than an oversight: emitting the prefixed variant would mean reproducing a container the engine reads but no other tool does.
-
-The following documents the engine's exact load sequence for DDS textures mapped from `swkotor.exe`.
 
 *Read from `CResDDS::GetDDSAttrib` at `0x00710ee0` in `swkotor.exe`. **Provenance: derived, not attested** unless a claim says otherwise: the rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance). Individual claims below may carry a level of their own, and where one does it overrides this line for that claim.*
 

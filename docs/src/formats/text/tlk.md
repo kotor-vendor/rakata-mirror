@@ -57,7 +57,7 @@ Three blocks, and the middle one is the only table in the file. The entry table 
 
 Only three values occur across a full `dialog.tlk`'s 49,265 entries: `7` (48,560), `6` (398) and `0x8000` (307). So `7` is a normal line with text, voice-over and duration, and `6` is an audio-only line carrying no text.
 
-`0x8000` is different in kind. The engine tests the high byte early and, if set, drops straight into the path it uses for a **missing or unreadable file** -- the caller gets the same empty "invalid StrRef" result it would get for a broken table. Nothing else in the binary tests that bit. This is why the 307 entries carrying it have neither text nor sound: the reader never reaches the point of populating either.
+`0x8000` is different in kind. The engine tests the high byte early and, if set, drops straight into the path it uses for a **missing or unreadable file**, so the caller gets the same empty "invalid StrRef" result it would get for a broken table. Nothing else in the binary tests that bit. This is why the 307 entries carrying it have neither text nor sound: the reader never reaches the point of populating either.
 
 > [!NOTE]
 > **The two variance fields have a canonical value, and it is zero**
@@ -75,13 +75,11 @@ Only three values occur across a full `dialog.tlk`'s 49,265 entries: `7` (48,560
 
 > [!IMPORTANT]
 > **The engine has no encoding table, and ours is a deliberate divergence**
-> There is no encoding declaration in the file, and there is no lookup in the executable either. The engine special-cases exactly one value: `language_id == 5` sets a Polish locale explicitly, selecting Windows-1250. Ids at 1000 and above toggle IME support and set no codepage. **Everything else, including all five official releases, inherits the process's default ANSI codepage** -- Windows-1252 on a western install, something else elsewhere. So the engine's own decoding is not a property of the file at all; it depends on the machine.
+> There is no encoding declaration in the file, and there is no lookup in the executable either. The engine special-cases exactly one value: `language_id == 5` sets a Polish locale explicitly, selecting Windows-1250. Ids at 1000 and above toggle IME support and set no codepage. **Everything else, including all five official releases, inherits the process's default ANSI codepage**: Windows-1252 on a western install, something else elsewhere. So the engine's own decoding is not a property of the file at all; it depends on the machine.
 >
 > Rakata maps `language_id` to a codepage explicitly instead. For the ids KotOR shipped this agrees with the engine on a western install, and past them it imposes determinism the engine does not have. That is a deliberate choice rather than an implementation of the format's rule: a table that decodes differently depending on the reader's OS is not something a specification can round-trip.
 
 ## Engine Audits & Decompilation
-
-The following documents the engine's exact load sequence for Talk Tables mapped from `swkotor.exe`.
 
 *Read from `CTlkFile::ReadHeader` at `0x0041d890` and `CTlkFile::AddFile` in `swkotor.exe`. **Provenance: derived, not attested** unless a claim says otherwise: the rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance). Individual claims below may carry a level of their own, and where one does it overrides this line for that claim.*
 

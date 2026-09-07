@@ -43,11 +43,11 @@ The standard Truevision structure: an 18-byte header, then up to four optional o
 >
 > This follows from the table above rather than adding to it, and it is worth stating because "the engine ignores the type byte" reads like tolerance until you notice what it means for a format the byte exists to distinguish. **Do not write RLE**, and do not expect a reader that accepts it to be doing you a favour.
 
-That last column is the point of this page. Of eighteen header bytes the engine reads dimensions and depth and disregards the rest, so a KotOR `.tga` is far less constrained than a Truevision one -- and correspondingly, a file that a general-purpose image tool considers well-formed can still be one the engine refuses, since `pixel_depth` outside `8`, `24` or `32` is a hard failure while everything else passes unexamined.
+That last column is the point of this page. Of eighteen header bytes the engine reads dimensions and depth and disregards the rest, so a KotOR `.tga` is far less constrained than a Truevision one, and correspondingly a file that a general-purpose image tool considers well-formed can still be one the engine refuses, since `pixel_depth` outside `8`, `24` or `32` is a hard failure while everything else passes unexamined.
 
 > [!IMPORTANT]
 > **The column answers a reader's question, not a writer's**
-> These are fixed-position bytes in an eighteen-byte header, so **No** cannot mean "omit it" -- the byte exists whatever you put there. It means any value passes the load.
+> These are fixed-position bytes in an eighteen-byte header, so **No** cannot mean "omit it": the byte exists whatever you put there. It means any value passes the load.
 >
 > A writer aiming at canonical output wants the opposite answer, and this page has it further down: the engine's own writer hardcodes all three, to `0` for `id_len`, `2` for `image_type` and `0` for `image_descriptor`. So "anything loads" and "vanilla writes one specific value" are both true, and which you want depends on whether you are producing a file the engine accepts or one that matches what shipped. See [the general rule](../index.md#the-engine-ignores-this-is-not-you-may-leave-it-out).
 
@@ -65,7 +65,7 @@ That last column is the point of this page. Of eighteen header bytes the engine 
 > **How the order was established, since the obvious test gives the wrong answer**
 > Comparing channel means across the vanilla corpus points at RGBA, and that result is an artifact: lightmaps dominate the shipped textures and are not natural imagery.
 >
-> The decisive test pairs a `.tga` against a `.tpc` of the same texture at the same dimensions, because DXT stores colour as RGB565 whose bit layout is fixed by the S3TC standard -- ground truth from outside this manual. Across every such pair the sign of the DXT red-minus-blue difference agrees with `b2 - b0`. The skin textures settle it outright, since human skin is always R > G > B: `p_joleeh01` reads `(123, 70, 47)` from DXT and `(36, 51, 87)` from the TGA. The largest DXT channel is red; the largest TGA byte is `b2`. Depth 24 was confirmed the same way.
+> The decisive test pairs a `.tga` against a `.tpc` of the same texture at the same dimensions, because DXT stores colour as RGB565 whose bit layout is fixed by the S3TC standard, which is ground truth from outside this manual. Across every such pair the sign of the DXT red-minus-blue difference agrees with `b2 - b0`. The skin textures settle it outright, since human skin is always R > G > B: `p_joleeh01` reads `(123, 70, 47)` from DXT and `(36, 51, 87)` from the TGA. The largest DXT channel is red; the largest TGA byte is `b2`. Depth 24 was confirmed the same way.
 
 > [!WARNING]
 > **Footers depend on which program wrote the file**
@@ -75,7 +75,7 @@ That last column is the point of this page. Of eighteen header bytes the engine 
 >
 > **Engine output**, meaning the `Screen.tga` the game writes into a save folder: **no footer at all**, in every screenshot measured. The header plus payload accounts for the file exactly, with nothing after it.
 >
-> This matters in both directions and only for the first producer. A reader that computes the pixel payload's extent from the header and treats whatever follows as absent mis-handles a slice of the shipped textures. A writer that reproduces header and payload and stops loses the extension area on the files that have one. The region is not addressed by any offset in the header -- it is found by looking at the end of the file -- so it is easy to write a parser that never notices it exists.
+> This matters in both directions and only for the first producer. A reader that computes the pixel payload's extent from the header and treats whatever follows as absent mis-handles a slice of the shipped textures. A writer that reproduces header and payload and stops loses the extension area on the files that have one. The region is not addressed by any offset in the header. It is found by looking at the end of the file, so it is easy to write a parser that never notices it exists.
 
 ### What the engine's own writer emits
 
@@ -101,8 +101,6 @@ The vertical flip is confirmed too, and by looking rather than by parsing: decod
 > `image_descriptor` at `0x11` is the byte that normally carries the origin bit, and the engine ignores it. Its own writer hardcodes the field to `0` and flips the image vertically on the way out, because its in-memory raster is top-left while its on-disk convention is bottom-left. So orientation is a convention the format cannot express here: a top-left file written with the descriptor set correctly will still load upside down.
 
 ## Engine Audits & Decompilation
-
-The following documents the engine's exact load sequence for TGA textures mapped from `swkotor.exe`.
 
 *Read from `ImageReadTGAHeader` at `0x0045e2e0` in `swkotor.exe`. **Provenance: derived, not attested** unless a claim says otherwise: the rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance). Individual claims below may carry a level of their own, and where one does it overrides this line for that claim.*
 

@@ -16,13 +16,13 @@ There is no single layout here. A `.wav` in KotOR is one of three different thin
 
 | Variant | Discriminator | Payload starts at |
 |---|---|---|
-| **Standard RIFF/WAVE** | Begins with `RIFF`, and the declared RIFF size accounts for the whole file | `0x00` -- the file *is* the payload |
+| **Standard RIFF/WAVE** | Begins with `RIFF`, and the declared RIFF size accounts for the whole file | `0x00`; the file *is* the payload |
 | **SFX wrapper** | No `RIFF` at `0x00`, and `RIFF` present at `0x1D6` | `0x1D6` (470), where a normal RIFF/WAVE begins |
 | **MP3-in-WAV wrapper** | Begins with `RIFF`, but `riff_size + 8` falls short of the file length | `riff_size + 8`, where raw MP3 data begins |
 
 ### Telling the two wrapped forms apart
 
-They are discriminated differently, and it is worth being precise about which is which. The SFX form is caught by the *absence* of `RIFF` at the start, not by any magic of its own. The MP3 form *does* start with `RIFF` and passes a naive check -- what gives it away is **arithmetic, not a signature**: `riff_size + 8` lands short of the file's end, and the payload starts exactly there. A reader that trusts the `RIFF` tag and stops will hand the wrapper to a decoder and call the actual audio padding.
+They are discriminated differently, and it is worth being precise about which is which. The SFX form is caught by the *absence* of `RIFF` at the start, not by any magic of its own. The MP3 form *does* start with `RIFF` and passes a naive check. What gives it away is **arithmetic, not a signature**: `riff_size + 8` lands short of the file's end, and the payload starts exactly there. A reader that trusts the `RIFF` tag and stops will hand the wrapper to a decoder and call the actual audio padding.
 
 Every shipping example declares a `riff_size` of 50, putting the payload at byte 58, and it is tempting to treat 58 as the rule. It is not: the engine computes the offset rather than assuming it, so a wrapper of any other size resolves correctly for the engine and wrongly for a reader that hardcoded the observed value.
 
@@ -54,7 +54,7 @@ Every shipping example declares a `riff_size` of 50, putting the payload at byte
 >
 > The wrapper is therefore an MP3 stub with a RIFF/WAVE file glued on behind it. What it was *for* is not established, and one specific explanation has been checked and did not hold: **neither `LAME` nor `Xing` appears anywhere in `swkotor.exe`**, so the stub is not boilerplate the game itself emits or recognises by name. That does not rule out an encoder having produced it upstream in BioWare's tooling; it rules out the game being the thing that put it there. What it means for a writer is that the block gets reproduced verbatim, and that the frame arithmetic is an independent check that a copy is intact: decode the three headers and the lengths have to land on `0x1D6`.
 >
-> **Where the form occurs.** Every file under `streamsounds/`, and some but not all of `streammusic/`. No `.wav` resource inside any archive takes this form, and nothing under `streamwaves/` does either -- those are all ordinary RIFF/WAVE. So "SFX" here is a shape a few directories use, not a property of the extension.
+> **Where the form occurs.** Every file under `streamsounds/`, and some but not all of `streammusic/`. No `.wav` resource inside any archive takes this form, and nothing under `streamwaves/` does either, since those are all ordinary RIFF/WAVE. So "SFX" here is a shape a few directories use, not a property of the extension.
 
 ### `BMU V1.0`, and where the Rust implementation stops
 
@@ -67,8 +67,6 @@ Every shipping example declares a `riff_size` of 50, putting the payload at byte
 > `rakata-formats` handles the container tier only: identifying which of the three wrappers a file uses, and getting to the payload inside it. Sample decoding is not its job, which mirrors the engine, where the executable routes to Miles Sound System and performs almost no chunk parsing of its own.
 
 ## Engine Audits & Decompilation
-
-The following documents the engine's exact load sequence for audio formats mapped from `swkotor.exe`.
 
 *Read from `CExoSoundInternal::LoadSoundProvider` at `0x005d9140` in `swkotor.exe`. **Provenance: derived, not attested** unless a claim says otherwise: the rows have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance). Individual claims below may carry a level of their own, and where one does it overrides this line for that claim.*
 

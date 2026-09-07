@@ -12,7 +12,7 @@ Think of the KEY file as the absolute master table of contents governing the ent
 
 ## File Layout
 
-Four blocks, and only three of them are found the usual way. The header sits at `0x00`, the BIF file table and the key table are each located by their own header offset, and the BIF filenames are not a located block at all -- every file entry carries its own offset and length pointing into the filename region, so the strings are addressed individually rather than as a table.
+Four blocks, and only three of them are found the usual way. The header sits at `0x00`, the BIF file table and the key table are each located by their own header offset, and the BIF filenames are not a located block at all: every file entry carries its own offset and length pointing into the filename region, so the strings are addressed individually rather than as a table.
 
 | Block | Size | Located by |
 |---|---|---|
@@ -26,7 +26,7 @@ Four blocks, and only three of them are found the usual way. The header sits at 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
 | `0x00` | `magic` | fourcc | `KEY `, trailing space included. |
-| `0x04` | `version` | fourcc | `V1  ` -- two trailing spaces. See the version note below. |
+| `0x04` | `version` | fourcc | `V1  `, with two trailing spaces. See the version note below. |
 | `0x08` | `bif_count` | `u32` | |
 | `0x0C` | `key_count` | `u32` | |
 | `0x10` | `file_table_offset` | `u32` | |
@@ -54,7 +54,7 @@ Four blocks, and only three of them are found the usual way. The header sits at 
 
 ### The `resource_id` bitmask
 
-This is the whole point of the format, and it is what the engine's payload mapping below is tearing apart. A `resource_id` is not an index into anything on its own -- it is two numbers packed into one word:
+This is the whole point of the format, and it is what the engine's payload mapping below is tearing apart. A `resource_id` is not an index into anything on its own. It is two numbers packed into one word:
 
 | Bits | Meaning |
 |---|---|
@@ -76,8 +76,6 @@ So resolving a resource is: find the key entry by resref and type, split its `re
 > It is `V1  `, not `V1.0`. A `V1.1` constant exists in our reader and is accepted only in compatibility mode; the canonical K1 mode takes `V1  ` alone, matching the engine. As the audit below records, there is no `V1.1` branch anywhere in vanilla K1 and it is not established that such a file exists at all.
 
 ## Engine Audits & Decompilation
-
-The following information documents the KOTOR engine's exact load sequence and field constraints for genuine `.key` files.
 
 *Read from `CExoKeyTable::AddKeyTableContents` at `0x0040fb80` in `swkotor.exe`, with each subsection naming its own function below. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 

@@ -62,7 +62,7 @@ Reports of memory corruption in modules with the doorhook section stripped come 
 
 ### Section order
 
-The section order is **not** a convention -- the engine's parser walks them sequentially and a file presenting them out of order will not load.
+The section order is **not** a convention. The engine's parser walks them sequentially, and a file presenting them out of order will not load.
 
 > [!NOTE]
 > **The four sections cascade, and only the tail is optional**
@@ -93,8 +93,6 @@ The section order is **not** a convention -- the engine's parser walks them sequ
 > The engine skips everything before `beginlayout`, which is what makes the ubiquitous `#MAXLAYOUT ASCII` preamble harmless. Our parser goes further and ignores any line it does not recognise as a known count section, wherever it appears, so files carrying comments or dependency metadata between sections still parse. That is deliberate tolerance on the read side; anything written back out is canonical.
 
 ## Engine Audits & Decompilation
-
-The following documents the engine's exact load sequence for Layout configurations mapped from `swkotor.exe`.
 
 *Read from `CLYT::LoadLayout` at `0x005de900` in `swkotor.exe`. Individual claims below carry their own provenance where it is known. Rows with no marker are **derived, not attested**, and sit on the [reverse-engineering queue](../index.md#provenance).*
 

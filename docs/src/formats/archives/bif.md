@@ -1,6 +1,6 @@
 # BIF (Binary Information File)
 
-BIFs are essentially giant, uncompressed data silos. Because they act as the raw storage tier of the KOTOR engine, they don't waste bytes on complex metadata or internal filenames -- they are simply pure, tightly packed continuous byte arrays for game resources. They are designed to be randomly accessed extremely quickly at runtime strictly via their companion `KEY` index file.
+A BIF is bulk uncompressed storage: tightly packed resource bytes with no metadata and no filenames. It is built to be read at a known offset, which is what the companion [`KEY`](key.md) index supplies.
 
 ### At a Glance
 | Property | Value |
@@ -21,7 +21,7 @@ A fixed 20-byte header, one or two resource tables, and the payload. The variabl
 | **Fixed resource table** | 20 bytes per entry | Follows the variable table |
 | **Resource payload** | remainder of the file | Each entry's own `data_offset` |
 
-There are no names anywhere in here. A BIF entry knows its own id, type, offset and size, and nothing else -- the resref lives in the [KEY](key.md), which reaches in by position. That is what makes a BIF unreadable on its own and why the two formats are always discussed together.
+There are no names anywhere in here. A BIF entry knows its own id, type, offset and size, and nothing else. The resref lives in the [KEY](key.md), which reaches in by position. That is what makes a BIF unreadable on its own and why the two formats are always discussed together.
 
 ### Header (20 bytes)
 
@@ -56,7 +56,7 @@ There are no names anywhere in here. A BIF entry knows its own id, type, offset 
 > **`resource_id` is positional, and it is the KEY's word repeated**
 > A variable entry's `resource_id` is the same packed value the KEY carries for that resource: the entry's own index within this archive in the low twenty bits, this archive's index in the KEY file table in the high twelve. Both halves hold in every variable entry of every archive a retail install's `chitin.key` names.
 >
-> The two files agree exactly. Every BIF entry is named by one key, no key points at an entry that is not there, and no two keys carry the same value -- so the correspondence is one-to-one in both directions rather than merely consistent where it was checked.
+> The two files agree exactly. Every BIF entry is named by one key, no key points at an entry that is not there, and no two keys carry the same value, so the correspondence is one-to-one in both directions rather than merely consistent where it was checked.
 >
 > That makes the field carry nothing a reader does not already have from position. A writer, though, has to compute it rather than copy it, because the high half is not a property of the BIF at all: it depends on where the archive lands in the KEY's file table, which the BIF cannot see.
 >
@@ -98,8 +98,6 @@ There is no length field in the stream, because the uncompressed length already 
 > Two things worth flagging as inference rather than fact. Community references describe a `BZF ` signature; no file in the bundle uses it, so Rakata does not look for one. And the engine presumably swaps the extension when resolving a KEY entry on mobile, since the KEY says `.bif` and the disk says `.bzf`, but that path has not been traced in a mobile binary. The Ghidra project carries the Android builds, so it is auditable whenever someone wants to.
 
 ## Engine Audits & Decompilation
-
-The following documents the engine's exact load sequence and field requirements for `.bif` archive headers mapped from `swkotor.exe`.
 
 *Read from `CExoResFile::LoadHeader` (`0x0040d910`) and `CExoResFile::ReadResource` (`0x0040da20`) in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 

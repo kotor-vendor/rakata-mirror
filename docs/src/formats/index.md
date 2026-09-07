@@ -164,7 +164,7 @@ Six codes were confirmed by opening a sample rather than by convention. `2026`, 
 These hold for every page in this section, so no page repeats them. The first three are facts about the formats themselves. The last two are about how far to trust a claim on any page.
 
 > [!IMPORTANT]
-> **Every multi-byte integer and float in every format here is little-endian, and no page repeats it.** KotOR shipped on x86 and the engine reads its structures without byte-swapping anywhere, so the on-disk representation is the platform's. Take this as read for every offset table in this manual: a `u32` at `0x08` is four bytes low-order first. The only exceptions are called out where they occur, and there are currently none in the KotOR-native formats -- the notes elsewhere about endianness concern an embedded LZMA sub-header in `BZF` and the MDL float ABI, neither of which is a departure from this rule.
+> **Every multi-byte integer and float in every format here is little-endian, and no page repeats it.** KotOR shipped on x86 and the engine reads its structures without byte-swapping anywhere, so the on-disk representation is the platform's. Take this as read for every offset table in this manual: a `u32` at `0x08` is four bytes low-order first. The only exceptions are called out where they occur, and there are currently none in the KotOR-native formats. The notes elsewhere about endianness concern an embedded LZMA sub-header in `BZF` and the MDL float ABI, neither of which is a departure from this rule.
 
 ## "The engine ignores this" is not "you may leave it out"
 
@@ -197,7 +197,7 @@ The failure mode is asymmetric. Assuming counted where the file is terminated ov
 
 ## Naming a population
 
-**When a page says a field is always something, or never anything, it names the archives that were opened** -- "every GFF in `chitin.key`", "the module RIM archives", "the ERFs inside a save".
+**When a page says a field is always something, or never anything, it names the archives that were opened**: "every GFF in `chitin.key`", "the module RIM archives", "the ERFs inside a save".
 
 Category words like *vanilla*, *static*, *shipped* and *the corpus* look like scope and are not. A category includes archives nobody opened, so a claim worded that way is wider than its evidence.
 
@@ -217,7 +217,7 @@ Evidence here is not all of one strength, so every Engine Audits section names i
 | **paraphrase** | General knowledge about the format or the compression, not something this binary was observed doing. |
 | **derived, not attested** | Taken from a decompilation of the named function, with the individual rows never separately re-derived. |
 
-**"Derived, not attested" describes most audit tables here, and those rows are the reverse-engineering queue.** The level is not a formality: both tables that have since been checked against something other than the decompilation behind them lost rows. The [walkmesh](models/walkmesh.md#engine-audits--decompilation) table put `vertex_count` at `+0x08` and gave `+0x48`–`+0x6C` to AABB trees; files refute both. Re-auditing [DDS](textures/dds.md) found a citation naming the wrong function, an encoding claim spanning two different domains, and a formula that appears nowhere in the binary.
+**"Derived, not attested" describes most audit tables here, and those rows are the reverse-engineering queue.** The level is not a formality: both tables that have since been checked against something other than the decompilation behind them lost rows. The [walkmesh](models/walkmesh.md#engine-audits--decompilation) table put `vertex_count` at `+0x08` and gave `+0x48` to `+0x6C` to AABB trees; files refute both. Re-auditing [DDS](textures/dds.md) found a citation naming the wrong function, an encoding claim spanning two different domains, and a formula that appears nowhere in the binary.
 
 ## Provenance Policy
 

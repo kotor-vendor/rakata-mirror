@@ -25,7 +25,7 @@ This document outlines how the `rakata` workspace is structured and the design p
 
 ## Workspace Boundaries
 
-*Note: This layout is a living target! `rakata-saveeditor` is under active development, and `rakata-audio` is planned but does not exist yet. As we tackle our near-term roadmap goals -- like building out the `rakata-lint` validation engine -- expect these crates to flesh out, alongside brand new sibling crates being added to the ecosystem.*
+*Note: this layout is a moving target. `rakata-saveeditor` is under active development and `rakata-audio` is planned but does not exist yet, so expect these crates to fill out and new siblings to appear as the roadmap goals land.*
 
 The workspace is organized in a clean dependency chain. Crates can only depend on crates listed "above" them:
 
@@ -87,7 +87,7 @@ While we try to avoid deep cloning and heavy allocations behind the scenes, we d
 ### Keeping Concerns Separated
 
 *   **Dumb Parsers**: Format modules in `rakata-formats` are intentionally "dumb". They solely translate between raw byte streams and Rust structs without any awareness of game architecture, filesystems, or what a "module" is.
-*   **Smart Extractors**: All the messy environment logic -- hunting down loose files, enforcing vanilla precedence rules (e.g., checking the Override folder before extracting from a BIF archive), and assembling composite files -- lives safely isolated inside `rakata-extract`. This separation guarantees our parsers can cleanly process isolated test files just as well as they operate in a massive live-game workflow.
+*   **Smart Extractors**: The environment logic lives in `rakata-extract`: finding loose files, enforcing precedence (checking `Override/` before extracting from a BIF), and assembling composite files. That separation is why the parsers work on an isolated test fixture and on a live install alike.
 
 ### How 2DA Tables Reach a Decoded View
 
@@ -95,9 +95,9 @@ Decoded views resolve file-native values against 2DA tables, so something has to
 
 | Concern | What it is | Crate |
 |---|---|---|
-| **Identity** | `TwoDaName`, `tables::*` -- which tables exist and what they are called | `rakata-core`, beside `ResourceType`. A 2DA parser has no business knowing `appearance.2da` exists. |
-| **Capability** | the `TwoDaSource` trait -- something can hand me a table by name | `rakata-formats`, the lowest crate that can name `&TwoDa` in the return type. Core would need `core -> formats`, a worse inversion than the one being fixed. |
-| **Implementation** | `TwoDaCache`, `TwoDaCacheError` -- the VFS hands me tables and I remember them | `rakata-extract`, since the cache holds a `&GameVfs` |
+| **Identity** | `TwoDaName`, `tables::*`, meaning which tables exist and what they are called | `rakata-core`, beside `ResourceType`. A 2DA parser has no business knowing `appearance.2da` exists. |
+| **Capability** | the `TwoDaSource` trait: something can hand me a table by name | `rakata-formats`, the lowest crate that can name `&TwoDa` in the return type. Core would need `core -> formats`, a worse inversion than the one being fixed. |
+| **Implementation** | `TwoDaCache`, `TwoDaCacheError`: the VFS hands me tables and I remember them | `rakata-extract`, since the cache holds a `&GameVfs` |
 
 Generics needs identity and capability, not implementation, so **`rakata-extract` appears nowhere in the generics manifest**, neither in `[dependencies]` nor `[dev-dependencies]`. Tests spanning both crates live in the `rakata` facade.
 

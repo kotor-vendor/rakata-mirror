@@ -38,7 +38,7 @@ One row in the table carries **not established** in place of a meaning, which is
 
 **A threshold sentinel** is a boundary rather than a value, and `PortraitId` is the one that catches people. The engine tests `< 0xFFFE`, so `0xFFFE`, `0xFFFF` and anything above all route to the resref. A reader comparing against `0xFFFF` alone handles one of three cases.
 
-**A substitution sentinel** does not mean "none" at all -- it means "the real value is elsewhere". `Delay`'s `0xFFFFFFFF` sends the engine to a different field; `PortraitId` of `0` on a door becomes `0x22E`. Nothing is absent in either case, and treating them as absence loses the value the engine actually uses.
+**A substitution sentinel** does not mean "none" at all. It means "the real value is elsewhere". `Delay`'s `0xFFFFFFFF` sends the engine to a different field; `PortraitId` of `0` on a door becomes `0x22E`. Nothing is absent in either case, and treating them as absence loses the value the engine actually uses.
 
 > [!IMPORTANT]
 > **A sentinel is not the same as an absent-value default, and several fields have both.**

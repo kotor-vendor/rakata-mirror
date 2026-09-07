@@ -43,7 +43,7 @@ We observe what they emit so our output round-trips through them, which is the o
 
 mdledit states no licence: no licence file, and no licence text in any source header. We are not treating that silence as a grant, and it cannot be settled upstream either, since the author has been out of contact for years. We would rather remove a dependency than reason our way to a comfortable conclusion about someone else's work.
 
-**This one cannot be removed by re-deriving it.** `swkotor.exe` carries no ASCII name for any classification bit -- no such string anywhere, no adjacent table of eight, and the words that do occur belong to unrelated subsystems. There is nothing on the engine side to compare these strings against in either direction, so they are unattestable rather than pending.
+**This one cannot be removed by re-deriving it.** `swkotor.exe` carries no ASCII name for any classification bit: no such string anywhere, no adjacent table of eight, and the words that do occur belong to unrelated subsystems. There is nothing on the engine side to compare these strings against in either direction, so they are unattestable rather than pending.
 
 The MDL controller tables are no longer on this list. All 58 codes and their name strings are traced directly from `swkotor.exe`, from four named functions covering the base node, emitters, lights and meshes, and the set is closed rather than sampled: every call site of the three controller-registration routines in the binary falls inside those four. `mdl/ascii_names.rs` records the trace address against each table. The per-mesh sequence value and the mesh block write order are likewise ours, derived from the retail model corpus.
 

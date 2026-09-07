@@ -110,8 +110,8 @@ Module composition settles one module's archives. The layer above is install-wid
 
 | Tier | Source | Engine warrant |
 |---|---|:-:|
-| 0 | Mounted save, when one is mounted | -- |
-| 1 | Caller-pushed extra overrides, last pushed wins | -- |
+| 0 | Mounted save, when one is mounted | n/a |
+| 1 | Caller-pushed extra overrides, last pushed wins | n/a |
 | 2 | The `Override/` directory | traced |
 | 3 | The active module, mounted via `load_module` | traced |
 | 4 | `chitin.key` and the BIFs | traced |

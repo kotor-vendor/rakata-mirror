@@ -23,14 +23,14 @@ To ensure everything we build is 100% our own original work and we aren't accide
 
 The entire Rakata format specifications manual (`docs/src/formats/`) serves as the **engine audit layer** between reverse engineering and implementation. All Rust code is written strictly from these engine audits (specifically the `Engine Audits & Decompilation` sections embedded in each format's blueprint), not from raw decompilation output.
 
-*   **Record**: Field names, data types, default values, error conditions, and observable behavioral rules (e.g., "field X is clamped to range 0--100", "list is sorted ascending by field Y").
+*   **Record**: Field names, data types, default values, error conditions, and observable behavioural rules (e.g., "field X is clamped to `0-100`", "list is sorted ascending by field Y").
 *   **Do not record**: Step-by-step algorithmic sequences, control flow structure, or implementation details that go beyond what is needed for interoperability. The test is: *could someone implement correct behavior from this note without it dictating a specific code structure?*
 
 ### Format work versus engine reimplementation
 
-Right now, this workspace is exclusively focused on format parsing, linting, and modding tools - reading, writing, and validating the game's actual data files. We are fundamentally just mapping out how the original game structures its data so we can build cool tools around it.
+Right now this workspace is only about format parsing, linting and modding tools: reading, writing and validating the game's data files.
 
-Building an actual game engine replacement (with gameplay logic, AI, and rendering pipelines) is a completely different beast for another day. But that's exactly why these format blueprints are so critical: if someone wants to build an engine later, they can just use our shared engine audits to understand the data, rather than having to dig through raw decompiled binaries themselves!
+An engine replacement, with gameplay logic, AI and rendering, is a job for another day. That is part of why the format blueprints matter: somebody building an engine later can work from the engine audits rather than digging through decompiled binaries themselves.
 
 ## Code style and linting
 
@@ -52,7 +52,7 @@ Try to avoid skipping hooks using `--no-verify`. If a hook catches something, it
 
 ### Manual checks
 
-If you don't like automated hooks and prefer running things manually from the workspace root before committing, you absolutely can:
+If you prefer running things manually from the workspace root before committing:
 
 ```sh
 cargo fmt --all
@@ -64,15 +64,15 @@ cargo test --workspace --all-features
 
 ### Idiomatic Rust
 
-To keep the codebase consistently safe, lean, and fast, we heavily rely on a few core Rust principles:
+A few principles the codebase leans on:
 
 *   **Safe Numeric Casts**: To prevent silent truncation bugs, we enforce `#![warn(clippy::as_conversions)]`. Avoid the raw `as` keyword; lean on `From`, `TryFrom`, or `.into()`. If an unsafe cast is truly unavoidable (like an `f32` down to an `i32`), use a scoped `#[allow(clippy::as_conversions)]` and drop an inline comment explaining why it's safe.
 *   **No Primitive Obsession**: We heavily utilize strongly-typed wrappers (like `ResRef`) rather than passing raw `[u8; 16]` or `String` primitives around.
 *   **Strict Error Handling**: We explicitly forbid `.unwrap()` and `.unwrap_unchecked()` in library code. Everything must propagate cleanly via `Result` using typed error enums (managed via `thiserror`).
-*   **Composition over Hierarchy**: We prefer lean, flat structs and trait combinators over deep, messy object-oriented class hierarchies.
+*   **Composition over Hierarchy**: We prefer flat structs and trait combinators over deep class hierarchies.
 *   **Honest Projections in Typed Views**: Typed views over GFF in `rakata-generics` (`Utc`, `Uti`, `Are`, `Git`, `Dlg`, `Ifo`, `Utd`, `Ute`, `Utm`, `Utp`, `Uts`, `Utt`, `Utw`) model only the fields they enumerate. `from_gff` silently drops unmodelled fields and `to_gff` writes only the modelled ones. Do not add an `extra_fields` accumulator on the struct; callers that need byte-exact preservation work with the raw `Gff` tree directly. See [Typed Views and Raw GFF](architecture.md#typed-views-and-raw-gff) for the rationale.
 *   **Iterators over Loops**: We prefer functional iterator chains (`map`, `filter`, `fold`) over maintaining manual mutable state in `for` loops.
-*   **Zero-cost Features**: Optional functionality (like `serde` serialization or `tracing` telemetry) must introduce absolutely zero overhead when disabled.
+*   **Zero-cost Features**: Optional functionality (like `serde` serialization or `tracing` telemetry) must introduce no overhead when disabled.
 *   **Safe by Default**: We use `#![forbid(unsafe_code)]` across all core parser crates to enforce strict memory safety boundaries.
 
 ## Testing
@@ -87,8 +87,8 @@ Game engines are weird, and sometimes they leave mysterious "padding" or "reserv
 *   Read directly from the source bytes verbatim.
 *   Written back verbatim during a roundtrip.
 
-If a writer zeroes out or silently drops a reserved field you parsed, we consider that a "lossless bug" -- even if the engine doesn't explicitly seem to use those bytes. If you're constructing a *brand new file* from scratch, you can safely write zeroes for reserved regions, but the struct must be capable of storing exactly what it read off disk.
+If a writer zeroes out or silently drops a reserved field you parsed, we consider that a "lossless bug", even where the engine appears not to use those bytes. If you're constructing a *brand new file* from scratch, you can safely write zeroes for reserved regions, but the struct must be capable of storing exactly what it read off disk.
 
 ## Release process
 
-*(**TODO**: We haven't cut an official production release yet! Right now we are aggressively building out the [`rakata-lint`](lint.md) engine rules and expanding our format coverage. Once we officially stabilize `v0.3.0` to crates.io, we'll formalize our exact release checklist, dependency license refreshes, and CI pipelines here.)*
+*(**TODO**: We haven't cut an official production release yet. Right now we are building out the [`rakata-lint`](lint.md) engine rules and expanding format coverage. Once we officially stabilize `v0.3.0` to crates.io, we'll formalize our exact release checklist, dependency license refreshes, and CI pipelines here.)*

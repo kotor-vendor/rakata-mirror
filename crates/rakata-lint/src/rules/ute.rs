@@ -53,7 +53,7 @@ pub fn lint(ute: &Ute) -> Vec<LintDiagnostic> {
             rule_id: "UTE-004",
             fields: vec![path("Geometry")],
             severity: Severity::Warning,
-            message: "Geometry has 0 vertices; if the list is explicitly defined in the GFF structure, the engine will crash on load".into(),
+            message: "Geometry has 0 vertices; if the list is explicitly defined in the GFF structure, the engine logs an error and abandons this encounter, which then never spawns".into(),
         });
     }
 

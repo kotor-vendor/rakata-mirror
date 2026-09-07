@@ -28,7 +28,7 @@ pub(crate) fn lint(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagnostic> {
 /// silently drops the instance (for soft-fail types).
 ///
 /// Per-list type mapping:
-/// - CreatureList[].TemplateResRef -> .utc
+/// - Creature List[].TemplateResRef -> .utc
 /// - List[].TemplateResRef          -> .uti  (item instances)
 /// - Door List[].TemplateResRef     -> .utd
 /// - Placeable List[].TemplateResRef -> .utp
@@ -66,7 +66,7 @@ fn referenced_templates_exist(git: &Git, ctx: &LintContext<'_>) -> Vec<LintDiagn
             ctx,
             &c.template_resref,
             utc,
-            format!("CreatureList[{i}].TemplateResRef"),
+            format!("Creature List[{i}].TemplateResRef"),
             "GIT-006",
         )
     }));
@@ -185,7 +185,7 @@ mod tests {
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>(),
-            vec!["CreatureList[0].TemplateResRef".to_string()]
+            vec!["Creature List[0].TemplateResRef".to_string()]
         );
         assert!(diags[0].message.contains(".utc"));
     }

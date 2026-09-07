@@ -283,7 +283,12 @@ pub struct Utc {
     /// On-end-dialog script (`ScriptEndDialogu`).
     #[gff(ScriptEndDialogu, constructed = ResRef::const_new("default").expect("a literal short enough for a resref"))]
     pub on_end_dialog: ResRef,
-    /// Class entries from `ClassList`. Engine ignores classes beyond the second. Duplicate class IDs cause a fatal engine crash.
+    /// Class entries from `ClassList`.
+    ///
+    /// A creature object carries two class slots, so a longer list has nowhere
+    /// to put the rest. What the loader does with a third valid entry is not
+    /// traced; see `docs/src/formats/gff/utc.md`. A duplicate or out-of-range
+    /// class id is traced, and both crash the engine with `0x5f7`.
     #[gff(ClassList, unexamined, list = UtcClass, element_id = 2)]
     pub classes: Vec<UtcClass>,
     /// Feat identifiers from `FeatList` (`Feat`).

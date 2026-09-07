@@ -16,15 +16,18 @@ pub fn lint(utc: &Utc) -> Vec<LintDiagnostic> {
         });
     }
 
-    // UTC-002: Class count greater than 2 is ignored.
+    // UTC-002: A creature object carries two class slots, so a longer list has
+    // nowhere to put the rest. What the loader does with the extras is not
+    // traced, so the message says what is known and stops there.
     if utc.classes.len() > 2 {
         diagnostics.push(LintDiagnostic {
             rule_id: "UTC-002",
             fields: vec![path("ClassList")],
             severity: Severity::Warning,
-            message:
-                "creature has more than 2 classes; the engine ignores classes beyond the second"
-                    .into(),
+            message: format!(
+                "creature has {} classes, but a creature carries only 2 class slots",
+                utc.classes.len()
+            ),
         });
     }
 

@@ -1,6 +1,6 @@
 # UTW Format (Waypoint Blueprint)
 
-**Description**: The Waypoint (`.utw`) blueprint defines static reference coordinates within an area map. Unlike functional triggers or physical placeables, waypoints act exclusively as invisible logic markers. They provide coordinate anchors for creature patrol routes, spawn locations, camera focal points, or visible map pins in the player's UI.
+A `.utw` file is a waypoint: a named position in an area with nothing visible attached to it. Scripts use them as anchors for patrol routes, spawn locations and camera targets, and a waypoint can also draw a pin on the player's map.
 
 ## At a Glance
 | Property | Value |
@@ -20,24 +20,18 @@ The format's field families, as an orientation before the full list.
 | **Spatial Geometry** | The map coordinates and facing that creatures or cameras reference | `XPosition`, `XOrientation` |
 | **Map Navigation Notes** | Whether the waypoint draws a pin on the player's mini-map, and the pin's text | `HasMapNote`, `MapNote` |
 
-Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
-
 ## Engine Audits & Decompilation
-
-The following documents the engine's exact load sequence and field requirements for `.utw` files mapped from `swkotor.exe`. 
 
 *Read from `CSWSWaypoint::LoadWaypoint` at `0x005c7f30` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 ### The load path
-| Function | Size | Behavior |
+| Function | Size | Behaviour |
 |---|---|---|
 | `LoadWaypoint` | 682 B | The main constructor. It loads the waypoint's identity, map geometry, and checks for mini-map pins. |
-| `LoadFromTemplate` (`0x005c83b0`) | 134 B | A fallback used when dynamically spawning a waypoint from a script. It is a thin wrapper: open the `.utw` file's own GFF, fetch its top-level struct, and hand off to `LoadWaypoint` -- there is no separate field-reading logic for the script-spawn path. |
+| `LoadFromTemplate` (`0x005c83b0`) | 134 B | A fallback used when dynamically spawning a waypoint from a script. It is a thin wrapper: open the `.utw` file's own GFF, fetch its top-level struct, and hand off to `LoadWaypoint`. There is no separate field-reading logic for the script-spawn path. |
 
 ### Rules the engine enforces
-Two rules are short enough to state outright. **`Tag` and `LocalizedName` are unconditional stamps**: both read with an empty literal default, and the presence flag is captured and never inspected, so an absent field overwrites rather than leaving a prior value. And **`ObjectId` never comes from the `.utw`** -- the `.git` list element assigns it, defaulting to `0x7f000000`.
-
-The rest need more room.
+**`Tag` and `LocalizedName` are unconditional stamps**: both read with an empty literal default, and the presence flag is captured and never inspected, so an absent field overwrites rather than leaving a prior value. **`ObjectId` never comes from the `.utw`**: the `.git` list element assigns it, defaulting to `0x7f000000`.
 
 #### The map note is gated twice
 
@@ -87,14 +81,13 @@ A writer may drop `TemplateResRef` and the engine will not notice, but doing so 
 
 A handful of `.utw` files carry a `LinkedToModule` CResRef, always empty. `LoadWaypoint` and `LoadFromTemplate` read only `Tag`, `LocalizedName`, position, orientation and the map-note fields.
 
-The `LinkedToModule` string in the binary is referenced from door and trigger code alone -- `LoadDoor`, `LoadDoorExternal`, `SaveDoor`, `LoadTrigger`, `LoadTriggers`, `SaveTrigger` -- and never from waypoint code. **Waypoints have no area-transition capability at all**; the two fields share interned label bytes, not a concept.
+The `LinkedToModule` string in the binary is referenced from door and trigger code alone, `LoadDoor`, `LoadDoorExternal`, `SaveDoor`, `LoadTrigger`, `LoadTriggers` and `SaveTrigger`, and never from waypoint code. **Waypoints have no area-transition capability at all**; the two fields share interned label bytes, not a concept.
 
 #### A placed waypoint's `Appearance` and `Description` come from nowhere
 
 `Git.WaypointList[].Appearance` carries a real value in every waypoint entry in a full install, and `Description` appears in a handful. `LoadWaypoint`'s field list has no room for either.
 
 Compare [Door and Placeable](git.md#description-in-a-git-struct-is-toolset-residue-not-an-override), where a placed instance's `Description` is toolset residue but at least comes from the referenced blueprint. **Waypoints resolve no `TemplateResRef`, so there is no blueprint to fall back to either.** Neither label is looked up by this loader under any circumstance.
-
 
 ---
 

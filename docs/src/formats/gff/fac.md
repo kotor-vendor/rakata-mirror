@@ -1,6 +1,6 @@
 # FAC Format (Faction & Reputation Table)
 
-**Description**: The Faction (`.fac`) file is a single global table describing every faction in the game and how each faction feels about every other. The engine keys it on the resref `REPUTE` (type `FAC `), and a save game stores the live, mutated copy under that resref. It is a flat GFF, not a per-object blueprint: there is one faction table for the whole session, not one per creature. Do not confuse it with `repute.2da`, a separate 2DA holding the static faction definitions a fresh game is seeded from (see [Save-game context](#save-game-context) below).
+A `.fac` file is a single global table describing every faction in the game and how each faction feels about every other. The engine keys it on the resref `REPUTE` (type `FAC `), and a save game stores the live, mutated copy under that resref. It is a flat GFF, not a per-object blueprint: there is one faction table for the whole session, not one per creature. Do not confuse it with `repute.2da`, a separate 2DA holding the static faction definitions a fresh game is seeded from (see [Save-game context](#save-game-context) below).
 
 ## At a Glance
 | Property | Value |
@@ -50,26 +50,15 @@ A faction's own id is its position in `FactionList`; it is not stored on the ele
 
 **Global versus personal factions.** `FactionGlobal` flags whether a faction is one of the standard, shared factions (the set seeded from `repute.2da`) or a non-global one; when the field is absent on load it defaults to `1` (global). At the script layer, `ChangeToStandardFaction` moves a creature into a standard faction (the engine validates the target id with `CFactionManager::GetIsNPCFaction` and refuses otherwise), while `ChangeFaction` moves it into another creature's faction; neither can change a player character's faction. When no faction table loads at all, the engine falls back to a small hardcoded default set (`CFactionManager::CreateDefaultFactions`) rather than reading `repute.2da`.
 
-`FactionName` defaults to a literal empty string when absent, unconditionally. An empty name still leaves the faction in the general roster -- it's just never wired up as one of the manager's special named roles (`player`, `hostile_1`, `friendly_1`, `hostile_2`, `friendly_2`, `neutral`, `insane`), since an empty string can't match any of those six comparisons.
+`FactionName` defaults to a literal empty string when absent, unconditionally. An empty name still leaves the faction in the general roster. It is just never wired up as one of the manager's special named roles (`player`, `hostile_1`, `friendly_1`, `hostile_2`, `friendly_2`, `neutral`, `insane`), since an empty string can't match any of those six comparisons.
 
 ### `FactionParentID` is a dead sentinel
 
-Every faction in a real save carries `0xFFFFFFFF` here, which looks like a "no parent" sentinel. It is one, and it is not live.
+**Write `0xFFFFFFFF` and never read it.** Every faction in a real save carries that value, and nothing in the engine consults it: `LoadFactionsFromSaveGame` copies it onto the record with no comparison or branch, `SaveFactions` writes it straight back, and no reputation lookup, membership change or script-layer faction command touches it, nor anything else taking a `CFactionManager*` or `CSWSFaction*`. There is no parent-child traversal anywhere in this build.
 
-`LoadFactionsFromSaveGame` reads the field unconditionally and copies it onto the in-memory record with no comparison, no branch and no special case for `0xFFFFFFFF`. `SaveFactions` writes that stored value straight back: a round-trip, not a use.
+It comes from `LoadFactions`, the fresh-game path that seeds factions out of `repute.2da`, which hardcodes `0xFFFFFFFF` for every faction it creates. Nothing downstream changes it, so it survives every save and load after that: vestigial infrastructure for a hierarchy the engine never implements.
 
-**Nothing in the faction subsystem reads it back for a lookup or a decision** -- not reputation lookups, faction-membership changes, or the script-layer faction commands, nor anything taking a `CFactionManager*` or `CSWSFaction*`. There is no parent-child traversal anywhere in this build.
-
-The sentinel's origin is mundane: `LoadFactions`, the fresh-game path that seeds factions from `repute.2da` (as opposed to restoring them from a save), hardcodes `0xFFFFFFFF` for every faction it creates. Nothing downstream ever sets it to anything else, so it survives unchanged through every subsequent save and load. `FactionParentID` is best understood as vestigial infrastructure for a faction hierarchy the engine never implements, in the same family as this codebase's other confirmed-dead fields.
-
-> [!IMPORTANT]
-> **A hand-authored save `.fac` missing `FactionParentID` round-trips as `0`, not `0xFFFFFFFF`.** The sentinel belongs to `LoadFactions` alone, and the two functions reach their values differently.
->
-> `LoadFactions`, the fresh-game seeding path, never calls a field reader for this at all. It assigns `parent_id = 0xFFFFFFFF` straight, while walking `repute.2da`.
->
-> `LoadFactionsFromSaveGame`, the save-restore path this page otherwise documents, reads through the ordinary `ReadFieldDWORD` with a literal `0` as its default argument.
->
-> Every real save carries `0xFFFFFFFF` regardless, having been seeded by `LoadFactions` at some point in its history. The dead-sentinel conclusion is unaffected either way, since nothing reads the value back for a decision.
+A file that omits the field loads as `0` instead, because the save-restore path reads through the ordinary `ReadFieldDWORD` with a `0` default while `LoadFactions` never calls a field reader at all. Since nothing reads either value the difference is cosmetic, but `0xFFFFFFFF` is what every real save holds.
 
 ### `RepList` fields and the sparse-matrix rule
 
@@ -95,9 +84,9 @@ Both default to a literal `0` when absent from a present `RepList` entry. **The 
 
 So an entry with a valid `FactionID2` and a missing `FactionID1` is not dropped. It **overwrites whatever reputation pair sits at `(faction 0, FactionID2)`**. Same type, same default, opposite consequences.
 
-`FactionRep` itself also defaults to a literal `0` when absent from a present, otherwise-valid entry -- not the `100` sparse-matrix baseline documented above, which only applies when the whole pair is missing from `RepList`. A present entry with valid ids but no `FactionRep` writes a standing of `0` (hostile) into the matrix, clamped as a no-op since `0` is already in range, overwriting whatever baseline was sitting there.
+`FactionRep` itself also defaults to a literal `0` when absent from a present, otherwise-valid entry, rather than the `100` sparse-matrix baseline documented above, which only applies when the whole pair is missing from `RepList`. A present entry with valid ids but no `FactionRep` writes a standing of `0` (hostile) into the matrix, clamped as a no-op since `0` is already in range, overwriting whatever baseline was sitting there.
 
-There's a second-order hazard worth knowing if you're hand-editing a `RepList`: the loader reuses one found-flag variable across all three fields in an entry, and only checks it after `FactionRep` -- the last of the three reads. A present `FactionID1`/`FactionID2` with an absent `FactionRep` clears that shared flag, and the loader reads it as "this entry failed," silently truncating every `RepList` entry that follows, not just the one with the missing field.
+There's a second-order hazard worth knowing if you're hand-editing a `RepList`: the loader reuses one found-flag variable across all three fields in an entry, and only checks it after `FactionRep`, the last of the three reads. A present `FactionID1`/`FactionID2` with an absent `FactionRep` clears that shared flag, and the loader reads it as "this entry failed," silently truncating every `RepList` entry that follows, not just the one with the missing field.
 
 ### What the numbers mean
 
@@ -122,7 +111,7 @@ On load, `LoadModuleStart` probes for a `REPUTE` resource of type `FAC `. If one
 
 See the [Save Game Deep Dive](../../internals/save_deep_dive.md) for how the save archive bundles its resources.
 
-### Implemented Linter Rules (Rakata-Lint)
+## Implemented Linter Rules (Rakata-Lint)
 
 None yet. The format is documented here ahead of any dedicated `rakata-lint` rules.
 

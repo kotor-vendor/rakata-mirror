@@ -1,6 +1,6 @@
 # DLG Format (Dialogue Blueprint)
 
-**Description**: The Dialogue (`.dlg`) format is the beating heart of KOTOR's storytelling. It acts as the master "script" for every conversation, cutscene, and cinematic sequence. Rather than just holding localized text, it acts as a branching storyboard that tells the engine exactly what the characters should say in audio, what animations they should perform, which camera angles to use, and when to fire off scripts that impact the plot.
+A `.dlg` file is one conversation: a graph of NPC lines and player replies, plus everything the engine needs to stage it. Each node carries its text and voice-over, the camera framing and fades, the animations to play, and any script to run when it fires.
 
 ## At a Glance
 | Property | Value |
@@ -22,23 +22,19 @@ The format's field families, as an orientation before the full list.
 | **Per-Node Delivery** | Each node's localized line, voice-over, camera framing, fades, and follow-up links | `Text`, `VO_ResRef`, `CameraAngle`, `RepliesList` |
 | **Cutscene Casting** | Stunt-model substitution and animation loops for cinematic participants | `StuntList`, `AnimList` |
 
-Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
-
 ## Engine Audits & Decompilation
-
-The following documents the engine's exact load sequence and field requirements for `.dlg` files mapped from `swkotor.exe`.
 
 *Read from `CSWSDialog::LoadDialog` (`0x005a2ae0`), cascading through `LoadDialogBase` (`0x0059f5f0`) and `LoadDialogCamera` (`0x0059eaa0`) in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
-The `LoadDialog` subroutine processes the root-level conversation configuration before iterating over the heavily nested `EntryList` and `ReplyList`. For each of those conversational nodes, it delegates parsing to `LoadDialogBase` (for text and scripts) and `LoadDialogCamera` (for viewport directions). 
+The `LoadDialog` subroutine processes the root-level conversation configuration before iterating over the nested `EntryList` and `ReplyList`. For each of those nodes, it delegates parsing to `LoadDialogBase` (for text and scripts) and `LoadDialogCamera` (for viewport directions).
 
-Additionally, `StartingList` provides the dialogue entry points, while the `StuntList` associates cutscene actor models.
+`StartingList` provides the dialogue entry points, while the `StuntList` associates cutscene actor models.
 
 ### Root Conversation Configuration
 
-| Field Category | Engine Property & Type | Notable Default or Behavioral Quirk |
+| Field Category | Engine Property & Type | Notable Default or Behavioural Quirk |
 |---|---|---|
-| **Identity & Rules** | `CameraModel` (ResRef), `DelayEntry/Reply` (DWord) | `CameraModel` defaults to an empty resref. `DelayEntry` and `DelayReply` safely default to `0` if missing. |
+| **Identity & Rules** | `CameraModel` (ResRef), `DelayEntry/Reply` (DWord) | `CameraModel` defaults to an empty resref. `DelayEntry` and `DelayReply` default to `0` if missing. |
 | **Identity & Rules** | `Skippable` (Byte) | Explicitly defaults to `1` (**True**) if missing. |
 | **Logic Hooks** | `EndConversation`, `EndConverAbort` (ResRefs), `AmbientTrack` | Fire when the dialogue terminates abruptly or via conclusion. Fallback to empty strings `""` if missing. |
 | **Hardware Interfacing** | `ConversationType` (Int) | `0` = Cinematic, `1` = Computer, `2` = Special. Cinematic explicitly unstealths the party. Defaults to `0` if missing, and that default is itself the [sentinel](../sentinels.md) that decides the branch: an absent field takes the identical Cinematic path as an explicit `0`, indistinguishable at runtime. |
@@ -53,48 +49,48 @@ These fields apply to both entries (NPC spoken) and replies (Player spoken), and
 | `Text` | `LocString` | The spoken localized string. |
 | `Script`, `Speaker`, `Quest` | Strings/ResRefs | Standard execution scripts and entity mapping. `Speaker` and `Quest` both default to an empty string if missing. |
 | `WaitFlags`, `QuestEntry` | `DWord` | Defaults to `0` if missing; `WaitFlags` is separately mutated by the `Delay` special case below, a later write, not its own absent-value. |
-| `Sound`, `VO_ResRef` | `ResRef` | **Sound Fallback:** If `Sound` fails to execute, the engine will attempt to play `VO_ResRef`. If both fail, the bitmask `SoundExists` is forcibly downgraded to `0`. Both fields independently default to an empty resref at their own read site -- each read constructs its own fresh empty default immediately before the call, not a value carried over from the other or from any prior state. |
-| `Delay` | `DWord` | **Delay Special Case:** If value is `0xFFFFFFFF`, the engine explicitly reads from the root `DelayEntry`/`DelayReply` field instead and modulates `WaitFlags`! The field's own read-time default, confirmed directly against the read call, is a literal `0`, not `0xFFFFFFFF` -- an absent `Delay` does not by itself trigger the substitution; the file would need to explicitly write `0xFFFFFFFF` to reach that path. |
-| `FadeType` | `Byte` | Determines the `FadeDelay` and `FadeLength`. If set to `0` or missing, all fade configurations are zeroed inherently. |
+| `Sound`, `VO_ResRef` | `ResRef` | **Sound Fallback:** If `Sound` fails to execute, the engine will attempt to play `VO_ResRef`. If both fail, the bitmask `SoundExists` is forcibly downgraded to `0`. Both fields independently default to an empty resref at their own read site: each read constructs its own fresh empty default immediately before the call, rather than carrying a value over from the other or from any prior state. |
+| `Delay` | `DWord` | **Delay Special Case:** If the value is `0xFFFFFFFF`, the engine reads from the root `DelayEntry`/`DelayReply` field instead and modulates `WaitFlags`. The field's own read-time default, confirmed directly against the read call, is a literal `0` rather than `0xFFFFFFFF`, so an absent `Delay` does not by itself trigger the substitution; the file would need to write `0xFFFFFFFF` explicitly to reach that path. |
+| `FadeType` | `Byte` | Determines the `FadeDelay` and `FadeLength`. If set to `0` or missing, every fade configuration is zeroed. |
 
 > [!IMPORTANT]
-> **`PlotIndex` and `PlotXPPercentage` each fall back to a plain, unconditional literal.** `PlotIndex` reads with a fallback of `0`, not `-1` -- a value that would look like a deliberate "no plot" sentinel but isn't what the read call itself falls back to. `PlotXPPercentage` reads with a fallback of `0.0`, not `1.0`. `Delay`'s own fallback is documented above: a literal `0`, not `0xFFFFFFFF` -- the confusion there is understandable, since `0xFFFFFFFF` is a real, meaningful sentinel for that field, just not the one the read call itself falls back to on absence.
+> **`PlotIndex` and `PlotXPPercentage` each fall back to a plain, unconditional literal.** `PlotIndex` reads with a fallback of `0`, not `-1`, a value that would look like a deliberate "no plot" sentinel but isn't what the read call itself falls back to. `PlotXPPercentage` reads with a fallback of `0.0`, not `1.0`. `Delay`'s own fallback is documented above: a literal `0`, not `0xFFFFFFFF`. The confusion there is understandable, since `0xFFFFFFFF` is a real, meaningful sentinel for that field, just not the one the read call falls back to on absence.
 
 > [!NOTE]
-> **`SoundExists`'s own absent default is a genuine oddity: `0x80` (128), not `0` or `1`.** That's what the field resolves to when absent and neither the runtime-downgrade condition (`Sound` and `VO_ResRef` both invalid, which forces it to `0`) nor an explicit file value overrides it. `FadeColor`, `FadeDelay`, and `FadeLength` each default to zero (black, `0.0`, `0.0` respectively) at their own read site -- distinct from the later `FadeType == 0` pass that zeroes them again regardless of what was just read.
+> **`SoundExists`'s own absent default is a genuine oddity: `0x80` (128), not `0` or `1`.** That's what the field resolves to when absent and neither the runtime-downgrade condition (`Sound` and `VO_ResRef` both invalid, which forces it to `0`) nor an explicit file value overrides it. `FadeColor`, `FadeDelay`, and `FadeLength` each default to zero (black, `0.0`, `0.0` respectively) at their own read site, distinct from the later `FadeType == 0` pass that zeroes them again regardless of what was just read.
 
 > [!WARNING]
 > **A node that carries `SoundExists` carries it six times.** Where it appears in an `EntryList` or `ReplyList` element it is always present exactly six times, never fewer, and the six always agree on their value. It is the only duplicated label anywhere in the corpus: every other repeated label in every other resource type is a list element rather than a repeat within one struct.
 >
 > It is six *field records* sharing a single label-table entry, not six labels. The label table itself carries no duplicate, so a tool walking labels sees one and a tool walking a struct's fields sees six.
 >
-> **Reading is unaffected and writing is not.** Since the six agree, taking the first is correct for a reader. A writer that updates one copy leaves five holding the old value, and a file in that state has never been observed -- so a tool producing one is producing something the game has never written.
+> **Reading is unaffected and writing is not.** Since the six agree, taking the first is correct for a reader. A writer that updates one copy leaves five holding the old value, and a file in that state has never been observed, so a tool producing one is producing something the game has never written.
 
 ### Viewport Framing (`LoadDialogCamera`)
 
 | Field | Type | Engine Evaluation |
 |---|---|---|
-| `CameraID` | `INT` | **Dependent Field:** Only permitted when `CameraAngle = 6` (Placeable Camera). Otherwise, the engine forces the ID to `-1` regardless of the static binary value. The field's own read-time default, confirmed against the read call, is a literal `0`, not `-1` -- the `-1` is purely the `CameraAngle != 6` post-processing result, which runs identically whether `CameraID` was present or fell back to that `0`. |
-| `CamFieldOfView` | `FLOAT` | Aggressively validated. If the property is entirely missing or is explicitly negative, the engine forces the perspective to `-1.0`. |
+| `CameraID` | `INT` | **Dependent Field:** Only permitted when `CameraAngle = 6` (Placeable Camera). Otherwise, the engine forces the ID to `-1` regardless of the static binary value. The field's own read-time default, confirmed against the read call, is a literal `0` rather than `-1`. That `-1` is purely the `CameraAngle != 6` post-processing result, which runs identically whether `CameraID` was present or fell back to that `0`. |
+| `CamFieldOfView` | `FLOAT` | If the property is missing or explicitly negative, the engine forces the perspective to `-1.0`. |
 | `CamHeightOffset`, `TarHeightOffset` | `FLOAT` | Standard float deltas. Both default to `0.0` if missing. |
 | `Listener` | `CExoString` | Defaults to an empty string if missing. |
-| `CameraAngle` | `DWord` | Defaults to `0` if missing -- a plain, ungated default; it's the value the engine later checks against `6` to gate `CameraID`, but the default itself carries no special meaning. |
+| `CameraAngle` | `DWord` | Defaults to `0` if missing, a plain ungated default. It is the value the engine later checks against `6` to gate `CameraID`, but the default itself carries no special meaning. |
 | `CameraAnimation` | `WORD` | Defaults to `0` if missing. |
 | `CamVidEffect` | `INT` | Defaults to `-1` if missing, confirmed against the binary. Never read again after the store. |
 
 ### Link Fields: `Active` and `Index`
 
-`Active` and `Index` (on `RepliesList`/`EntriesList`/`StartingList` entries alike) both default unconditionally when absent: `Active` to an empty resref, `Index` to `0`. Neither default is a placeholder that gets special-cased later -- both feed directly into real behaviour:
+`Active` and `Index` (on `RepliesList`/`EntriesList`/`StartingList` entries alike) both default unconditionally when absent: `Active` to an empty resref, `Index` to `0`. Neither default is a placeholder that gets special-cased later; both feed directly into real behaviour:
 
 - An absent (empty) `Active` genuinely means "always active," not just "no condition configured that happens to evaluate true." `CSWSDialog::CheckScript`, the function that evaluates a link's condition at runtime, opens with an explicit check for an empty resref and returns true immediately without ever touching the script virtual machine. Only a non-empty resref gets compiled and run for real. Absence and "always true" are the same code path by construction.
-- An absent `Index` resolves to `0` and is bounds-checked exactly like an explicit `0` -- the already-documented fatal-bounds-check behaviour runs against whatever value ends up stored, absent or not. Since `0` is a valid index into every target list, an absent `Index` doesn't trigger the fatal path; it silently links to the first element of the target list instead.
+- An absent `Index` resolves to `0` and is bounds-checked exactly like an explicit `0`, since the already-documented fatal-bounds-check behaviour runs against whatever value ends up stored, absent or not. Since `0` is a valid index into every target list, an absent `Index` doesn't trigger the fatal path; it silently links to the first element of the target list instead.
 
 ### Relational Data Trees
 
-Dialogues operate as highly interconnected link-lists. 
+Dialogues are built out of link-lists pointing at each other.
 
-- **Entry -> Reply Links** (`RepliesList` within an Entry Node): Maps the `Index` (DWORD) to the overarching `.ReplyList` bounds. Unique in that it exclusively parses the `DisplayInactive` Byte.
-- **Reply -> Entry Links** (`EntriesList` within a Reply Node): Maps the `Index` to the `.EntryList` bounds. 
+- **Entry -> Reply Links** (`RepliesList` within an Entry Node): Maps the `Index` (DWORD) against the `.ReplyList` bounds. The only variant that parses the `DisplayInactive` Byte.
+- **Reply -> Entry Links** (`EntriesList` within a Reply Node): Maps the `Index` against the `.EntryList` bounds.
 - **Start Indices** (`StartingList`): Uses the exact same linkage schema as a Reply->Entry link. Validates `Index` against `entry_count`.
 
 All three link-list variants read only `Active` (a CResRef condition script) and `Index`; `RepliesList` additionally reads `DisplayInactive`, and no link-list variant reads anything else.
@@ -113,18 +109,17 @@ All three link-list variants read only `Active` (a CResRef condition script) and
 
 `DisplayInactive` defaults to `0` when absent from a `RepliesList` entry. At runtime, `SendDialogReplies` (`0x005a3820`) evaluates each reply link's `Active` condition script; when that condition is false, `DisplayInactive` decides what happens next: a nonzero value still builds and sends the reply to the client (shown as a disabled option), while a zero value drops the reply from the outgoing list entirely, so the client never sees it at all. `EntriesList` and `StartingList` links have no equivalent field and are always dropped outright when their condition fails.
 
-No vanilla `.dlg` file contains `DisplayInactive` at all, which means every vanilla dialogue takes the drop-entirely branch for every conditionally-failing reply -- the shipped game never exercises the "show as disabled" behavior. Writing an explicit `DisplayInactive = 0` is behaviorally identical to omitting the field outright (both resolve to the same default), though it diverges from vanilla's own convention of never writing the field at all.
+No vanilla `.dlg` file contains `DisplayInactive` at all, which means every vanilla dialogue takes the drop-entirely branch for every conditionally-failing reply. The shipped game never exercises the "show as disabled" behaviour. Writing an explicit `DisplayInactive = 0` is behaviourally identical to omitting the field outright, since both resolve to the same default, though it diverges from vanilla's own convention of never writing the field at all.
 
 ### Fields the Loader Never Reads: `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`
 
-Five fields appear in vanilla `.dlg` files carrying real values that no loader ever reads, and the evidence is stronger than "untraced": none of the five label strings exists anywhere in the executable, so no reader can reach them on any code path. They are unmodelled, so a Rakata round trip drops them.
+These fields appear in vanilla `.dlg` files carrying real values that no loader ever reads, and the evidence is stronger than "untraced": none of their label strings exists anywhere in the executable, so no reader can reach them on any code path. They are unmodelled, so a Rakata round trip drops them.
 
 The full write-up lives in [Fields Vanilla Writes That the Engine Never Reads](../../internals/unread_fields.md), alongside the same finding on other formats.
 
 ### Ancillary Configuration Lists
 - **AnimList**: Defines custom `Participant` models and their accompanying `Animation` (`WORD`) action index to loop.
-- **StuntList**: Dictates which `StuntModel` should proxy standard rendering behavior for a given `Participant`.
-
+- **StuntList**: Names which `StuntModel` stands in for a given `Participant` during the cutscene.
 
 ---
 

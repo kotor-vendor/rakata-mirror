@@ -1,6 +1,6 @@
 # PTH Format (Path Network)
 
-**Description**: A `.pth` file is an area's pathfinding graph: a flat list of waypoint-like points and a flat list of directed connections between them. The engine walks it to generate movement successors when a creature needs a route across a room. It is authored per area and shares the area's resref.
+A `.pth` file is an area's pathfinding graph: a flat list of waypoint-like points and a flat list of directed connections between them. The engine walks it to generate movement successors when a creature needs a route across a room. It is authored per area and shares the area's resref.
 
 ### At a Glance
 | Property | Value |
@@ -45,7 +45,7 @@ A point does not carry its own connections. It carries an offset and a count int
 
 #### Field table
 
-Every one of the seven labels is read by the loader. There are no unread fields in this format and no field the loader asks for that no shipped file writes.
+Every label this format declares is read by the loader. There are no unread fields in it, and no field the loader asks for that no shipped file writes.
 
 | Label | GFF type | Absent-value default | Notes |
 |---|---|---|---|

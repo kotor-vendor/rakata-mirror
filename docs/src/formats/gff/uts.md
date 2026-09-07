@@ -1,6 +1,6 @@
 # UTS Format (Sound Object Blueprint)
 
-**Description**: The Sound Object (`.uts`) blueprint defines dynamic, positional, and ambient audio emitters placed throughout a game map. Ranging from environmental hums and randomized crowd chatter to highly localized looping sound effects, `.uts` files act as physical sound nodes combining strict spatial coordinates with randomized pitch, interval, and varying volume matrices.
+A `.uts` file is a sound emitter: one or more `.wav` clips, the distance they carry, and how the engine varies them each time they play. They cover environmental hums, crowd chatter and localized looping effects.
 
 ## At a Glance
 | Property | Value |
@@ -22,8 +22,6 @@ The format's field families, as an orientation before the full list.
 | **Algorithmic Variation** | Runtime distortion of pitch and volume | `PitchVariation`, `FixedVariance`, `VolumeVrtn` |
 | **Procedural Generators** | Marks the sound as engine-generated ambiance such as crowd chatter or combat noise | `GeneratedType` |
 
-Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
-
 ## Engine Audits & Decompilation
 
 *Read from `CSWSSoundObject::Load` at `0x005c9040` in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
@@ -31,15 +29,15 @@ Every label the schema declares is tabulated at [the end of this page](#every-la
 A sound object has no script hooks. Everything it does comes from playback scalars and the randomised placement the `Positional` and `Random*` fields drive.
 
 ### The load path
-| Function | Size | Behavior |
+| Function | Size | Behaviour |
 |---|---|---|
-| `Load` | 1345 B | The primary physical parser evaluating 24 core audio metric bounds, defining spatial positioning, volume variation, pitch scales, and active looping capabilities. |
-| `Sounds List` | -- | Iterates through the list of associated audio clips, actively loading sound resrefs into memory sequentially for playback. |
+| `Load` | 1345 B | The main parser. It reads the emitter's placement, its distance bounds, and the volume, pitch and looping scalars. |
+| `Sounds List` | n/a | Walks the list of clips, loading each `Sound` resref in turn. |
 
 ### Rules the engine enforces
-| Engine Rule | Runtime Behavior |
+| Engine Rule | Runtime Behaviour |
 |---|---|
-| **Generated Type Truncation** | The engine reads `GeneratedType` as a massive 32-bit integer from the file, but forcefully truncates it and stores only the bottom single byte in memory. Setting this number astronomically high physically corrupts the expected generator type. |
+| **Generated Type Truncation** | `GeneratedType` is read as a 32-bit integer and stored as its low byte alone. A value above `255` therefore arrives as a different generator type than the one written. |
 | **Spatial Loading Context** | Loaded through the area's static map (`CSWSArea::LoadSounds`), the engine skips the `.uts` coordinates and takes `XPosition`/`YPosition`/`ZPosition` from the `.git`. A sound carries no orientation; placement comes from the `Positional`/`RandomPosition` flags plus `RandomRangeX`/`RandomRangeY`. |
 | **Silent Sound Lists** | An entry is pushed into playable memory only where the file supplied a `Sound` resref. Missing entries are ignored rather than erroring. |
 
@@ -75,8 +73,7 @@ What a *writer* should do with each is a separate question, and it has four poss
 
 | Finding Type | Explanation |
 |---|---|
-| **Legacy Engine Artifacts** | Some older tools and legacy file revisions include values like `TemplateResRef`, `LocName`, `Comment`, `Elevation`, `Priority`, and `PaletteID`. These are artifacts from other Odyssey Engine branches (like Neverwinter Nights) and the KOTOR engine never evaluates them natively. |
-
+| **Legacy Engine Artifacts** | `TemplateResRef`, `LocName`, `Comment`, `Elevation`, `Priority` and `PaletteID` are inherited from Aurora, the BioWare engine Odyssey descends from. `CSWSSoundObject::Load` reads none of them. |
 
 ---
 
@@ -89,8 +86,8 @@ Implemented under `rakata_lint::rules::uts`.
 1. **UTS-001 (Volume Ceiling):** Warns when `Volume > 127`; values outside the engine's byte threshold cause distortion or clipping.
 2. **UTS-002 (Audio Integrity):** Warns when the `Sounds` list contains blank entries; the engine skips them silently.
 3. **UTS-003 (Emitter Verification):** Errors when the `Sounds` list is empty; the object loads as a dead audio node.
-4. **UTS-004 (GeneratedType Truncation):** Errors when `GeneratedType > 255`; the engine truncates to a single byte and corrupts intended behavior.
-5. **UTS-005 (Legacy Engine Artifacts):** Informs when `TemplateResRef`, `Elevation`, `Priority`, or `PaletteID` are populated; never natively evaluated by the K1 engine.
+4. **UTS-004 (GeneratedType Truncation):** Errors when `GeneratedType > 255`; the engine keeps the low byte alone, so the stored type is not the one written.
+5. **UTS-005 (Legacy Engine Artifacts):** Informs when `TemplateResRef`, `Elevation`, `Priority`, or `PaletteID` are populated; `CSWSSoundObject::Load` reads none of them.
 
 ### Phase 2 (resource existence, requires `LintContext`)
 

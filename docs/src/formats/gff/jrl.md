@@ -1,6 +1,6 @@
 # JRL Format (Journal)
 
-**Description**: A `.jrl` file is the quest journal: a list of categories, each a quest with its own list of numbered entries. Entry text is what the player reads in the journal UI, and the entry number a script sets is what selects which text is shown and whether the quest reads as finished.
+A `.jrl` file is the quest journal: a list of categories, each a quest with its own list of numbered entries. Entry text is what the player reads in the journal UI, and the entry number a script sets is what selects which text is shown and whether the quest reads as finished.
 
 ### At a Glance
 | Property | Value |
@@ -51,9 +51,9 @@ Every read below happens inside the single state-setting function, each with an 
 | `Categories[].Priority` | DWORD | `0` | Yes | Shipped values are `0` through `4` |
 | `Categories[].PlanetID` | INT | `0` | Yes | `-1` means no planet. See below. |
 | `Categories[].PlotIndex` | INT | `0` | Yes | A `plot.2da` row key, not a sentinel. See below. |
-| `Categories[].Comment` | CExoString | -- | No | Design notes left in by the toolset; never read |
+| `Categories[].Comment` | CExoString | n/a | No | Design notes left in by the toolset; never read |
 | `Categories[].Picture` | WORD | `0` | Written, never read | Maintained and synced, and no code path can read it back. See above. |
-| `Categories[].XP` | DWORD | -- | **No** | Inert. The award comes from `XP_Percentage`. |
+| `Categories[].XP` | DWORD | n/a | **No** | Inert. The award comes from `XP_Percentage`. |
 | `Categories[].EntryList` | List | empty | Yes | |
 | `Categories[].EntryList[].ID` | DWORD | `0` | Yes | The entry number a script selects |
 | `Categories[].EntryList[].Text` | CExoLocString | empty | Yes | |
@@ -91,11 +91,11 @@ Which also tells you what `PlotIndex` is: **a table key, used as one every time,
 
 That matters because the quest state a save carries is an entry number. Across a local corpus of saves, every `JNL_State` value in every `PARTYTABLE.res` is a number that occurs as an entry `ID` somewhere in the shipped journal, and none of them is `0`. So the two ends agree, and a `0` cannot be confused with a quest sitting at its first entry.
 
-Two limits on that. The saves are modded, so they establish the shape of the field rather than anything about vanilla progression. And nothing here establishes what the *engine* would do with an entry numbered `0` -- only that no shipped file writes one and no save stores one. A writer adding quests should keep away from `0` for the same reason the shipped content does.
+Two limits on that. The saves are modded, so they establish the shape of the field rather than anything about vanilla progression. And nothing here establishes what the *engine* would do with an entry numbered `0`, only that no shipped file writes one and no save stores one. A writer adding quests should keep away from `0` for the same reason the shipped content does.
 
 **`PlanetID`'s `-1` is a real sentinel, and the test for it lives in the UI rather than where the field is read.** The journal checks for `-1` before doing anything with the value, and where it finds something else it reads the `Name` column of `planetary.2da` at that row to put the planet's name in front of the quest. The comparison is signed, so this is an ordinary [equality sentinel](../sentinels.md).
 
-### Engine Audits & Decompilation
+## Engine Audits & Decompilation
 
 *Read from `CSWSJournal::SetState` at `0x005c5a40` in `swkotor.exe`. **Provenance: traced**, and the `Picture` finding is traced across the whole executable rather than along one path.*
 
@@ -106,7 +106,7 @@ Two limits on that. The saves are modded, so they establish the shape of the fie
 | **Reads live with the write** | Field-level reading happens inside this same function rather than in a separate load pass, so the field table above and the state machine are one thing. |
 | **Consumers** | `CSWGuiInGameJournal::OnControlEntered` (`0x00645100`) is where `PlanetID`'s sentinel test and the `planetary.2da` lookup live. |
 
-### Implemented Linter Rules (Rakata-Lint)
+## Implemented Linter Rules (Rakata-Lint)
 
 None yet. A module-scoped `.jrl` is the obvious candidate, since it is both detectable and always wrong, but no rule currently reads this format.
 

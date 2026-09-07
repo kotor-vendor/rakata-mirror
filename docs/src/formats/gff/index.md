@@ -129,7 +129,7 @@ Each is written at the offset `data_or_offset` gives, counted from `field_data_o
 
 > [!NOTE]
 > **Only one language-and-gender id is attested**
-> The conventional encoding is `language * 2 + gender`, `0` being masculine, so an English feminine substring is `1`. *(Provenance: **paraphrase** — general knowledge about the format, not something this binary was seen doing.)*
+> The conventional encoding is `language * 2 + gender`, `0` being masculine, so an English feminine substring is `1`. *(Provenance: **paraphrase**. General knowledge about the format, not something this binary was seen doing.)*
 >
 > **Every substring in `chitin.key` and the module RIM archives carries id `0`**, across the handful of localised strings holding inline text at all. The multiplier and the gender bit are unattested here, so the formula is worth treating as a convention rather than a measurement.
 >
@@ -189,7 +189,7 @@ Reported per archive, because each family exercises a different part of the code
 
 Every `Vector4` in either population is a GIT `Orientation`, which corroborates rather than complicates the audit below: GIT's camera list really is the format's only `Vector4` call site, and the field is written by the toolset into static GITs as well as by the engine into saved ones. `VOID` in a module RIM is likewise narrow; in saves it carries the packed value arrays in `GLOBALVARS.res` and a flag block in `PARTYTABLE.res`.
 
-`CHAR` and `DWORD64` are the codes that really are save-only: absent from `chitin.key`, from every module RIM and from the static ERFs, and abundant in saves. `INT64` and `DOUBLE` appear in none of the four, which is an absence with a named scope rather than a reason to think the codes are unreal -- a reader must still handle them.
+`CHAR` and `DWORD64` are the codes that really are save-only: absent from `chitin.key`, from every module RIM and from the static ERFs, and abundant in saves. `INT64` and `DOUBLE` appear in none of the four, which is an absence with a named scope rather than a reason to think the codes are unreal. A reader must still handle them.
 
 > [!NOTE]
 > **Why `Vector4`'s component order can be read off the files**
@@ -207,7 +207,7 @@ In practice the text in `chitin.key` is almost entirely ASCII. The only byte out
 
 `data_or_offset` is the mechanic the whole format turns on, and it means different things depending on context rather than carrying a discriminator of its own:
 
-- **On a field** whose type fits in four bytes, it *is* the value. For anything larger -- strings, resrefs, doubles, structs, lists -- it is an offset into the field data blob or into the index arrays.
+- **On a field** whose type fits in four bytes, it *is* the value. For anything larger, so strings, resrefs, doubles, structs and lists, it is an offset into the field data blob or into the index arrays.
 - **On a struct** with exactly one field, it is that field's index directly. With any other count it is a byte offset into the field indices array, where `field_count` consecutive indices live.
 
 **A struct with `field_count == 0` has no defined meaning for the word**, and no vanilla file provides one: not a single zero-field struct occurs in any GFF in `chitin.key` or the module RIM archives. The rule above still applies literally, so the word is an offset into the field indices array naming zero consecutive indices, and nothing dereferences it. **A reader must not follow it**, and a writer creating one has no vanilla precedent to match. [UTI](uti.md) describes what the engine does with an empty entry in a `PropertiesList`, which is a code path a hand-authored file can reach even though no shipped file does.
@@ -220,26 +220,26 @@ So the same `u32` is variously an immediate value, an offset into one of three d
 ### Serialization Architecture (`WriteGFFFile`)
 *Derived from `0x00413030` / `0x004113d0`.*
 
-The engine allocates the output buffer entirely in-memory and serializes exactly 7 contiguous sections in an absolutely strict order. No inter-section padding or reserved alignment bytes are inserted anywhere natively. Each section's byte-offset is dynamically snapshotted into the 56-byte header, operating as the canonical write path utilized for save games and area extraction.
+The writer builds the whole file in memory and emits seven sections back to back in a fixed order, with no padding or alignment bytes between them. It records each section's byte offset into the 56-byte header as it goes. This is the path save games and area extraction both write through.
 
-| Phasing Order | Section Component | Memory Footprint / Quirk |
+| Order | Section | Size |
 |---|---|---|
-| **Phase 1** | **Root Header** | Exactly `56` bytes (`0x38`). |
-| **Phase 2** | **Struct Array** | `12B × struct_count` |
-| **Phase 3** | **Field Array** | `12B × field_count` |
-| **Phase 4** | **Label Array** | `16B × label_count` |
-| **Phase 5** | **Field Data Blob** | Arbitrary bounds constraint. |
-| **Phase 6** | **Field Indices** | Dynamic array bounds. |
-| **Phase 7** | **List Indices** | Dynamic array bounds. |
+| 1 | Header | `56` bytes (`0x38`) |
+| 2 | Struct array | `12B × struct_count` |
+| 3 | Field array | `12B × field_count` |
+| 4 | Label array | `16B × label_count` |
+| 5 | Field data blob | Variable |
+| 6 | Field indices | Variable |
+| 7 | List indices | Variable |
 
 > [!WARNING]
-> Because BioWare enforces fixed 16-byte elements inside the Label arrays, any label that exceeds 16 characters is strictly truncated by the engine array bounds.
+> The label array holds fixed 16-byte elements, so a label longer than 16 characters is truncated on write.
 
 > [!NOTE]
 > **The GFF version is always `V3.2`.** The header's version field is written by `CResGFF::CreateGFFFile` (`0x00411260`) from a single global value, and the version string a caller passes in is ignored. So the on-disk version never varies, even where the calling code asks for something else (several save-game writers request `V2.0`, but it never reaches disk). Read the `V3.2` you observe; the version is not a per-resource signal.
 
 > [!NOTE]
-> **Field-label lookup is case-sensitive.** Every `CResGFF::ReadField*` wrapper resolves its label through `CResGFF::GetFieldByLabel` (`0x00411630`), which copies the requested label into a fixed 16-byte buffer with no case-folding and compares it against each field's stored label with an inlined byte-for-byte comparison, not a case-insensitive string function. A label that differs from the one the engine's own code constructs only in capitalization -- `FortBonus` versus the engine's `fortbonus`, for instance -- never matches, full stop; it isn't a fallback path, it's a different, unmatched string. This holds for the whole `ReadField*` family (every scalar and string type), so exact-string field matching in a reader is the behaviorally-correct model of this engine, not a shortcut that happens to work on vanilla data.
+> **Field-label lookup is case-sensitive.** Every `CResGFF::ReadField*` wrapper resolves its label through `CResGFF::GetFieldByLabel` (`0x00411630`), which copies the requested label into a fixed 16-byte buffer with no case-folding and compares it against each field's stored label with an inlined byte-for-byte comparison, not a case-insensitive string function. A label that differs from the one the engine's own code constructs only in capitalization never matches: `FortBonus` against the engine's `fortbonus` is a different string, not a fallback path. This holds for the whole `ReadField*` family, every scalar and string type, so exact-string field matching in a reader is the behaviourally correct model of this engine, not a shortcut that happens to work on vanilla data.
 
 > [!IMPORTANT]
 > **A `Vector4` field's on-disk component order is `w, x, y, z`.** Slot `0` is `w`, slot `1` `x`, slot `2` `y`, slot `3` `z`, so **the identity quaternion is `[1.0, 0.0, 0.0, 0.0]` and not `[0.0, 0.0, 0.0, 1.0]`.**
@@ -264,7 +264,7 @@ The engine allocates the output buffer entirely in-memory and serializes exactly
 
 ## Engine Blueprints: Specialized GFF Containers
 
-While the `gff.md` reference explains the layout of raw GFF nodes, the engine frequently uses GFF as a structural wrapper to serialize completely deterministic entities known as **Blueprints**. These blueprints operate as the strict layouts defining creatures, dialogue trees, placeables, and area parameters. 
+The sections above describe raw GFF nodes. The engine also uses GFF as a wrapper for a family of fixed layouts called **blueprints**: creatures, dialogue trees, placeables, area parameters, and the rest.
 
 Each blueprint page documents how the K1 GOG executable (`swkotor.exe`) maps that layout into memory through its `Load*FromGFF` functions, which is what `rakata-lint` validates against.
 
@@ -284,22 +284,22 @@ A bracketed number sends you to the finding under the table. **The same number o
 > The typed blueprint structs documented below (`Utc`, `Uti`, `Are`, `Git`, `Dlg`, `Ifo`, `Utd`, `Ute`, `Utm`, `Utp`, `Uts`, `Utt`, `Utw`) are **projections** over raw GFF, not replacements. Each `from_gff` extracts only the documented fields and silently drops anything else; `to_gff` writes only those documented fields. The raw `Gff` tree stays alongside the typed view for callers that need byte-exact fidelity. See [Typed Views and Raw GFF](../../architecture.md#typed-views-and-raw-gff) in the architecture guide for the full rationale and the choose-which-layer guidance.
 
 ### The Blueprint Engine Audits
-The audits listed in this section's navigation bar are formal, decompilation-backed blueprints cataloging KOTOR's physical constraints. They document the exact fields, load phrasing, and engine rule evaluations that supersede any generic structural validity. 
+Each audit in this section's navigation bar records the fields a format declares, how the engine loads them, and the rules it enforces beyond what the container's own structure guarantees.
 
-*If a field exists in GFF but breaks the engine, our Linter rules will flag it using these documentation audits as the source of truth.*
+A field can be structurally valid GFF and still break the engine. `rakata-lint` flags those cases, and these audits are what it validates against.
 
 | Ext | Type | Core Function |
 |---|---|---|
-| [`.are`](are.md) | Area Static Blueprint | Defines overarching static world properties (weather, day/night limits, physics constraints). |
-| [`.dlg`](dlg.md) | Dialogue | Encapsulates the conversation graph, branching logic, and cinematic execution sequences. |
-| [`.git`](git.md) | Game Instance Template | The physical object manifest. Orchestrates exact placement, vector orientations, and template spawning. |
-| [`.ifo`](ifo.md) | Module Info | Root environment metadata bridging modules together and orchestrating spawn states. |
-| [`.utc`](utc.md) | Creature | Instantiates NPCs, stat-blocks, and character body configurations. |
-| [`.utd`](utd.md) | Door | Configures transitions, linked bounds, and structural barriers. |
-| [`.ute`](ute.md) | Encounter | Orchestrates dynamic boundary triggers and valid enemy spawning constraints. |
-| [`.uti`](uti.md) | Item | Unifies structural stats across weapons, armors, and consumables. |
-| [`.utm`](utm.md) | Store | Limits merchant arrays and details markup/markdown behaviors. |
-| [`.utp`](utp.md) | Placeable | Standardizes interactive storage boxes, unusable statues, and deployable traps. |
-| [`.uts`](uts.md) | Sound | Configures local dynamic audio emitters and distance volume calculations. |
-| [`.utt`](utt.md) | Trigger | Plots physical interactive polygons tracking spatial events. |
-| [`.utw`](utw.md) | Waypoint | Anchors spatial float positions for navigation grids and area transitions. |
+| [`.are`](are.md) | Area Static Blueprint | An area's static properties: weather, day/night limits, and physics constraints. |
+| [`.dlg`](dlg.md) | Dialogue | One conversation: the branching graph of lines and replies, with the cinematic actions attached to them. |
+| [`.git`](git.md) | Game Instance Template | Where everything in an area is: placement, orientation, and which template each object spawns from. |
+| [`.ifo`](ifo.md) | Module Info | Module-level metadata: the entry point, the module's scripts, and its spawn state. |
+| [`.utc`](utc.md) | Creature | A creature: every NPC, enemy, droid and companion, with its stats and appearance. |
+| [`.utd`](utd.md) | Door | A door: the transition it opens onto, plus its lock and trap state. |
+| [`.ute`](ute.md) | Encounter | An encounter: the boundary and spawn points deciding what appears, and when. |
+| [`.uti`](uti.md) | Item | An item: every weapon, suit of armour, medpac and upgrade, with its properties. |
+| [`.utm`](utm.md) | Store | A merchant's store: the inventory it offers and its buy and sell markup. |
+| [`.utp`](utp.md) | Placeable | A placeable: containers, scenery, and traps the player can interact with. |
+| [`.uts`](uts.md) | Sound | A positional sound emitter: its clips, and how volume falls off with distance. |
+| [`.utt`](utt.md) | Trigger | A trigger: an invisible polygon that fires scripts when something enters it. |
+| [`.utw`](utw.md) | Waypoint | A waypoint: a named position used for navigation and area transitions. |

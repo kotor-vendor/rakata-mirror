@@ -1,6 +1,6 @@
 # UTD Format (Door Blueprint)
 
-**Description**: The Door (`.utd`) blueprint defines interactive pathways on a level map. Beyond acting as physical barriers or transitions between areas, doors house lock mechanics, trap configurations, script hooks, and basic visual states (open, destroyed, jammed).
+A `.utd` file is a door: what it looks like, whether it is locked and what opens it, any trap sitting on it, and where it leads when it doubles as an area transition. Its scripts cover the events a door has, being opened, forced, unlocked or destroyed.
 
 ## At a Glance
 | Property | Value |
@@ -19,18 +19,16 @@ The format's field families, as an orientation before the full list.
 | **Core Identity & Geometry** | What the door looks like, its faction, and the text displayed when targeted | `Appearance`, `TemplateResRef`, `LocName` |
 | **Lock & Trap Mechanics** | Whether the door is locked, which key opens it, and the rules for attached traps | `Locked`, `KeyName`, `TrapType`, `DisarmDC` |
 | **Transition Pathways** | The linked destination used when the door acts as a loading zone to another area | `LinkedTo`, `LinkedToFlags` |
-| **Behavioral Hooks** | The scripts that run when a player opens, destroys, or fails to unlock the door | `OnOpen`, `OnFailToOpen`, `OnMeleeAttacked` |
-
-Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
+| **Behavioural Hooks** | The scripts that run when a player opens, destroys, or fails to unlock the door | `OnOpen`, `OnFailToOpen`, `OnMeleeAttacked` |
 
 ## Engine Audits & Decompilation
-
-The following information documents the engine's exact load sequence and field requirements for `.utd` files mapped from `swkotor.exe`. 
 
 *Read from the shared field-reading routine `CSWSDoor::LoadDoor` at `0x0058a1f0`; see "Save versus Template Load Paths" below for the actual top-level dispatcher in `swkotor.exe`. **Provenance: derived, not attested.** The rows below have not been separately re-derived, so they sit on the [reverse-engineering queue](../index.md#provenance).*
 
 ### The load path
-The engine processes a Door structurally by mapping its sub-fields into distinct operational constraints.
+
+`LoadDoor` reads the door's fields in four groups.
+
 | Domain | Sub-fields Evaluated | Purpose |
 |---|---|---|
 | **Scales & State** | 22 | Reads the physical health, visual appearance, and base traits determining whether the door is locked or indestructible. |
@@ -70,12 +68,11 @@ It does not bite in practice, because the convention works around it: every door
 This isn't a door-specific quirk: every templated GIT object type behaves identically. See [GIT's "The Blueprint's `Tag` Always Wins"](git.md#the-blueprints-tag-always-wins) for the general pattern across Placeables, Triggers, Sounds, Stores, Encounters, Creatures, and Items.
 
 ### Rules the engine enforces
-The `CSWSDoor` parser natively guarantees strict state adjustments upon parsing. 
 
-| Engine Rule | Runtime Behavior |
+| Engine Rule | Runtime Behaviour |
 |---|---|
-| **Appearance Truncation** | The engine reads `Appearance` as a 32-bit integer but forcefully truncates it to a single byte. Any ID above `255` automatically wraps to 0 and breaks the physical door model. |
-| **Static Enforcement** | If the door is marked `Static`, the engine automatically forces `plot = 1`. This safely guarantees that static level architecture cannot be destroyed by players. |
+| **Appearance Truncation** | The engine reads `Appearance` as a 32-bit integer and keeps its low byte alone. An id above `255` therefore arrives as a different row of the appearance table, and the door renders as whatever model that row names. |
+| **Static Enforcement** | A door marked `Static` has `plot` forced to `1`, so static level architecture cannot be destroyed. |
 | **Trap Hook Fallback** | If the `OnTrapTriggered` script is left empty, set to null, or literally named `"default"`, the engine pulls the default standard script from `traps.2da` instead. |
 | **HP Synchronization** | `CurrentHP` is clamped against the door's maximum `HP`, but only on the template load path. A direct savegame load takes the raw saved `CurrentHP` value with no clamp applied. |
 | **No Other Omissions** | Aside from the Portrait fork below, the save routine writes every door field unconditionally. No other door field is ever left out of a vanilla save. |
@@ -102,29 +99,29 @@ Every read goes through a `CResGFF::ReadField*` call taking a fallback argument.
 > **`traps.2da` columns differ by object type**
 > A door or placeable reads its default trap script from **`MineScript`**, where a trigger reads **`TrapScript`**. Doors and placeables also take their disarm and detect DCs from their own GFF fields rather than from the table's `DisarmDCMod` and `DetectDCMod`, which only triggers consult. See [UTT](utt.md) for the trigger side.
 
-**All 15 script hooks default to the literal string `"default"`, not an empty resref.** The `CSWSDoor` constructor loops over every script slot -- `OnClosed`, `OnDamaged`, `OnDeath`, `OnDisarm`, `OnHeartbeat`, `OnLock`, `OnMeleeAttacked`, `OnOpen`, `OnSpellCastAt`, `OnTrapTriggered`, `OnUnlock`, `OnUserDefined`, `OnClick`, `OnFailToOpen`, `OnDialog` -- assigning that literal, and every hook read carries it over.
+**Every script hook defaults to the literal string `"default"`, not an empty resref.** The `CSWSDoor` constructor loops over every script slot, `OnClosed`, `OnDamaged`, `OnDeath`, `OnDisarm`, `OnHeartbeat`, `OnLock`, `OnMeleeAttacked`, `OnOpen`, `OnSpellCastAt`, `OnTrapTriggered`, `OnUnlock`, `OnUserDefined`, `OnClick`, `OnFailToOpen` and `OnDialog`, assigning that literal, and every hook read carries it over.
 
-That is the mechanism behind the `OnTrapTriggered` fallback above: an absent hook *becomes* `"default"`, so the engine is not special-casing three spellings of empty. The other 14 have no secondary lookup and keep the resref `"default"`, which resolves to nothing unless a module ships an `.ncs` by that exact name.
+That is the mechanism behind the `OnTrapTriggered` fallback above: an absent hook *becomes* `"default"`, so the engine is not special-casing three spellings of empty. The rest have no secondary lookup and keep the resref `"default"`, which resolves to nothing unless a module ships an `.ncs` by that exact name.
 
 #### `TrapType`
 
-**Its absent default is the sentinel `0xFF` (255), not `0`, and it can chain into an out-of-range lookup.** Combined with the `OnTrapTriggered`-absent-becomes-`"default"` carry-over above: a door missing both `TrapType` and `OnTrapTriggered` ends up looking up row `255` of `traps.2da`, which almost certainly doesn't exist in vanilla data. That's an out-of-range 2DA lookup, not a clean "no trap configured" state -- worth a lint rule of its own, distinct from the already-flagged `OnTrapTriggered` fallback.
+**Its absent default is the sentinel `0xFF` (255), not `0`, and it can chain into an out-of-range lookup.** Combined with the `OnTrapTriggered`-absent-becomes-`"default"` carry-over above: a door missing both `TrapType` and `OnTrapTriggered` ends up looking up row `255` of `traps.2da`, which almost certainly doesn't exist in vanilla data. That's an out-of-range 2DA lookup, not a clean "no trap configured" state, and worth a lint rule of its own distinct from the already-flagged `OnTrapTriggered` fallback.
 
 #### `Lockable`, `HP`, and the three fresh literals
 
-**`Lockable` defaults to `0` -- a door is not lockable unless the file says so.** Same carry-over mechanism as most fields here (constructor sets `lockable = 0`), but worth calling out explicitly since "lockable by default" is the more intuitive assumption for a door.
+**`Lockable` defaults to `0`, so a door is not lockable unless the file says so.** Same carry-over mechanism as most fields here (constructor sets `lockable = 0`), against the more intuitive assumption that a door would be lockable by default.
 
 **`HP` (maximum) carries over a constructed default of `1`, not `0`.** A freshly constructed door object nominally has 1 hit point before any GFF read touches it; an absent `HP` field leaves it there.
 
-**`Hardness`, `Static`, and `LoadScreenID` use a fresh literal `0`, not carry-over -- distinct mechanism, same value.** Where most numeric fields on this page pass the object's current member as the read's fallback, these three pass a hardcoded `0` regardless of what the constructor set (which also happens to be `0` for `Hardness`/`Static`, so the observable value is identical either way -- only the mechanism differs, and it would matter if the constructed defaults ever diverged from `0`).
+**`Hardness`, `Static`, and `LoadScreenID` use a fresh literal `0` rather than carry-over: a different mechanism reaching the same value.** Where most numeric fields on this page pass the object's current member as the read's fallback, these three pass a hardcoded `0` regardless of what the constructor set. That is also `0` for `Hardness` and `Static`, so the observable value is identical either way. Only the mechanism differs, and it would matter if the constructed defaults ever diverged from `0`.
 
 #### `Plot` and `Invulnerable`
 
 **They are entangled, and the gate is unresolved.** `LoadDoor` reads a field named `"Invulnerable"` first, then conditionally reads `"Plot"`, which can overwrite the first result. Both use the same carry-over fallback (`this->object.plot`, constructed `0`).
 
-The condition gating that second read traces to a stack value with no discoverable prior write in `LoadDoor` or either known caller. *(Provenance: **not traced** -- looked and could not settle it.)*
+The condition gating that second read traces to a stack value with no discoverable prior write in `LoadDoor` or either known caller. *(Provenance: **not traced**. Looked and could not settle it.)*
 
-Whichever branch fires, both reads share a fallback, so **an absent `Plot` and an absent `Invulnerable` both resolve to `0`** -- unless `Static` is true, which forces `1` per the rule above. Note that `Invulnerable` is not part of the documented UTD schema and the toolset does not write it, but the engine reads it if a file supplies one.
+Whichever branch fires, both reads share a fallback, so **an absent `Plot` and an absent `Invulnerable` both resolve to `0`**, unless `Static` is true, which forces `1` per the rule above. Note that `Invulnerable` is not part of the documented UTD schema and the toolset does not write it, but the engine reads it if a file supplies one.
 
 #### `OpenState`
 
@@ -147,8 +144,7 @@ What a *writer* should do with each is a separate question, and it has four poss
 
 | Finding Type | Explanation |
 |---|---|
-| **Legacy Engine Artifacts** | Confirmed by full-text search of `LoadDoor`'s decompiled body: exactly seven fields are never read anywhere in the function, and this is the complete list, not a sample -- `AnimationState`, `NotBlastable`, `OpenLockDiff`, `OpenLockDiffMod`, `Comment`, `Interruptable`, `PaletteID`. Whatever storage (if any) the struct carries for these stays at whatever the constructor set, regardless of on-disk GFF content. |
-
+| **Legacy Engine Artifacts** | `AnimationState`, `NotBlastable`, `OpenLockDiff`, `OpenLockDiffMod`, `Comment`, `Interruptable` and `PaletteID` are never read anywhere in `LoadDoor`, confirmed by a full-text search of its decompiled body. That is the complete list rather than a sample. Whatever storage the struct carries for these, if any, stays at whatever the constructor set regardless of on-disk GFF content. |
 
 ---
 
@@ -168,7 +164,7 @@ Implemented under `rakata_lint::rules::utd_range`.
 
 4. **UTD-004 (Generic Door Type Bounds):** Errors when `GenericType` does not resolve to a row in `genericdoors.2da`; engine renders missing model.
 5. **UTD-005 (Portrait Bounds):** Errors when `PortraitId` (when not the `0xFFFE` "use string Portrait" sentinel) does not resolve to a row in `portraits.2da`.
-6. **UTD-006 (Resref Existence):** Warns when `Conversation` (.dlg), `Portrait` (.tga), or any of the 15 `On*` script hooks (.ncs) does not resolve in the configured resource sources. `LinkedToModule` (area transition) is deferred to Phase 3.
+6. **UTD-006 (Resref Existence):** Warns when `Conversation` (.dlg), `Portrait` (.tga), or any `On*` script hook (.ncs) does not resolve in the configured resource sources. `LinkedToModule` (area transition) is deferred to Phase 3.
 
 ### Pending
 

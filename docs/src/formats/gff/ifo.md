@@ -1,6 +1,6 @@
 # IFO Format (Module Info Blueprint)
 
-**Description**: The Module Info (`.ifo`) is the absolute root metadata file for any environment. It dictates global module behavior, handling everything from the starting spawn location, to the local calendar and time-of-day progression, to script execution for global module events.
+A `.ifo` file is a module's own metadata: where the player enters, what the clock reads there, which areas belong to it, and which scripts fire on module-wide events. Inside a save it carries a second layer, the runtime snapshot of the session.
 
 > This page documents IFO's field defaults, the save-game-only blocks gated behind `Mod_IsSaveGame`, and the confirmed-dead NWN-era residue the toolset still writes. Evidence is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against a full K1 install's vanilla `.ifo` corpus and real save files. The tables below are lookup surfaces, meant to be searched rather than read start to end.
 
@@ -21,21 +21,17 @@ The format's field families, as an orientation before the full list.
 | **Module Identity** | The module's tag, localized name, and description | `Mod_Tag`, `Mod_Name`, `Mod_Description` |
 | **Entry Point** | The spawn area, position, and facing used on module entry | `Mod_Entry_Area`, `Mod_Entry_X`, `Mod_Entry_Dir_X` |
 | **Time & Calendar** | Day/night pacing and the module's starting clock | `Mod_MinPerHour`, `Mod_DawnHour`, `Mod_StartYear` |
-| **Global Event Scripts** | The 15 module-wide event hooks | `Mod_OnModLoad`, `Mod_OnClientEntr`, `Mod_OnHeartbeat` |
+| **Global Event Scripts** | The module-wide event hooks | `Mod_OnModLoad`, `Mod_OnClientEntr`, `Mod_OnHeartbeat` |
 | **Area & Cutscene Rosters** | The areas belonging to the module, plus cutscene and expansion metadata | `Mod_Area_list`, `Mod_CutSceneList` |
 | **Save-Only State** | The runtime snapshot a save adds: party roster, tokens, id allocators, and the live clock | `Mod_PlayerList`, `Mod_Tokens`, `Mod_NextObjId0` |
 
-Every label the schema declares is tabulated at [the end of this page](#every-label-the-schema-declares), generated from the schema rather than written by hand.
-
 ## Engine Audits & Decompilation
 
-The following documents the engine's exact load sequence and field requirements for `.ifo` files mapped from `swkotor.exe`.
-
-*(Documented from Ghidra decompilation of `swkotor.exe`. Load path: `CSWSModule::LoadModuleStart` (`0x004c9050`). Save-side writers referenced below: `SaveModuleFinish` (`0x004ca680`) -- which calls `SaveModuleIFOStart` (`0x004c7050`), the function that actually writes `Mod_ID`/`Mod_Creator_ID`/`Mod_Version` -- `SavePlayers` (`0x004c7870`), `SaveLimboCreatures` (`0x004c5bb0`). **Provenance: derived, not attested**, so these rows sit on the [reverse-engineering queue](../index.md#provenance).)*
+*(Documented from Ghidra decompilation of `swkotor.exe`. Load path: `CSWSModule::LoadModuleStart` (`0x004c9050`). Save-side writers referenced below: `SaveModuleFinish` (`0x004ca680`), which calls `SaveModuleIFOStart` (`0x004c7050`), the function that actually writes `Mod_ID`/`Mod_Creator_ID`/`Mod_Version`, plus `SavePlayers` (`0x004c7870`) and `SaveLimboCreatures` (`0x004c5bb0`). **Provenance: derived, not attested**, so these rows sit on the [reverse-engineering queue](../index.md#provenance).)*
 
 ### Module Identity & Structural Rosters
 
-These fields are written on every module save regardless of save-vs-fresh state -- they aren't part of the save-only state covered further down.
+These fields are written on every module save regardless of save-vs-fresh state. They aren't part of the save-only state covered further down.
 
 | Field | Type | Engine Evaluation |
 |---|---|---|
@@ -44,8 +40,8 @@ These fields are written on every module save regardless of save-vs-fresh state 
 | `Mod_Version` | `DWORD` | Written unconditionally alongside `Mod_Creator_ID`. |
 | `Mod_IsSaveGame` | `BYTE` | Defaults to `false` when absent, carried over from the object's own constructed value (which the constructor itself sets to `0` immediately before the read runs) rather than a separately-chosen literal. |
 | `Mod_IsNWMFile` | `BYTE` | Same carry-over mechanism as `Mod_IsSaveGame`: constructor sets `false` first, absence leaves it there. |
-| `Mod_NWMResName` | `CExoString` | Only read at all if the resolved `Mod_IsNWMFile` (from the read above, present or defaulted) is true -- if false, this field is never touched regardless of what the file contains. When the gate is open and the field itself is absent, it carries over the object's constructed empty string, the same nested pattern as `Mod_IsNWMFile` gating `Mod_NWMResName`'s read. |
-| `Mod_Tag` | `CExoString` | Defaults to a literal empty string if missing (not carried over -- the read's own default is a fresh empty string, independent of whatever the constructor set). The result always passes through `SetTag`, which lowercases it, so tags land lowercase whether read from the file or defaulted. |
+| `Mod_NWMResName` | `CExoString` | Only read at all if the resolved `Mod_IsNWMFile` (from the read above, present or defaulted) is true. If false, this field is never touched regardless of what the file contains. When the gate is open and the field itself is absent, it carries over the object's constructed empty string, the same nested pattern as `Mod_IsNWMFile` gating `Mod_NWMResName`'s read. |
+| `Mod_Tag` | `CExoString` | Defaults to a literal empty string if missing, not carried over: the read's own default is a fresh empty string, independent of whatever the constructor set. The result always passes through `SetTag`, which lowercases it, so tags land lowercase whether read from the file or defaulted. |
 | `Mod_Name` | `LocalizedString` | Defaults to an empty localized string if missing, unconditional. |
 | `Mod_Description` | `LocalizedString` | Same as `Mod_Name`: empty localized string if missing, unconditional. |
 | `Mod_Expan_List` | List of Struct | Expansion pack metadata (`Expansion_Name`, `Expansion_ID` per entry). Always written, though the list may legitimately be empty. Each entry is freshly allocated and both fields are unconditional literal stamps if absent: `Expansion_Name` to an empty localized string, `Expansion_ID` to `0`. |
@@ -53,11 +49,13 @@ These fields are written on every module save regardless of save-vs-fresh state 
 
 ### `Mod_ID` is inert, and the length split is incidental
 
-A vanilla module's own `.ifo` (as shipped inside a `.mod` archive) carries a 16-byte `Mod_ID`. Every save-game's bundled `module.ifo` carries 32 bytes. This isn't two encodings of one concept, or a save-only extension of the field with meaningful extra data -- it's an artifact of how the engine reads and re-writes an opaque blob it never interprets.
+A vanilla module's own `.ifo` (as shipped inside a `.mod` archive) carries a 16-byte `Mod_ID`. Every save-game's bundled `module.ifo` carries 32 bytes. This isn't two encodings of one concept, nor a save-only extension of the field with meaningful extra data. It is an artifact of how the engine reads and re-writes an opaque blob it never interprets.
 
 #### The read is capped at 32 bytes and does not zero-pad
 
-`LoadModuleStart` reads `Mod_ID` into a fixed 32-byte destination inside the module object, using a read call capped at 32 bytes regardless of how long the field actually is. A shorter field, like a vanilla module's 16 bytes, only overwrites the first 16 bytes of that destination -- the read does not zero-pad the rest. The destination buffer itself is allocated without any zero-initialization, so whatever the remaining 16 bytes held at allocation time (uninitialized heap memory) is what stays there. `Mod_Creator_ID` and `Mod_Version` live immediately adjacent to `Mod_ID` in this same allocation, purely as a memory-layout convenience; they are distinct GFF fields, not part of `Mod_ID` itself.
+`LoadModuleStart` reads `Mod_ID` into a fixed 32-byte destination, with the read capped at 32 bytes whatever the field's real length. A vanilla module's 16 bytes therefore overwrite only the first half, and nothing zero-pads the rest. The buffer is allocated without zero-initialization, so the upper 16 bytes keep whatever the heap left there.
+
+`Mod_Creator_ID` and `Mod_Version` sit beside `Mod_ID` in that same allocation. They are distinct GFF fields, adjacent as a memory-layout convenience rather than as part of `Mod_ID`.
 
 #### The writer always emits 32 bytes back
 
@@ -65,7 +63,9 @@ It takes them from that same in-memory buffer, unconditionally, regardless of ho
 
 #### Nothing reads it back
 
-Nothing else in the engine reads `Mod_ID` back out. There is no comparison against the target module's own file, no hash check, no "does this save belong to this module" validation anywhere -- confirmed by an exhaustive check of every reference to the field and the buffer it's read into. It's pure write-only round-trip data. Because it's inert, a tool rewriting module info does not need to preserve its bytes for correctness. But matching the engine's own behavior exactly means treating it as a genuinely variable-length blob on read, and not attempting to reconstruct a fixed 32-byte shape on write -- the engine's own 32-byte output for a resaved vanilla module is a side effect of an uninitialized buffer, not a format requirement.
+Nothing reads `Mod_ID` back out. No comparison against the target module's own file, no hash check, no "does this save belong to this module" validation, confirmed by an exhaustive check of every reference to the field and to the buffer it lands in. It is write-only round-trip data.
+
+So a tool rewriting module info need not preserve its bytes for correctness. It should still read the field at whatever length it finds and not synthesize a 32-byte one on write, because the engine's own 32 bytes are a side effect of that uninitialized buffer rather than a requirement of the format.
 
 ### Global State Configurations
 
@@ -81,20 +81,20 @@ Nothing else in the engine reads `Mod_ID` back out. There is no comparison again
 
 | Field | Type | Description |
 |---|---|---|
-| `Mod_DawnHour` | `BYTE` | Dawn hour integer marker. Defaults to `0` if missing -- a plain literal, not the object's constructed value (the constructor doesn't initialize this field to a meaningful hour before the read runs). |
+| `Mod_DawnHour` | `BYTE` | Dawn hour integer marker. Defaults to `0` if missing: a plain literal, not the object's constructed value, since the constructor doesn't initialize this field to a meaningful hour before the read runs. |
 | `Mod_DuskHour` | `BYTE` | Dusk hour integer marker. Defaults to `0` if missing, same as `Mod_DawnHour`. |
-| `Mod_MinPerHour` | `BYTE` | Configuration for exactly how many real-time active gameplay minutes constitute a module hour limit. Defaults to `0` if missing. |
+| `Mod_MinPerHour` | `BYTE` | How many minutes of gameplay make one module hour. Defaults to `0` if missing. |
 
 > [!NOTE]
 > **Day/Night Cycle Computations**
-> The engine continuously computes localized day/night phases explicitly against `Mod_DawnHour`, `Mod_DuskHour`, and the `current_hour`. This dynamically updates an internal state flag denoting: `1`=Day, `2`=Night, `3`=Dawn, `4`=Dusk.
+> The engine derives the day/night phase from `Mod_DawnHour`, `Mod_DuskHour` and the current hour, keeping the result in an internal flag: `1` Day, `2` Night, `3` Dawn, `4` Dusk.
 
 > [!NOTE]
-> **`Mod_MinPerHour`, `Mod_DawnHour`, and `Mod_DuskHour` each default to a literal `0` when absent**, confirmed directly against the read call for all three -- not `2`, `6`, and `18`, values that would look plausible as a real-world minute count and typical dawn/dusk hours but aren't what the engine actually falls back to.
+> **`Mod_MinPerHour`, `Mod_DawnHour`, and `Mod_DuskHour` each default to a literal `0` when absent**, confirmed directly against the read call for all three. Not `2`, `6`, and `18`, values that would look plausible as a real-world minute count and typical dawn/dusk hours but aren't what the engine actually falls back to.
 
 ### Global Event Scripts
 
-Each event is a single `ResRef` field naming a compiled script (`.ncs`) the engine fires when that event occurs. K1 defines **15** module events:
+Each event is a single `ResRef` field naming a compiled script (`.ncs`) the engine fires when that event occurs. K1 defines these module events:
 
 | Field | Fires when |
 |---|---|
@@ -114,8 +114,8 @@ Each event is a single `ResRef` field naming a compiled script (`.ncs`) the engi
 | `Mod_OnPlrRest` | a player rests |
 | `Mod_OnSpawnBtnDn` | a respawn is requested (a multiplayer-era Aurora event) |
 
-- **Asymmetric I/O (equipping).** `Mod_OnEquipItem` is read during module startup (`LoadModuleStart`), but `SaveModuleIFOStart` never writes it back out, so a save-game round-trip silently drops it. In the binary its label sits apart from the other fourteen (which are stored contiguously), matching the one-off handling.
-- **Absent-field default, all 15.** Every script hook, `Mod_OnEquipItem` included, follows one uniform pattern: read with a locally-constructed empty resref as the default and unconditionally stamped into the module's script table, no presence check consulted afterward. `Mod_OnEquipItem`'s asymmetry above is entirely a write-side omission -- on the read side it's handled identically to its 14 siblings.
+- **Asymmetric I/O (equipping).** `Mod_OnEquipItem` is read during module startup (`LoadModuleStart`), but `SaveModuleIFOStart` never writes it back out, so a save-game round-trip silently drops it. In the binary its label sits apart from the rest, which are stored contiguously, matching the one-off handling.
+- **Absent-field default, every hook.** Every script hook, `Mod_OnEquipItem` included, follows one uniform pattern: read with a locally-constructed empty resref as the default and unconditionally stamped into the module's script table, no presence check consulted afterward. `Mod_OnEquipItem`'s asymmetry above is entirely a write-side omission. On the read side it is handled identically to its siblings.
 
 > [!NOTE]
 > **NWM = NeverWinter Module.** `Mod_IsNWMFile` marks a module as a `.nwm`-type module, a format the Odyssey engine inherited from BioWare's Aurora engine (the one behind Neverwinter Nights). When the flag is set, the engine pairs it with `Mod_NWMResName` and skips re-saving the area `ARE ` static into the module's save ERF. The skip is narrow: `SaveModuleFinish` gates the `ARE ` static write behind `is_nwm_file == 0`, while the `GIT` is written unconditionally in `SaveModuleInProgress`. So an NWM save still gets its dynamic `GIT`, just not a re-copied static `ARE `.
@@ -214,12 +214,13 @@ Hak packs are Neverwinter Nights override archives. `SaveModuleIFOStart` writes 
 
 ### More Confirmed-Dead NWN Residue: `Mod_VO_ID`, `Expansion_Pack`, `Mod_GVar_List`
 
-A corpus scan across 117 real `module.ifo` files (vanilla and save-bundled) turned up three more fields alongside the already-documented `Mod_Hak`/`Mod_IsNWMFile` legacy residue, none of which the engine reads or writes anywhere. Confirmed by the same decisive test used elsewhere in this codebase: none of the three field-name strings exist anywhere in `swkotor.exe` at all, which settles it outright -- GFF field access here is string-literal lookup, so a label the binary never spells out can't be read by `LoadModuleStart` or written by `SaveModuleIFOStart`, full stop. There's no read call site to trace and no absent-field default to give, because there's no read at all in any of the three cases.
+A corpus scan across 117 real `module.ifo` files, vanilla and save-bundled, turned up three more fields beside the documented `Mod_Hak`/`Mod_IsNWMFile` residue. **None of the three label strings exists anywhere in `swkotor.exe`.** GFF field access is string-literal lookup, so a label the binary never spells out cannot be read by `LoadModuleStart` or written by `SaveModuleIFOStart`.
+
+That leaves nothing to document per field: no read call site to trace, and no absent-value default to give, because there is no read.
 
 - **`Mod_VO_ID`** (CExoString) is the most notable of the three: it carries a value in 98 of the 117 files scanned, the highest live-value density of any unmodeled field found in this codebase's completeness audits, yet the engine never reads it under any code path. It shares the exact fate of `.uti`'s already-confirmed-dead `VO_ID` field: both look like an authoring-side voice-over production lookup key, and neither has a runtime consumer in K1. Model it as dead/toolset-only rather than a live field with a meaningful default.
-- **`Expansion_Pack`** (WORD) is present in every file and always `0`. This is NWN/Aurora expansion-selector residue, consistent with the `Mod_IsNWMFile`/`Mod_Hak` precedents on this same format -- a real, unrelated `Expansion_ID`/`Expansion_Name` pair exists in the binary (used by `Mod_Expan_List`, already modeled), but `Expansion_Pack` itself is a different, unread label.
+- **`Expansion_Pack`** (WORD) is present in every file and always `0`. This is NWN/Aurora expansion-selector residue, consistent with the `Mod_IsNWMFile`/`Mod_Hak` precedents on this same format. A real, unrelated `Expansion_ID`/`Expansion_Name` pair exists in the binary, used by `Mod_Expan_List` and already modelled, but `Expansion_Pack` itself is a different, unread label.
 - **`Mod_GVar_List`** (List) is present in every file and always empty. K1's actual campaign-global mechanism lives exclusively in the save-scoped [`GLOBALVARS.res`](../save/globalvars.md) (`GVT `), a completely separate system with no code path connecting it back to this module-scoped field. `Mod_GVar_List` is NWN module-format residue that happens to share vocabulary with the real mechanism, nothing more.
-
 
 ---
 
@@ -232,15 +233,15 @@ Implemented under `rakata_lint::rules::ifo`.
 1. **IFO-001 (Direction Fallback):** Warns when `Mod_Entry_Dir_X` and `Mod_Entry_Dir_Y` are both `0.0`. The engine substitutes a hard fallback heading of `(1.0, 0.0)` only when `Mod_Entry_Dir_Y` is *absent* from the GFF; a value that is present but `(0.0, 0.0)` is left as a degenerate heading with no facing.
 2. **IFO-002 (XP Dead-Scaling):** Reports at info severity when `Mod_XPScale == 0`. The engine parses `Mod_XPScale` and never applies it to awarded XP, so the field is inert and a zero halts nothing. Zero is the trigger because it is the value somebody writes when they are trying to switch XP off, and the point of the diagnostic is to tell them the edit does nothing.
 3. **IFO-003 (Eternal Day/Night Bounds):** Warns when `Mod_DawnHour == Mod_DuskHour`. When the two are equal the engine skips the entire dawn/dusk/night computation and locks the phase to `1` (Day), so the module is stuck in perpetual daylight.
-4. **IFO-004 (Void Area Initialization):** Errors when `Mod_Area_list` is empty; directly faults the load cycle.
-5. **IFO-005 (Dangling NWM Structure):** Warns when `Mod_IsNWMFile=true` without `Mod_NWMResName`; evaluates to an unstable execution state.
+4. **IFO-004 (Void Area Initialization):** Errors when `Mod_Area_list` is empty, which fails the module load.
+5. **IFO-005 (Dangling NWM Structure):** Warns when `Mod_IsNWMFile=true` without `Mod_NWMResName`; the gate opens on a name the file never supplies, leaving the module marked NWM with an empty resource name.
 6. **IFO-007 (Limbo Creature Struct Id):** Errors when an element of the module's own [`Creature List`](#limbo-creatures) does not carry struct id `4`. Same constant and same silent skip as [GIT's area creatures](git.md#each-object-list-has-its-own-struct-id), and a mismatch costs a party member out of a save with nothing recording it. Reads the raw GFF, since a struct id does not survive `from_gff`. Applies to any IFO carrying the list rather than to saves specifically: the read sits outside the save-game gate and runs on every module load.
 
 ### Phase 2 (resource existence, requires `LintContext`)
 
 Implemented under `rakata_lint::rules::ifo_range`.
 
-7. **IFO-006 (Resref Existence):** Warns when `Mod_Entry_Area` (.are), any `Mod_Area_list[i].Area_Name` (.are), or any of the 15 `Mod_On*` script hooks (.ncs) does not resolve in the configured resource sources.
+7. **IFO-006 (Resref Existence):** Warns when `Mod_Entry_Area` (.are), any `Mod_Area_list[i].Area_Name` (.are), or any `Mod_On*` script hook (.ncs) does not resolve in the configured resource sources.
 
 ### Pending
 

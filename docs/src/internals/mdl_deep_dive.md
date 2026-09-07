@@ -92,8 +92,9 @@ Once the blob is in memory, `InputBinary::Reset` at `0x004a1030` walks the model
 | +0x84  | animation scale          | f32, default 1.0. ASCII: `setanimationscale`.            |
 | +0x88  | supermodel name          | `char[32]`, null-terminated. Drives recursive model load. |
 | +0xA8  | node array (secondary)   | Relocated if non-zero.                                    |
-| +0xAC  | MDX vertex pool offset   | Source offset into MDX data (consumed into a GL pool).    |
-| +0xB0  | MDX data size            | Size of the vertex-pool copy.                             |
+| +0xAC  | GL vertex pool handle    | `RequestPool` writes it here, over the file's source offset. |
+| +0xB0  | MDX data size            | Size of the vertex-pool copy. Read twice by `Reset`.      |
+| +0xB4  | unread                   | Neither `Reset` nor `ResetLite` touches it.               |
 | +0xB8  | name offsets array ptr   | Relocated; count at +0xBC. Array entries also relocated.  |
 
 Two fields deserve special mention:
@@ -109,7 +110,9 @@ Two fields deserve special mention:
 > [!NOTE]
 > **The table above is the loaded struct, not the file.** `Reset` relocates pointers and populates fields that carry nothing on disk, so several offsets legitimately read differently in the two forms, `+0x4C` holds a plain `2` in the file and `GetType() | 0x80` in memory, and `+0x00`, `+0x04` and `+0x48` are meaningless until load. The on-disk map lives in `crates/rakata-formats/src/mdl/mod.rs`. Comparing the two without tracking which moment each describes invents contradictions.
 >
-> Two rows here cannot be checked against files. `+0xAC` is zero in every model indexed by a retail `chitin.key`, which is consistent with a runtime-populated field but means no file can confirm what it holds. And the radius "default 7.0" is a distribution rather than an observed default: about four models in five carry 7.0, nearly all the rest carry 40.0, and exactly one carries 13000.0.
+> `+0xAC` is the clearest case on this page. Its file value is the offset the MDX copy starts from, zero in every model indexed by a retail `chitin.key`, and `Reset` overwrites that same word with the GL pool handle a few instructions later. A file can only ever show you the first meaning.
+>
+> The radius "default 7.0" is a distribution rather than an observed default: about four models in five carry 7.0, nearly all the rest carry 40.0, and exactly one carries 13000.0.
 
 ## The node tree
 
@@ -530,25 +533,23 @@ Read left column then right; the numbering is continuous across the two.
 
 The MDX file contains interleaved vertex data, positions, normals, UVs, tangent space, colours, packed into records of width given by the mesh `vertex_stride` field, aligned into per-mesh blocks with sentinel-float terminators separating them. It looks exactly like what you'd expect a GPU vertex buffer to look like.
 
-**Nothing in the load-time reset chain reads it.** That much is traced:
+**`InputBinary::Reset` uploads the whole buffer to OpenGL, and nothing after that point reads it again.**
 
-*Level: **traced**, and scoped. The five steps below were read through `InputBinary::Read` (`0x004a1260`) and the reset chain it calls. The negative in step 4 is exhaustive over that chain rather than a failure to find something. It says nothing about any stage after the chain returns.*
+*Level: **traced**, through `InputBinary::Read` (`0x004a1260`) and `InputBinary::Reset` (`0x004a1030`), which has exactly one call site.*
 
 1. Read the MDX file into a buffer.
 2. Call `Reset(mdl_content, mdx_content, resource)`.
-3. `Reset` passes the MDX pointer as a third parameter through the whole reset chain (`ResetMdlNode`, `ResetTriMeshParts`, …). Every downstream function accepts it.
-4. **No function in the chain reads it.** `ResetTriMeshParts` even overwrites its copy to use as a loop counter.
-5. Back in `InputBinary::Read`, the MDX buffer is freed.
+3. `Reset` requests a GL pool sized by the model header's `+0xB0`, locks it, `memcpy`s `+0xB0` bytes out of the MDX buffer starting at the offset in `+0xAC`, unlocks it, and registers the pool handle for later freeing. The upload is inlined here rather than delegated, sitting between the supermodel resolution and the node-tree recursion.
+4. `Reset` then passes the MDX pointer down the rest of the chain (`ResetMdlNode`, `ResetTriMeshParts`, …), and **no function below it reads through the pointer.** `ResetTriMeshParts` overwrites its copy to reuse the register as a loop counter.
+5. Back in `InputBinary::Read`, the CPU-side buffer is freed, the pool having already taken a copy.
 
-**The engine does read it. It uploads the block to OpenGL raw**, which is why the reset chain never dereferences the pointer it is handed. Nothing on the CPU side has to look inside a buffer that is going to the GPU untouched, so a trace of that chain finds no reader and is still perfectly consistent with the file being essential.
+That the downstream chain never dereferences the pointer is what the upload predicts: nothing on the CPU side has to look inside a block already sitting in GL memory. Three findings elsewhere on the page describe the same operation from other angles:
 
-That resolves what this page once treated as an open question, and it agrees with three things established elsewhere on the page:
-
-- **The model header carries an MDX pool offset and size.** `+0xAC` is documented in [the field map](#model-header) as a source offset *into MDX data*, consumed into a GL pool, with `+0xB0` giving its size. That pool is the upload.
+- **The model header's `+0xAC` and `+0xB0` are the copy's source and length**, which is what step 3 consumes them as. See [the field map](#model-header) for what `+0xAC` becomes afterwards.
 - **Skinned models have nowhere else to get bone weights.** [The skin section](#skin-mesh-0x061) establishes that the `weights` array is empty in every vanilla model and that binary models carry per-vertex bone data *exclusively in MDX*. A skinned character deforms because the data arrives this way.
-- **The per-attribute slots are offsets into an MDX vertex record**, and [their evidence column](#mdx-vertex-layout) cites `LightPartTriMesh` and `PartTriMesh` reading position, normal, colour and UV at those offsets. Those are the attribute offsets the upload is described by.
+- **The per-attribute slots are offsets into an MDX vertex record**, and [their evidence column](#mdx-vertex-layout) cites `LightPartTriMesh` and `PartTriMesh` reading position, normal, colour and UV at those offsets. Those are the attribute offsets the uploaded block is read by.
 
-Step 5 fits the same shape: copying a slice into a GL pool and then freeing the CPU-side buffer is the ordinary end of that operation.
+`InputBinary::ResetLite` (`0x004a11b0`) is a second, lighter reset path that skips the vertex pool entirely: it calls `FindModel` and `MaxTree::ResetFreeLists`, then recurses `ResetMdlNodeLite` and `UpdateAnimFootprint` over the animation array and node tree, with no pool request anywhere in it.
 
 So **MDX is load-bearing, and a writer must get it right.** An all-zero or malformed MDX is not a file the engine tolerates by ignoring.
 
@@ -639,10 +640,6 @@ this field has to be bitwise, since NaN does not equal itself.
 
 ## Open questions
 
-- **The stage that uploads MDX.** That the engine reads the file and hands it to
-  OpenGL raw is settled; which function does it is not. The candidates are
-  `InternalPostProcess` (`0x0043cf00`), `RequestPool` and `LightPartTriMesh`.
-  `InputBinary::ResetLite` (`0x004a11b0`) has also never been read.
 - **The four bytes at mesh +0x140.** The constructor zeroes them and no known
   function touches them. Every other field in the mesh extra-header is either
   confirmed through Ghidra cross-referencing or confirmed unused; this one is

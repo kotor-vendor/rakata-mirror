@@ -89,9 +89,9 @@ That chain is not a guess about how the blocks are usually arranged. Followed on
 | `+0x84` | `animation_scale` | `f32` | |
 | `+0x88` | `supermodel_name` | `char[32]` | NUL-terminated, spanning `+0x88..+0xA8`. Uses the literal string `NULL` for "none". |
 | `+0xA8` | `off_anim_root` | `u32` | Content-relative. Equals `root_node_ptr` in the large majority of models. |
-| `+0xAC` | loader-populated | `u32` | Zero in every retail model. The loaded struct uses it as the MDX vertex-pool source offset; see the [deep dive's model header](../../internals/mdl_deep_dive.md#model-header). |
-| `+0xB0` | `mdx_size` | `u32` | Matches the companion file's real length in every retail model. |
-| `+0xB4` | `mdx_offset` | `u32` | Zero in every retail model. |
+| `+0xAC` | `mdx_source_offset` | `u32` | Where in the `.mdx` the vertex-pool copy starts. Zero in every retail model, so the copy runs from the beginning. `InputBinary::Reset` reads it and then overwrites the word with the GL pool handle, so the [loaded struct](../../internals/mdl_deep_dive.md#model-header) holds something else entirely. |
+| `+0xB0` | `mdx_size` | `u32` | Matches the companion file's real length in every retail model. Read twice: once to size the GL pool, once as the copy length. |
+| `+0xB4` | unread | `u32` | Zero in every retail model, and nothing reads it. `Reset` consumes both neighbours and never touches this word, and `ResetLite` does not reference it either. |
 | `+0xB8` | `name_offsets_ptr` | `u32` | Content-relative, to an array of `u32` string offsets. |
 | `+0xBC` | `name_count` | `u32` | |
 

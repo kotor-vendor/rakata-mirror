@@ -2,7 +2,7 @@
 
 The `.mdx` format is a companion file that always pairs with a `.mdl` model. It holds lists of raw 3D coordinates (vertices), and every mesh in the `.mdl` carries an offset into it.
 
-**The engine reads it and uploads the block to OpenGL raw.** Nothing in the load-time reset chain dereferences the pointer, which is exactly what a straight upload looks like from the CPU side: no code there has to look inside a buffer bound for the GPU. Write it correctly. See [what the trace covers](#what-the-trace-covers).
+**`InputBinary::Reset` copies the whole block into an OpenGL pool at load, and nothing afterwards reads it again.** The rest of the reset chain is handed the pointer and never looks inside, which is what a straight upload leaves behind: no CPU-side code has to read a buffer already sitting in GL memory. Write it correctly. See [what the trace covers](#what-the-trace-covers).
 
 ## At a Glance
 | Property | Value |
@@ -36,20 +36,18 @@ The derivation of these rules, including how the sentinels were found and how th
 
 ### What the trace covers
 
-`InputBinary::Read` loads the file into a buffer, passes the pointer down the whole reset chain, and frees it. **No function in that chain ever reads through it**, and `ResetTriMeshParts` goes as far as overwriting its copy of the pointer to reuse the register as a loop counter. That is [traced](../../internals/mdl_deep_dive.md#the-mdx-file-and-who-reads-it), step by step through named functions, and it is exhaustive over the chain.
+`InputBinary::Read` loads the file into a buffer and hands it to `InputBinary::Reset` (`0x004a1030`), which performs the upload inline: `GLRender::RequestPool` for a pool sized by the model header's `+0xB0`, `LockPool`, a `memcpy` of that many bytes out of the buffer starting at the offset in `+0xAC`, `UnlockPool`, and the handle registered for later freeing. `Read` then releases the CPU-side buffer, the pool having taken its copy.
 
-That result is about the reset chain, not about the file. The engine consumes MDX by handing the block to OpenGL, so the absence of a CPU-side reader is what the upload predicts rather than evidence against it. Three findings in [the deep dive](../../internals/mdl_deep_dive.md#the-mdx-file-and-who-reads-it) show the same thing from the other side: the model header carries an MDX pool offset at `+0xAC` and its size at `+0xB0`, feeding a GL pool; binary models carry per-vertex bone weights nowhere but MDX, so a skinned character deforms on the strength of it; and the mesh header's per-attribute offset slots are offsets into an MDX vertex record, with `LightPartTriMesh` and `PartTriMesh` reading at them.
+Only after that does `Reset` pass the pointer down the rest of the chain, and **nothing below it reads through the pointer**: `ResetTriMeshParts` goes as far as overwriting its copy to reuse the register as a loop counter. That is [traced](../../internals/mdl_deep_dive.md#the-mdx-file-and-who-reads-it) through named functions, and `Reset` has exactly one call site, so this is the whole load path rather than one of several.
 
-Freeing the buffer at the end of load fits that too: copying a slice into a GL pool and then releasing the CPU-side copy is the ordinary shape of the operation.
-
-Which function performs the upload is still open. `InternalPostProcess`, `RequestPool` and `LightPartTriMesh` are the candidates.
+Three findings in [the deep dive](../../internals/mdl_deep_dive.md#the-mdx-file-and-who-reads-it) describe the same operation from other angles: `+0xAC` and `+0xB0` are the copy's source offset and length; binary models carry per-vertex bone weights nowhere but MDX, so a skinned character deforms on the strength of it; and the mesh header's per-attribute offset slots are offsets into an MDX vertex record, with `LightPartTriMesh` and `PartTriMesh` reading at them.
 
 ### Loading and Lifecycle
 
 | Pipeline Event | Ghidra Provenance & Engine Behavior |
 |---|---|
 | **Memory Wrapping** | Triggered immediately alongside the `.mdl`. The wrapper dynamically outlines the exact byte-count of `.mdx` data required (`wrapper + 0x08`). |
-| **Buffer Liberation** | The buffer is allocated at load and freed before `InputBinary::Read` returns. The contents go to a GL pool before that free, which the model header's `+0xAC` and `+0xB0` name as the pool's source offset and size. |
+| **Buffer Liberation** | The buffer is allocated at load and freed before `InputBinary::Read` returns. `Reset` has already copied it into a GL pool by then, using the model header's `+0xAC` as the source offset and `+0xB0` as the length. |
 
 ### TriMesh Structural Addressing
 

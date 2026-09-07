@@ -49,7 +49,7 @@ Two more flat resources sit beside the module ERFs and `REPUTE`:
 The [deep dive](../../internals/save_deep_dive.md#the-companion-pool-and-the-shared-inventory) covers when each is written and read.
 
 > [!NOTE]
-> This list is the resources you can rely on, not a closed inventory. The archive is built by sweeping an entire working directory wholesale, so an unrelated leftover file can occasionally ride along -- a `PC` (UTC) resource in particular, a party-leader-swap artifact with nothing to do with saving. It's covered as its own case on the [deep dive](../../internals/save_deep_dive.md#the-stray-pc-file-a-party-leader-swap-artifact-not-a-save-artifact) so it doesn't get mistaken for a fourth deliberate flat resource.
+> This list is the resources you can rely on, not a closed inventory. The archive is built by sweeping an entire working directory wholesale, so an unrelated leftover file can occasionally ride along, a `PC` (UTC) resource in particular, which is a party-leader-swap artifact with nothing to do with saving. It's covered as its own case on the [deep dive](../../internals/save_deep_dive.md#the-stray-pc-file-a-party-leader-swap-artifact-not-a-save-artifact) so it doesn't get mistaken for a fourth deliberate flat resource.
 
 ### Templates versus snapshots
 

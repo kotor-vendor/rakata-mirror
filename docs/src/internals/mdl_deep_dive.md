@@ -1,6 +1,6 @@
 # The MDL/MDX Format
 
-> BioWare's Aurora/Odyssey engine stores 3D models in a pair of files: `.mdl` and `.mdx`. This page documents what's inside them, how the engine consumes them, and -- occasionally -- why they look the way they do. Evidence throughout is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against hex dumps of vanilla assets and community references (`kotorblender`, `mdledit`, `mdlops`, `pykotor`, `reone`, `xoreos`).
+> BioWare's Aurora/Odyssey engine stores 3D models in a pair of files: `.mdl` and `.mdx`. This page documents what's inside them, how the engine consumes them, and, occasionally, why they look the way they do. Evidence throughout is drawn from Ghidra decompilation of `swkotor.exe` (K1 GOG build), cross-checked against hex dumps of vanilla assets and community references (`kotorblender`, `mdledit`, `mdlops`, `pykotor`, `reone`, `xoreos`).
 
 ## Overview
 
@@ -14,7 +14,7 @@ At a glance:
 | Resource type ID | `2002` (MDL), `3008` (MDX) in KEY/BIF              |
 | Rust reference   | [View `rakata_formats::Mdl` in Rustdocs](/rakata/api/rakata_formats/mdl/) |
 
-A model is a tree of *nodes*. Each node carries a transform (position + orientation), an animation track ("controllers"), and -- depending on its type -- geometry, light parameters, particle-emitter configuration, a skinning skeleton, a lightsaber blade, and so on. One MDL file can carry multiple named animations that operate on that tree.
+A model is a tree of *nodes*. Each node carries a transform (position + orientation), an animation track ("controllers"), and, depending on its type, geometry, light parameters, particle-emitter configuration, a skinning skeleton, a lightsaber blade, and so on. One MDL file can carry multiple named animations that operate on that tree.
 
 One design choice explains the format's surprising shape, so that comes first.
 
@@ -66,11 +66,11 @@ Note: the wrapper is *not* part of the model data. Byte 12 of the on-disk file i
 
 The MDL blob uses three distinct flavours of "pointer". Keep them straight:
 
-1. **MDL-relative offsets** -- the vast majority. Relocated to absolute pointers by `Reset*` functions. On re-serialization, they must be rewritten back to relative offsets.
-2. **MDX-file byte offsets** -- used by a few fields (e.g. per-mesh `mdx_data_offset` at +0x144) to locate vertex data in the separate MDX file.
-3. **String pointers** -- themselves MDL-relative, but pointing into a string table at the end of the blob, pointed to by the name-offsets array at model +0xB8.
+1. **MDL-relative offsets**, the vast majority. Relocated to absolute pointers by `Reset*` functions. On re-serialization, they must be rewritten back to relative offsets.
+2. **MDX-file byte offsets**, used by a few fields such as the per-mesh `mdx_data_offset` at +0x144, to locate vertex data in the separate MDX file.
+3. **String pointers**, themselves MDL-relative, but pointing into a string table at the end of the blob, pointed to by the name-offsets array at model +0xB8.
 
-Each mesh node carries *two* similarly named fields: `mdx_data_offset` at +0x144 (an MDX *file* offset) and `vert_array_offset` at +0x148 (a content-relative pointer to embedded position data). Conflating them produced one of the nastier bugs in this reader's history (see [War stories](#war-stories-and-implementation-history) below).
+Each mesh node carries *two* similarly named fields: `mdx_data_offset` at +0x144 (an MDX *file* offset) and `vert_array_offset` at +0x148 (a content-relative pointer to embedded position data). They are adjacent, they are both u32, and they point into different files. Conflating them loses the MDX offset on read and overwrites the content pointer on write; see [what this means for `mdx_data_offset`](#what-this-means-for-mdx_data_offset).
 
 ### Model header
 
@@ -82,7 +82,7 @@ Once the blob is in memory, `InputBinary::Reset` at `0x004a1030` walks the model
 | +0x04  | `ModelParseField` vptr   | Populated at load time.                                  |
 | +0x28  | root node offset         | Relocated. `ResetMdlNode` recurses from here.            |
 | +0x48  | resource handle          | Populated at load time.                                  |
-| +0x4C  | type byte                | `GetType() | 0x80` -- bit 7 marks "binary-loaded".         |
+| +0x4C  | type byte                | `GetType() | 0x80`, bit 7 marks "binary-loaded".         |
 | +0x50  | classification           | Bit flag; all eight values are attested. See [the format page](../formats/models/mdl.md#classification). |
 | +0x54  | ref count                |                                                          |
 | +0x58  | animations array ptr     | Relocated; count at +0x5C.                               |
@@ -98,22 +98,22 @@ Once the blob is in memory, `InputBinary::Reset` at `0x004a1030` walks the model
 
 Two fields deserve special mention:
 
-- **+0x50 classification** is the model's high-level category (Character, Door, Tile, …). It's never read during the `Reset` pass -- it's carried through as part of the memory-mapped blob and consulted at runtime. It is a bit flag rather than a small enumeration, which is why the values jump; a sweep of a retail install attests all eight defined bits. The set and its counts are on [the format page](../formats/models/mdl.md#classification).
+- **+0x50 classification** is the model's high-level category (Character, Door, Tile, …). It's never read during the `Reset` pass: it's carried through as part of the memory-mapped blob and consulted at runtime. It is a bit flag rather than a small enumeration, which is why the values jump; a sweep of a retail install attests all eight defined bits. The set and its counts are on [the format page](../formats/models/mdl.md#classification).
 
-- **+0x88 supermodel name** is a 32-byte ASCII name occupying `+0x88..+0xA8`. Loading a model with a supermodel triggers a recursive `FindModel` call for that name -- think of supermodels as CSS-style inheritance, where animation data and bones defined on the parent are available to the child.
+- **+0x88 supermodel name** is a 32-byte ASCII name occupying `+0x88..+0xA8`. Loading a model with a supermodel triggers a recursive `FindModel` call for that name, think of supermodels as CSS-style inheritance, where animation data and bones defined on the parent are available to the child.
 
   The 32-byte width is settled by corpus reasoning alone, with no decompilation, and the method transfers to any field whose length is in doubt. The competing reading is `char[36]`, which runs to `+0xAC` and swallows the word at `+0xA8`. The longest supermodel name in a retail install is 15 characters, so under that reading those four bytes fall inside the string and have to be NUL in every model. They are non-zero in every model, and they hold a valid content offset that matches the geometry root pointer in the large majority of files. A 32-byte name followed by a separate pointer field is the only reading that survives.
 
   Every vanilla model writes this field, using the literal string `NULL` for "no supermodel" rather than leaving it empty, so an empty name is not the sentinel a reader should test for.
 
 > [!NOTE]
-> **The table above is the loaded struct, not the file.** `Reset` relocates pointers and populates fields that carry nothing on disk, so several offsets legitimately read differently in the two forms -- `+0x4C` holds a plain `2` in the file and `GetType() | 0x80` in memory, and `+0x00`, `+0x04` and `+0x48` are meaningless until load. The on-disk map lives in `crates/rakata-formats/src/mdl/mod.rs`. Comparing the two without tracking which moment each describes invents contradictions.
+> **The table above is the loaded struct, not the file.** `Reset` relocates pointers and populates fields that carry nothing on disk, so several offsets legitimately read differently in the two forms, `+0x4C` holds a plain `2` in the file and `GetType() | 0x80` in memory, and `+0x00`, `+0x04` and `+0x48` are meaningless until load. The on-disk map lives in `crates/rakata-formats/src/mdl/mod.rs`. Comparing the two without tracking which moment each describes invents contradictions.
 >
 > Two rows here cannot be checked against files. `+0xAC` is zero in every model indexed by a retail `chitin.key`, which is consistent with a runtime-populated field but means no file can confirm what it holds. And the radius "default 7.0" is a distribution rather than an observed default: about four models in five carry 7.0, nearly all the rest carry 40.0, and exactly one carries 13000.0.
 
 ## The node tree
 
-The root node sits at model +0x28. From there, children are reached through a standard in-memory array layout: `ptr + count_used + count_allocated` at offsets +0x2C, +0x30, +0x34. This three-u32 pattern is BioWare's `CExoArrayList` and shows up *everywhere* in the format -- any time you see "12 bytes of array header", this is what it is.
+The root node sits at model +0x28. From there, children are reached through a standard in-memory array layout: `ptr + count_used + count_allocated` at offsets +0x2C, +0x30, +0x34. This three-u32 pattern is BioWare's `CExoArrayList` and shows up *everywhere* in the format. Any time you see "12 bytes of array header", this is what it is.
 
 ### Base node layout (80 bytes)
 
@@ -122,7 +122,7 @@ All node types begin with the same 80-byte header:
 | Offset | Size | Field                        | Notes                                           |
 |--------|------|------------------------------|-------------------------------------------------|
 | +0x00  | u16  | `node_type`                  | Flag bitmask. Drives type dispatch.             |
-| +0x02  | u16  | `node_id`                    | Sequential `0..N-1`.                            |
+| +0x02  | u16  | `node_id`                    | Sequential `0..N-1`. On an animation node this is the key matching a keyframe node to its geometry-side skeleton bone. |
 | +0x04  | u16  | `name_index`                 | Index into the model's name table. See below.   |
 | +0x06  | u16  | padding                      | Always zero.                                    |
 | +0x08  | u32  | name pointer                 | Relocated. Points into the string table.        |
@@ -138,11 +138,13 @@ All node types begin with the same 80-byte header:
 > A small sample makes the duplicate reading tempting: across four models the two fields agree on every node. Widening to every node in every model indexed by a retail `chitin.key`, they disagree in roughly one node in six, so a clean small sample is luck rather than structure.
 >
 > What settles it is not that `+0x04` looks like a name index but that it behaves as one without exception: it is always less than the model's `name_count`, and it resolves through the name-offsets array to a NUL-terminated string in every node measured. Those two tests are weak on their own, since the always-zero `+0x06` would pass them too; it is the divergence from `node_id` that rules the duplicate reading out.
+>
+> Getting this pair backwards is visible rather than subtle. Reading `node_id` from `+0x04` gives every animation node the same value, so every keyframe targets the root bone and characters freeze in T-pose with no skeletal motion at all.
 
 A few conventions worth noting:
 
 - **Quaternion order is `(w, x, y, z)`.** Confirmed via `Gob::GetOrientation` at `0x004499a0` which copies fields in that order. Identity quaternion is `[1.0, 0.0, 0.0, 0.0]`. The Rust API uses the same convention.
-- **Position and orientation are read directly from the blob.** They're *not* relocated -- they're inline values, not pointers.
+- **Position and orientation are read directly from the blob.** They're *not* relocated, being inline values rather than pointers.
 - **Only two fields need relocation in the base header**: name pointer at +0x08 and parent pointer at +0x0C.
 
 `InputBinary::ResetMdlNodeParts` at `0x004a0b60` handles the base relocations and then recurses: for each entry in the children array, relocate the child pointer and call `ResetMdlNode` on it.
@@ -168,7 +170,7 @@ A few conventions worth noting:
 
 The type values are stored as a lookup table in the executable at `0x00740a18` (12 × u32).
 
-Though the type codes are shaped like a bitmask -- `HEADER=0x01`, `LIGHT=0x02|HEADER`, `EMITTER=0x04|HEADER`, `TRIMESH=0x20|HEADER`, `SKIN=0x40|TRIMESH`, `SABER=0x800|TRIMESH`, and so on -- the dispatch is an exact value match, not individual bit checks. The bitmask structure *is* meaningful (skin is a superset of trimesh, for instance), it's just not how the engine branches.
+The type codes are shaped like a bitmask: `HEADER=0x01`, `LIGHT=0x02|HEADER`, `EMITTER=0x04|HEADER`, `TRIMESH=0x20|HEADER`, `SKIN=0x40|TRIMESH`, `SABER=0x800|TRIMESH`, and so on. The dispatch is still an exact value match rather than individual bit checks. The bitmask structure *is* meaningful, skin being a superset of trimesh, but it is not how the engine branches.
 
 ### Size summary
 
@@ -176,7 +178,7 @@ Every node type has a known fixed size, both on disk and in memory:
 
 | Flag    | Type      | Total | Base | Extra | Extends   |
 |---------|-----------|-------|------|-------|-----------|
-| 0x0001  | Base      | 80    | 80   | 0     | --         |
+| 0x0001  | Base      | 80    | 80   | 0     | |
 | 0x0003  | Light     | 172   | 80   | 92    | MdlNode   |
 | 0x0005  | Emitter   | 304   | 80   | 224   | MdlNode   |
 | 0x0009  | Camera    | 80    | 80   | 0     | MdlNode   |
@@ -189,17 +191,17 @@ Every node type has a known fixed size, both on disk and in memory:
 | 0x0401  | Trigger   | 80    | 80   | 0     | MdlNode   |
 | 0x0821  | Saber     | 432   | 412  | 20    | TriMesh   |
 
-Verified via `ParseNode`'s `operator_new(size)` calls and Ghidra struct definitions. All mesh subtypes extend `MdlNodeTriMesh` -- their extra data begins at node offset +0x19C, immediately after the TriMesh block.
+Verified via `ParseNode`'s `operator_new(size)` calls and Ghidra struct definitions. All mesh subtypes extend `MdlNodeTriMesh`, their extra data begins at node offset +0x19C, immediately after the TriMesh block.
 
 ## Node types in depth
 
 ### The lightweight types
 
-**Camera (0x009)** has no extra data. Same 80-byte footprint as the base node. `ResetMdlNode` dispatches to `ResetMdlNodeParts` only. There are no camera-specific ASCII fields either -- the ASCII parser also falls through to the base handler.
+**Camera (0x009)** has no extra data. Same 80-byte footprint as the base node. `ResetMdlNode` dispatches to `ResetMdlNodeParts` only. There are no camera-specific ASCII fields either: the ASCII parser also falls through to the base handler.
 
 **Reference (0x011)** carries just two fields in 36 extra bytes: a 32-byte `ref_model` name and a 4-byte `reattachable` flag. Both inline (no pointers to relocate).
 
-**Trigger (0x401)** -- the decompiled `ResetMdlNode` explicitly returns void without calling any reset function for this type. It is also **unattested**: counted across every node in every model indexed by a retail `chitin.key`, it has zero instances, which makes it the third such type beside camera (`0x009`) and anim mesh (`0x0A1`).
+**Trigger (0x401)**: the decompiled `ResetMdlNode` explicitly returns void without calling any reset function for this type. It is also **unattested**: counted across every node in every model indexed by a retail `chitin.key`, it has zero instances, which makes it the third such type beside camera (`0x009`) and anim mesh (`0x0A1`).
 
 ### Light (0x003)
 
@@ -233,11 +235,11 @@ These offsets are the same in the file and in memory, since the node is copied w
 | +0x28        | `flarecolorshifts`  | `CExoArrayList<Vector>`               | ptr relocated      |
 | +0x34        | `texturenames`      | `CExoArrayList<char*>` (each ptr too!) | all ptrs relocated |
 
-Lights also drive their colour, radius, shadow radius, vertical displacement, and multiplier via controllers (types `0x4C`, `0x58`, `0x60`, `0x64`, `0x8C`) -- these live in the base node's controller arrays, not in the light-specific block.
+Lights also drive their colour, radius, shadow radius, vertical displacement and multiplier via controllers (types `0x4C`, `0x58`, `0x60`, `0x64`, `0x8C`). Those live in the base node's controller arrays rather than in the light-specific block.
 
 ### Emitter (0x005)
 
-Emitters are 304 bytes and -- pleasantly -- contain no relocatable pointers. Everything is inline: a fistful of floats and ints, four 32-byte name fields (`update`, `render`, `blend`, `texture`), and a 16-byte `chunk_name`. The full field map is in the [appendix](#emitter-field-map).
+Emitters are 304 bytes and, pleasantly, contain no relocatable pointers. Everything is inline: a fistful of floats and ints, four 32-byte name fields (`update`, `render`, `blend`, `texture`), and a 16-byte `chunk_name`. The full field map is in the [appendix](#emitter-field-map).
 
 The most important field is `update` at extra offset +0x20. It's the emitter *type string*, a case-sensitive selector against:
 
@@ -261,7 +263,7 @@ At a high level:
 
 - **Runtime function pointers** (+0x00, +0x04): written by the constructor. Zero on disk; never consumed from a file.
 - **Faces array** (+0x08): CExoArrayList of `MaxFace` (32 bytes each). See [Face layout](#face-layout) below.
-- **Bounding volumes** (+0x14..+0x38): bbox min, bbox max, bounding sphere (radius + centre xyz). The sphere is the one actually consumed at runtime -- `PartTriMesh::GetMinimumSphere` hierarchically unions it with children's spheres for culling. These sphere fields have no ASCII-parser equivalent; they're exclusively binary-format fields written by the BioWare toolset.
+- **Bounding volumes** (+0x14..+0x38): bbox min, bbox max, bounding sphere (radius + centre xyz). The sphere is the one actually consumed at runtime: `PartTriMesh::GetMinimumSphere` hierarchically unions it with children's spheres for culling. These sphere fields have no ASCII-parser equivalent; they're exclusively binary-format fields written by the BioWare toolset.
 - **Material** (+0x3C..+0x54): diffuse RGB, ambient RGB, `transparencyhint`.
 - **Textures** (+0x58..+0x98): `texture_0` (primary/diffuse) and `texture_1` (secondary/lightmap), each a 32-byte null-terminated string, plus 32 bytes of padding up to +0xE8.
 - **UV animation** (+0xEC..+0xF8): `uv_direction_x`, `uv_direction_y`, `uv_jitter`, `uv_jitter_speed`. Gated by `animate_uv` (+0xE8).
@@ -269,7 +271,7 @@ At a high level:
 - **Counts and flags** (+0x130..+0x13B): `vertex_count` (u16), `texture_channel_count` (u16), six 1-byte booleans (`light_mapped`, `rotate_texture`, `is_background_geometry`, `shadow`, `beaming`, `render`).
 - **Tail** (+0x13C..+0x14B): `total_surface_area`, one unresolved reserved slot, `mdx_data_offset`, `vertex_data_ptr`.
 
-Out of 332 bytes, 61 fields are fully confirmed through Ghidra cross-referencing, 5 are confirmed-unused, 1 is "very likely" (the always-3 `indices_per_face`), and exactly 1 remains unresolved (the 4 bytes at +0x140, which the constructor initializes to zero and no known function ever touches).
+Across the 332-byte extra header, every field is either confirmed through Ghidra cross-referencing or confirmed unused, apart from two. `indices_per_face` is "very likely", being always `3`, and the four bytes at `+0x140` are unresolved: the constructor zeroes them and no known function touches them.
 
 #### MDX vertex layout
 
@@ -277,13 +279,13 @@ The flags field at extra +0x100 is a bitmask describing what each MDX vertex rec
 
 | Bit   | Component        | Size      |
 |-------|------------------|-----------|
-| 0x01  | position         | 3×f32 (12B) -- always set |
+| 0x01  | position         | 3×f32 (12B), always set |
 | 0x02  | UV1 / `tverts0`  | 2×f32 (8B)  |
 | 0x04  | UV2 / `tverts1`  | 2×f32 (8B)  |
 | 0x08  | UV3 / `tverts2`  | 2×f32 (8B)  |
 | 0x10  | UV4 / `tverts3`  | 2×f32 (8B)  |
-| 0x20  | normal           | 3×f32 (12B) -- always set |
-| 0x80  | tangent space    | 3×3×f32 (36B) -- bump-mapped meshes |
+| 0x20  | normal           | 3×f32 (12B), always set |
+| 0x80  | tangent space    | 3×3×f32 (36B), bump-mapped meshes |
 
 Common patterns in vanilla K1: `0x21` (pos+norm only, 24B stride), `0x23` (+UV1, 32B), `0x27` (+UV2, 40B), `0xA7` (+tangent, 76B).
 
@@ -307,7 +309,7 @@ Note that **vertex colours have no flag bit**. Their presence is signalled by th
 > [!NOTE]
 > **The engine doesn't trust any of these values on load.** `InternalPostProcess` at `0x0043cf00` recomputes the flags, stride, per-attribute offsets, and `mdx_data_offset` from scratch, based on which vertex components are actually present in the node's arrays. It also recomputes vertex normals via edge cross products, and re-derives the bounding box and sphere. The on-disk values preserve the compiler's original output, but they're cosmetic from the engine's perspective.
 
-This has a consequence for tooling: you can largely get away with wrong values in these fields as long as your mesh is otherwise valid, because the engine will fix them up at load time. But a correct writer should still populate them -- community tools (kotorblender, mdledit) depend on them, and the BioWare build pipeline does too.
+This has a consequence for tooling: you can largely get away with wrong values in these fields as long as your mesh is otherwise valid, because the engine will fix them up at load time. But a correct writer should still populate them, community tools (kotorblender, mdledit) depend on them, and the BioWare build pipeline does too.
 
 ### Skin mesh (0x061)
 
@@ -335,11 +337,11 @@ This has a consequence for tooling: you can largely get away with wrong values i
 >
 > **One positive reason to call it padding was looked for and was not there.** `MdlNodeSkin` totals 512 bytes, and a round power of two invites the reading that the struct was sized to a pool allocator rather than packed from fields, which would make the untouched spans deliberate slack. The sibling node structs refute it: `PartLightsaber` is 432 bytes and `PartEmitter` is 504, neither of them round. So 512 is a coincidence of this one struct, not a sign of a size policy, and the padding reading gains nothing from it. Recorded as a checked negative rather than dropped, because the next person to notice 512 will have the same idea.
 
-The `weights` array deserves a call-out. A 52-byte `SkinVertexWeight` struct exists and is fully specified by the ASCII parser -- 4 bone names, 4 weights, some metadata -- but in the binary path, `ResetSkin` never relocates its pointer, and a corpus scan of all 968 skin nodes across 2832 vanilla models found **zero non-empty** `weights` arrays. Binary models store per-vertex bone data exclusively in MDX (via dedicated bone-weight and bone-index offsets), and the `weights` CExoArray is just a 12-byte zero blob on disk.
+The `weights` array deserves a call-out. A 52-byte `SkinVertexWeight` struct exists and is fully specified by the ASCII parser, carrying four bone names, four weights and some metadata. In the binary path `ResetSkin` never relocates its pointer, and a scan of every skin node in the vanilla corpus found **zero non-empty** `weights` arrays. Binary models store per-vertex bone data exclusively in MDX, through dedicated bone-weight and bone-index offsets, and the `weights` CExoArray is a 12-byte zero blob on disk.
 
 ### AnimMesh (0x0A1)
 
-56 extra bytes. Carries a `sample_period` scalar and two CExoArrayList fields (`anim_verts`, `anim_t_verts`) for time-sampled vertex animation. The remaining six fields (three pointers + three counts + some padding) are runtime-only and zero on disk. No community tool (kotorblender, mdledit, kotormax, reone, xoreos, pykotor) parses AnimMesh nodes -- this may be the first structured reader for the type.
+56 extra bytes. Carries a `sample_period` scalar and two CExoArrayList fields (`anim_verts`, `anim_t_verts`) for time-sampled vertex animation. The remaining six fields (three pointers + three counts + some padding) are runtime-only and zero on disk. No community tool (kotorblender, mdledit, kotormax, reone, xoreos, pykotor) parses AnimMesh nodes, so this may be the first structured reader for the type.
 
 One peculiarity: `ResetAnim` processes the extra data *before* calling `ResetTriMeshParts`, the reverse of every other mesh subtype. The reason is not obvious.
 
@@ -347,7 +349,7 @@ One peculiarity: `ResetAnim` processes the extra data *before* calling `ResetTri
 
 The simplest mesh subtype, 28 extra bytes. Four fields: a per-vertex `constraints` CExoArrayList, and three inline floats (`displacement`, `tightness`, `period`) that parameterize the soft-body simulation. A single conditional pointer at the tail is relocated only when the TriMesh vertex count is non-zero.
 
-Dangly meshes are BioWare's hack for cloth and hair -- rigged to the skeleton like a skin mesh, but with simulation parameters that let parts of the geometry lag and swing.
+Dangly meshes are BioWare's hack for cloth and hair, rigged to the skeleton like a skin mesh, but with simulation parameters that let parts of the geometry lag and swing.
 
 ### AABB walkmesh (0x221)
 
@@ -364,7 +366,7 @@ The AABB tree is a flattened binary search tree written in DFS preorder. Each no
 | +0x20  | 4    | `face_index`             | i32. Leaves: ≥ 0. Internal: −1.              |
 | +0x24  | 4    | `split_direction_flags`  | Axis bitmask: 1=+X, 2=+Y, 4=+Z, 8=−X, 16=−Y, 32=−Z |
 
-Note that `right_child` comes before `left_child` in the struct -- this is the actual field order, not a typo. Matches Ghidra and the `mdledit`/`mdlops` implementations.
+Note that `right_child` comes before `left_child` in the struct. That is the actual field order, not a typo. Matches Ghidra and the `mdledit`/`mdlops` implementations.
 
 Leaf nodes have `left = 0`, `right = 0`, `face_index ≥ 0`, `split_direction_flags = 0`. Internal nodes have both children non-zero, `face_index = -1`, and flags computed from the child bounding-box separation. The format is the classic spatial subdivision tree used for fast triangle lookups during pathfinding and collision queries.
 
@@ -372,7 +374,7 @@ Leaf nodes have `left = 0`, `right = 0`, `face_index ≥ 0`, `split_direction_fl
 
 ### Lightsaber (0x821)
 
-20 extra bytes -- small but architecturally notable:
+20 extra bytes, small but architecturally notable:
 
 | Saber offset | Field              | Notes                               |
 |--------------|--------------------|-------------------------------------|
@@ -382,9 +384,9 @@ Leaf nodes have `left = 0`, `right = 0`, `face_index ≥ 0`, `split_direction_fl
 | +0x0C        | GL vertex pool ID  | Runtime-only (set by `RequestPool`)  |
 | +0x10        | GL index pool ID   | Runtime-only                         |
 
-Three arrays of exactly 176 vertices each (`NUM_SABER_VERTS = 176`, confirmed by kotorblender): position, UV, normal. The saber blade is a fixed-topology mesh -- BioWare pre-baked the geometry as a flexible band that can be animated by swinging the endpoint controllers.
+Three arrays of exactly 176 vertices each (`NUM_SABER_VERTS = 176`, confirmed by kotorblender): position, UV, normal. The saber blade is a fixed-topology mesh, BioWare pre-baked the geometry as a flexible band that can be animated by swinging the endpoint controllers.
 
-Unlike Skin/Dangly/AnimMesh, the saber uses the *base* TriMesh `gen_vertices` and `remove_temporary_array` callbacks. Its geometry doesn't morph dynamically at the vertex-processing level -- the animation is in the controller track.
+Unlike Skin/Dangly/AnimMesh, the saber uses the *base* TriMesh `gen_vertices` and `remove_temporary_array` callbacks. Its geometry doesn't morph dynamically at the vertex-processing level; the animation is in the controller track.
 
 ## Controllers and animation
 
@@ -412,21 +414,36 @@ Two families is the extent of it. Both sides were independently traced for the b
 
 The `value_type_and_flags` byte at +0x0C has a compound encoding that is easy to misread:
 
-- **Low nibble** (`& 0x0F`) -- value-type discriminator: `1`=float, `2` or `4`=quaternion, `3`=vector. Selects the interpolation path (`Lerp`/`Slerp`/`VectorLerp`).
-- **High nibble** (`& 0xF0`) -- flags. `0x10` signals Bezier interpolation, which triples the per-keyframe value count (each keyframe is value + in-tangent + out-tangent).
+- **Low nibble** (`& 0x0F`), value-type discriminator: `1`=float, `2` or `4`=quaternion, `3`=vector. Selects the interpolation path (`Lerp`/`Slerp`/`VectorLerp`).
+- **High nibble** (`& 0xF0`), flags. `0x10` signals Bezier interpolation, which triples the per-keyframe value count (each keyframe is value + in-tangent + out-tangent).
 - **Special case**: for orientation controllers (type code 20) with raw byte value `== 2`, the keyframe is a *compressed quaternion* packed into a single `u32`, not two f32 values.
 
-The low nibble happens to coincide with the "number of floats per keyframe row" for simple cases (1, 3, 4), which is why the earlier interpretation of this byte as `column_count` mostly worked -- until it didn't. See [the controller bug](#controller-column-count-encoding) below.
+> [!WARNING]
+> **Do not use the raw byte as a float count.** The low nibble coincides with
+> the floats-per-row for the simple cases (`1`, `3`, `4`), so a reader that
+> takes the byte at face value works on ordinary position, orientation and
+> scale tracks and then fails on two shapes that are common in vanilla content.
+>
+> A Bezier controller sets `0x10`, so a raw `3` arrives as `0x13`. Read as a
+> count that is 19 columns rather than 9. An integral-orientation controller
+> carries raw `2`, which means one packed `u32` per row rather than two floats.
+>
+> Both failures desynchronize the shared float pool: consuming the wrong number
+> of values for one controller shifts every controller after it in the same
+> node, so animation past the first affected keyframe reads from a window of
+> unrelated data. Decode with `& 0x0F` plus the two special cases, and keep the
+> raw byte in a field of its own, `raw_column_count`, if you intend to write the
+> file back.
 
 ### Self-describing rows
 
-Because `value_type_and_flags` is inline in each controller header, the binary format is entirely *self-describing* for animation data. The reader doesn't need a lookup table mapping type codes to column counts -- it reads the flags byte and knows how many floats to consume per row.
+Because `value_type_and_flags` is inline in each controller header, the binary format is entirely *self-describing* for animation data. The reader doesn't need a lookup table mapping type codes to column counts: it reads the flags byte and knows how many floats to consume per row.
 
-This is useful because vanilla K1 contains controller type codes (`0x68`, `0x188`) that aren't documented in any community reference. Trying to parse these with a closed enum caused 517 of 2832 vanilla MDLs (18.3%) to fail. `MdlControllerType` is therefore a newtype `struct MdlControllerType(u32)` with named constants for the three universally-confirmed base types (`POSITION = 8`, `ORIENTATION = 20`, `SCALE = 36`) and accepts any other u32 losslessly.
+This matters because vanilla K1 contains controller type codes (`0x68`, `0x188`) documented in no community reference. A closed enum fails on roughly one vanilla model in six. `MdlControllerType` is therefore a newtype `struct MdlControllerType(u32)` with named constants for the three universally-confirmed base types (`POSITION = 8`, `ORIENTATION = 20`, `SCALE = 36`), accepting any other u32 losslessly.
 
 ### Base vs type-specific controllers
 
-Three controllers are universal -- they exist on every node type:
+Three controllers are universal, they exist on every node type:
 
 | ASCII name     | Code | Columns | Meaning                                |
 |----------------|------|---------|----------------------------------------|
@@ -509,42 +526,39 @@ Read left column then right; the numbering is continuous across the two.
 
 *The whole vocabulary is **traced**, from four functions covering the base node, meshes, lights and emitters. **The set is closed rather than sampled**: every call site of the three controller-registration routines in the binary falls inside those four, so no other node type has a vocabulary of its own. Addresses are recorded per table in `mdl/ascii_names.rs`.*
 
-## The MDX file: a mystery
+## The MDX file, and who reads it
 
-Now for the strangest part of the format.
+The MDX file contains interleaved vertex data, positions, normals, UVs, tangent space, colours, packed into records of width given by the mesh `vertex_stride` field, aligned into per-mesh blocks with sentinel-float terminators separating them. It looks exactly like what you'd expect a GPU vertex buffer to look like.
 
-The MDX file contains interleaved vertex data -- positions, normals, UVs, tangent space, colours -- packed into records of width given by the mesh `vertex_stride` field, aligned into per-mesh blocks with sentinel-float terminators separating them. It looks exactly like what you'd expect a GPU vertex buffer to look like.
+**Nothing in the load-time reset chain reads it.** That much is traced:
 
-And the K1 engine **never reads it**.
-
-*Level: **traced**. The five steps below were read through `InputBinary::Read` (`0x004a1260`) and the reset chain it calls, and the negative in step 4 is exhaustive over that chain rather than a failure to find something.*
-
-Here's the complete trace through `InputBinary::Read`:
+*Level: **traced**, and scoped. The five steps below were read through `InputBinary::Read` (`0x004a1260`) and the reset chain it calls. The negative in step 4 is exhaustive over that chain rather than a failure to find something. It says nothing about any stage after the chain returns.*
 
 1. Read the MDX file into a buffer.
 2. Call `Reset(mdl_content, mdx_content, resource)`.
 3. `Reset` passes the MDX pointer as a third parameter through the whole reset chain (`ResetMdlNode`, `ResetTriMeshParts`, …). Every downstream function accepts it.
-4. **No function ever reads it.** `ResetTriMeshParts` even overwrites its copy to use as a loop counter.
+4. **No function in the chain reads it.** `ResetTriMeshParts` even overwrites its copy to use as a loop counter.
 5. Back in `InputBinary::Read`, the MDX buffer is freed.
 
-At no point does any vertex-related code path consume MDX data. `InternalGenVertices` builds vertex buffers from `verts_arrays`, which lives in the MDL content blob. `ProcessVerts` recomputes normals from geometry. `LightPartTriMesh` reads from the GL pool populated at +0xAC of the model header -- which is sourced from the MDL content, not the MDX file.
+**The engine does read it. It uploads the block to OpenGL raw**, which is why the reset chain never dereferences the pointer it is handed. Nothing on the CPU side has to look inside a buffer that is going to the GPU untouched, so a trace of that chain finds no reader and is still perfectly consistent with the file being essential.
 
-So where does the vertex data actually come from? From a parallel set of position-only arrays stored inside the MDL content blob, pointed to by `vert_array_offset` at mesh +0x148 (content-relative), with additional UV/colour/normal data in the `MdlNodeTriMeshVertArrays` structures.
+That resolves what this page once treated as an open question, and it agrees with three things established elsewhere on the page:
 
-The MDX file, in short, is a redundant interleaved copy of data that the K1 engine could reconstruct from the MDL alone. Most likely theories for why it exists:
+- **The model header carries an MDX pool offset and size.** `+0xAC` is documented in [the field map](#model-header) as a source offset *into MDX data*, consumed into a GL pool, with `+0xB0` giving its size. That pool is the upload.
+- **Skinned models have nowhere else to get bone weights.** [The skin section](#skin-mesh-0x061) establishes that the `weights` array is empty in every vanilla model and that binary models carry per-vertex bone data *exclusively in MDX*. A skinned character deforms because the data arrives this way.
+- **The per-attribute slots are offsets into an MDX vertex record**, and [their evidence column](#mdx-vertex-layout) cites `LightPartTriMesh` and `PartTriMesh` reading position, normal, colour and UV at those offsets. Those are the attribute offsets the upload is described by.
 
-- **Build-pipeline artifact**. BioWare's Aurora engine (Neverwinter Nights) may have used the MDX format directly, and the K1 pipeline inherited the file-layout convention without the consuming code path.
-- **Toolset requirement**. Third-party editors and the BioWare toolset itself may still parse MDX for authoring workflows.
-- **`ResetLite` path**. There's a separate "lightweight" loader (`InputBinary::ResetLite` at `0x004a11b0`) that may use MDX for a reduced in-memory representation -- unverified.
+Step 5 fits the same shape: copying a slice into a GL pool and then freeing the CPU-side buffer is the ordinary end of that operation.
 
-For Rakata, this has two consequences:
+So **MDX is load-bearing, and a writer must get it right.** An all-zero or malformed MDX is not a file the engine tolerates by ignoring.
 
-1. **Engine-functional MDX is near-trivial.** Any MDX file the K1 engine happily ignores is a valid MDX file. You could write all zeros and the game would run.
-2. **Round-trip-accurate MDX requires the per-mesh terminator convention** (described next), because community tools *do* read MDX, and byte-identical round-trip is a useful correctness check.
+Where the engine gets vertex data on the paths that *were* traced: `InternalGenVertices` builds vertex buffers from `verts_arrays`, which lives in the MDL content blob, and `ProcessVerts` recomputes normals from geometry. There is a parallel set of position-only arrays inside the MDL content blob, pointed to by `vert_array_offset` at mesh +0x148, with additional UV, colour and normal data in the `MdlNodeTriMeshVertArrays` structures. How those relate to the MDX upload, whether as a fallback or as data the post-process stage supersedes, is not traced.
+
+**Round-trip-accurate MDX requires the per-mesh terminator convention** described next, because community tools do read MDX and byte-identical round-trip is a useful correctness check. Our own reader treats MDX as the source of vertex data, which is why `read_mdl` takes it as a parameter.
 
 ### Per-mesh terminators and alignment
 
-Empirically, vanilla MDX files are larger than `sum(vertex_count × stride)`. Across 2832 vanilla K1 models, 2445 have MDX files with excess bytes, totalling 3,278,456 bytes corpus-wide.
+Empirically, vanilla MDX files are larger than `sum(vertex_count × stride)`. Nearly every model in the corpus has an MDX with excess bytes.
 
 The excess has structure. After each mesh's vertex data, there's a **terminator row** of exactly one stride's worth of bytes, beginning with three sentinel floats and padded with zeros:
 
@@ -553,7 +567,7 @@ The excess has structure. After each mesh's vertex data, there's a **terminator 
 | Non-skin (`type & 0x40 == 0`) | 10,000,000.0 | `00 96 18 4B` |
 | Skin (`type & 0x40 != 0`)      | 1,000,000.0  | `00 24 74 49` |
 
-Corpus sentinel detection: 6,973 non-skin sentinels, 6 skin sentinels, 0 unknown patterns.
+A corpus sweep finds only those two sentinel values and no unknown pattern, with the non-skin form vastly the more common of the two.
 
 Between meshes, the cursor is padded to the next 16-byte boundary. The last mesh has no trailing alignment:
 
@@ -571,18 +585,29 @@ For stride-24 meshes, the gap between meshes is either 24 or 32 bytes depending 
 
 ### Mesh ordering in MDX
 
-Non-skin meshes come first, then skin meshes. Within each group, the order is DFS-traversal-of-the-tree -- mostly. About 27% of vanilla models exhibit a compiler-specific permutation that defers "second children" of paired parents until after all their siblings' first children. This is reproducible for our own output (if we write DFS, we read DFS), but not for byte-identical round-trip of every BioWare file.
+Non-skin meshes come first, then skin meshes. Within each group the order is a DFS traversal of the tree, mostly. About a quarter of vanilla models show a compiler-specific permutation that defers the "second children" of paired parents until after all their siblings' first children. That is reproducible for our own output, since writing DFS means reading DFS, but not for a byte-identical round trip of every BioWare file.
 
-Writing in standard DFS order (non-skin first, skin second) produces semantically identical MDX data with the correct total size. 1784 of 2444 models match byte-for-byte; the remaining 660 have the non-standard compiler ordering.
+Writing in standard DFS order, non-skin first and skin second, produces semantically identical MDX data with the correct total size. Most vanilla models then match byte-for-byte, and the rest differ only in that ordering.
 
 ### What this means for `mdx_data_offset`
 
 The mesh header has *two* adjacent u32 fields at +0x144 and +0x148:
 
 - **+0x144 `mdx_data_offset`**: per-mesh byte offset into the MDX file. Used by community tools to seek directly to that mesh's vertex block. The engine also uses this after `InternalPostProcess` overwrites it with a GL-pool offset.
-- **+0x148 `vert_array_offset`**: content-relative pointer to the position-only vertex data embedded in the MDL content blob. Used by the engine during load. `ResetTriMeshParts` relocates it by adding the MDL content base -- not the MDX base -- to the stored offset.
+- **+0x148 `vert_array_offset`**: content-relative pointer to the position-only vertex data embedded in the MDL content blob. Used by the engine during load. `ResetTriMeshParts` relocates it by adding the MDL content base, not the MDX base, to the stored offset.
 
-An earlier revision of this implementation conflated the two fields under a single `MDX_OFFSET = 0x148` constant for several months, which caused the reader to lose the MDX offset entirely and the writer to overwrite the content pointer with an MDX offset. Full story in [War stories](#war-stories-and-implementation-history).
+**A reader should seek to `mdx_data_offset` per mesh rather than tracking a
+cumulative cursor.** A cursor assumes the non-skin-first DFS ordering, and a
+substantial fraction of vanilla models do not match it, so vertex data lands on
+the wrong mesh nodes. Seeking per mesh is also what kotorblender and mdledit do.
+The two figures recorded for that fraction disagree; see
+[MDX per-mesh seeking](#mdx-per-mesh-seeking).
+
+Note that a self-round-trip cannot catch this. Writing and reading the same
+wrong assumption agrees with itself, which checks the tool against its own
+output rather than against vanilla. The cumulative-cursor logic is still correct
+in a *writer*, which produces its own layout and backpatches the offset field;
+it is the reader that has to trust what the file says.
 
 ## Face layout
 
@@ -596,79 +621,176 @@ Faces are 32-byte records (`MaxFace`) stored in the TriMesh `faces` CExoArray:
 | +0x14  | 6    | `adjacent`        | 3×u16     | Indices of adjacent faces (for AABB/pathfinding). |
 | +0x1A  | 6    | `vertex_indices`  | 3×u16     | Triangle vertex indices.                        |
 
-The plane normal and distance are pre-computed by the BioWare toolset. They can be re-derived from the geometry but the binary format preserves them. The adjacency graph is what makes AABB walkmesh lookups fast -- each triangle points to its neighbours, enabling constant-time stepping during pathfinding.
+The plane normal and distance are pre-computed by the BioWare toolset. They can
+be re-derived from the geometry but the binary format preserves them. The
+adjacency graph is what makes AABB walkmesh lookups fast: each triangle points
+to its neighbours, enabling constant-time stepping during pathfinding.
 
-An early version of our reader assumed 12-byte faces (just the vertex indices). This led to every 2.67th "face" being interpreted from garbage bytes belonging to the next face's plane normal. It was masked by synthetic round-trip tests -- write wrong, read wrong, match! -- and only caught when vanilla-file validation found vertex indices exceeding the mesh's vertex count.
+**The stride is 32 bytes, not the 12 that the vertex indices alone would
+suggest.** Reading 12 puts every third face or so on garbage belonging to the
+next face's plane normal. A synthetic round-trip will not catch it, because
+writing and reading the same wrong stride agrees with itself. What catches it is
+bounds-checking vertex indices against the mesh's own vertex count on a vanilla
+file.
+
+One vanilla model, `w_dblsbr_001`, carries NaN in a face's `plane_normal` and
+`plane_distance`, because one of its faces is degenerate. Any comparison over
+this field has to be bitwise, since NaN does not equal itself.
+
+## Open questions
+
+- **The stage that uploads MDX.** That the engine reads the file and hands it to
+  OpenGL raw is settled; which function does it is not. The candidates are
+  `InternalPostProcess` (`0x0043cf00`), `RequestPool` and `LightPartTriMesh`.
+  `InputBinary::ResetLite` (`0x004a11b0`) has also never been read.
+- **The four bytes at mesh +0x140.** The constructor zeroes them and no known
+  function touches them. Every other field in the mesh extra-header is either
+  confirmed through Ghidra cross-referencing or confirmed unused; this one is
+  neither.
+- **The compiler's MDX traversal.** About a quarter of vanilla models defer the
+  "second children" of paired parents until after all their siblings' first
+  children. The pattern is described but not derived, so it cannot be
+  reproduced from a node tree.
+- **Model header `+0xAC`.** Zero in every model indexed by a retail
+  `chitin.key`, which is consistent with a runtime-populated field but means no
+  file can confirm what it holds.
+- **Controller code families beyond the base transforms and light colour.** The
+  identity between a controller's `type_code` and its target field offset in the
+  `Part` struct was traced for those two families only. Nothing here establishes
+  it for the rest.
 
 ## War stories and implementation history
 
-A brief chronicle of the bugs found while building the Rust reader/writer, because the "how we know this" is often as useful as the "what we know".
+A chronicle of the bugs found while building the Rust reader and writer,
+because the "how we know this" is often as useful as the "what we know". Each
+of these cost real time, and most of them looked like something else first.
 
 ### The 12-byte face bug
 
-**Described above.** The `MaxFace` stride is 32 bytes, not 12. Caught by vertex-index bounds checking against vanilla files.
+The `MaxFace` stride is 32 bytes, not the 12 the vertex indices alone suggest.
+Reading 12 put every third face or so on garbage belonging to the next face's
+plane normal.
+
+Synthetic round-trip tests masked it completely. Write wrong, read wrong, match.
+It only surfaced when vanilla-file validation found vertex indices exceeding the
+mesh's own vertex count.
 
 ### Mesh header size corrections
 
-The whole mesh extra-header was misunderstood for a long time. A sample of the corrections, all fixed in late February 2026:
+The mesh extra-header was misunderstood for a long time. A sample of the
+corrections, all fixed in late February 2026:
 
-- `VERTEX_COUNT` offset was 0x9E → actually 0x130
-- `MDX_OFFSET` was 0xB8 → actually two separate fields at 0x144 and 0x148
-- `VERTEX_STRUCT_SIZE` was 0xBC → actually 0xFC
-- `MESH_EXTRA_SIZE` was 200 bytes → actually 332 (0x14C)
-- `RENDER` boolean was missing entirely → added at 0x139
-- `SHADOW` boolean was missing entirely → added at 0x137
+- `VERTEX_COUNT` offset was 0x9E, actually 0x130
+- `MDX_OFFSET` was 0xB8, actually two separate fields at 0x144 and 0x148
+- `VERTEX_STRUCT_SIZE` was 0xBC, actually 0xFC
+- `MESH_EXTRA_SIZE` was 200 bytes, actually 332 (0x14C)
+- `RENDER` boolean was missing entirely, added at 0x139
+- `SHADOW` boolean was missing entirely, added at 0x137
 
-All of these stemmed from extrapolating offsets from partial hex dumps rather than decompiling the struct. Ghidra's `MdlNodeTriMesh` struct definition settled the whole thing -- once the Ghidra type was aligned, the field offsets fell out directly.
+All of these stemmed from extrapolating offsets from partial hex dumps rather
+than decompiling the struct. Ghidra's `MdlNodeTriMesh` struct definition settled
+the whole thing: once the Ghidra type was aligned, the field offsets fell out
+directly.
 
 ### Controller column-count encoding
 
-Our reader initially used the raw `value_type_and_flags` byte (at controller +0x0C) directly as a float count per row. This worked for the common case (position=3, orientation=4, scale=1) but broke in two scenarios:
+Our reader initially used the raw `value_type_and_flags` byte at controller
++0x0C directly as a float count per row. This worked for the common case
+(position=3, orientation=4, scale=1) and broke in two scenarios:
 
-- **Bezier controllers** set bit 0x10, turning `raw=3` (Bezier position) into a byte value of `0x13` = 19 columns, not 9.
-- **Integral orientation**: ORIENTATION controllers with raw byte `== 2` mean "compressed quaternion packed into one u32 per row", not "2 f32 values per row".
+- **Bezier controllers** set bit 0x10, turning `raw=3` (Bezier position) into a
+  byte value of `0x13` = 19 columns, not 9.
+- **Integral orientation**: ORIENTATION controllers with raw byte `== 2` mean
+  "compressed quaternion packed into one u32 per row", not "2 f32 values per
+  row".
 
-The integral-orientation case was the more painful bug: a `c_dewback` scan showed 876 integral-orientation controllers; `c_rancor` had 1,212. Reading 2 floats instead of 1 consumed double the expected data, desynchronizing every subsequent controller in the data array. Every node's animation after the first compressed-quaternion keyframe was reading from a shifted window of garbage.
+The integral-orientation case was the more painful bug. A `c_dewback` scan
+showed 876 integral-orientation controllers; `c_rancor` had 1,212. Reading 2
+floats instead of 1 consumed double the expected data, desynchronizing every
+subsequent controller in the data array. Every node's animation after the first
+compressed-quaternion keyframe was reading from a shifted window of garbage.
 
-Fix: decode the raw byte with `& 0x0F` masking plus the two special cases (Bezier multiplies by 3; integral orientation uses 1 u32 per row regardless). The raw byte is preserved in a `raw_column_count` field for round-trip fidelity.
+Fix: decode the raw byte with `& 0x0F` masking plus the two special cases
+(Bezier multiplies by 3; integral orientation uses 1 u32 per row regardless).
+The raw byte is preserved in a `raw_column_count` field for round-trip
+fidelity.
 
 ### Animation node_number at +0x02
 
-The 80-byte node header's first 8 bytes are `type_flags (u16)`, `node_number (u16)`, `name_index (u16)`, `padding (u16)`. Our offset map had `NODE_ID = 0x04`, which pointed to `name_index`, not `node_number`.
+The 80-byte node header's first 8 bytes are `type_flags (u16)`,
+`node_number (u16)`, `name_index (u16)`, `padding (u16)`. Our offset map had
+`NODE_ID = 0x04`, which pointed to `name_index`, not `node_number`.
 
-For animation nodes specifically, `node_number` is the engine's key for matching animation keyframe nodes to their geometry-side skeleton bones. Writing zeros at +0x02 and stuffing the name_index at +0x04 meant *every* animation node had `node_number = 0`, so every keyframe targeted the root bone. Visually: characters froze in T-pose with no skeletal motion whatsoever.
+For animation nodes specifically, `node_number` is the engine's key for matching
+animation keyframe nodes to their geometry-side skeleton bones. Writing zeros at
++0x02 and stuffing the name_index at +0x04 meant *every* animation node had
+`node_number = 0`, so every keyframe targeted the root bone. Visually:
+characters froze in T-pose with no skeletal motion whatsoever.
 
-Fix: read `node_number` from +0x02 explicitly; derive `name_index` from the name map at +0x04.
+Fix: read `node_number` from +0x02 explicitly; derive `name_index` from the name
+map at +0x04.
 
 ### MDX per-mesh seeking
 
-Our MDX reader used a cumulative cursor assuming non-skin-first DFS ordering. For the ~51% of vanilla models where MDX layout doesn't match that assumption, vertex data was assigned to the wrong mesh nodes. Self-round-trip tests couldn't detect this -- we were reading and writing the same wrong assignment, which is a consistency check for the tool's own output, not for correctness against vanilla.
+Our MDX reader used a cumulative cursor assuming non-skin-first DFS ordering.
+For the vanilla models whose MDX layout doesn't match that assumption,
+vertex data was assigned to the wrong mesh nodes. Self-round-trip tests couldn't
+detect this: we were reading and writing the same wrong assignment, which is a
+consistency check for the tool's own output rather than for correctness against
+vanilla.
 
-Fix: seek to `info.mdx_data_offset` (the +0x144 field) for each mesh, matching kotorblender and mdledit behaviour. The cumulative-cursor logic remains in the *writer*, which produces its own layout and backpatches the offset field; the *reader* trusts whatever the file says.
+Fix: seek to `info.mdx_data_offset` (the +0x144 field) for each mesh, matching
+kotorblender and mdledit behaviour. The cumulative-cursor logic remains in the
+*writer*, which produces its own layout and backpatches the offset field; the
+*reader* trusts whatever the file says.
 
 ### Name-table dead entries
 
-220 vanilla K1 models have name tables containing entries that no node references. These turn out to be walkmesh node names (`*_wok`, `*_pwk`, `*_dwk` variants) from BioWare's build pipeline, which apparently shared a single name table across the MDL and WOK outputs.
+220 vanilla K1 models have name tables containing entries that no node
+references. These turn out to be walkmesh node names (`*_wok`, `*_pwk`, `*_dwk`
+variants) from BioWare's build pipeline, which apparently shared a single name
+table across the MDL and WOK outputs.
 
-The engine only performs indexed lookups via `name_index`; it never iterates the full table or validates the count. Extra entries are harmless dead weight.
+The engine only performs indexed lookups via `name_index`; it never iterates the
+full table or validates the count. Extra entries are harmless dead weight.
 
-Decision: not preserved. Our writer builds the name table from the node tree (matching kotorblender and mdledit), producing files that are functionally identical but 20–80 bytes shorter. This is a known, benign size delta -- not a parity bug.
+Decision: not preserved. Our writer builds the name table from the node tree
+(matching kotorblender and mdledit), producing files that are functionally
+identical but 20 to 80 bytes shorter. This is a known, benign size delta rather
+than a parity bug.
 
 ### Emitter controller code verification
 
-All 48 emitter controller type codes were independently verified against the engine binary via Ghidra. For each, we located the `__stricmp` call for the ASCII field name and traced the controller type value stored on match. Every code matched mdledit's `ReturnControllerName` table exactly -- no additions, no omissions.
+All 48 emitter controller type codes were independently verified against the
+engine binary via Ghidra. For each, we located the `__stricmp` call for the
+ASCII field name and traced the controller type value stored on match. Every
+code matched mdledit's `ReturnControllerName` table exactly, with no additions
+and no omissions.
 
-One naming correction: the engine's canonical string for code 200 is `"lightningZigzag"` (camelCase Z). mdledit has `"lightningzigzag"` (all lowercase). Functionally identical because the engine uses `__stricmp` (case-insensitive), but the engine's capitalization is now what we emit.
+One naming correction: the engine's canonical string for code 200 is
+`"lightningZigzag"` (camelCase Z). mdledit has `"lightningzigzag"` (all
+lowercase). Functionally identical because the engine uses `__stricmp`, but the
+engine's capitalization is now what we emit.
 
 ### Corpus validation status
 
-As of 2026-02-24: **2832/2832 (100%)** structural round-trip success (parse → write → parse → compare). This was achieved after fixing three comparison issues in the test harness:
+As of 2026-02-24: **2832/2832 (100%)** structural round-trip success (parse,
+write, parse, compare). This was achieved after fixing three comparison issues
+in the test harness:
 
-1. **NaN ≠ NaN (IEEE 754)**: 1559 false failures -- floats containing NaN don't equal themselves. Fixed with bitwise `f32::to_bits()` comparison.
-2. **Parent index ordering**: 135 mismatches from depth-first vs. original node ordering. The binary format preserves node ordering but our parent-index reconstruction uses DFS. Semantically equivalent, numerically different -- skipped in comparison.
-3. **Face NaN values**: exactly one model (`w_dblsbr_001`) has NaN in its pre-computed plane_normal/plane_distance, because one of its faces is degenerate. Round-trips correctly once NaN-aware comparison is used.
+1. **NaN != NaN (IEEE 754)**: 1559 false failures, because floats containing NaN
+   don't equal themselves. Fixed with bitwise `f32::to_bits()` comparison.
+2. **Parent index ordering**: 135 mismatches from depth-first versus original
+   node ordering. The binary format preserves node ordering but our parent-index
+   reconstruction uses DFS. Semantically equivalent, numerically different, so
+   skipped in comparison.
+3. **Face NaN values**: exactly one model (`w_dblsbr_001`) has NaN in its
+   pre-computed plane_normal and plane_distance, because one of its faces is
+   degenerate. Round-trips correctly once NaN-aware comparison is used.
 
-Byte-level MDL/MDX equality is a separate target -- 1784 of 2444 MDX files match byte-for-byte, with the remaining 660 showing the non-standard BioWare compiler traversal discussed earlier.
+Byte-level MDL/MDX equality is a separate target: 1784 of 2444 MDX files match
+byte-for-byte, with the remaining 660 showing the non-standard BioWare compiler
+traversal discussed earlier.
 
 ## Appendix
 
@@ -702,8 +824,8 @@ Byte-level MDL/MDX equality is a separate target -- 1784 of 2444 MDX files match
 
 When a model has `cullWithLOD` set, the engine searches for LOD variants by appending suffixes to the model name:
 
-- `<name>_x` -- medium LOD
-- `<name>_z` -- far LOD
+- `<name>_x`, medium LOD
+- `<name>_z`, far LOD
 
 Loaded via `FindModel(name + "_x")` and `FindModel(name + "_z")` as separate Model instances linked to the primary. Not relevant to format parsing, but useful for model validation and lint rules.
 
@@ -735,7 +857,7 @@ The engine exposes `As*` functions for type-checked downcasts. Caller counts ind
 | `AsMdlNodeCamera`      | 2       |
 | `AsMdlNodeReference`   | 2       |
 
-TriMesh (14) and Emitter (11) are the most-queried node types -- useful signal for prioritizing implementation completeness.
+TriMesh (14) and Emitter (11) are the most-queried node types, useful signal for prioritizing implementation completeness.
 
 ### Binary MDL call graph
 

@@ -40,11 +40,11 @@ A field is worth the strong claim under either route. Say which one you used, be
 
 ## DLG: `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`
 
-A scan of every `.dlg` in `chitin.key` and the module RIM archives turns up five fields present and carrying real values that no loader function ever reads. This isn't inferred from tracing every call site -- it's confirmed directly: `CResGFF::ReadField*` always takes the field's name as a literal string argument, and none of these five label strings, `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`, exist anywhere in the compiled binary at all (verified against a working string search that does find neighboring labels like `VO_ResRef` and `DisplayInactive`). A field whose name string doesn't exist in the binary cannot be read by any code path, so this is a stronger result than "untraced" -- these fields are structurally inert at runtime, full stop.
+A scan of every `.dlg` in `chitin.key` and the module RIM archives turns up five fields present and carrying real values that no loader function ever reads. This isn't inferred from tracing every call site. It is confirmed directly: `CResGFF::ReadField*` always takes the field's name as a literal string argument, and none of these five label strings, `NumWords`, `VO_ID`, `IsChild`, `Comment`, `LinkComment`, exist anywhere in the compiled binary at all (verified against a working string search that does find neighboring labels like `VO_ResRef` and `DisplayInactive`). A field whose name string doesn't exist in the binary cannot be read by any code path, so this is a stronger result than "untraced": these fields are structurally inert at runtime, full stop.
 
-Because none of the five is ever handed to a reader, the usual "what happens when the field is absent" question doesn't apply to them the way it does to fields the engine actually reads: there's no default-substitution logic and no carried-over-value behavior to describe, because there's no reader code path to hit in the first place. Presence or absence in the file makes no difference to engine state.
+Because none of the five is ever handed to a reader, the usual "what happens when the field is absent" question doesn't apply to them the way it does to fields the engine actually reads: there's no default-substitution logic and no carried-over-value behaviour to describe, because there's no reader code path to hit in the first place. Presence or absence in the file makes no difference to engine state.
 
-Measured over every `.dlg` in `chitin.key` and the module RIM archives, which is where all of them live -- the static ERFs and the save corpus contain none. Prevalence is given per distinct resref, since a handful of dialogues ship in more than one archive.
+Measured over every `.dlg` in `chitin.key` and the module RIM archives, which is where all of them live; the static ERFs and the save corpus contain none. Prevalence is given per distinct resref, since a handful of dialogues ship in more than one archive.
 
 | Field | Struct | Carried by |
 |---|---|---|
@@ -54,13 +54,13 @@ Measured over every `.dlg` in `chitin.key` and the module RIM archives, which is
 | `IsChild` | Links | About nine in ten |
 | `LinkComment` | Links | About half |
 
-`NumWords` and `Comment` are on every single file rather than "most", which is worth stating plainly: a reader will meet them universally, and a writer that drops them produces something no shipped dialogue resembles.
+`NumWords` and `Comment` are on every single file rather than "most": a reader will meet them universally, and a writer that drops them produces something no shipped dialogue resembles.
 
 What each field appears to be, going by name and by the patterns already documented for other formats in this codebase:
 
-- **`NumWords`**: reads like toolset-computed word-count metadata (translation/VO-scheduling bookkeeping), never read back by the engine. No word-counting logic over `Text` exists anywhere in the binary either, so it isn't silently recomputed and re-verified on load -- it's pure dead round-trip data.
+- **`NumWords`**: reads like toolset-computed word-count metadata (translation/VO-scheduling bookkeeping), never read back by the engine. No word-counting logic over `Text` exists anywhere in the binary either, so it isn't silently recomputed and re-verified on load: it is pure dead round-trip data.
 - **`VO_ID`**: reads like an authoring-side lookup key into an external voice-over production database, distinct from the engine's own `VO_ResRef` playback resref. Never consumed by the runtime.
-- **`Comment`**: the same dead-authoring-metadata pattern already documented for UTC and UTD's `Comment` fields, just more absolute here -- those formats at least read the field into an unused struct member; DLG's loader doesn't reference the string at all.
+- **`Comment`**: the same dead-authoring-metadata pattern already documented for UTC and UTD's `Comment` fields, just more absolute here: those formats at least read the field into an unused struct member, where DLG's loader doesn't reference the string at all.
 - **`IsChild`** and **`LinkComment`**: **set-equal**, the strongest correlation in this document. See below.
 
 #### `IsChild` and `LinkComment` are set-equal
@@ -69,17 +69,15 @@ What each field appears to be, going by name and by the patterns already documen
 
 **The non-zero part is load-bearing.** `IsChild` is *present* far more often than it is non-zero, and the several hundred dialogues carrying an `IsChild` of `0` carry no `LinkComment` either. Stated against presence, the correlation would be false.
 
-It suggests the two are one editor-side subsystem rather than independent fields. That cannot be confirmed or refuted from the compiled engine, because the loader never parses either field on any struct: not the node, not the link entry, nowhere. Whatever relationship they have belongs to the original toolset's authoring format, invisible to and unenforced by the shipped game.
+It suggests the two are one editor-side subsystem rather than independent fields. That cannot be confirmed or refuted from the compiled engine, because the loader never parses either field on any struct: not the node, not the link entry, nowhere. Whatever relationship they have belongs to the original toolset's authoring format, so settling it would mean finding that toolset rather than reading more of the game.
 
 None of the five is modelled by [`rakata_generics::Dlg`](/rakata/api/rakata_generics/dlg/), which is the projection rule working as intended: a typed view carries what the engine reads at that path, so a field with no reader has nothing to project. The consequence for tooling is that a Rakata round trip drops all five.
 
 **So: is it safe to drop them?** For the engine, yes, without qualification. These are not fixed-position bytes and nothing reads them, so a file without them loads identically to one with them. That is the question this page opened by naming, and it has an answer.
 
-For anything else, no. Dropping them produces a diff against vanilla on every dialogue in the game, which makes real changes harder to spot in a review and harder to find in a bug report. `NumWords` and `Comment` are on every shipped dialogue without exception, so a file lacking them resembles nothing BioWare emitted. And an authoring tool that reads them -- which is what they exist for -- loses whatever its user put there.
+For anything else, no. Dropping them produces a diff against vanilla on every dialogue in the game, which makes real changes harder to spot in a review and harder to find in a bug report. `NumWords` and `Comment` are on every shipped dialogue without exception, so a file lacking them resembles nothing BioWare emitted. And an authoring tool that reads them, which is what they exist for, loses whatever its user put there.
 
 The recommendation is therefore to **preserve them on round trip and not to invent them on creation**. Rakata does the second and not the first, which is a limitation of the typed view rather than a judgement that the fields do not matter.
-
-The `IsChild` and `LinkComment` pairing is the one genuinely open question here, and it is not one the executable can answer. Neither field is reachable from it, so the relationship lives in the authoring toolchain rather than the runtime, and settling it would mean finding the toolset rather than reading more of the game.
 
 ## UTC: `Tail` and `Wings`
 

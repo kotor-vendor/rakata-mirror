@@ -22,8 +22,6 @@ The engine maintains a live working directory under the `GAMEINPROGRESS:` alias.
 
 When you save to a slot, the engine packages that working directory into `SAVEGAME.sav` and writes a few small metadata files loose alongside it. Loading reverses the process: unpack the archive back into a working directory and replay it.
 
-Two consequences of this staging follow, and both are covered below: per-module state ends up as an archive nested inside `SAVEGAME.sav`, and the menu-facing metadata is kept loose, outside it.
-
 ### The save folder layout
 
 A vanilla save folder contains:
@@ -36,7 +34,7 @@ A vanilla save folder contains:
 | `GLOBALVARS.res` | GFF (`GVT `) | Campaign global variables (booleans, numbers, locations, strings) |
 | `Screen.tga` | TGA | Save-slot preview thumbnail |
 
-These metadata files sit loose, and the load menu reads them straight from the slot: a name, area, play time, and thumbnail for every save. `SAVEGAME.sav` grows with every module you visit, so a late-game archive can run to megabytes, while `savenfo.res` stays a few hundred bytes. Reading only the tiny sidecar keeps the menu cheap no matter how large the archive has grown, and the thumbnail rides along beside it.
+These metadata files sit loose so the load menu can read them straight from the slot, with no archive opened: a name, area, play time and thumbnail for every save. `SAVEGAME.sav` grows with every module you visit and runs to megabytes late in a game, while `savenfo.res` stays a few hundred bytes, so listing a folder of saves costs the same whenever you do it.
 
 Two tag details matter to tooling: the `PT  ` party-table tag has two trailing spaces, and the ERF container's tag is the full `MOD V1.0`. Every loose GFF is version `V3.2`, like every GFF the engine writes (see [GFF](../formats/gff/index.md) for why the version never varies).
 
@@ -83,8 +81,6 @@ So the party crosses a module boundary staged to `pifo` on the way out, restored
 
 **There is no matching `.bic` reader.** On load the primary player comes from the module roster: `LoadPrimaryPlayer` takes the module's primary-player index and hands off to `LoadCharacterFinish`. Any `Player` record is consumed through the same `Mod_PlayerList` creature-load path as a roster member, keyed by `ObjectId`.
 
-This is not the [`PC` file](#the-stray-pc-file-a-party-leader-swap-artifact-not-a-save-artifact) below. Different format, different trigger, different purpose; the two share only the `SaveCreature` serializer.
-
 ### The companion pool and the shared inventory
 
 `Mod_PlayerList` only carries the members standing in the module. The rest of the recruited crew lives in the working directory as standalone UTC resources, one per companion, named `AVAILNPC%d` with the companion's `npc.2da` row as the index (nine slots, `AVAILNPC0`-`AVAILNPC8`). Each is a full `SaveCreature` snapshot in its own GFF (typed `UTC `), so every recruited companion lands inside `SAVEGAME.sav` whether or not they are in the active party. Slots never recruited have no file: an early-game save carries one or two `AVAILNPC` entries, a late-game save close to all nine.
@@ -117,9 +113,6 @@ Party wealth is one number, `PT_GOLD` in `PARTYTABLE.res`, but every creature's 
 `AVAILNPCn` snapshots land in that same clear-flag case, by a route worth following. `GetNPCObject` constructs a fresh `CSWSCreature`, whose flag starts clear like any new object, and loads the companion's GFF through `LoadFromTemplate` before anything sets it. So a rejoining companion's `Gold` **reads back normally** rather than being skipped.
 
 It does not stay personal. `AddMember` calls `TransferInventory` on the freshly spawned creature, folding that just-loaded `Gold` into `PT_GOLD` and moving their items into the party stash, before the flag is set to `1`. First-time recruitment goes the same way through `AddNPC`, so a companion's starting gold from their `.utc` template enters the pool the moment they are recruited.
-
-> [!NOTE]
-> **Not confirmed as a bug, and not traced further:** `TransferInventory` does not appear to zero the source creature's own gold after folding it in. That would matter only if the same live object were folded twice with no reload in between.
 
 ### The stray `PC` file: a party-leader-swap artifact, not a save artifact
 
@@ -158,25 +151,25 @@ The `.rsv` extension maps to resource type `RSV` (`0x0bc1`), registered in the e
 **How the engine uses them.** At load time, `CServerExoAppInternal::LoadModule` checks for `RSV` before `SAV`, for any module that `IncludeModuleInSave` (the same `modulesave.2da`-driven gate the save side uses) says belongs in the save at all:
 
 1. If the module exists as an `RSV` resource, the engine resolves the filename through the `GAMEINPROGRESS:` alias and opens it as type `RSV` (`0x0bc1`).
-2. If `RSV` is not found, it falls back to `SAV` (type `0x0809`, decimal `2057` -- the same type the packaged archive copies use), the committed-archive copy.
+2. If `RSV` is not found, it falls back to `SAV` (type `0x0809`, decimal `2057`, the same type the packaged archive copies use), the committed-archive copy.
 
 This is a priority check, not a validation. The engine does not verify that a `.rsv` file came from its own save pipeline: it only checks whether one exists. A file dropped into `GAMEINPROGRESS` takes priority over the committed archive with no provenance check.
 
 The `RSV` and `SAV` types are treated identically for the load-bar stall event: both trigger a type-3 (save-game) stall, where every other module type (`MOD`/`RIM`/`NWM`) triggers a type-1 (module) stall.
 
 > [!IMPORTANT]
-> `is_nwm_file` is **not** affected by whether a module loaded as `RSV` or `SAV`. It comes from one place only: the module's own `Mod_IsNWMFile` IFO field, read the same way regardless of resource type (see the [NWM note](#what-a-per-module-erf-holds) above). ARE loading is unconditional too -- the area object always demands its `ARE` resource as the first step of loading, with no code path that skips it for any resource type. A hand-staged `.rsv` still needs a valid `ARE` to load successfully; it cannot get by on `IFO` and `GIT` alone.
+> `is_nwm_file` is **not** affected by whether a module loaded as `RSV` or `SAV`. It comes from one place only: the module's own `Mod_IsNWMFile` IFO field, read the same way regardless of resource type (see the [NWM note](#what-a-per-module-erf-holds) above). ARE loading is unconditional too. The area object always demands its `ARE` resource as the first step of loading, with no code path that skips it for any resource type. A hand-staged `.rsv` still needs a valid `ARE` to load successfully; it cannot get by on `IFO` and `GIT` alone.
 
-**During save size estimation.** `SetEstimatedSaveSize` walks every file in `GAMEINPROGRESS`, maps each extension to its resource type, and estimates the eventual archive size. Four rules apply, and the padding is not type-keyed the way it sounds:
+**During save size estimation.** `SetEstimatedSaveSize` walks every file in `GAMEINPROGRESS`, maps each extension to its resource type, and estimates the eventual archive size. The padding is not type-keyed the way it sounds:
 
 - A file that fails to open gets a flat 2.5 MB stand-in, whatever its type, rather than being skipped.
 - Once every file is summed, a further flat 2.5 MB is added, **but only when the module currently loading is neither `RSV` nor `SAV`.** Loading from either is exempt from that top-up.
 - An empty `GAMEINPROGRESS` skips both and uses a fixed 3.75 MB baseline.
 - The total is then scaled up by roughly 11% before being stored.
 
-**To packaging.** When a save is committed, `StallEventSaveGame` (manual / quicksave) or `DoPCAutosave` calls `CERFFile::ImportFiles` to sweep the entire `GAMEINPROGRESS` directory into `SAVEGAME.sav`. The `.rsv` files land inside the archive as nested ERF resources, keyed by module resref under resource type `2057` (`sav`). A staged `.rsv` is indistinguishable from an engine-written one inside the archive. The `.rsv` extension is the working format; the archive uses the `sav` type. A tool that reads `SAVEGAME.sav` never sees the `.rsv` extension at all: it sees nested ERF resources, and their on-disk origin as `.rsv` files is an implementation detail of the staging directory.
+**To packaging.** When a save is committed, `StallEventSaveGame` (manual / quicksave) or `DoPCAutosave` calls `CERFFile::ImportFiles` to sweep the entire `GAMEINPROGRESS` directory into `SAVEGAME.sav`. The `.rsv` files land inside the archive as nested ERF resources, keyed by module resref under resource type `2057` (`sav`), and a staged one is indistinguishable from an engine-written one once it is in there.
 
-**Why this matters for tooling.** If you are implementing a save reader that works from the `GAMEINPROGRESS` directory (for example, reading a session-in-progress without a committed save), the module files are `.rsv`, not `.sav`. The content is the same, but the filename extension and resource type differ. A tool that opens `GAMEINPROGRESS` directly needs to look for `<module>.rsv` rather than expecting a pre-built `SAVEGAME.sav`.
+**So `.rsv` is the working-directory format and `sav` is the archive type.** A tool reading `SAVEGAME.sav` never meets the extension. A tool reading `GAMEINPROGRESS` directly, to inspect a session with no committed save, must look for `<module>.rsv`: same content, different extension and resource type.
 
 ## savenfo: the menu metadata block
 
@@ -204,9 +197,9 @@ A save folder can come from either of two write paths, and they do not produce t
 
 `PCAUTOSAVE` is the reliable tell for an autosave: its presence means the file came from `DoPCAutosave`. `AUTOSAVEPARAMS` is a nested struct holding the pending move-to-module state; the [savenfo page](../formats/save/savenfo.md#autosaveparams-fields) has the full field-by-field breakdown.
 
-**The autosave writer places that `pifo.ifo` itself, and `pifo`'s presence is as reliable a tell as `PCAUTOSAVE` is.** The scratch copy at `TEMP:pifo` is written on *every* module exit, whatever kind of save follows, so its existence says nothing. What separates the two writers is that `DoPCAutosave` copies it into the save folder and `StallEventSaveGame` never touches it. There is no filter involved: the copy runs in the autosave writer's tail, several statements after the ERF is finished and torn down, so the file arrives too late to be swept into the archive even in principle. `TEMP:` is a separate resource alias from the `GAMEINPROGRESS:` directory the writers do sweep, which is why the scratch file was never a candidate in the first place.
+**The autosave writer places that `pifo.ifo` itself, and `pifo`'s presence is as reliable a tell as `PCAUTOSAVE` is.** The scratch copy at `TEMP:pifo` is written on *every* module exit, whatever kind of save follows, so its existence says nothing. What separates the two writers is that `DoPCAutosave` copies it into the save folder and `StallEventSaveGame` never touches it. No filter is involved: `TEMP:` is a separate resource alias from the `GAMEINPROGRESS:` directory the writers sweep, so the scratch file was never a candidate for the archive.
 
-The scratch copy is consumed on module entry and **not deleted** — the reader adds `TEMP:` to the search path, reads the roster out, and removes it again, leaving the file to be overwritten by the next exit. So a manual save taken immediately after a transition still has no `pifo.ifo` beside it, not because the scratch file is gone but because its writer never copies one.
+The scratch copy is consumed on module entry and **not deleted**. The reader adds `TEMP:` to the search path, reads the roster out, and removes it again, leaving the file to be overwritten by the next exit. So a manual save taken immediately after a transition still has no `pifo.ifo` beside it, not because the scratch file is gone but because its writer never copies one.
 
 For a tool that means a folder where `pifo`'s presence and `PCAUTOSAVE` disagree has been rearranged by something other than the game. Both come from the same writer, so they cannot legitimately come apart.
 
@@ -220,28 +213,24 @@ It does **not** separate a quicksave from a manual save, though. Both come from 
 
 There is no literal `QUICKSAVE` or `AUTOSAVE` directory; the words are the name half of the ordinary slot format. This is also why a save folder listing from a played-through install starts at `000002`. To classify a slot: read the folder's slot number, and corroborate with `PCAUTOSAVE`.
 
-This isn't just an observed pattern; the two reserved numbers are hardcoded literals, not something derived at runtime from folder scanning. The quicksave writer (`CClientExoAppInternal::DoQuickSave`) passes slot `0` alongside the literal string `"QUICKSAVE"`. `DoPCAutosave` and a second, separate autosave trigger inside the server's per-frame tick (`CServerExoAppInternal::MainLoop`) both pass slot `1` alongside `"AUTOSAVE"`. The autosave loader, the save-menu filter, and the quickload finder each independently compare a folder's parsed slot number against these same two literals.
-
-The set of names that can ever reach this formatter is closed, established by walking every caller down to the shared write backend (`CServerExoAppInternal::SaveGame`) and the shared unpack/copy helpers:
+The reserved numbers are hardcoded literals rather than anything derived from scanning folders, and the autosave loader, the save-menu filter and the quickload finder each compare a parsed slot number against them independently. The set of names that can reach the formatter is closed, established by walking every caller down to the shared write backend (`CServerExoAppInternal::SaveGame`) and the shared unpack/copy helpers:
 
 | Name | Slot number | Writer |
 |---|---|---|
 | `QUICKSAVE` | `0` (literal) | `CClientExoAppInternal::DoQuickSave`, via the generic `SaveGame` backend |
-| `AUTOSAVE` | `1` (literal) | `DoPCAutosave` (self-contained), and separately `MainLoop`'s periodic-autosave branch, which calls the same generic `SaveGame` backend directly |
+| `AUTOSAVE` | `1` (literal) | `DoPCAutosave` (self-contained), and separately the periodic-autosave branch in `CServerExoAppInternal::MainLoop`, which calls the same generic `SaveGame` backend directly |
 | the player-entered save name | `2` and up (allocation mechanism below) | The manual-save flow, through the same generic `SaveGame` backend |
 
-No fourth name reaches the formatter. Manual saves beginning at `000002` is confirmed, not just observed: nothing else in the traced call graph reserves a number below it.
+No fourth name reaches it, and nothing in the traced call graph reserves a number below `2`.
 
 > [!NOTE]
 > **`REBOOTAUTOSAVE` is not a folder name and never reaches the slot-name formatter.** It is a boolean byte inside `savenfo.res`, beside `PCAUTOSAVE`, read unconditionally by the load-menu's slot parser. That read is its only cross-reference in the binary.
 >
-> **Nothing writes it.** `DoPCAutosave` sets `PCAUTOSAVE` alone. The read path is live -- the save-list preview checks this bit with `PCAUTOSAVE` when deciding where to pull a slot's screenshot from -- but with no producer on PC the field is permanently `0` in every save this build creates.
+> **Nothing writes it.** `DoPCAutosave` sets `PCAUTOSAVE` alone. The read path is live: the save-list preview checks this bit alongside `PCAUTOSAVE` when deciding where to pull a slot's screenshot from. But with no producer on PC the field is permanently `0` in every save this build creates.
 >
 > The name suggests a hard-reset or dashboard-return autosave, most likely inherited console-SKU logic parsed tolerantly here, the same shape as the `LIVE%d` Xbox content mounts. *(Provenance: **inferred**.)*
->
-> Two adjacent strings were ruled out during the trace: `CB_AUTOSAVE` is an options-screen checkbox control id, and `AutoSave`/`AutoSaveOnEnter` are module and area property names.
 
-Allocating a new manual-save slot number happens in the Save menu's list builder (`CSWGuiSaveLoad::PopulateGameList`), which filters out any folder parsed as slot `0` or `1` before manual saves are ever considered (the Load menu skips this filter, so quicksave/autosave still show up there). Over what's left, the engine tracks both the highest existing manual-save number and the lowest unused one starting from `2`. The normal case appends after the highest number found; if that would push past `999`, the commit step (`CSWGuiSaveLoad::WriteGame`) falls back to the first gap instead, and if even the gap search comes up empty -- all of `2`-`999` occupied with no room -- the save is rejected outright. `999` manual saves is a hard ceiling, not a soft one.
+Allocating a new manual-save slot number happens in the Save menu's list builder (`CSWGuiSaveLoad::PopulateGameList`), which filters out any folder parsed as slot `0` or `1` before manual saves are ever considered (the Load menu skips this filter, so quicksave/autosave still show up there). Over what's left, the engine tracks both the highest existing manual-save number and the lowest unused one starting from `2`. The normal case appends after the highest number found. If that would push past `999`, the commit step (`CSWGuiSaveLoad::WriteGame`) falls back to the first gap instead, and if the gap search also comes up empty, with `2` through `999` all occupied, the save is rejected outright. `999` manual saves is a hard ceiling, not a soft one.
 
 Both loose-file differences trace to autosaves firing mid-transition (`StartNewModule`), while a loading screen is up:
 
@@ -288,7 +277,7 @@ The consequence for any field that is absent from a savegame element: it falls b
 > [!IMPORTANT]
 > When reading a savegame, do not reach for the blueprint. A `UseTemplates = 0` object is the whole truth; any field it leaves out comes from the engine's hardcoded default, never the `.utc` / `.utd` / ... template. Synthesizing a template lookup for a savegame instance invents data the engine never used.
 
-The two GIT roles now line up cleanly. A module's static layout is the sparse, template-relative form; a savegame is the already-flattened form with runtime overrides baked in. To read "the object as it exists in this save," a tool reads the savegame GIT directly under `UseTemplates = 0`; only a module's own `.git` needs the blueprint flatten. Evidence: `CSWSArea::LoadGIT`, `CSWSArea::LoadCreatures`, `CSWSCreature::LoadCreature`, and `CSWSCreature::LoadFromTemplate`.
+A module's static layout is the sparse, template-relative form; a savegame is the already-flattened form with runtime overrides baked in. To read "the object as it exists in this save", read the savegame GIT directly under `UseTemplates = 0`; only a module's own `.git` needs the blueprint flatten. Evidence: `CSWSArea::LoadGIT`, `CSWSArea::LoadCreatures`, `CSWSCreature::LoadCreature`, and `CSWSCreature::LoadFromTemplate`.
 
 > [!NOTE]
 > Area-level state (weather, the script variable tables) is gated separately, by `LoadGIT`'s own caller flag, not by `UseTemplates`. It is restored only on a full area load.
@@ -321,9 +310,9 @@ Loading mirrors the staged working-directory model in reverse, and the engine ne
 
 ### The `CORRUPT.res` marker
 
-The marker is a real file, `CORRUPT.res`, written straight into the slot folder with the literal ASCII text `"CORRUPT"` as its entire content -- a sentinel, not a structured GFF. `UnpackGame` (and the equivalent quicksave path, `CGuiInGame::UnpackQuickSaveGame`) writes it whenever the archive-copy step (`CopyGameToFutureGame` / `CopyQuickSaveGameToFutureGame`) fails.
+The marker is a real file, `CORRUPT.res`, written straight into the slot folder with the literal ASCII text `"CORRUPT"` as its entire content: a sentinel, not a structured GFF. `UnpackGame` (and the equivalent quicksave path, `CGuiInGame::UnpackQuickSaveGame`) writes it whenever the archive-copy step (`CopyGameToFutureGame` / `CopyQuickSaveGameToFutureGame`) fails.
 
-**No checked validation can reach that branch.** None of the ordinary return-code paths in the ERF-reading chain -- `CERFFile::Read`, `ReadHeaderVariance`, `ExportFilesFromERF`, down to the raw read and write calls -- signals failure for a missing, truncated or garbled file. They tolerate short reads with a retry-and-log, and `CopyGameToFutureGame` has a single return path, an unconditional success.
+**No checked validation can reach that branch.** None of the ordinary return-code paths in the ERF-reading chain signals failure for a missing, truncated or garbled file. That chain runs `CERFFile::Read`, `ReadHeaderVariance` and `ExportFilesFromERF` down to the raw read and write calls; they tolerate short reads with a retry-and-log, and `CopyGameToFutureGame` has a single return path, an unconditional success.
 
 So the marker can only be written if a genuine exception unwinds out of the copy, and the functions in this chain do install real C++ exception handling.
 
@@ -331,9 +320,9 @@ So the marker can only be written if a genuine exception unwinds out of the copy
 
 #### How the load menu treats a corrupt slot
 
-`CSWGuiSaveLoadEntry::LoadData` (the per-slot load-menu populator) checks for the marker by trying to open it; if present, the entry skips reading `savenfo.res` entirely (area name, last module, and play time stay blank) and unmounts the slot's resource directory. A corrupted slot still shows up in the load-menu list, though, with the same click and delete handlers as any other entry -- the marker only blanks the preview (area name, screenshot, and party portraits) and disables the Delete button when that entry is hovered or selected. Nothing stops the player from trying to load it anyway; if the underlying fault reproduces, the attempt silently abandons again with no error dialog.
+`CSWGuiSaveLoadEntry::LoadData` (the per-slot load-menu populator) checks for the marker by trying to open it; if present, the entry skips reading `savenfo.res` entirely (area name, last module, and play time stay blank) and unmounts the slot's resource directory. A corrupted slot still shows up in the load-menu list, though, with the same click and delete handlers as any other entry. The marker only blanks the preview (area name, screenshot, and party portraits) and disables the Delete button when that entry is hovered or selected. Nothing stops the player from trying to load it anyway; if the underlying fault reproduces, the attempt silently abandons again with no error dialog.
 
-Nothing clears the marker by name -- there's no code that specifically deletes `CORRUPT.res`. It does disappear as a side effect of a normal save, though: writing to an existing slot wipes every recognized resource file in that folder before laying down the new `SAVEGAME.sav`/`savenfo.res`/screenshot, and `.res` is a recognized extension, so `CORRUPT.res` gets swept up in that generic cleanup along with everything else. A subsequent successful save to a marked slot clears it, but only incidentally.
+Nothing clears the marker by name: no code deletes `CORRUPT.res` specifically. It does disappear as a side effect of a normal save, though: writing to an existing slot wipes every recognized resource file in that folder before laying down the new `SAVEGAME.sav`/`savenfo.res`/screenshot, and `.res` is a recognized extension, so `CORRUPT.res` gets swept up in that generic cleanup along with everything else. A subsequent successful save to a marked slot clears it, but only incidentally.
 
 The read side is symmetric with the documented write side. The load-only behaviours are noted where they occur: the reputation default-baseline restore ([FAC](../formats/gff/fac.md)), the `FactionGlobal` default, and the trigger geometry re-bake ([UTT](../formats/gff/utt.md)).
 
@@ -346,19 +335,9 @@ The read side is symmetric with the documented write side. The load-only behavio
 - Branch position and orientation field access on the object type; no single field name covers every type.
 - Preserve the raw GFF tree to round-trip placeable bearing and trigger geometry byte-exactly; on disk those values are derived, lossy, or position-relative.
 
-## Miscellaneous engine notes
-
-Several engine behaviours touch more than one part of a save. Each is covered in full on the linked pages or in the sections above; this section summarizes them.
-
-- **Global value blocks** use a fixed byte layout: bit-packed booleans (most-significant bit first), one byte per number, and a fixed 100-slot location array. Each location slot is a 24-byte `CScriptLocation`: a position vector (`X`, `Y`, `Z`) followed by an orientation vector (`X`, `Y`, `Z`), six little-endian floats with no area reference.
-- **The `pifo` party-info file** is a working GFF tagged `IFO `. `LoadCharacterFromIFO` reads it when the requested member index is `0xffffffff`.
-- **A `Player.bic`** has no dedicated reader. The engine loads it through the ordinary `Mod_PlayerList` creature-load path, keyed by `ObjectId`.
-- **`IncludeModuleInSave`** decides which visited modules are written into the save, using `modulesave.2da`.
-- **A saved orientation** is written as a full `(X, Y, Z)` vector, never reduced to a yaw.
-
 ## Key Ghidra addresses
 
-For anyone continuing this archaeology, the foundation set of function addresses in `swkotor.exe` (K1 GOG build):
+Function addresses in `swkotor.exe` (K1 GOG build), for anyone continuing this archaeology. Where a name appears twice the rows say why.
 
 | Function | Address |
 |----------|---------|
@@ -421,11 +400,6 @@ For anyone continuing this archaeology, the foundation set of function addresses
 | `CSWSObject::GetScriptLocation` | `0x004cb7b0` |
 | `CFactionManager::LoadFactionsFromSaveGame` | `0x0052b5c0` |
 | `CFactionManager::LoadReputationsFromSaveGame` | `0x0052bbe0` |
-
-Located during the per-object savegame-defaults audit (creature, item, door, placeable, trigger, waypoint, store, sound, encounter, area-of-effect, and module/area/GIT top-level fields), covering the loaders, writers, and constructors behind the defaults recorded on each type's page:
-
-| Function | Address |
-|----------|---------|
 | `CSWSCreatureStats::ReadStatsFromGff` | `0x005afce0` |
 | `CSWSCreatureStats::ReadSpellsFromGff` | `0x005aeb30` |
 | `CSWSCreatureStats::SaveClassInfo` | `0x005aec90` |
@@ -527,11 +501,6 @@ Located during the per-object savegame-defaults audit (creature, item, door, pla
 | `CSWSModule::SaveStatic` | `0x004c5980` |
 | `CSWSAmbientSound::CSWSAmbientSound` (constructor located; `Load`/`Save` not individually decompiled) | `0x005c95a0` |
 | `MainLoop` (two call sites feed `LoadModuleStart`/limbo-creature handling) | `0x004babb0`, `0x004ae860` |
-
-Located while resolving four open questions left by the defaults audit above (creature stat recomputation on load, the Gold read gate, `Mod_StartMovie`, and area-of-effect script re-derivation):
-
-| Function | Address |
-|----------|---------|
 | `CSWSCreatureStats::GetFortSavingThrow` | `0x005ab810` |
 | `CSWSCreatureStats::GetWillSavingThrow` | `0x005ab880` |
 | `CSWSCreatureStats::GetReflexSavingThrow` | `0x005ab8f0` |
@@ -551,7 +520,7 @@ Located while resolving four open questions left by the defaults audit above (cr
 | `CSWSCreature::RemoveGold` | `0x004f3eea` |
 | `CSWSCreature::TransferGold` | `0x004fd769` |
 | `CSWSCreature::SetInParty` | `0x004fdb2d` |
-| `CSWSCreature::CSWSCreature` (a second constructor address; `0x004f7a10` appears elsewhere in this table under the same name -- likely a different overload, not reconciled) | `0x004f7b47` |
+| `CSWSCreature::CSWSCreature` (a second constructor address; `0x004f7a10` appears elsewhere in this table under the same name. Likely a different overload, not reconciled) | `0x004f7b47` |
 | `CSWSPlayer::LoadLocalCharacter` | `0x00561d70` |
 | `ExecuteCommandAddPartyMember` | `0x0052de70` |
 | `ExecuteCommandRemovePartyMember` | `0x00541c00` |
@@ -565,11 +534,6 @@ Located while resolving four open questions left by the defaults audit above (cr
 | `CVirtualMachineInternal::RunScript` | `0x005d45d0` |
 | `CVirtualMachine::RunScript` (thin forwarder) | `0x005d0fc0` |
 | `CSWSAreaOfEffectObject::GetEffectSpellId` / `SetEffectSpellId` | `0x005945d0` / `0x005945e0` |
-
-Located while auditing save-slot numbering (`QUICKSAVE`/`AUTOSAVE`/`REBOOTAUTOSAVE`):
-
-| Function | Address |
-|----------|---------|
 | `CClientExoAppInternal::DoQuickSave` | `0x005f4b50` |
 | `CSWGuiSaveLoadEntry::LoadData` | `0x006c8e50` |
 | `CSWGuiSaveLoad::LoadPCAutoSave` | `0x006ca250` |
@@ -582,11 +546,6 @@ Located while auditing save-slot numbering (`QUICKSAVE`/`AUTOSAVE`/`REBOOTAUTOSA
 | `CSWGuiSaveLoadEntry::SetXboxTitle` | `0x006c9780` |
 | `CGuiInGame::DoQuickLoad` | `0x00633c50` |
 | `CSWGuiSaveLoadEntry::CSWGuiSaveLoadEntry` (constructor) | `0x006cb940` |
-
-Located while enumerating `AUTOSAVEPARAMS`:
-
-| Function | Address |
-|----------|---------|
 | `KOTOR_AUTOSAVE_PARAMS::SaveToGFF` | `0x004b28e0` |
 | `CStatusSummary::SaveToGFF` | `0x004b26c0` |
 | `CGuiInGame::GetStatusSummary` / `SetStatusSummary` | `0x0062f0a0` / `0x0062f040` |
@@ -611,11 +570,6 @@ Located while enumerating `AUTOSAVEPARAMS`:
 | `CWorldTimer::GetWorldTime` | `0x004ade40` |
 | `CWorldTimer::ConvertFromTimeOfDay` | `0x004add90` |
 | `CSWSModule::GetTime` | `0x004c4100` |
-
-Located while tracing the `CORRUPT.res` marker:
-
-| Function | Address |
-|----------|---------|
 | `CGuiInGame::UnpackQuickSaveGame` | `0x006323a0` |
 | `CopyQuickSaveGameToFutureGame` (quicksave counterpart to `CopyGameToFutureGame`; not fully decompiled, assumed the same shape by symmetry) | `0x0062fbe0` |
 | `CERFFile::Read` | `0x005dce50` |
@@ -630,43 +584,23 @@ Located while tracing the `CORRUPT.res` marker:
 | `CExoResMan::WipeDirectory` | `0x00408e90` |
 | `CExoAliasListInternal::ResolveFileName` | `0x005eb6b0` |
 | `CExoBaseInternal::GetResourceExtension` | `0x005e7a00` |
-
-Located while closing the reserved-name class (proving no fourth slot name reaches the formatter):
-
-| Function | Address |
-|----------|---------|
 | `CSWGuiSaveLoadEntry::GetGameDirectory` | `0x006c8250` |
 | `CServerExoApp::SaveGame` (thin wrapper over `CServerExoAppInternal::SaveGame`, dispatched from network message handlers) | `0x004ae6e0` |
 | `HandlePlayerToServerModuleMessage` / `HandleServerAdminToServerMessage` | `0x00524800` / `0x00528380` |
 | `CSWGuiSaveLoad::DeleteGame` | `0x006caa90` |
-
-Located while tracing the stray `PC` resource to `SwitchPlayerCharacter` (the writer/reader itself, `CSWPartyTable::SwitchPlayerCharacter` at `0x005667c0`, is listed elsewhere in this table):
-
-| Function | Address |
-|----------|---------|
 | `ExecuteCommandSwitchPlayerCharacter` (nwscript action dispatch, sole caller of `SwitchPlayerCharacter`) | `0x00544910` |
-| `CSWPartyTable::GetFilename` (computes `AVAILNPC%d`; ruled out as the `PC` source) | `0x00563620` |
+| `CSWPartyTable::GetFilename` (computes `AVAILNPC%d`) | `0x00563620` |
 | `CSWPartyTable::UpdateMembers` | `0x00565530` |
 | `CSWSPlayer::SaveServerCharacter` (multiplayer server-vault BIC writer; ruled out) | `0x005624c0` |
 | `CSWPartyTable::AddGameInProgress` / `RemoveGameInProgress` (reference-counted mount/unmount of the `GAMEINPROGRESS:` scratch directory) | `0x005638d0` / `0x00563950` |
-| `CServerExoAppInternal::StopServices` (nukes `GAMEINPROGRESS:` at session teardown -- the only place a stray `PC` file is ever cleared) | `0x004b7e25` |
+| `CServerExoAppInternal::StopServices` (nukes `GAMEINPROGRESS:` at session teardown, the only place a stray `PC` file is ever cleared) | `0x004b7e25` |
 | `CServerExoAppInternal::DoModuleEnterSaveCleanup` (prunes stale nested-module entries in `GAMEINPROGRESS:`; unrelated to `PC`, recorded to clarify what does and doesn't get cleaned there) | `0x004b23ea` |
-| `CServerExoAppInternal::LoadModule` (a second `LoadModule` address; `CSWSModule::LoadModule` at `0x004b95b0` appears elsewhere in this table under that different class-qualified name -- likely a caller/callee pair rather than a conflict, not reconciled) | `0x004b98e0` |
-
-Located while tracing the `.rsv` intermediate module format through the extension table, save-size estimation, and the load path (`CExoBaseInternal::GetResourceExtension` is listed elsewhere in this table at the same address, confirmed as the same function):
-
-| Function | Address |
-|----------|---------|
+| `CServerExoAppInternal::LoadModule` (a second `LoadModule` address; `CSWSModule::LoadModule` at `0x004b95b0` appears elsewhere in this table under that different class-qualified name. Likely a caller/callee pair rather than a conflict, not reconciled) | `0x004b98e0` |
 | `CExoBaseInternal::CreateResourceExtensionTable` | `0x005e6d20` |
 | `CExoBaseInternal::GetResTypeFromExtension` | `0x005e7a40` |
 | `CExoBase::GetResTypeFromExtension` (thin forwarder to the `Internal` version above) | `0x005e6670` |
 | `CServerExoAppInternal::SetEstimatedSaveSize` | `0x004b5f90` |
 | `CExoResMan::GetResTypeFromFile` | `0x00406650` |
-
-Located while tracing the Gold read gate through the benched-companion rejoin path:
-
-| Function | Address |
-|----------|---------|
 | `CSWPartyTable::AddMember` | `0x00565620` |
 | `CSWGuiPartySelection::AcceptParty` | `0x006be560` |
 | `CSWVirtualMachineCommands::ExecuteCommandSpawnAvailableNPC` | `0x00543ed0` |

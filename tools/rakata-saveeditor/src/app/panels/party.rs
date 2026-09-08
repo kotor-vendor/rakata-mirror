@@ -25,6 +25,7 @@
 
 use egui::Ui;
 
+use rakata_formats::schema::Life;
 use rakata_formats::{GffDocument, GffValue};
 use rakata_generics::SavedCreature;
 use rakata_save::partytable::PartyTable;
@@ -185,6 +186,7 @@ fn sheet(ui: &mut Ui, session: &mut SaveSession, slot: usize, editor: &mut Edito
         .show(ui, |ui| {
             for (label, field) in SHEET {
                 ui.label(label);
+                let at = sheet_at(field);
                 let Some(value) = read_scalar(document, field) else {
                     // A snapshot that does not carry the field says so rather
                     // than drawing a control over nothing.
@@ -193,8 +195,21 @@ fn sheet(ui: &mut Ui, session: &mut SaveSession, slot: usize, editor: &mut Edito
                     ui.end_row();
                     continue;
                 };
+                if recomputed(document, &at) {
+                    // Shown, because a player wants to know their hit points,
+                    // and not offered as a control, because the engine rebuilds
+                    // it from its inputs when the save loads. A drag that the
+                    // review pane lists and the commit writes and the game then
+                    // discards is worse than no control at all.
+                    ui.monospace(value.to_string()).on_hover_text(
+                        "The engine works this out again when it loads the save, \
+                         so changing it here would do nothing.",
+                    );
+                    ui.label("");
+                    ui.end_row();
+                    continue;
+                }
                 let mut staged = value;
-                let at = sheet_at(field);
                 let width = document.get(field).cloned().ok();
                 editor.field_checked(ui, &id, document, &at, |ui| {
                     ui.add(egui::DragValue::new(&mut staged))
@@ -214,16 +229,38 @@ fn sheet_at(field: &str) -> rakata_formats::GffPath {
     field.parse().expect("the sheet's fields are literals")
 }
 
+/// Whether the engine rebuilds this field on load rather than reading it.
+///
+/// Asked of the schema rather than kept as a list here. A list would be the
+/// same claim written down twice, and the second copy is the one that goes
+/// stale: the schema records why it knows, and a field whose marking changes
+/// changes this panel with it.
+///
+/// `false` where nothing is declared, which is most labels and is not a claim
+/// that the engine reads them. A field nobody has examined stays editable,
+/// because refusing an edit on a guess is worse than allowing one.
+fn recomputed(document: &GffDocument, at: &rakata_formats::GffPath) -> bool {
+    matches!(
+        crate::app::schema::field_at(document, at).map(|field| &field.life),
+        Some(Life::WriteOnlyDead(_) | Life::ReadOnlyDead(_))
+    )
+}
+
 /// The fields the sheet shows, in the order a player reads them.
 ///
 /// Scalars only, and deliberately not everything the snapshot carries: a
 /// creature has well over a hundred labels and most of them are engine
 /// bookkeeping a person has no business dragging.
-const SHEET: [(&str, &str); 12] = [
+const SHEET: [(&str, &str); 11] = [
     ("Hit points", "CurrentHitPoints"),
     ("Max hit points", "MaxHitPoints"),
     ("Force points", "CurrentForce"),
-    ("Armour class", "ArmorClass"),
+    // No armour class. `Utc` does not model `ArmorClass` and should not: a
+    // field is modelled where the engine reads it, and it reads none of the
+    // five totals it recomputes on load from the armour tables, natural AC,
+    // the Dexterity modifier, feats and the effect list. The snapshot carries
+    // one for external tools, and the raw tree shows it to anybody who wants
+    // to look.
     ("Strength", "Str"),
     ("Dexterity", "Dex"),
     ("Constitution", "Con"),
@@ -326,6 +363,57 @@ mod tests {
             resolved += 1;
         }
         assert_eq!(resolved, SHEET.len());
+    }
+
+    /// A field the engine rebuilds on load is not offered as a control.
+    ///
+    /// The sheet shipped one. Dragging max hit points moved the value, marked
+    /// it dirty, listed it in the review pane and wrote it, and the engine
+    /// discarded it on the next load, which is the same shape as a control
+    /// that clamps: the editor reporting work it did not do.
+    #[test]
+    fn a_field_the_engine_rebuilds_is_not_editable() {
+        let mut session = session("000008 - Game7");
+        let document = session
+            .document(&DocumentId::companion(0).expect("a slot"))
+            .expect("the snapshot opens");
+
+        assert!(
+            recomputed(document, &sheet_at("MaxHitPoints")),
+            "max hit points is offered as an edit the engine throws away"
+        );
+        assert!(
+            !recomputed(document, &sheet_at("Str")),
+            "an attribute the engine reads was refused"
+        );
+    }
+
+    /// Every field the sheet lists is one the engine reads, or one it shows
+    /// without offering to change.
+    ///
+    /// The guard against the list growing another `ArmorClass`: a label the
+    /// view declines to model is one the engine does not read at that path,
+    /// and a control over it writes into a void.
+    #[test]
+    fn the_sheet_lists_nothing_the_engine_ignores_as_editable() {
+        let mut session = session("000008 - Game7");
+        let document = session
+            .document(&DocumentId::companion(0).expect("a slot"))
+            .expect("the snapshot opens");
+
+        let offered: Vec<&str> = SHEET
+            .iter()
+            .map(|(_, field)| *field)
+            .filter(|field| !recomputed(document, &sheet_at(field)))
+            .collect();
+        assert!(
+            !offered.contains(&"MaxHitPoints"),
+            "a rebuilt field is still offered"
+        );
+        assert!(
+            !SHEET.iter().any(|(_, field)| *field == "ArmorClass"),
+            "armour class is back on the sheet, and the engine recomputes it"
+        );
     }
 
     /// A value is written back at the width the field already holds.

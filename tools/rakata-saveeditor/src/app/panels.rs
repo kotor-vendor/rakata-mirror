@@ -69,9 +69,10 @@ pub(super) fn render_overview(
     session: &mut SaveSession,
     texture: Option<&TextureHandle>,
     editor: &mut crate::app::edit::Editor,
+    words: &crate::app::wording::Words,
 ) {
     ui.heading(EditorSection::Overview.label());
-    overview::render(ui, session, texture, editor);
+    overview::render(ui, session, texture, editor, words);
 }
 
 /// Render the journal, which reads and writes through the session.
@@ -80,9 +81,10 @@ pub(super) fn render_journal(
     session: &mut SaveSession,
     editor: &mut crate::app::edit::Editor,
     landing: Option<&mut crate::app::search::Landing>,
+    words: &crate::app::wording::Words,
 ) {
     ui.heading(EditorSection::Journal.label());
-    journal::render(ui, session, editor, landing);
+    journal::render(ui, session, editor, landing, words);
 }
 
 /// The globals a change to one packed block actually moved.

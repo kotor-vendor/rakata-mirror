@@ -125,13 +125,11 @@ const WORDINGS: &[Wording] = &[
         route: "CurrentForce",
         word: "Force points",
     },
-    // No `ArmorClass`. The `UTC ` schema does not declare the label at all: it
-    // is on the GIT creature view instead, marked unexamined. Per `utc.md` it
-    // should not be editable anywhere, since the engine recomputes it on load
-    // from the armour tables, natural AC, the Dexterity modifier, feats and
-    // the effect list. `MaxHitPoints` below is the same case and is declared,
-    // so it keeps its word. That the party sheet edits either is a defect in
-    // the sheet rather than a gap here.
+    // No `ArmorClass`. The `UTC ` schema does not declare the label at all,
+    // because the engine recomputes it on load rather than reading it, and a
+    // word here would name a field no panel shows. `MaxHitPoints` above is the
+    // same kind of field and is declared, so it keeps its word and the party
+    // sheet draws it read-only.
     Wording {
         magic: *b"UTC ",
         route: "Str",
@@ -226,8 +224,18 @@ impl Words {
     /// them. A caller shows the engine spelling then, because a field with no
     /// chosen word is not a field with no name.
     pub(super) fn of(&self, document: &GffDocument, at: &rakata_formats::GffPath) -> Option<&str> {
+        self.named(document.gff().file_type, at)
+    }
+
+    /// The same, for a caller naming the container rather than holding one.
+    ///
+    /// A panel showing a value the mount already decoded has no document in
+    /// hand and should not open one to fetch a label. It knows which file the
+    /// value came out of, which is the only thing [`of`](Self::of) reads from
+    /// the document anyway.
+    pub(super) fn named(&self, magic: [u8; 4], at: &rakata_formats::GffPath) -> Option<&str> {
         let spot = Spot {
-            magic: document.gff().file_type,
+            magic,
             route: FieldRoute::from(at),
         };
         self.said.get(&spot).copied()
@@ -280,6 +288,51 @@ mod tests {
             Words::build().said.len(),
             WORDINGS.len(),
             "two declarations resolved to the same spot"
+        );
+    }
+
+    /// Every field a panel draws a label for has a word here.
+    ///
+    /// The panels read their labels from this table and fall back to the engine
+    /// spelling, which is silent: a word removed from here would turn a row
+    /// into `PT_XP_POOL` and nothing would fail. This is what fails instead.
+    ///
+    /// The routes are listed rather than derived, because a panel's rows are
+    /// laid out one at a time and there is no array to walk. That makes this a
+    /// second copy of the list, which is why it holds only the routes and not
+    /// the words: it can go stale about which fields a panel shows, and it
+    /// cannot go stale about what they are called.
+    #[test]
+    fn every_label_a_panel_draws_comes_from_here() {
+        let words = Words::build();
+        let drawn: &[([u8; 4], &str)] = &[
+            // Overview: the facts it reads off the mount, then the fields it
+            // edits in two different files.
+            (*b"NFO ", "AREANAME"),
+            (*b"NFO ", "LASTMODULE"),
+            (*b"NFO ", "TIMEPLAYED"),
+            (*b"NFO ", "SAVEGAMENAME"),
+            (*b"NFO ", "CHEATUSED"),
+            (*b"PT  ", "PT_GOLD"),
+            (*b"PT  ", "PT_XP_POOL"),
+            // Journal: its two column headings.
+            (*b"PT  ", "JNL_Entries[0].JNL_PlotID"),
+            (*b"PT  ", "JNL_Entries[0].JNL_State"),
+        ];
+
+        let missing: Vec<&str> = drawn
+            .iter()
+            .filter(|(magic, route)| {
+                words
+                    .named(*magic, &route.parse().expect("a literal address"))
+                    .is_none()
+            })
+            .map(|(_, route)| *route)
+            .collect();
+        assert_eq!(
+            missing,
+            Vec::<&str>::new(),
+            "these would draw their engine spelling as a label"
         );
     }
 

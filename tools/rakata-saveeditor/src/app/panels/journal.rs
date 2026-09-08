@@ -22,6 +22,7 @@ use std::str::FromStr as _;
 use rakata_formats::GffPath;
 
 use crate::app::edit::Editor;
+use crate::app::wording::Words;
 
 use crate::app::widgets::LANDED;
 use crate::session::{DocumentId, SaveSession};
@@ -82,6 +83,7 @@ pub(super) fn render(
     session: &mut SaveSession,
     editor: &mut Editor,
     landing: Option<&mut crate::app::search::Landing>,
+    words: &Words,
 ) {
     let Some(entries) = entries_or_message(ui, session) else {
         return;
@@ -121,8 +123,16 @@ pub(super) fn render(
                 .num_columns(3)
                 .striped(true)
                 .show(ui, |ui| {
-                    ui.label("Quest");
-                    ui.label("Stage");
+                    ui.label(
+                        words
+                            .of(document, &entry_at(0, "JNL_PlotID"))
+                            .unwrap_or("JNL_PlotID"),
+                    );
+                    ui.label(
+                        words
+                            .of(document, &entry_at(0, "JNL_State"))
+                            .unwrap_or("JNL_State"),
+                    );
                     ui.label("");
                     ui.end_row();
 
@@ -349,6 +359,7 @@ mod tests {
                 &mut session,
                 &mut Editor::new(&mut state.history, &mut state.failures),
                 None,
+                &Words::build(),
             )
         });
 

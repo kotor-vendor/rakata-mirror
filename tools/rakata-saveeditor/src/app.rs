@@ -1107,11 +1107,12 @@ impl eframe::App for SaveEditorApp {
                 };
                 let editor = &mut edit::Editor::new(&mut self.history, &mut self.failures);
                 let texture = self.screenshot_texture.as_ref();
+                let words = &self.words;
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        panels::render_overview(ui, session, texture, editor)
+                        panels::render_overview(ui, session, texture, editor, words)
                     });
             } else if selected_section == EditorSection::Journal {
                 let Some(session) = self.session.as_mut() else {
@@ -1120,11 +1121,12 @@ impl eframe::App for SaveEditorApp {
                 };
                 let editor = &mut edit::Editor::new(&mut self.history, &mut self.failures);
                 let landing = self.landing.as_mut();
+                let words = &self.words;
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        panels::render_journal(ui, session, editor, landing)
+                        panels::render_journal(ui, session, editor, landing, words)
                     });
             } else if selected_section == EditorSection::Globals {
                 let Some(session) = self.session.as_mut() else {

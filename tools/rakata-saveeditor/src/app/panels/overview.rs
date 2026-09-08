@@ -13,7 +13,25 @@ use rakata_formats::GffPath;
 use rakata_save::slot::SlotRole;
 
 use crate::app::edit::Editor;
+use crate::app::wording::Words;
 use crate::session::{DocumentId, SaveSession};
+
+/// The containers this panel draws fields out of.
+///
+/// Named because the labels come from the wording table, which is keyed on the
+/// container a route belongs to, and the read-only half has no document open to
+/// take that from.
+const METADATA: [u8; 4] = *b"NFO ";
+const PARTY_TABLE: [u8; 4] = *b"PT  ";
+
+/// What this editor calls a field, or the engine spelling where it calls it
+/// nothing.
+///
+/// Read from the table rather than written here, so the review pane, a search
+/// result and this row say the same thing.
+fn word<'a>(words: &'a Words, magic: [u8; 4], field: &'a str) -> &'a str {
+    words.named(magic, &at(field)).unwrap_or(field)
+}
 
 /// How the engine's own load menu names this slot.
 const fn role(role: SlotRole) -> &'static str {
@@ -36,9 +54,10 @@ pub(super) fn render(
     session: &mut SaveSession,
     texture: Option<&TextureHandle>,
     editor: &mut Editor,
+    words: &Words,
 ) {
     ui.columns(2, |columns| {
-        facts(&mut columns[0], session, editor);
+        facts(&mut columns[0], session, editor, words);
         columns[1].heading("Screenshot");
         columns[1].separator();
         super::screenshot::render(&mut columns[1], texture);
@@ -46,7 +65,7 @@ pub(super) fn render(
 }
 
 /// The read-only half: what the mount already decoded.
-fn facts(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
+fn facts(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor, words: &Words) {
     let save = session.save();
     let slot_role = save.slot().role;
     let damaged = save.is_damaged();
@@ -67,13 +86,13 @@ fn facts(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
             ui.label("Slot");
             ui.monospace(role(slot_role));
             ui.end_row();
-            ui.label("Area");
+            ui.label(word(words, METADATA, "AREANAME"));
             ui.monospace(&area);
             ui.end_row();
-            ui.label("Last module");
+            ui.label(word(words, METADATA, "LASTMODULE"));
             ui.monospace(&last_module);
             ui.end_row();
-            ui.label("Playtime");
+            ui.label(word(words, METADATA, "TIMEPLAYED"));
             ui.monospace(playtime(played));
             ui.end_row();
         });
@@ -90,7 +109,7 @@ fn facts(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
     }
 
     ui.separator();
-    editable(ui, session, editor);
+    editable(ui, session, editor, words);
 }
 
 /// The editable half, written through the session's documents.
@@ -100,19 +119,24 @@ fn facts(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
 /// one value to `CHEATUSED` and to the party table's `PT_CHEAT_USED`, so a
 /// control that set only one would leave the save disagreeing with itself
 /// about whether it had been cheated.
-fn editable(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
-    if let Some(cheated) = metadata_fields(ui, session, editor) {
+fn editable(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor, words: &Words) {
+    if let Some(cheated) = metadata_fields(ui, session, editor, words) {
         mirror_cheat_flag(session, cheated, editor);
     }
     ui.separator();
-    purse_fields(ui, session, editor);
+    purse_fields(ui, session, editor, words);
 }
 
 /// The load-menu metadata, answering with the cheat flag when it just moved.
 ///
 /// The flag comes back rather than being written here, because its other copy
 /// is in a file this cannot hold open at the same time.
-fn metadata_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) -> Option<bool> {
+fn metadata_fields(
+    ui: &mut Ui,
+    session: &mut SaveSession,
+    editor: &mut Editor,
+    words: &Words,
+) -> Option<bool> {
     let id = DocumentId::metadata();
     let document = match session.document(&id) {
         Ok(document) => document,
@@ -133,7 +157,7 @@ fn metadata_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) 
     egui::Grid::new("overview-editable")
         .num_columns(3)
         .show(ui, |ui| {
-            ui.label("Save name");
+            ui.label(word(words, METADATA, "SAVEGAMENAME"));
             editor.field(ui, &id, document, &at("SAVEGAMENAME"), |ui| {
                 // The document drops a recording that comes back to what the
                 // file held, so a field rewriting its own value every frame
@@ -144,7 +168,7 @@ fn metadata_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) 
             });
             ui.end_row();
 
-            ui.label("Cheat used");
+            ui.label(word(words, METADATA, "CHEATUSED"));
             editor.field(ui, &id, document, &at("CHEATUSED"), |ui| {
                 ui.checkbox(&mut cheated, "")
                     .changed()
@@ -163,7 +187,7 @@ fn metadata_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) 
 }
 
 /// The purse and the shared pool, both on the party table.
-fn purse_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
+fn purse_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor, words: &Words) {
     let id = DocumentId::party_table();
     let document = match session.document(&id) {
         Ok(document) => document,
@@ -179,7 +203,7 @@ fn purse_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
     egui::Grid::new("overview-purse")
         .num_columns(3)
         .show(ui, |ui| {
-            ui.label("Credits");
+            ui.label(word(words, PARTY_TABLE, "PT_GOLD"));
             editor.field(ui, &id, document, &at("PT_GOLD"), |ui| {
                 ui.add(egui::DragValue::new(&mut credits))
                     .changed()
@@ -187,7 +211,7 @@ fn purse_fields(ui: &mut Ui, session: &mut SaveSession, editor: &mut Editor) {
             });
             ui.end_row();
 
-            ui.label("Party XP");
+            ui.label(word(words, PARTY_TABLE, "PT_XP_POOL"));
             editor.field(ui, &id, document, &at("PT_XP_POOL"), |ui| {
                 ui.add(egui::DragValue::new(&mut pool))
                     .changed()

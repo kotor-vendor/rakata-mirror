@@ -197,7 +197,7 @@ fn rows(ui: &mut Ui, session: &SaveSession, words: &Words) -> Option<Revert> {
                                 ui.monospace(path.to_string());
                             });
                             ui.monospace(format!("{before} -> {current}"));
-                            if ui.button("Revert").clicked() {
+                            if crate::app::widgets::revert_button(ui, &before) {
                                 revert = Some((id.clone(), path.clone(), change.clone()));
                             }
                             ui.end_row();

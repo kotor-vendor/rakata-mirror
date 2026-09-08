@@ -549,7 +549,7 @@ pub(super) fn render_panel(
                     _ => dirty::at(document, &row.path).is_some(),
                 };
                 if marked {
-                    ui.colored_label(crate::app::widgets::DIRTY, "*");
+                    crate::app::widgets::dirty_marker(ui);
                 }
                 ui.monospace(&row.label);
                 // Real buttons rather than painted glyphs, so each has a

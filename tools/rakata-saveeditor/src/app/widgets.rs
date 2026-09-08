@@ -66,6 +66,38 @@ pub(super) fn find_bar(ui: &mut Ui, needle: &mut String) -> Response {
     box_
 }
 
+/// Says that something did not work, in the words it failed with.
+///
+/// What a panel draws in place of itself when the file it edits will not open.
+/// The error's own text rather than a sentence about it, because the library
+/// names the resource and the reason and a panel restating that would say less.
+pub(super) fn problem(ui: &mut Ui, error: &impl std::fmt::Display) {
+    ui.colored_label(WRONG, error.to_string());
+}
+
+/// The mark beside something that differs from the file it was opened from.
+///
+/// A symbol rather than a word, because it sits in a column beside a value and
+/// there is room for one character. Which symbol is a thing a user learns once,
+/// so it is written here and not in each panel.
+pub(super) fn dirty_marker(ui: &mut Ui) {
+    ui.colored_label(DIRTY, "*");
+}
+
+/// Offers to put one value back to what the file holds, and says what that is.
+///
+/// `was` is rendered into the hover. Somebody about to discard their own edit
+/// wants to know what they are discarding it for, and the two places this was
+/// written separately did not agree: one told them and the other did not.
+///
+/// Answers whether they asked.
+#[must_use]
+pub(super) fn revert_button(ui: &mut Ui, was: &str) -> bool {
+    ui.button("revert")
+        .on_hover_text(format!("the file holds {was}"))
+        .clicked()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

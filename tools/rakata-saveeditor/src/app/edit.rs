@@ -177,10 +177,7 @@ impl<'a> Editor<'a> {
             self.refusal(ui, id, spot);
         });
         match was {
-            Some(was) => ui
-                .button("revert")
-                .on_hover_text(format!("the file holds {was}"))
-                .clicked(),
+            Some(was) => crate::app::widgets::revert_button(ui, was),
             None => {
                 ui.label("");
                 false
@@ -263,11 +260,7 @@ impl<'a> Editor<'a> {
             .before
             .as_ref()
             .map_or_else(|| "(absent)".to_owned(), crate::app::review::render_value);
-        if ui
-            .button("revert")
-            .on_hover_text(format!("the file holds {was}"))
-            .clicked()
-        {
+        if crate::app::widgets::revert_button(ui, &was) {
             self.revert_at(id, document, at, &change);
         }
     }

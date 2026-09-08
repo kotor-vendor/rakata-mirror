@@ -109,7 +109,7 @@ pub(super) fn render(
     let document = match session.document(&id) {
         Ok(document) => document,
         Err(error) => {
-            ui.colored_label(crate::app::widgets::WRONG, error.to_string());
+            crate::app::widgets::problem(ui, &error);
             return;
         }
     };

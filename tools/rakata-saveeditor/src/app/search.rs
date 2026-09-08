@@ -16,8 +16,8 @@
 //! The raw tree gets its own find over whatever document it is showing, and it
 //! is deliberately not part of this: that document may be the module GIT with
 //! 27,715 values under it, and scanning that per keystroke is not the same
-//! class of work. World scope over every visited module's GIT is a third tier
-//! again, explicit and cancellable.
+//! class of work. World scope over every visited module is a third tier again,
+//! asked for rather than automatic, and cancellable: see [`Sweep`].
 //!
 //! # Through documents, not the mount
 //!
@@ -197,6 +197,87 @@ fn globals(session: &mut SaveSession, needle: &str, found: &mut Found) {
     }
 }
 
+/// A world search, which reads one module file per draw.
+///
+/// Held across frames and stepped by [`world`], so the whole scan is spread
+/// over as many frames as the save has module files. A slice is one file, which
+/// is the smallest unit that leaves a document intact to scan.
+///
+/// It runs on the UI thread because it reads through the session's documents,
+/// which is the only way to see the user's uncommitted edits and is what the
+/// module header requires of every source here. Nothing else about it needs the
+/// UI thread.
+#[derive(Debug)]
+pub(crate) struct Sweep {
+    /// What it is looking for, folded the way [`scan`] expects.
+    ///
+    /// Its own copy, because the box stays typeable while a sweep runs.
+    needle: String,
+    /// Every module file, in the order the save lists them.
+    files: Vec<DocumentId>,
+    /// How far in, which is both the cursor and the progress.
+    at: usize,
+    /// The files this sweep opened that nothing else had open.
+    ///
+    /// Released when it ends, so a sweep does not leave a late-game save's
+    /// modules parsed and resident behind it.
+    opened: Vec<DocumentId>,
+}
+
+impl Sweep {
+    /// A sweep over every module file the save carries.
+    fn new(session: &SaveSession, needle: &str) -> Self {
+        Self {
+            needle: needle.trim().to_ascii_lowercase(),
+            files: session
+                .documents()
+                .into_iter()
+                .filter(DocumentId::is_module)
+                .collect(),
+            at: 0,
+            opened: Vec::new(),
+        }
+    }
+
+    /// How far along, as a fraction for a progress bar.
+    fn progress(&self) -> f32 {
+        if self.files.is_empty() {
+            return 1.0;
+        }
+        // Saturating at `u16::MAX` files, past which the bar stops moving.
+        // Both counts are file counts, so the ceiling is a save that visited
+        // sixty-five thousand areas.
+        let at = u16::try_from(self.at).unwrap_or(u16::MAX);
+        let total = u16::try_from(self.files.len()).unwrap_or(u16::MAX);
+        f32::from(at) / f32::from(total)
+    }
+
+    /// Scans the next file into `found`, and says whether that was the last.
+    fn step(&mut self, session: &mut SaveSession, words: &Words, found: &mut Found) -> bool {
+        let Some(id) = self.files.get(self.at).cloned() else {
+            return true;
+        };
+        self.at += 1;
+        let fresh = !session.holds(&id);
+        // A module file that will not open is not a search failure, the same
+        // as in session scope.
+        if let Ok(document) = session.document(&id) {
+            scan(&id, document, words, &self.needle, found);
+            if fresh {
+                self.opened.push(id);
+            }
+        }
+        self.at >= self.files.len()
+    }
+
+    /// Puts back every file this sweep opened and nobody has edited.
+    fn release(self, session: &mut SaveSession) {
+        for id in &self.opened {
+            session.release(id);
+        }
+    }
+}
+
 /// Where a hit lives, in terms of what the application has to do to show it.
 ///
 /// Not a panel name. Taking somebody to a journal entry and taking them to a
@@ -340,6 +421,57 @@ pub(crate) struct SearchState {
     /// What the results were computed from, so a scan runs on a change rather
     /// than on every frame the window is open.
     scanned: String,
+    /// A world search, while one is running.
+    sweep: Option<Sweep>,
+    /// Whether the modules have been searched for what is in the box.
+    ///
+    /// So the offer to search them does not come back the moment a sweep
+    /// finishes, which would read as the sweep having done nothing.
+    swept: bool,
+}
+
+/// The world tier: the offer to search the modules, or a sweep in progress.
+///
+/// Steps the sweep one file per draw. The repaint request is what keeps frames
+/// coming while nobody is touching the mouse, since egui otherwise redraws only
+/// on input and the sweep would stall on its first file.
+fn world(ui: &mut egui::Ui, session: &mut SaveSession, words: &Words, state: &mut SearchState) {
+    if let Some(mut sweep) = state.sweep.take() {
+        let done = sweep.step(session, words, &mut state.found);
+        ui.horizontal(|ui| {
+            ui.add(
+                egui::ProgressBar::new(sweep.progress())
+                    .desired_width(200.0)
+                    .text(format!("module {} of {}", sweep.at, sweep.files.len())),
+            );
+            if ui.button("Stop").clicked() {
+                // The hits from the files it did reach are kept.
+                state.swept = true;
+                sweep.release(session);
+                return;
+            }
+            if done {
+                state.swept = true;
+                sweep.release(session);
+                return;
+            }
+            state.sweep = Some(sweep);
+        });
+        ui.ctx().request_repaint();
+        ui.separator();
+        return;
+    }
+
+    if state.swept {
+        return;
+    }
+    ui.horizontal(|ui| {
+        if ui.button("Search the visited modules").clicked() {
+            state.sweep = Some(Sweep::new(session, &state.needle));
+        }
+        ui.weak("Every area the player has been in, which takes a moment.");
+    });
+    ui.separator();
 }
 
 /// Draws the search window, if it is open.
@@ -369,7 +501,7 @@ pub(super) fn render(
             });
             ui.weak(
                 "The sidecars, the stash and the companions. The raw tree has its \
-                 own find, and the modules are not searched yet.",
+                 own find, and the visited modules are a button below.",
             );
             ui.separator();
 
@@ -378,14 +510,27 @@ pub(super) fn render(
             if state.needle != state.scanned {
                 state.found = run(session, words, &state.needle);
                 state.scanned = state.needle.clone();
+                // A sweep carries the needle it started with, so one still
+                // running would file its hits under the new text.
+                if let Some(sweep) = state.sweep.take() {
+                    sweep.release(session);
+                }
+                state.swept = false;
             }
 
             if state.needle.trim().is_empty() {
                 ui.label("Type to search.");
                 return;
             }
+
+            world(ui, session, words, state);
+
             if state.found.hits.is_empty() {
-                ui.label("Nothing in this save matches that.");
+                ui.label(if state.swept {
+                    "Nothing in this save matches that."
+                } else {
+                    "Nothing outside the modules matches that."
+                });
                 return;
             }
             if state.found.hidden > 0 {
@@ -453,6 +598,7 @@ mod tests {
     use std::path::PathBuf;
 
     use rakata_extract::GameVfs;
+    use rakata_formats::GffValue;
 
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/saves");
 
@@ -711,6 +857,134 @@ mod tests {
             per_file.len() > 1,
             "only {:?} was reached, so later files were never searched",
             per_file.keys().collect::<Vec<_>>()
+        );
+    }
+
+    /// Runs a sweep to the end, one step at a time.
+    fn sweep_through(session: &mut SaveSession, words: &Words, needle: &str) -> (Sweep, Found) {
+        let mut sweep = Sweep::new(session, needle);
+        let mut found = Found::default();
+        while !sweep.step(session, words, &mut found) {}
+        (sweep, found)
+    }
+
+    /// The sweep reaches what session scope cannot.
+    ///
+    /// A sweep wired to the wrong source list would return the sidecars again
+    /// and look like it worked, since every hit it drew would be a real hit.
+    #[test]
+    fn a_sweep_finds_what_session_scope_never_sees() {
+        let mut session = session("000008 - Game7");
+        let words = Words::build();
+
+        // A label carried by placed objects and by nothing in the sidecars.
+        let session_scope = run(&mut session, &words, "bearing");
+        assert!(
+            session_scope.hits.is_empty(),
+            "the needle is not module-only, so this proves nothing"
+        );
+
+        let (_, found) = sweep_through(&mut session, &words, "bearing");
+        assert!(
+            !found.hits.is_empty(),
+            "the sweep found nothing the session scan missed"
+        );
+        assert!(
+            found.hits.iter().all(|hit| hit.id.is_module()),
+            "a sweep returned a hit outside the modules"
+        );
+
+        // The needle arrives from the box as typed and `scan` compares against
+        // a folded one, so an unfolded sweep returns nothing and reads as a
+        // save that does not carry the thing.
+        let (_, shouted) = sweep_through(&mut session, &words, "  BEARING ");
+        assert_eq!(
+            shouted.hits.len(),
+            found.hits.len(),
+            "the sweep is case sensitive while the keystroke scan is not"
+        );
+    }
+
+    /// Every file a sweep opened is put back, and every file that was already
+    /// open stays open.
+    ///
+    /// Failing the first half leaves every visited module parsed and resident
+    /// after one search. Failing the second releases the document the world
+    /// panel is drawing from, so it reparses a module every frame.
+    #[test]
+    fn a_sweep_puts_back_only_what_it_opened() {
+        let mut session = session("000008 - Game7");
+        let words = Words::build();
+
+        let held = session
+            .documents()
+            .into_iter()
+            .find(|id| id.is_module())
+            .expect("the fixture visited somewhere");
+        session.document(&held).expect("it opens");
+
+        let (sweep, _) = sweep_through(&mut session, &words, "bearing");
+        assert!(
+            sweep.opened.len() > 1,
+            "the sweep opened {} files, too few to have swept",
+            sweep.opened.len()
+        );
+        assert!(
+            !sweep.opened.contains(&held),
+            "a file that was already open was recorded as this sweep's to release"
+        );
+        sweep.release(&mut session);
+
+        assert!(session.holds(&held), "the open document was released");
+        let still: Vec<String> = session
+            .documents()
+            .into_iter()
+            .filter(|id| id.is_module() && *id != held && session.holds(id))
+            .map(|id| id.to_string())
+            .collect();
+        assert!(still.is_empty(), "left open after the sweep: {still:?}");
+    }
+
+    /// An edited module survives the release.
+    ///
+    /// The sweep opens a document, the user edits it while the sweep is still
+    /// running, and the release at the end would drop the edit with nothing
+    /// said. Reopening gives back the file as it was, so the change is gone.
+    #[test]
+    fn a_sweep_does_not_release_a_module_that_was_edited() {
+        let mut session = session("000008 - Game7");
+        let words = Words::build();
+
+        let mut sweep = Sweep::new(&session, "bearing");
+        let mut found = Found::default();
+        sweep.step(&mut session, &words, &mut found);
+        let touched = sweep
+            .opened
+            .first()
+            .cloned()
+            .expect("the first step opened a file");
+
+        let document = session.document(&touched).expect("it is open");
+        let at = document
+            .gff()
+            .root
+            .walk()
+            .find_map(|(at, value)| matches!(value, GffValue::Int32(_)).then_some(at))
+            .expect("a module file carries an integer somewhere");
+        let at = at.to_string();
+        document.set(&at, 4321_i32).expect("the address resolves");
+
+        while !sweep.step(&mut session, &words, &mut found) {}
+        sweep.release(&mut session);
+
+        assert!(
+            session.holds(&touched),
+            "the sweep released a document carrying an edit"
+        );
+        assert_eq!(
+            session.document(&touched).expect("still open").get(&at),
+            Ok(&GffValue::Int32(4321)),
+            "the edit did not survive the sweep"
         );
     }
 }

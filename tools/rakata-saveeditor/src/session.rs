@@ -355,6 +355,28 @@ impl SaveSession {
         found
     }
 
+    /// Whether `id` is already open, opening nothing.
+    ///
+    /// The answer to whether a [`document`](Self::document) call is a map
+    /// lookup or a parse, which for a module means pulling its state out of a
+    /// nested archive.
+    pub fn holds(&self, id: &DocumentId) -> bool {
+        self.documents.contains_key(id)
+    }
+
+    /// Drops an open document, unless it carries edits, and says whether it
+    /// went.
+    ///
+    /// An edited document is kept. The next ask would reopen from the file,
+    /// which is the state before the change, so dropping one discards the edit
+    /// with no way back. Dropping an unedited one costs the reparse.
+    pub fn release(&mut self, id: &DocumentId) -> bool {
+        if self.documents.get(id).is_some_and(GffDocument::is_edited) {
+            return false;
+        }
+        self.documents.remove(id).is_some()
+    }
+
     /// Every open document that differs from the file it was opened from.
     ///
     /// What the review pane lists, and what a commit writes. A document a

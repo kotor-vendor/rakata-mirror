@@ -108,14 +108,9 @@ pub(super) fn render_globals(
 }
 
 /// Render the inventory, which reads and writes through the session.
-pub(super) fn render_inventory(
-    ui: &mut Ui,
-    session: &mut SaveSession,
-    names: &mut crate::app::decorate::Names,
-    filter: &mut String,
-) {
+pub(super) fn render_inventory(ui: &mut Ui, session: &mut SaveSession, filter: &mut String) {
     ui.heading(EditorSection::Inventory.label());
-    inventory::render(ui, session, names, filter);
+    inventory::render(ui, session, filter);
 }
 
 /// Render the raw tree, which reads and writes through the session.

@@ -20,10 +20,10 @@
 
 use egui::Ui;
 
-use rakata_core::{ResRef, ResourceType};
-use rakata_extract::InstallContent;
+use rakata_formats::GffPath;
+use rakata_generics::SavedCreature;
 
-use crate::app::decorate::Names;
+use crate::app::dirty;
 use crate::session::{DocumentId, SaveSession};
 
 /// Where one item is.
@@ -48,50 +48,140 @@ impl Whereabouts {
     }
 }
 
-/// One row: an item, and where it is.
+/// How many companion slots the engine writes, one per `npc.2da` row.
+const SLOTS: usize = 9;
+
+/// One row: an item, where it is, and where it lives in its file.
 struct Row {
-    resref: ResRef,
+    /// What the item is called, out of the item itself.
+    ///
+    /// A saved item carries its own `LocalizedName` with the text the player
+    /// saw, so no blueprint is looked up and no installation is needed. That
+    /// text is what the save recorded the item as being called, which is what
+    /// somebody identifying their own items wants, and it is there whether the
+    /// talk table has since been modded or is missing entirely.
+    name: String,
+    /// The item's `Tag`, which is what identifies it in the save.
+    ///
+    /// Not `TemplateResRef`. A saved item does not carry one: the schema says
+    /// so on the field itself, no saved entry in the corpus having the label,
+    /// because the save serialises the item's whole state rather than a
+    /// reference to the blueprint it came from.
+    tag: String,
     at: Whereabouts,
+    /// The file the item is in, and the element's address inside it.
+    ///
+    /// Carried so a row can say whether it has been edited. A list element is
+    /// not an addressable value, so this names the element and the marker asks
+    /// whether anything under it moved.
+    source: DocumentId,
+    element: GffPath,
 }
 
 /// Every item the save holds, wherever it sits.
 ///
-/// Built from what the mount already decoded. A companion with no name reads as
-/// its slot, because a row saying "carried by" and then nothing is worse than
-/// one naming a number the user can at least match against the party panel.
-fn rows(session: &SaveSession) -> Vec<Row> {
+/// Read through the documents rather than the mount. The mount describes the
+/// save as it was opened and never re-reads, so a list built from it goes on
+/// showing an item the raw tree removed and a user comes back here to check
+/// their own edit and finds it did not happen.
+///
+/// A companion with no name reads as its slot, because a row saying "carried
+/// by" and then nothing is worse than one naming a number the user can at
+/// least match against the party panel.
+fn rows(session: &mut SaveSession) -> Vec<Row> {
     let mut found = Vec::new();
-    if let Some(stash) = session.save().stash() {
-        found.extend(stash.items.iter().map(|item| Row {
-            resref: item.template_resref,
-            at: Whereabouts::Stash,
-        }));
+
+    let stash = DocumentId::stash();
+    if let Ok(document) = session.document(&stash) {
+        if let Ok(inventory) = document.view::<rakata_save::inventory::Inv>() {
+            found.extend(inventory.items.iter().enumerate().map(|(index, item)| Row {
+                name: called(item),
+                tag: item.tag.clone(),
+                at: Whereabouts::Stash,
+                source: stash.clone(),
+                element: element_at("ItemList", index),
+            }));
+        }
     }
-    for (slot, creature) in session.save().companions() {
+
+    for slot in 0..SLOTS {
+        let Some(id) = DocumentId::companion(slot) else {
+            continue;
+        };
+        let Ok(document) = session.document(&id) else {
+            continue;
+        };
+        let creature = SavedCreature::read_element(&document.gff().root);
         let who = if creature.tag.is_empty() {
             format!("companion {slot}")
         } else {
             creature.tag.clone()
         };
-        found.extend(creature.equipment.iter().map(|item| Row {
-            resref: item.template_resref,
-            at: Whereabouts::EquippedOn(who.clone()),
-        }));
-        found.extend(creature.inventory.iter().map(|item| Row {
-            resref: item.template_resref,
-            at: Whereabouts::CarriedBy(who.clone()),
-        }));
+        found.extend(
+            creature
+                .equipment
+                .iter()
+                .enumerate()
+                .map(|(index, item)| Row {
+                    name: called(item),
+                    tag: item.tag.clone(),
+                    at: Whereabouts::EquippedOn(who.clone()),
+                    source: id.clone(),
+                    element: element_at("Equip_ItemList", index),
+                }),
+        );
+        found.extend(
+            creature
+                .inventory
+                .iter()
+                .enumerate()
+                .map(|(index, item)| Row {
+                    name: called(item),
+                    tag: item.tag.clone(),
+                    at: Whereabouts::CarriedBy(who.clone()),
+                    source: id.clone(),
+                    element: element_at("ItemList", index),
+                }),
+        );
     }
     found
 }
 
+/// What an item is called, out of the item.
+///
+/// The inline text rather than the talk-table reference beside it. Both are
+/// present on a saved item, and the inline copy is the name at the moment the
+/// save was written, which is the one that identifies the thing the player is
+/// looking at. The reference is shown only when there is no text to show, so
+/// the column says something rather than nothing.
+fn called(item: &rakata_generics::SavedItem) -> String {
+    let inline = item
+        .localized_name
+        .substrings
+        .iter()
+        .find(|substring| substring.language_id() == 0)
+        .or_else(|| item.localized_name.substrings.first());
+    match inline {
+        Some(substring) if !substring.text.is_empty() => substring.text.clone(),
+        _ if item.localized_name.string_ref != rakata_core::StrRef::invalid() => {
+            format!("talk table entry {}", item.localized_name.string_ref)
+        }
+        _ => String::new(),
+    }
+}
+
+/// One list element's address.
+///
+/// Built from a literal and an index, so the parse cannot fail on anything a
+/// user can reach.
+fn element_at(list: &str, index: usize) -> GffPath {
+    format!("{list}[{index}]")
+        .parse()
+        .expect("a literal label and an index")
+}
+
 /// Draws the panel.
-pub(super) fn render(
-    ui: &mut Ui,
-    session: &mut SaveSession,
-    names: &mut Names,
-    filter: &mut String,
-) {
+pub(super) fn render(ui: &mut Ui, session: &mut SaveSession, filter: &mut String) {
     let rows = rows(session);
 
     ui.horizontal(|ui| {
@@ -115,65 +205,61 @@ pub(super) fn render(
         return;
     }
 
+    // Answered before the list is drawn, because asking per row would want the
+    // session while the rows are being read out of it. Parallel to `rows`
+    // rather than a set of addresses, since `ItemList[0]` names an item in the
+    // stash and a different one on every companion.
+    let edited: Vec<bool> = rows
+        .iter()
+        .map(|row| {
+            session
+                .document(&row.source)
+                .is_ok_and(|document| dirty::under(document, &row.element))
+        })
+        .collect();
+
     let needle = filter.to_ascii_lowercase();
-    // One content source for the whole list. It owns the talk table every name
-    // resolves through, and building one per row would read `dialog.tlk` once
-    // per item the save carries.
-    let mut content = InstallContent::new(session.save().vfs());
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
             egui::Grid::new("inventory-items")
-                .num_columns(3)
+                .num_columns(4)
                 .striped(true)
                 .show(ui, |ui| {
                     ui.label("Item");
                     ui.label("Identifier");
                     ui.label("Where");
+                    ui.label("");
                     ui.end_row();
 
-                    for row in &rows {
-                        let shown = row.resref.to_string();
+                    for (index, row) in rows.iter().enumerate() {
                         if !needle.is_empty()
-                            && !shown.to_ascii_lowercase().contains(&needle)
+                            && !row.name.to_ascii_lowercase().contains(&needle)
+                            && !row.tag.to_ascii_lowercase().contains(&needle)
                             && !row.at.describe().to_ascii_lowercase().contains(&needle)
                         {
                             continue;
                         }
-                        // The name is decoration and the identifier is the
-                        // truth, so the identifier keeps its own column rather
-                        // than being replaced by whatever resolved. An item's
-                        // name lives under `LocalizedName` in its blueprint,
-                        // which is a fact about items rather than about
-                        // resolution, so the label is named here.
-                        let decoration = names.of(
-                            &mut content,
-                            row.resref,
-                            ResourceType::Uti.into(),
-                            "LocalizedName",
-                        );
-                        // A flagged identifier is the finding this column
-                        // exists for: an item the installation does not have
-                        // is what a modded save opened against vanilla looks
-                        // like, and it must not render as merely unnamed.
-                        let flagged = decoration.is_flagged();
-                        let why = decoration.why();
-                        let shown_name = decoration.name().map(str::to_owned);
-                        let cell = match shown_name {
-                            Some(name) if flagged => {
-                                ui.colored_label(crate::app::widgets::UNRESOLVED, name)
-                            }
-                            Some(name) => ui.label(name),
-                            None if flagged => {
-                                ui.colored_label(crate::app::widgets::UNRESOLVED, "?")
-                            }
-                            None => ui.weak("--"),
-                        };
-                        if let Some(why) = why {
-                            cell.on_hover_text(why);
+                        // The name is what the save recorded and the tag is what
+                        // identifies the item, so the tag keeps its own column
+                        // rather than being replaced by whatever the name reads
+                        // as. An item with neither says so rather than drawing
+                        // an empty row.
+                        if row.name.is_empty() {
+                            ui.weak("--");
+                        } else {
+                            ui.label(&row.name);
                         }
-                        ui.monospace(&shown);
+                        ui.monospace(&row.tag);
                         ui.label(row.at.describe());
+                        // Nothing here is editable, so the mark is about work
+                        // done elsewhere: an item the raw tree changed shows as
+                        // changed in the panel a user comes back to to check.
+                        if edited[index] {
+                            crate::app::widgets::dirty_marker(ui);
+                        } else {
+                            ui.label("");
+                        }
                         ui.end_row();
                     }
                 });
@@ -215,7 +301,8 @@ mod tests {
 
         // The same resource under a different spelling is the same document,
         // so a panel cannot accidentally hold two of one file.
-        let shouting = DocumentId::Session(ResRef::new("inventory").expect("a resref"));
+        let shouting =
+            DocumentId::Session(rakata_core::ResRef::new("inventory").expect("a resref"));
         session.document(&shouting).expect("the same stash");
         assert_eq!(
             session.edited().count(),
@@ -303,14 +390,92 @@ mod tests {
         );
     }
 
+    /// Every row names its item and identifies it.
+    ///
+    /// The panel drew neither for a while. It looked the item's blueprint up in
+    /// the installation by `TemplateResRef`, and a saved item carries no such
+    /// label: the save serialises the item's whole state instead, so the
+    /// identifier column was blank and the name resolved to nothing. Both are
+    /// in the item, which is why this needs no installation to pass.
+    #[test]
+    fn every_row_names_its_item_and_identifies_it() {
+        let mut checked = 0;
+        for slot in [
+            "000000 - QUICKSAVE",
+            "000001 - AUTOSAVE",
+            "000007 - Game6",
+            "000008 - Game7",
+        ] {
+            let mut session = session(slot);
+            let rows = rows(&mut session);
+            assert!(!rows.is_empty(), "{slot} carries no items");
+            for row in &rows {
+                assert!(!row.tag.is_empty(), "{slot}: an item has no identifier");
+                assert!(!row.name.is_empty(), "{slot}: an item has no name");
+                checked += 1;
+            }
+        }
+        assert!(
+            checked > 300,
+            "only {checked} items, too few to have read the corpus"
+        );
+    }
+
+    /// The list follows an edit made somewhere else.
+    ///
+    /// Nothing here is editable, so every change this panel shows was made in
+    /// another one. Built from the mount it could not see them: the mount
+    /// describes the save as it was opened and never re-reads, so an item
+    /// removed in the raw tree stayed on this list and a user checking their
+    /// own edit found it had not happened.
+    #[test]
+    fn an_item_removed_elsewhere_leaves_the_list() {
+        let mut session = session("000008 - Game7");
+        let before = rows(&mut session).len();
+
+        session
+            .document(&DocumentId::stash())
+            .expect("the stash opens")
+            .remove_at(&element_at("ItemList", 0))
+            .expect("an item goes");
+
+        assert_eq!(
+            rows(&mut session).len(),
+            before - 1,
+            "the list is built from the mount, so it did not see the removal"
+        );
+    }
+
+    /// An item edited elsewhere is marked, and its neighbours are not.
+    #[test]
+    fn an_edited_item_is_the_one_marked() {
+        let mut session = session("000008 - Game7");
+        let at = element_at("ItemList", 1);
+
+        let document = session.document(&DocumentId::stash()).expect("the stash");
+        let stack: u16 = document
+            .get_as("ItemList[1].StackSize")
+            .expect("a stash item carries a stack size");
+        document
+            .set("ItemList[1].StackSize", stack.wrapping_add(1))
+            .expect("the address resolves");
+
+        let document = session.document(&DocumentId::stash()).expect("the stash");
+        assert!(dirty::under(document, &at), "the edited item is unmarked");
+        assert!(
+            !dirty::under(document, &element_at("ItemList", 0)),
+            "its neighbour was marked too"
+        );
+    }
+
     /// Every item the save holds appears once, with where it is.
     ///
     /// The join is the panel's reason to exist, so it is asserted against the
     /// three lists it draws from rather than against a total.
     #[test]
     fn every_item_is_placed_somewhere() {
-        let session = session("000008 - Game7");
-        let rows = rows(&session);
+        let mut session = session("000008 - Game7");
+        let rows = rows(&mut session);
         assert!(!rows.is_empty(), "the fixture carries items");
 
         let stashed = session.save().stash().map_or(0, |inv| inv.items.len());

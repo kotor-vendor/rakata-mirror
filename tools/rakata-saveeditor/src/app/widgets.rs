@@ -13,10 +13,10 @@
 //!
 //! # A colour is named for what it means, not for what it is
 //!
-//! Three of the names below share a value. A dirty marker, an item the
-//! installation cannot name, and a note about truncated results are three
-//! things a user learns separately, so naming them apart lets one change
-//! without a hunt through the panels for which amber meant which.
+//! Two of the names below share a value. A dirty marker and a note about what
+//! is on screen are two things a user learns separately, so naming them apart
+//! lets one change without a hunt through the panels for which amber meant
+//! which.
 //!
 //! # They draw into the caller's layout
 //!
@@ -35,13 +35,6 @@ pub(super) const WRONG: Color32 = Color32::from_rgb(0xC0, 0x50, 0x30);
 
 /// Changed since the file was opened, and not yet written.
 pub(super) const DIRTY: Color32 = Color32::from_rgb(0xC0, 0x90, 0x30);
-
-/// Shown, but the installation could not confirm what it is.
-///
-/// An item whose blueprint is not there, which is what a modded save opened
-/// against vanilla looks like. Distinct from [`WRONG`]: the save is intact and
-/// this editor cannot name what it holds.
-pub(super) const UNRESOLVED: Color32 = Color32::from_rgb(0xC0, 0x90, 0x30);
 
 /// A note about what is on screen rather than about the data.
 ///

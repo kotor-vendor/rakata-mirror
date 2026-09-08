@@ -8,7 +8,6 @@
 //! ## Scope
 //! This UI targets canonical K1 split-save layout editing via `rakata-save`.
 
-mod decorate;
 mod dirty;
 mod edit;
 mod history;
@@ -109,8 +108,6 @@ pub(crate) struct SaveEditorApp {
     globals_filter: String,
     /// The inventory panel's find box, kept across redraws.
     inventory_filter: String,
-    /// Names resolved out of the installation, looked up once each.
-    names: decorate::Names,
     /// Which tree the raw section shows, and what is shut in it.
     raw: panels::RawState,
     /// What the user has done, so it can be taken back.
@@ -174,7 +171,6 @@ impl Default for SaveEditorApp {
             review: None,
             globals_filter: String::new(),
             inventory_filter: String::new(),
-            names: decorate::Names::default(),
             raw: panels::RawState::default(),
             history: history::History::default(),
             failures: edit::Failures::default(),
@@ -325,7 +321,6 @@ impl SaveEditorApp {
     /// question somebody who just picked one is about to ask.
     fn use_install(&mut self, chosen: &rakata_install::Install) {
         self.config.install = Some(chosen.root.clone());
-        self.names.clear();
         // Said once, at the moment of choosing. An installation nothing could
         // identify is usable and worth a word; a label in a list somebody has
         // closed is not something they were told.
@@ -481,7 +476,6 @@ impl SaveEditorApp {
         self.status = format!("Loaded {}", folder.display());
         self.last_error = None;
         self.review = None;
-        self.names.clear();
         self.screenshot_texture = None;
         self.browser = None;
         self.last_backup_path = None;
@@ -1148,13 +1142,11 @@ impl eframe::App for SaveEditorApp {
                     ui.label("This save did not mount, so nothing here can be read.");
                     return;
                 };
-                let (names, filter) = (&mut self.names, &mut self.inventory_filter);
+                let filter = &mut self.inventory_filter;
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        panels::render_inventory(ui, session, names, filter)
-                    });
+                    .show(ui, |ui| panels::render_inventory(ui, session, filter));
             } else if selected_section == EditorSection::Party {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be read.");

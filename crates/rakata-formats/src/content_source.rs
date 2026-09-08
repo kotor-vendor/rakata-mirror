@@ -92,34 +92,6 @@ pub trait ContentSource {
         None
     }
 
-    /// Returns the display text a resource's own localized field holds.
-    ///
-    /// The composition the other methods do not make: resolve the resource,
-    /// read the named field out of it, and turn the `StrRef` it carries into
-    /// text. An item's name lives in its blueprint rather than in the save
-    /// referencing it, so a caller holding only a resref cannot get there in
-    /// one step.
-    ///
-    /// **The label is the caller's** because there is no single one. Items,
-    /// triggers and waypoints carry `LocalizedName`; placeables, doors, stores
-    /// and sounds carry `LocName`; a creature has a first and a last name and
-    /// no single field holding both. A table of them here would be a per-format
-    /// fact in the wrong crate, and wrong for creatures whatever it said.
-    ///
-    /// `None` covers a source with no installation, a resource nothing has, a
-    /// resource that will not parse, a label it does not carry, and a `StrRef`
-    /// naming no entry. A caller that got `None` shows the raw resref, which is
-    /// what it would have shown anyway.
-    fn localized(
-        &mut self,
-        resref: &ResRef,
-        resource_type: ResourceTypeCode,
-        label: &str,
-    ) -> Option<String> {
-        let _ = (resref, resource_type, label);
-        None
-    }
-
     /// Returns whether the named resource resolves.
     ///
     /// `None` means this source cannot answer, which is not the same as

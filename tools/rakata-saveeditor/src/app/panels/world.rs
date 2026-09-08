@@ -68,15 +68,19 @@ fn git_of(module: ResRef) -> DocumentId {
 /// What one object row reads as.
 ///
 /// A tag is what a person recognises and most objects carry one. Falling back
-/// to the blueprint name and then to the index means a row always says
+/// to the object's own name and then to the index means a row always says
 /// something, rather than a column of blanks where the untagged objects are.
+///
+/// No `TemplateResRef`. A saved module serialises each object's whole state
+/// rather than a reference to the blueprint it came from, so the label is not
+/// there to read: across the fixture corpus, none of the placements in any
+/// visited module carries one. `git.md` and `save_deep_dive.md` both say so,
+/// the latter as a callout warning against reaching for the blueprint when
+/// reading a savegame.
 fn describe(element: &rakata_formats::GffStruct, at: usize) -> String {
-    for label in ["Tag", "TemplateResRef", "LocalizedName"] {
+    for label in ["Tag", "LocalizedName"] {
         match element.field(label) {
             Some(GffValue::String(text)) if !text.is_empty() => return text.clone(),
-            Some(GffValue::ResRef(resref)) if !resref.to_string().is_empty() => {
-                return resref.to_string()
-            }
             _ => {}
         }
     }

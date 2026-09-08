@@ -17,7 +17,6 @@ use rakata_core::fs::find_case_insensitive_file;
 use rakata_core::{ResRef, ResourceTypeCode, StrRef};
 use rakata_formats::content_source::ContentSource;
 use rakata_formats::twoda::TwoDa;
-use rakata_formats::{read_gff_from_bytes, GffValue};
 
 use crate::game_vfs::GameVfs;
 use crate::talktable::TalkTable;
@@ -121,49 +120,6 @@ impl ContentSource for InstallContent<'_> {
         self.talk_table()?.sound(strref).copied()
     }
 
-    /// Resolves the resource, reads the label out of it, and turns the
-    /// `StrRef` into text.
-    ///
-    /// A localized string carries both a talk-table reference and any
-    /// substrings embedded in the file itself. The reference is preferred and
-    /// the substrings are the fallback, which is the order the engine reads
-    /// them in: a blueprint whose `StrRef` is the invalid sentinel is saying
-    /// its text is in the file rather than in the table.
-    ///
-    /// Reads the tree rather than a typed view, so this crate stays ignorant
-    /// of what a `UTI` is. The label is the caller's for the same reason.
-    fn localized(
-        &mut self,
-        resref: &ResRef,
-        resource_type: ResourceTypeCode,
-        label: &str,
-    ) -> Option<String> {
-        // Copied out before anything else, because reading the text below
-        // takes the talk table mutably and the resolved bytes borrow the VFS.
-        let bytes = self
-            .vfs
-            .resolve(resref, resource_type)?
-            .data
-            .clone()
-            .into_owned();
-        let gff = read_gff_from_bytes(&bytes).ok()?;
-        let GffValue::LocalizedString(name) = gff.root.field(label)? else {
-            return None;
-        };
-        let embedded = name
-            .substrings
-            .first()
-            .map(|substring| substring.text.clone());
-        if name.string_ref == StrRef::invalid() {
-            return embedded;
-        }
-        self.text(name.string_ref).or(embedded)
-    }
-
-    /// Answers by resolving the resource and dropping the bytes, since the
-    /// tier walk has no probe that stops short of reading. Fine for the
-    /// handful of references a view resolves; a caller checking thousands
-    /// should expect the reads.
     fn resource_exists(
         &mut self,
         resref: &ResRef,
@@ -178,12 +134,8 @@ mod tests {
     use super::*;
     use crate::game_vfs::OverrideSource;
     use rakata_core::{LanguageId, ResourceType};
-    use rakata_formats::content_source::NoSource;
     use rakata_formats::twoda::{write_twoda_to_vec, TwoDaRow};
-    use rakata_formats::{
-        write_key_to_vec, write_tlk_to_vec, GffLocalizedString, GffLocalizedSubstring, GffStruct,
-        Key, Tlk, TlkEntry,
-    };
+    use rakata_formats::{write_key_to_vec, write_tlk_to_vec, Key, Tlk, TlkEntry};
     use std::fs;
     use tempfile::TempDir;
 
@@ -343,114 +295,5 @@ mod tests {
         assert!(content.twoda("racialtypes").is_none());
         assert!(content.twoda("broken").is_none());
         assert!(content.twoda("café").is_none());
-    }
-
-    /// A blueprint carrying a localized field, put in the override tier.
-    fn blueprint_with(label: &str, name: GffLocalizedString) -> OverrideSource {
-        let mut root = GffStruct::new(-1);
-        root.push_field(
-            rakata_formats::gff::GffLabel::new(label).expect("a label that fits"),
-            GffValue::LocalizedString(name),
-        );
-        let bytes = rakata_formats::write_gff_to_vec(&rakata_formats::Gff {
-            file_type: *b"UTI ",
-            root,
-        })
-        .expect("write the blueprint");
-
-        let mut overrides = OverrideSource::new();
-        overrides
-            .add_entry(
-                "g_w_blstrpstl01",
-                ResourceTypeCode::from(ResourceType::Uti),
-                bytes,
-                "test",
-            )
-            .expect("add override entry");
-        overrides
-    }
-
-    fn mounted(overrides: OverrideSource, root: &TempDir) -> GameVfs {
-        GameVfs::from_game_root(root.path())
-            .expect("mount the fixture root")
-            .with_override(overrides)
-    }
-
-    /// A name in the talk table is reached through the blueprint that
-    /// references it, which is the composition no other method makes.
-    #[test]
-    fn a_resources_name_is_read_through_its_blueprint() {
-        let temp = root_with_talk_table();
-        let vfs = mounted(
-            blueprint_with(
-                "LocalizedName",
-                GffLocalizedString::new(StrRef::from_raw(0)),
-            ),
-            &temp,
-        );
-        let mut content = InstallContent::new(&vfs);
-        let resref = ResRef::new("g_w_blstrpstl01").expect("valid resref");
-
-        assert_eq!(
-            content
-                .localized(&resref, ResourceType::Uti.into(), "LocalizedName")
-                .as_deref(),
-            Some("Bastila Shan"),
-            "the talk table was not reached through the blueprint"
-        );
-
-        // A label the blueprint does not carry is not an error and not a
-        // guess: the caller shows the raw resref.
-        assert!(content
-            .localized(&resref, ResourceType::Uti.into(), "LocName")
-            .is_none());
-
-        // Neither is a resource nothing has.
-        let absent = ResRef::new("nothing_has_this").expect("valid resref");
-        assert!(content
-            .localized(&absent, ResourceType::Uti.into(), "LocalizedName")
-            .is_none());
-    }
-
-    /// A blueprint whose reference is the invalid sentinel is saying its text
-    /// is in the file, so the embedded substring is what shows.
-    ///
-    /// Preferring the table unconditionally would render such a blueprint as
-    /// unnamed while its name sat in the bytes that were just read.
-    #[test]
-    fn a_blueprint_carrying_its_own_text_is_read_from_the_file() {
-        let temp = root_with_talk_table();
-        let mut embedded = GffLocalizedString::new(StrRef::invalid());
-        embedded.substrings.push(GffLocalizedSubstring {
-            string_id: 0,
-            text: "A Modded Blaster".to_owned(),
-        });
-        let vfs = mounted(blueprint_with("LocalizedName", embedded), &temp);
-        let mut content = InstallContent::new(&vfs);
-
-        assert_eq!(
-            content
-                .localized(
-                    &ResRef::new("g_w_blstrpstl01").expect("valid resref"),
-                    ResourceType::Uti.into(),
-                    "LocalizedName"
-                )
-                .as_deref(),
-            Some("A Modded Blaster")
-        );
-    }
-
-    /// With no installation there is nothing to look in, and the non-answer is
-    /// the same one every other method gives.
-    #[test]
-    fn no_source_names_nothing() {
-        let mut nothing = NoSource;
-        assert!(nothing
-            .localized(
-                &ResRef::new("g_w_blstrpstl01").expect("valid resref"),
-                ResourceType::Uti.into(),
-                "LocalizedName"
-            )
-            .is_none());
     }
 }

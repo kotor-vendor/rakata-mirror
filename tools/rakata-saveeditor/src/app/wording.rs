@@ -165,7 +165,7 @@ const WORDINGS: &[Wording] = &[
     Wording {
         magic: *b"UTC ",
         route: "GoodEvil",
-        word: "Good or evil",
+        word: "Light or dark side",
     },
     Wording {
         magic: *b"UTC ",

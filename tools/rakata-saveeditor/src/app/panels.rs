@@ -138,9 +138,10 @@ pub(super) fn render_party(
     session: &mut SaveSession,
     selected: &mut usize,
     editor: &mut crate::app::edit::Editor,
+    words: &crate::app::wording::Words,
 ) {
     ui.heading(EditorSection::Party.label());
-    party::render(ui, session, selected, editor);
+    party::render(ui, session, selected, editor, words);
 }
 
 /// Render the world, which reads through the session.

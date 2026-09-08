@@ -31,6 +31,7 @@ use rakata_generics::SavedCreature;
 use rakata_save::partytable::PartyTable;
 
 use crate::app::edit::Editor;
+use crate::app::wording::Words;
 use crate::session::{DocumentId, SaveSession};
 
 /// How many companion slots the engine writes, one per `npc.2da` row.
@@ -82,6 +83,7 @@ pub(super) fn render(
     session: &mut SaveSession,
     selected: &mut usize,
     editor: &mut Editor,
+    words: &Words,
 ) {
     let crew = recruited(session);
     if crew.is_empty() {
@@ -104,7 +106,7 @@ pub(super) fn render(
 
     roster(ui, session, *selected, editor);
     ui.separator();
-    sheet(ui, session, *selected, editor);
+    sheet(ui, session, *selected, editor, words);
 }
 
 /// Who is recruited and who is travelling, both from the party table.
@@ -165,7 +167,7 @@ fn roster_at(slot: usize, field: &str) -> rakata_formats::GffPath {
 }
 
 /// The character sheet, read and written through the companion's own document.
-fn sheet(ui: &mut Ui, session: &mut SaveSession, slot: usize, editor: &mut Editor) {
+fn sheet(ui: &mut Ui, session: &mut SaveSession, slot: usize, editor: &mut Editor, words: &Words) {
     let Some(id) = DocumentId::companion(slot) else {
         return;
     };
@@ -184,9 +186,11 @@ fn sheet(ui: &mut Ui, session: &mut SaveSession, slot: usize, editor: &mut Edito
         .num_columns(3)
         .striped(true)
         .show(ui, |ui| {
-            for (label, field) in SHEET {
-                ui.label(label);
+            for field in SHEET {
                 let at = sheet_at(field);
+                // The engine spelling where nobody chose a word, which is a
+                // name rather than an absence.
+                ui.label(words.of(document, &at).unwrap_or(field));
                 let Some(value) = read_scalar(document, field) else {
                     // A snapshot that does not carry the field says so rather
                     // than drawing a control over nothing.
@@ -251,24 +255,27 @@ fn recomputed(document: &GffDocument, at: &rakata_formats::GffPath) -> bool {
 /// Scalars only, and deliberately not everything the snapshot carries: a
 /// creature has well over a hundred labels and most of them are engine
 /// bookkeeping a person has no business dragging.
-const SHEET: [(&str, &str); 11] = [
-    ("Hit points", "CurrentHitPoints"),
-    ("Max hit points", "MaxHitPoints"),
-    ("Force points", "CurrentForce"),
+/// The labels come from the wording table rather than sitting here, so the word
+/// this editor uses for a field is written once and the review pane, the search
+/// results and this row cannot disagree about it.
+const SHEET: [&str; 11] = [
+    "CurrentHitPoints",
+    "MaxHitPoints",
+    "CurrentForce",
     // No armour class. `Utc` does not model `ArmorClass` and should not: a
     // field is modelled where the engine reads it, and it reads none of the
     // five totals it recomputes on load from the armour tables, natural AC,
     // the Dexterity modifier, feats and the effect list. The snapshot carries
     // one for external tools, and the raw tree shows it to anybody who wants
     // to look.
-    ("Strength", "Str"),
-    ("Dexterity", "Dex"),
-    ("Constitution", "Con"),
-    ("Intelligence", "Int"),
-    ("Wisdom", "Wis"),
-    ("Charisma", "Cha"),
-    ("Good or evil", "GoodEvil"),
-    ("Experience", "Experience"),
+    "Str",
+    "Dex",
+    "Con",
+    "Int",
+    "Wis",
+    "Cha",
+    "GoodEvil",
+    "Experience",
 ];
 
 /// Reads a sheet field as a number, whatever width the file holds it at.
@@ -353,16 +360,43 @@ mod tests {
             .expect("the snapshot opens");
 
         let mut resolved = 0;
-        for (label, field) in SHEET {
+        for field in SHEET {
             let found = document.get(field);
-            assert!(found.is_ok(), "{label} (`{field}`) is in no snapshot");
+            assert!(found.is_ok(), "`{field}` is in no snapshot");
             assert!(
                 read_scalar(document, field).is_some(),
-                "{label} (`{field}`) is not a number the sheet can drag"
+                "`{field}` is not a number the sheet can drag"
             );
             resolved += 1;
         }
         assert_eq!(resolved, SHEET.len());
+    }
+
+    /// Every field the sheet lists has a word in the wording table.
+    ///
+    /// The label used to live here as well as there, so changing what this
+    /// editor calls a field meant changing it twice and the review pane could
+    /// disagree with the row. Reading the table is what stops that, and the
+    /// fallback to the engine spelling is silent, so a field with no word looks
+    /// deliberate rather than forgotten.
+    #[test]
+    fn every_sheet_field_has_a_word() {
+        let mut session = session("000008 - Game7");
+        let words = Words::build();
+        let document = session
+            .document(&DocumentId::companion(0).expect("a slot"))
+            .expect("the snapshot opens");
+
+        let unnamed: Vec<&str> = SHEET
+            .iter()
+            .copied()
+            .filter(|field| words.of(document, &sheet_at(field)).is_none())
+            .collect();
+        assert_eq!(
+            unnamed,
+            Vec::<&str>::new(),
+            "these would draw the engine spelling as their label"
+        );
     }
 
     /// A field the engine rebuilds on load is not offered as a control.
@@ -403,7 +437,7 @@ mod tests {
 
         let offered: Vec<&str> = SHEET
             .iter()
-            .map(|(_, field)| *field)
+            .copied()
             .filter(|field| !recomputed(document, &sheet_at(field)))
             .collect();
         assert!(
@@ -411,7 +445,7 @@ mod tests {
             "a rebuilt field is still offered"
         );
         assert!(
-            !SHEET.iter().any(|(_, field)| *field == "ArmorClass"),
+            !SHEET.contains(&"ArmorClass"),
             "armour class is back on the sheet, and the engine recomputes it"
         );
     }

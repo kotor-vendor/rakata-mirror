@@ -1162,10 +1162,13 @@ impl eframe::App for SaveEditorApp {
                 };
                 let editor = &mut edit::Editor::new(&mut self.history, &mut self.failures);
                 let slot = &mut self.party_slot;
+                let words = &self.words;
                 ScrollArea::vertical()
                     .id_salt("editor-section-scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| panels::render_party(ui, session, slot, editor));
+                    .show(ui, |ui| {
+                        panels::render_party(ui, session, slot, editor, words)
+                    });
             } else if selected_section == EditorSection::World {
                 let Some(session) = self.session.as_mut() else {
                     ui.label("This save did not mount, so nothing here can be read.");

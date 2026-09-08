@@ -472,6 +472,55 @@ to put the extras. Note that this is a different situation from the two
 while a third *valid, distinct* entry is not. See
 [Open questions](#open-questions) for how firmly we have established that.
 
+#### `LvlStatList`
+
+The per-level ledger: one entry per level the character has taken, extended one
+entry at a time by `CSWSCreatureStats::LevelUp` during ordinary play. For the
+player character it is also what the hit point and force pools are summed from,
+rather than from `ClassLevel`. See [Write-only fields](#write-only-fields).
+
+Every field in an entry reads with the entry's own current value as its
+fallback, so an absent field leaves whatever the entry already held, and a
+short or missing list does not abort the load.
+
+| Label | What an absent field leaves behind |
+|---|---|
+| `LvlStatAbility` | carries over. Constructs to `6` |
+| `LvlStatHitDie` | carries over. Constructs to `0` |
+| `LvlStatForce` | carries over. Constructs to `0` |
+| `LvlStatClass` | carries over. Constructs to `0` |
+| `SkillPoints` | the creature's **top-level** `SkillPoints`, not the entry's own |
+| `SkillList[].Rank` | carries over, per skill |
+| `FeatList` | untouched. Presence-gated per entry |
+| `KnownList0` | untouched. Append-only, never cleared |
+| `KnownRemoveList0` | untouched. Append-only, never cleared |
+
+**`LvlStatAbility`'s constructed `6` is a sentinel rather than a value.** The
+valid ability range is `0` through `5`, so a `6` matches no case and applies no
+bump. `SaveClassInfo` agrees from the other side: it emits the label only when
+the stored value is not `6`. Absent and an explicit `6` are the same state at
+both ends.
+
+**The per-entry `SkillPoints` borrows its default from outside the entry.** It
+falls back to the creature's top-level `SkillPoints` rather than to the entry's
+own prior value, because that loop runs ahead of the flat read later in the same
+pass. Both resolve to `0` today only because the top-level member constructs to
+zero, so a file that sets the top-level field while omitting it on an entry
+would diverge.
+
+**A ledger entry's nested lists are inert on load.** `FeatList`, `KnownList0`
+and `KnownRemoveList0` inside an entry are separate storage from their
+same-named counterparts at the top level, and nothing re-applies them to the
+creature. They become live only when a live level-up consumes that entry.
+
+**Struct ids, for anyone writing this list.** `SaveClassInfo` uses a flat
+literal per list rather than a running counter. Every `LvlStatList` element
+carries `0`, as does every element of a ledger entry's own `FeatList`,
+`KnownList0` and `KnownRemoveList0`. At the top level a `ClassList` element
+carries `2` and a `FeatList` element `1`, and a `KnownList0` nested inside
+`ClassList` carries `3`. So `KnownList0` means two different ids depending on
+which depth wrote it.
+
 #### `KnownList0` and `SpellsPerDayList`
 
 Per-class powers are read by a separate function, not inside the `ClassList`

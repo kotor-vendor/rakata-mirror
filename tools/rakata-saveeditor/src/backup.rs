@@ -20,19 +20,19 @@
 //! The one exclusion is a [`Leftover`](SaveFileKind::Leftover), a temp from a
 //! commit that failed part way. It is inert and it is not part of the save.
 
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use rakata_save::{SaveFile, SaveFileKind};
 
-/// How many backups a slot keeps.
+/// How many backups a slot keeps when nobody has chosen.
 ///
 /// Chosen rather than derived. It has to be enough history to walk back a bad
 /// run of edits, and bounded enough that a slot's backups do not outgrow the
 /// save they protect: ten of a late-game save is about the size of the
-/// installation's own save folder. Becomes a setting when there is a menu to
-/// put it in.
-const KEEP_PER_SLOT: usize = 10;
+/// installation's own save folder.
+pub const DEFAULT_KEEP_PER_SLOT: usize = 10;
 
 /// The deflate level a backup is written at.
 ///
@@ -149,15 +149,20 @@ fn stamp_now() -> String {
 ///
 /// [`BackupError`] when a file will not read, the archive will not be written,
 /// or the name is already taken. Nothing in the save is touched either way.
-pub fn take(folder: &Path, files: &[SaveFile]) -> Result<Backup, BackupError> {
-    take_at(folder, files, &stamp_now())
+pub fn take(folder: &Path, files: &[SaveFile], keep: usize) -> Result<Backup, BackupError> {
+    take_at(folder, files, &stamp_now(), keep)
 }
 
 /// [`take`], with the stamp supplied rather than read off the clock.
 ///
 /// Split out so the refusal below can be reached by a test. Racing the clock to
 /// produce a collision would be a test that passes by not arriving.
-fn take_at(folder: &Path, files: &[SaveFile], stamp: &str) -> Result<Backup, BackupError> {
+fn take_at(
+    folder: &Path,
+    files: &[SaveFile],
+    stamp: &str,
+    keep: usize,
+) -> Result<Backup, BackupError> {
     let path = destination(folder, stamp);
     if path.exists() {
         return Err(BackupError::NameTaken { path });
@@ -189,7 +194,7 @@ fn take_at(folder: &Path, files: &[SaveFile], stamp: &str) -> Result<Backup, Bac
 
     let bytes = std::fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
     Ok(Backup {
-        pruned: prune(folder),
+        pruned: prune(folder, keep),
         path,
         bytes,
     })
@@ -222,14 +227,55 @@ pub fn existing(folder: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// Deletes all but the most recent [`KEEP_PER_SLOT`], returning what went.
+/// What each slot under `parent` is spending on backups, from one scan.
+///
+/// Keyed by the slot's folder name, which is the prefix its backups carry.
+/// A slot with no copies is absent rather than present at zero, so a caller
+/// draws nothing rather than a row of zeroes for a save nobody has edited.
+///
+/// One scan of `parent`, so a caller with many slots reads the directory once.
+pub fn sizes_under(parent: &Path) -> BTreeMap<String, Spend> {
+    let mut found: BTreeMap<String, Spend> = BTreeMap::new();
+    let Ok(entries) = std::fs::read_dir(parent) else {
+        return found;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        // `slot.stamp.zip`, so the slot is everything before the stamp. Split
+        // from the right: a slot folder's own name may carry dots, and every
+        // engine-written one carries a space and a dash.
+        let Some(stem) = name.strip_suffix(".zip") else {
+            continue;
+        };
+        let Some((slot, _stamp)) = stem.rsplit_once('.') else {
+            continue;
+        };
+        let bytes = entry.metadata().map(|meta| meta.len()).unwrap_or(0);
+        let spend = found.entry(slot.to_owned()).or_default();
+        spend.copies += 1;
+        spend.bytes += bytes;
+    }
+    found
+}
+
+/// What one slot's backups come to.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Spend {
+    /// How many copies there are.
+    pub copies: usize,
+    /// What they come to on disk.
+    pub bytes: u64,
+}
+
+/// Deletes all but the most recent `keep`, returning what went.
 ///
 /// Never touches the newest, whatever the limit is set to. A limit of zero
 /// leaving a slot with no copy at all would be the one setting that makes this
 /// feature worse than not having it.
-fn prune(folder: &Path) -> Vec<PathBuf> {
+fn prune(folder: &Path, keep: usize) -> Vec<PathBuf> {
     let all = existing(folder);
-    let keep = KEEP_PER_SLOT.max(1);
+    let keep = keep.max(1);
     if all.len() <= keep {
         return Vec::new();
     }
@@ -278,7 +324,7 @@ mod tests {
         let temp = tempfile::TempDir::new().expect("tempdir");
         let (folder, files) = slot(temp.path());
 
-        let backup = take(&folder, &files).expect("a backup");
+        let backup = take(&folder, &files, DEFAULT_KEEP_PER_SLOT).expect("a backup");
         assert!(backup.bytes > 0, "an empty archive is not a copy");
         assert_eq!(backup.path.parent(), folder.parent(), "beside the slot");
 
@@ -298,7 +344,7 @@ mod tests {
     fn a_backup_is_not_a_folder_the_load_menu_would_list() {
         let temp = tempfile::TempDir::new().expect("tempdir");
         let (folder, files) = slot(temp.path());
-        let backup = take(&folder, &files).expect("a backup");
+        let backup = take(&folder, &files, DEFAULT_KEEP_PER_SLOT).expect("a backup");
 
         assert!(backup.path.is_file());
         assert_eq!(
@@ -324,7 +370,11 @@ mod tests {
 
         let mut taken = Vec::new();
         for _ in 0..3 {
-            taken.push(take(&folder, &files).expect("a backup").path);
+            taken.push(
+                take(&folder, &files, DEFAULT_KEEP_PER_SLOT)
+                    .expect("a backup")
+                    .path,
+            );
             // The stamp is millisecond resolution, so two copies inside one
             // millisecond would collide. This is a test forcing distinct
             // stamps, not a delay the write path has.
@@ -345,13 +395,17 @@ mod tests {
         let (folder, files) = slot(temp.path());
 
         let mut taken = Vec::new();
-        for _ in 0..KEEP_PER_SLOT + 3 {
-            taken.push(take(&folder, &files).expect("a backup").path);
+        for _ in 0..DEFAULT_KEEP_PER_SLOT + 3 {
+            taken.push(
+                take(&folder, &files, DEFAULT_KEEP_PER_SLOT)
+                    .expect("a backup")
+                    .path,
+            );
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
 
         let left = existing(&folder);
-        assert_eq!(left.len(), KEEP_PER_SLOT);
+        assert_eq!(left.len(), DEFAULT_KEEP_PER_SLOT);
         assert_eq!(
             left.last(),
             taken.last(),
@@ -374,7 +428,7 @@ mod tests {
         let path = destination(&folder, stamp);
         std::fs::write(&path, b"an earlier copy").expect("write");
 
-        let refused = take_at(&folder, &files, stamp);
+        let refused = take_at(&folder, &files, stamp, DEFAULT_KEEP_PER_SLOT);
         assert!(
             matches!(&refused, Err(BackupError::NameTaken { path: at }) if at == &path),
             "{refused:?}"
@@ -388,6 +442,45 @@ mod tests {
         // The same stamp one directory over is a different name, so the
         // refusal is about the file rather than about the stamp.
         let (other, other_files) = slot(&temp.path().join("elsewhere"));
-        assert!(take_at(&other, &other_files, stamp).is_ok());
+        assert!(take_at(&other, &other_files, stamp, DEFAULT_KEEP_PER_SLOT).is_ok());
+    }
+
+    /// The scan attributes each copy to the slot whose name it carries, and
+    /// counts only backups.
+    ///
+    /// The slot names the engine writes carry spaces and a dash, and one of
+    /// this folder's other inhabitants is the save folder itself.
+    #[test]
+    fn the_scan_totals_each_slots_copies_and_nothing_else() {
+        let temp = tempfile::TempDir::new().expect("tempdir");
+        let (quick, files) = slot(temp.path());
+        take(&quick, &files, DEFAULT_KEEP_PER_SLOT).expect("a backup");
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        take(&quick, &files, DEFAULT_KEEP_PER_SLOT).expect("a second");
+
+        let (auto, auto_files) = {
+            let folder = temp.path().join("000001 - AUTOSAVE");
+            std::fs::create_dir_all(&folder).expect("create the slot");
+            let (_, files) = slot(temp.path());
+            (folder, files)
+        };
+        take(&auto, &auto_files, DEFAULT_KEEP_PER_SLOT).expect("a backup");
+
+        // Neither a backup nor named like one.
+        std::fs::write(temp.path().join("notes.txt"), b"not a copy").expect("write");
+        std::fs::write(temp.path().join("stray.zip"), b"no stamp").expect("write");
+
+        let spend = sizes_under(temp.path());
+        assert_eq!(
+            spend.keys().collect::<Vec<_>>(),
+            vec!["000000 - QUICKSAVE", "000001 - AUTOSAVE"],
+            "the scan attributed a file to something that is not a slot"
+        );
+        assert_eq!(spend["000000 - QUICKSAVE"].copies, 2);
+        assert_eq!(spend["000001 - AUTOSAVE"].copies, 1);
+        assert!(
+            spend["000000 - QUICKSAVE"].bytes > spend["000001 - AUTOSAVE"].bytes,
+            "two copies do not total more than one"
+        );
     }
 }

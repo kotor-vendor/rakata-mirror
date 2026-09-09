@@ -17,6 +17,8 @@ pub(super) enum ToolbarAction {
     Redo,
     /// Open the find surface.
     Find,
+    /// Open the settings window.
+    Options,
 }
 
 /// Render the toolbar and return the selected action, if any.
@@ -74,6 +76,11 @@ pub(super) fn render_toolbar(
         }
         if stepped(ui, "Redo", redo) {
             action = Some(ToolbarAction::Redo);
+        }
+
+        ui.separator();
+        if ui.button("Options").clicked() {
+            action = Some(ToolbarAction::Options);
         }
     });
 

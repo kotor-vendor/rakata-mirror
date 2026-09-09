@@ -13,6 +13,7 @@ mod edit;
 mod history;
 mod install;
 mod landing;
+mod options;
 mod panels;
 mod review;
 mod schema;
@@ -63,6 +64,30 @@ struct SaveBrowser {
     root: PathBuf,
     slots: Vec<SaveSlot>,
     selected: usize,
+    /// What each slot's backups come to, by folder name.
+    ///
+    /// Taken once when the list is built. A backup is only written by a save,
+    /// which closes this window, so nothing can change these while they are on
+    /// screen.
+    spend: std::collections::BTreeMap<String, crate::backup::Spend>,
+}
+
+/// A byte count in the units a person reads.
+///
+/// One decimal place above a megabyte, in integer arithmetic: the remainder is
+/// under the divisor, so scaling it by ten cannot overflow and the tenth is
+/// exact.
+fn size_word(bytes: u64) -> String {
+    const KIB: u64 = 1024;
+    const MIB: u64 = KIB * 1024;
+    const GIB: u64 = MIB * 1024;
+    let tenths = |unit: u64| format!("{}.{}", bytes / unit, (bytes % unit) * 10 / unit);
+    match bytes {
+        0..KIB => format!("{bytes} B"),
+        KIB..MIB => format!("{} KiB", bytes / KIB),
+        MIB..GIB => format!("{} MiB", tenths(MIB)),
+        _ => format!("{} GiB", tenths(GIB)),
+    }
 }
 
 /// How the engine's own load menu names a slot.
@@ -151,6 +176,8 @@ pub(crate) struct SaveEditorApp {
     install_slot: usize,
     /// Whether the footer's chooser window is up.
     choosing_install: bool,
+    /// Whether the settings window is up.
+    showing_options: bool,
     /// What the last run chose, and what this run will write back.
     config: Config,
     /// Where this run's configuration is written, when it is written at all.
@@ -188,6 +215,7 @@ impl Default for SaveEditorApp {
             discovery: install::Discovery::default(),
             install_slot: 0,
             choosing_install: false,
+            showing_options: false,
             config: Config::default(),
             config_path: None,
             last_backup_path: None,
@@ -429,6 +457,7 @@ impl SaveEditorApp {
                 self.status = format!("Listing saves under {}", root.display());
                 self.last_error = None;
                 self.browser = Some(SaveBrowser {
+                    spend: crate::backup::sizes_under(root),
                     root: root.to_path_buf(),
                     slots,
                     selected: 0,
@@ -515,6 +544,7 @@ impl SaveEditorApp {
             ToolbarAction::LoadSave => self.request_load_save(),
             ToolbarAction::Reload => self.request_reload(),
             ToolbarAction::Find => self.search.open = true,
+            ToolbarAction::Options => self.showing_options = true,
             ToolbarAction::Save => self.action_review_and_save(),
             ToolbarAction::Undo => {
                 if let Some(session) = self.session.as_mut() {
@@ -709,7 +739,7 @@ impl SaveEditorApp {
         }
         self.review = None;
 
-        match saveflow::save(session) {
+        match saveflow::save(session, self.config.backups_per_slot()) {
             Ok(written) if written.replaced.is_empty() => {
                 self.status = "Nothing to write".into();
             }
@@ -810,7 +840,7 @@ impl SaveEditorApp {
                 ui.separator();
                 ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
                     egui::Grid::new("save-browser")
-                        .num_columns(5)
+                        .num_columns(6)
                         .striped(true)
                         .show(ui, |ui| {
                             for (index, slot) in browser.slots.iter().enumerate() {
@@ -834,6 +864,26 @@ impl SaveEditorApp {
                                     None => {
                                         ui.weak("--");
                                         ui.weak("--");
+                                    }
+                                }
+                                match slot
+                                    .path
+                                    .file_name()
+                                    .and_then(|name| name.to_str())
+                                    .and_then(|name| browser.spend.get(name))
+                                {
+                                    Some(spend) => {
+                                        let copies = match spend.copies {
+                                            1 => "1 backup".to_owned(),
+                                            many => format!("{many} backups"),
+                                        };
+                                        ui.weak(format!("{copies}, {}", size_word(spend.bytes)));
+                                    }
+                                    // A slot nobody has saved from, drawn empty
+                                    // so the column is quiet down a fresh
+                                    // folder.
+                                    None => {
+                                        ui.weak("");
                                     }
                                 }
                                 ui.colored_label(widgets::WRONG, trouble(slot));
@@ -926,6 +976,25 @@ impl SaveEditorApp {
             self.choosing_install = true;
             if matches!(self.discovery, install::Discovery::Idle) {
                 self.discovery = install::Discovery::start();
+            }
+        }
+    }
+
+    /// The settings window, and whatever it decided.
+    ///
+    /// Persisted here rather than in the window, so every write of the config
+    /// file goes through the one place that reports a failure to store it.
+    fn render_options(&mut self, ctx: &Context) {
+        let outcome = options::render(ctx, &mut self.showing_options, &mut self.config);
+        if outcome.choose_install {
+            self.choosing_install = true;
+            if matches!(self.discovery, install::Discovery::Idle) {
+                self.discovery = install::Discovery::start();
+            }
+        }
+        if outcome.changed {
+            if let Err(error) = self.persist() {
+                self.last_error = Some(format!("That setting was not remembered: {error}"));
             }
         }
     }
@@ -1208,6 +1277,7 @@ impl eframe::App for SaveEditorApp {
         self.render_unsaved_changes_dialog(ctx);
         self.render_browser(ctx);
         self.render_install_chooser(ctx);
+        self.render_options(ctx);
 
         {
             let elapsed = frame_started.elapsed();
@@ -1271,6 +1341,7 @@ mod tests {
         let slots = SaveSlot::discover(&root).expect("the fixture folder reads");
         assert!(!slots.is_empty(), "the fixture folder holds no saves");
         SaveBrowser {
+            spend: crate::backup::sizes_under(&root),
             root,
             slots,
             selected: 0,

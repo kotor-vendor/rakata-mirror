@@ -124,12 +124,14 @@ pub struct Written {
 /// confirmation is the caller's because it is a question to a person, and this
 /// takes the answer as having been given.
 ///
+/// `keep` is how many copies of the slot to leave behind.
+///
 /// # Errors
 ///
 /// [`SaveError::Backup`] leaves the save untouched. [`SaveError::Commit`] means
 /// a copy exists and the write did not finish; the save's own commit docs say
 /// which failures leave the folder whole and which leave it mixed.
-pub fn save(session: &mut SaveSession) -> Result<Written, SaveError> {
+pub fn save(session: &mut SaveSession, keep: usize) -> Result<Written, SaveError> {
     // Nothing staged means no copy either. A backup per press of save on an
     // untouched file fills a disk with identical zips and churns the retention
     // limit through them, which loses the history the limit exists to keep.
@@ -143,7 +145,7 @@ pub fn save(session: &mut SaveSession) -> Result<Written, SaveError> {
     // The save's own disclosed set, so the copy cannot be narrower than the
     // save is.
     let files = session.save().files().to_vec();
-    let backup = backup::take(&folder, &files)?;
+    let backup = backup::take(&folder, &files, keep)?;
 
     match session.commit() {
         Ok(replaced) => Ok(Written { backup, replaced }),
@@ -198,7 +200,8 @@ mod tests {
             .set("SAVEGAMENAME", "edited by a test".to_owned())
             .expect("the name is a field");
 
-        let written = save(&mut session).expect("the save lands");
+        let written =
+            save(&mut session, crate::backup::DEFAULT_KEEP_PER_SLOT).expect("the save lands");
         assert_eq!(written.replaced.len(), 1, "one file was edited");
         assert!(written.backup.path.is_file());
 
@@ -231,7 +234,8 @@ mod tests {
             .document(&DocumentId::metadata())
             .expect("opened, not edited");
 
-        let written = save(&mut session).expect("nothing to do is not a failure");
+        let written = save(&mut session, crate::backup::DEFAULT_KEEP_PER_SLOT)
+            .expect("nothing to do is not a failure");
         assert!(written.replaced.is_empty());
         assert!(
             written.backup.path.as_os_str().is_empty(),

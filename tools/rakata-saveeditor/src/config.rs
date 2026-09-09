@@ -42,6 +42,15 @@ pub struct Config {
     /// is missing without an installation is the names layered over the
     /// identifiers a save carries.
     pub install: Option<PathBuf>,
+    /// How many backups to keep per slot.
+    ///
+    /// `None` until somebody chooses, which is not the same as a number: it
+    /// means the editor's own answer applies and a later build may change it,
+    /// where a stored `10` says a person decided on ten.
+    ///
+    /// Read through [`backups_per_slot`](Self::backups_per_slot) rather than
+    /// directly, so the floor of one is applied in one place.
+    pub backups_per_slot: Option<usize>,
     /// The save folder that was open when the editor was last used.
     ///
     /// Offered on the landing page so a second session is one click rather
@@ -50,6 +59,18 @@ pub struct Config {
     /// folder before they have asked for anything is one they cannot start
     /// without.
     pub last_save: Option<PathBuf>,
+}
+
+impl Config {
+    /// How many backups a slot should keep, with the floor applied.
+    ///
+    /// Never zero: retention keeps the newest copy whatever it is told, so a
+    /// zero would be a setting nothing honours.
+    pub fn backups_per_slot(&self) -> usize {
+        self.backups_per_slot
+            .unwrap_or(crate::backup::DEFAULT_KEEP_PER_SLOT)
+            .max(1)
+    }
 }
 
 /// Where the config file lives: the platform's own convention.
@@ -186,6 +207,7 @@ mod tests {
         let path = temp.path().join("config.json");
         let config = Config {
             install: Some(PathBuf::from("/games/kotor")),
+            backups_per_slot: Some(3),
             last_save: Some(PathBuf::from("/games/kotor/Saves/000000 - QUICKSAVE")),
         };
 

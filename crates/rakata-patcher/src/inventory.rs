@@ -1,15 +1,12 @@
 //! What is in a directory, and what each file answers to.
 //!
-//! # Why this is not `OverrideSource`
+//! # Everything, including what an override never loads
 //!
-//! The resolver in `rakata-extract` walks an override too, and skips a file
-//! with no extension, one whose extension names no resource type, and one whose
-//! stem is not a valid `ResRef`. That is right for something answering "what
-//! does this resref resolve to", because the engine will never load any of them.
-//!
-//! An installer asks a different question. A file it cannot see is one it will
-//! not back up, will not report, and cannot uninstall, so this sees everything
-//! and records what each file answers to separately from whether it is there.
+//! A file with no extension, one whose extension names no resource type, and
+//! one whose stem is not a valid `ResRef` are all here. `OverrideSource` skips
+//! those when it resolves a resref, since the engine will never load them, and
+//! an installer still has to see them: a file it cannot see is one it will not
+//! back up, will not report, and cannot uninstall.
 //!
 //! # The key is a name, not a resource
 //!
@@ -138,8 +135,7 @@ impl Collision {
     /// which has only a checksum and a length to go on.
     ///
     /// Separate from the walk, and reads only the files that already collided
-    /// by name. Inside the walk this would be an I/O cost over the whole
-    /// directory that a caller could not see, bound or defer.
+    /// by name, so the cost is the caller's to spend when it wants the answer.
     ///
     /// # Errors
     ///
@@ -245,13 +241,13 @@ impl Inventory {
 
     /// The files whose names differ only by case.
     ///
-    /// Reported and never resolved. Which of two spellings the engine loads is
-    /// down to the order a directory walk hands them back, so a tool picking
-    /// one would be guessing at the very thing the user needs told.
+    /// Reported and never resolved: which of two spellings the engine loads is
+    /// down to the order a directory walk hands them back, which is the thing
+    /// the user needs told.
     ///
-    /// Directories take part. Two of those differing only by case are the same
-    /// hazard one level up, and an installer flattening into the override would
-    /// merge them.
+    /// Directories take part, since two of those differing only by case are the
+    /// same hazard one level up and an installer flattening into the override
+    /// merges them.
     pub fn collisions(&self) -> Vec<Collision> {
         let mut by_key: BTreeMap<&FileKey, Vec<PathBuf>> = BTreeMap::new();
         for entry in &self.entries {

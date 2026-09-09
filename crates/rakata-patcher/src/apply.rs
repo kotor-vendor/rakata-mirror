@@ -55,10 +55,8 @@ pub enum ApplyError {
 /// Writes a temp beside `at` and renames it over, so `at` is either what it was
 /// or what was copied, never half of each.
 ///
-/// The checksum is taken from the same pass as the copy. A second read to
-/// compute it would be a second pass over files that run to hundreds of
-/// megabytes, and would describe the file as it is afterwards rather than as it
-/// was written.
+/// The checksum is taken from the same pass as the copy, so it describes the
+/// bytes that went in rather than the file as it stands afterwards.
 ///
 /// # Errors
 ///

@@ -13,11 +13,11 @@
 //! makes the *directory* land beside its other spelling, and a plan built on one
 //! is wrong on every install spelled the other way while looking complete.
 //!
-//! # The plural finder, not the singular one
+//! # Several matches is the finding
 //!
-//! `rakata_core::fs` offers both. The singular takes the first match, which is
-//! what a resolver wants because it has to answer. Here several matches is the
-//! finding, so this reads the plural and refuses.
+//! `rakata_core::fs` offers a finder that takes the first match and one that
+//! returns them all. A resolver wants the first because it has to answer.
+//! This reads them all and refuses.
 
 use std::path::{Path, PathBuf};
 

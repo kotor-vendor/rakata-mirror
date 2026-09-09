@@ -137,9 +137,8 @@ impl Resource {
 /// Every resource of the given types, with every copy each one has.
 ///
 /// Reads the whole of every copy, so the types asked for decide what this
-/// costs. Resources with one copy are included: a caller filtering to the
-/// interesting ones can, and one deciding that here would make the count
-/// meaningless.
+/// costs. Resources with one copy are included, and filtering to the
+/// interesting ones is the caller's.
 ///
 /// # Errors
 ///

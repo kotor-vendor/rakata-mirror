@@ -27,6 +27,7 @@
 //! is never refused because a reader was strict about it.
 
 mod apply;
+mod classify;
 mod destination;
 mod inventory;
 mod plan;
@@ -35,6 +36,7 @@ mod tiers;
 mod undo;
 
 pub use apply::{apply, place, ApplyError};
+pub use classify::{classify, selected, Classified, Ignored, Kind};
 pub use destination::{Destination, DestinationError, Destinations, Place};
 pub use inventory::{Collision, Content, Entry, FileKey, Inventory, InventoryError};
 pub use plan::{Concern, Plan, PlanError, Step};

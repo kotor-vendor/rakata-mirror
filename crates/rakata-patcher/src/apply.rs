@@ -96,6 +96,54 @@ pub fn place(bytes: &mut impl Read, at: &Path) -> std::io::Result<Checksum> {
     }
 }
 
+/// Makes a folder of its own for one application's displaced copies.
+///
+/// Named by a stamp for somebody reading the folder, and made rather than
+/// merely named, so two applications cannot share one. Sharing would mean the
+/// second's copy of a destination overwriting the first's, leaving the first's
+/// record naming bytes that are not the ones it displaced.
+///
+/// A stamp alone is not enough. It carries milliseconds and two applications
+/// still land in one when a build order is followed by a script rather than by
+/// somebody clicking, so a taken name takes a discriminator instead of failing.
+fn folder_for(displaced_into: &Path, stamp: &str) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(displaced_into)?;
+    for attempt in 0..MOST_IN_ONE_MILLISECOND {
+        let folder = match attempt {
+            0 => displaced_into.join(stamp),
+            n => displaced_into.join(format!("{stamp}-{n}")),
+        };
+        match std::fs::create_dir(&folder) {
+            Ok(()) => return Ok(folder),
+            // Taken by another application in the same millisecond, or by a
+            // previous run. The next name is tried rather than the folder
+            // reused, since what is in it is somebody's only copy.
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::AlreadyExists,
+        "every name for this application's displaced copies is taken",
+    ))
+}
+
+/// The stamp a folder is named from.
+///
+/// Compact and to the millisecond, so it is legal as a path on every platform.
+/// Taken apart from [`folder_for`] so a test can hand it one twice and see what
+/// happens, which waiting on the clock cannot do.
+fn folder_stamp() -> String {
+    chrono::Utc::now().format("%Y%m%dT%H%M%S%3fZ").to_string()
+}
+
+/// How many applications may share one millisecond before this gives up.
+///
+/// Arbitrary, and only has to be more than anything a real build reaches. A
+/// build is an ordered list somebody assembled, so this is a guard against a
+/// loop that never ends rather than a limit anyone will meet.
+const MOST_IN_ONE_MILLISECOND: u32 = 1000;
+
 /// The temp a write to `at` goes through.
 fn temp_beside(at: &Path) -> PathBuf {
     let mut name = at.as_os_str().to_os_string();
@@ -119,9 +167,20 @@ pub fn apply(plan: &Plan, label: &str, displaced_into: &Path) -> Result<Applied,
         return Err(ApplyError::Blocked);
     }
     let at = stamp_now();
-    // One folder per application, so two applications displacing the same
-    // destination do not overwrite each other's copy of it.
-    let keep_in = displaced_into.join(at.replace(':', ""));
+    let keep_in = match folder_for(displaced_into, &folder_stamp()) {
+        Ok(folder) => folder,
+        Err(source) => {
+            return Err(ApplyError::Io {
+                path: displaced_into.to_path_buf(),
+                source,
+                done: Box::new(Applied {
+                    label: label.to_owned(),
+                    at,
+                    wrote: Vec::new(),
+                }),
+            })
+        }
+    };
     let mut done = Applied {
         label: label.to_owned(),
         at,
@@ -176,8 +235,6 @@ fn keep(existing: &Path, keep_in: &Path) -> Result<Displaced, (PathBuf, std::io:
         let path = path.to_path_buf();
         move |source| (path, source)
     };
-    std::fs::create_dir_all(keep_in).map_err(fail(keep_in))?;
-
     let name = existing.file_name().unwrap_or(existing.as_os_str());
     let kept_at = keep_in.join(name);
     let mut from = std::fs::File::open(existing).map_err(fail(existing))?;
@@ -328,6 +385,65 @@ mod tests {
             .flatten()
             .collect();
         assert!(left.is_empty(), "a blocked plan wrote something");
+    }
+
+    /// One stamp twice makes two folders.
+    ///
+    /// Applications sharing a folder means the second's copy of a destination
+    /// overwrites the first's, and the first's record then names bytes that are
+    /// not the ones it displaced. The stamp is handed in rather than read off
+    /// the clock, since a test racing the clock passes by not arriving.
+    #[test]
+    fn one_stamp_twice_makes_two_folders() {
+        let kept = TempDir::new().expect("tempdir");
+        let stamp = "20260909T155354642Z";
+
+        let first = folder_for(kept.path(), stamp).expect("makes one");
+        let second = folder_for(kept.path(), stamp).expect("makes another");
+
+        assert_ne!(first, second, "two applications share one folder");
+        assert!(first.is_dir() && second.is_dir());
+    }
+
+    /// And the copies from two applications sharing a moment both survive.
+    #[test]
+    fn two_applications_keep_their_own_displaced_copies() {
+        let root = install(&["appearance.2da"]);
+        let kept = TempDir::new().expect("tempdir");
+        let destinations = Destinations::of(root.path()).expect("resolves");
+
+        let one = payload(&["appearance.2da"]);
+        let first = apply(
+            &Plan::of(&one.1, &destinations).expect("plans"),
+            "first",
+            kept.path(),
+        )
+        .expect("applies");
+        let two = payload(&["appearance.2da"]);
+        let second = apply(
+            &Plan::of(&two.1, &destinations).expect("plans"),
+            "second",
+            kept.path(),
+        )
+        .expect("applies");
+
+        let kept_by = |applied: &Applied| {
+            applied.wrote[0]
+                .displaced
+                .as_ref()
+                .expect("something was displaced")
+                .kept_at
+                .clone()
+        };
+        assert_eq!(
+            fs::read(kept_by(&first)).expect("reads"),
+            b"appearance.2da",
+            "the first application's displaced bytes are gone"
+        );
+        assert_eq!(
+            fs::read(kept_by(&second)).expect("reads"),
+            b"payload appearance.2da"
+        );
     }
 
     /// A failure part way carries what was already written.

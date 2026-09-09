@@ -13,10 +13,10 @@
 //!
 //! # A colour is named for what it means, not for what it is
 //!
-//! Two of the names below share a value. A dirty marker and a note about what
-//! is on screen are two things a user learns separately, so naming them apart
-//! lets one change without a hunt through the panels for which amber meant
-//! which.
+//! A panel asks for the name that says what it means, so a change to what that
+//! looks like lands everywhere at once.
+//!
+//! No two of them hold the same value, and a test keeps it that way.
 //!
 //! # They draw into the caller's layout
 //!
@@ -40,7 +40,11 @@ pub(super) const DIRTY: Color32 = Color32::from_rgb(0xC0, 0x90, 0x30);
 ///
 /// Results that stopped short of everything matching, or a choice explained
 /// before it is confirmed.
-pub(super) const NOTE: Color32 = Color32::from_rgb(0xC0, 0x90, 0x30);
+///
+/// Violet is arbitrary. What is not arbitrary is that it shares no hue with
+/// [`DIRTY`], [`WRONG`] or [`LANDED`], since a note is the one of the four a
+/// user may pass over and the other three are not.
+pub(super) const NOTE: Color32 = Color32::from_rgb(0x9A, 0x86, 0xC4);
 
 /// The row a jump sent somebody to.
 pub(super) const LANDED: Color32 = Color32::from_rgb(0x50, 0xA0, 0xC0);
@@ -124,5 +128,29 @@ mod tests {
             });
         });
         assert!(needle.is_empty());
+    }
+
+    /// No two of these mean the same thing, so no two may look the same.
+    ///
+    /// A collision is invisible from the code: each panel asks for the name it
+    /// means and the wrong one still compiles, draws and reads as deliberate.
+    /// `DIRTY` and `NOTE` were the same amber, which put an unsaved edit and a
+    /// truncated result list in one colour.
+    #[test]
+    fn no_two_signals_share_a_colour() {
+        let named = [
+            ("WRONG", WRONG),
+            ("DIRTY", DIRTY),
+            ("NOTE", NOTE),
+            ("LANDED", LANDED),
+        ];
+        for (i, (one, first)) in named.iter().enumerate() {
+            for (other, second) in &named[i + 1..] {
+                assert_ne!(
+                    first, second,
+                    "{one} and {other} are the same colour, so one reads as the other"
+                );
+            }
+        }
     }
 }

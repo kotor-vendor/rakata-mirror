@@ -31,6 +31,7 @@ mod destination;
 mod inventory;
 mod plan;
 mod record;
+mod tiers;
 mod undo;
 
 pub use apply::{apply, place, ApplyError};
@@ -38,4 +39,5 @@ pub use destination::{Destination, DestinationError, Destinations, Place};
 pub use inventory::{Collision, Content, Entry, FileKey, Inventory, InventoryError};
 pub use plan::{Concern, Plan, PlanError, Step};
 pub use record::{stamp_now, Applied, Checksum, Displaced, Record, RecordError, Standing, Wrote};
+pub use tiers::{report, Copy, Resource, Tier};
 pub use undo::{undo, undo_plan, Undo, UndoError};

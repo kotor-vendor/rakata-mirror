@@ -2871,6 +2871,8 @@ dependencies = [
  "chrono",
  "crc32fast",
  "rakata-core",
+ "rakata-extract",
+ "rakata-formats",
  "serde",
  "serde_json",
  "tempfile",

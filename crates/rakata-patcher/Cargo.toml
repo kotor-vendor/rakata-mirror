@@ -10,9 +10,11 @@ publish.workspace = true
 chrono = { workspace = true }
 crc32fast = { workspace = true }
 rakata-core = { workspace = true }
+rakata-extract = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+rakata-formats = { workspace = true }
 tempfile.workspace = true

@@ -106,10 +106,21 @@ impl Resource {
     /// `false` for one copy, and for several that agree. Several that agree is
     /// the ordinary case for a mod installed over the identical file it
     /// replaces, and it is not a finding.
+    ///
+    /// Compares length as well as checksum, so two copies read as the same only
+    /// by colliding on both. That is a weaker claim than
+    /// [`Collision::content`](crate::Collision::content) makes, which compares
+    /// the bytes and is exact. The difference is what the two have in hand: two
+    /// files in a directory are both there to stream, while these copies come
+    /// out of a walk over archives and holding every one of them to compare
+    /// would mean holding the install in memory.
+    ///
+    /// So a report saying two copies agree is saying it has found nothing to
+    /// tell them apart, rather than that they are identical.
     pub fn copies_differ(&self) -> bool {
         self.copies
             .windows(2)
-            .any(|pair| pair[0].checksum != pair[1].checksum)
+            .any(|pair| (pair[0].checksum, pair[0].bytes) != (pair[1].checksum, pair[1].bytes))
     }
 
     /// Whether something above the shipped content is shadowing it with
@@ -281,6 +292,32 @@ mod tests {
         assert_eq!(one.copies.len(), 2);
         assert!(!one.copies_differ());
         assert!(!one.is_shadowed());
+    }
+
+    /// Length is part of the comparison, not just the checksum.
+    ///
+    /// A checksum is thirty-two bits, so two unlike copies can land on one.
+    /// Requiring the length to match as well means a false agreement has to
+    /// collide on both, and the length is already carried.
+    #[test]
+    fn copies_of_one_checksum_and_two_lengths_differ() {
+        let one = Copy {
+            tier: Tier::Override,
+            checksum: Checksum::of_bytes(b"whatever"),
+            bytes: 10,
+        };
+        let other = Copy { bytes: 20, ..one };
+        let resource = Resource {
+            resref: ResRef::new("appearance").expect("valid"),
+            resource_type: ResourceType::TwoDa,
+            copies: vec![one, other],
+        };
+
+        assert!(
+            resource.copies_differ(),
+            "two lengths under one checksum read as the same content"
+        );
+        assert!(resource.is_shadowed());
     }
 
     /// An install holding nothing of the type asked for reports nothing.

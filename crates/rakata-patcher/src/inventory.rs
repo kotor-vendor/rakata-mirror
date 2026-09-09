@@ -129,9 +129,13 @@ pub enum Content {
 impl Collision {
     /// Whether the files under this key hold the same bytes.
     ///
-    /// Sizes first, and bytes only across files whose sizes match. Across a
-    /// measured override every differing key was settled on size alone, so the
-    /// read is the uncommon path rather than the usual one.
+    /// Exact. Sizes are compared first and settle every pair that differs in
+    /// length, which across a measured override was all of them, and any pair
+    /// that agrees on length is then compared byte for byte. So a size is a
+    /// short cut to proving difference and is never taken as proof of sameness.
+    ///
+    /// Stronger than [`Resource::copies_differ`](crate::Resource::copies_differ),
+    /// which has only a checksum and a length to go on.
     ///
     /// Separate from the walk, and reads only the files that already collided
     /// by name. Inside the walk this would be an I/O cost over the whole

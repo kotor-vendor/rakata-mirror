@@ -470,6 +470,7 @@ pub(super) fn render_panel(
     let mut opening_field: Option<GffPath> = None;
     let mut deleting: Option<GffPath> = None;
     let mut retype: Option<(GffPath, i32)> = None;
+    let mut reverting: Option<(GffPath, rakata_formats::Change)> = None;
     let line = ui.text_style_height(&egui::TextStyle::Monospace) + 6.0;
     // The list is virtualised, so a target that is not currently built cannot
     // be asked to scroll itself into view. Its row index times the line height
@@ -585,6 +586,19 @@ pub(super) fn render_panel(
                 {
                     deleting = Some(row.path.clone());
                 }
+                // Beside delete, because both act on the row rather than on
+                // the value, and ahead of the returns below so every kind of
+                // row can carry one. A removed container qualifies: its change
+                // is recorded at its own address with the subtree in `before`.
+                if let Some(change) = dirty::at(document, &row.path) {
+                    let was = change
+                        .before
+                        .as_ref()
+                        .map_or_else(|| "(absent)".to_owned(), crate::app::review::render_value);
+                    if crate::app::widgets::revert_button(ui, &was) {
+                        reverting = Some((row.path.clone(), change.clone()));
+                    }
+                }
                 // An element's own value is its struct id, which several
                 // formats give meaning to and no field repeats. `get_at`
                 // cannot serve this row, so the id is what it shows.
@@ -626,6 +640,11 @@ pub(super) fn render_panel(
     }
     if let Some(at) = opening_field {
         state.adding_field = Some(AddField::new(at));
+    }
+    if let Some((at, change)) = reverting {
+        if let Err(error) = crate::app::edit::revert_through(history, &id, document, &at, &change) {
+            tracing::error!(%at, %error, "a revert did not apply");
+        }
     }
     if let Some((at, struct_id)) = retype {
         if let Err(error) = history.around(&id, &at, document, |document| {
@@ -1207,6 +1226,89 @@ mod tests {
 
     fn path(text: &str) -> GffPath {
         GffPath::from_str(text).expect("an address")
+    }
+
+    /// A row whose value has moved can be put back, leaving nothing staged.
+    ///
+    /// The tree draws its own row instead of going through `Editor::field`, so
+    /// it reaches the revert itself. Covers the operation and not the button
+    /// that calls it, so a row that stopped offering one passes this.
+    #[test]
+    fn a_changed_row_can_be_put_back() {
+        let mut document = document_of("000000 - QUICKSAVE", "PARTYTABLE.res");
+        let mut history = History::default();
+        let id = DocumentId::party_table();
+        let at = path("PT_GOLD");
+
+        let before = document
+            .get_at(&at)
+            .expect("the fixture carries gold")
+            .clone();
+        document
+            .set_at(&at, GffValue::UInt32(4321))
+            .expect("it writes");
+
+        let change = crate::app::dirty::at(&document, &at)
+            .expect("an edited address records a change")
+            .clone();
+        crate::app::edit::revert_through(&mut history, &id, &mut document, &at, &change)
+            .expect("the revert applies");
+
+        assert_eq!(
+            document.get_at(&at),
+            Ok(&before),
+            "the value did not go back"
+        );
+        assert!(
+            document.changes().is_empty(),
+            "the file matches what was opened and still reads as edited"
+        );
+    }
+
+    /// A revert is a step the undo stack can take back.
+    ///
+    /// It goes through the same recorder every other action does. An undo
+    /// stack missing this step is worse than none: the key stops meaning "the
+    /// last thing I did".
+    #[test]
+    fn a_revert_is_itself_undoable() {
+        let mut session = SaveSession::open(
+            PathBuf::from(FIXTURES).join("000000 - QUICKSAVE"),
+            GameVfs::new(),
+        )
+        .expect("the fixture mounts");
+        let mut history = History::default();
+        let id = DocumentId::party_table();
+        let at = path("PT_GOLD");
+
+        {
+            let document = session.document(&id).expect("the party table opens");
+            document
+                .set_at(&at, GffValue::UInt32(4321))
+                .expect("it writes");
+            let change = crate::app::dirty::at(document, &at)
+                .expect("a change")
+                .clone();
+            crate::app::edit::revert_through(&mut history, &id, document, &at, &change)
+                .expect("the revert applies");
+        }
+
+        // A gesture stays open while the frame is still writing, so it settles
+        // on the first frame that does not. Two frames is what a real edit
+        // takes: the one it happened in, and the next.
+        history.end_frame(&mut session, false);
+        history.end_frame(&mut session, false);
+        assert!(
+            history.next_undo().is_some(),
+            "the revert never became an undoable step"
+        );
+
+        history.undo(&mut session);
+        assert_eq!(
+            session.document(&id).expect("still open").get_at(&at),
+            Ok(&GffValue::UInt32(4321)),
+            "undoing the revert did not bring the edit back"
+        );
     }
 
     /// Nothing collapsed shows every value the file holds, plus a row for each

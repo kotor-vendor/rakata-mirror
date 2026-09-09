@@ -70,6 +70,39 @@ impl Failures {
     }
 }
 
+/// Puts one address back to what its document was opened holding.
+///
+/// The four cases are the four shapes a [`Change`] takes: a value that moved
+/// goes back, one that was added is removed, one that was removed is inserted,
+/// and a pair that agree is already where it belongs.
+///
+/// Recorded through `history`, so a revert is a step the undo stack can take
+/// back like any other.
+///
+/// A free function because two surfaces need it and only one of them holds an
+/// [`Editor`]: the raw tree carries a bare [`History`] and files no refusals.
+///
+/// # Errors
+///
+/// Whatever the document refused, for the caller to report however it reports
+/// a failed write.
+pub(super) fn revert_through(
+    history: &mut History,
+    id: &DocumentId,
+    document: &mut GffDocument,
+    at: &GffPath,
+    change: &Change,
+) -> Result<(), rakata_formats::GffPathError> {
+    history.around(id, at, document, |document| {
+        match (change.before.clone(), &change.current) {
+            (Some(before), Some(_)) => document.set_at(at, before).map(|_| ()),
+            (None, Some(_)) => document.remove_at(at).map(|_| ()),
+            (Some(before), None) => document.insert_at(at, before),
+            (None, None) => Ok(()),
+        }
+    })
+}
+
 /// Draws editable fields, and owes what an editable field owes.
 ///
 /// Borrows rather than owns both halves, because the history is the session's
@@ -176,8 +209,18 @@ impl<'a> Editor<'a> {
             }
             self.refusal(ui, id, spot);
         });
+        // The same cell as [`marker`](Self::marker) draws, for the same
+        // reason: a packed field is changed or it is not, and a user should
+        // not have to tell which surface they are on to know how that looks.
         match was {
-            Some(was) => crate::app::widgets::revert_button(ui, was),
+            Some(was) => {
+                let mut putting_back = false;
+                ui.horizontal(|ui| {
+                    crate::app::widgets::dirty_marker(ui);
+                    putting_back = crate::app::widgets::revert_button(ui, was);
+                });
+                putting_back
+            }
             None => {
                 ui.label("");
                 false
@@ -260,7 +303,17 @@ impl<'a> Editor<'a> {
             .before
             .as_ref()
             .map_or_else(|| "(absent)".to_owned(), crate::app::review::render_value);
-        if crate::app::widgets::revert_button(ui, &was) {
+        // The mark and the action share one cell, so a panel's grid keeps the
+        // column count `field` and `packed_field` promise. The mark is what a
+        // user scans a screen for; the button is what they reach for once they
+        // have found it, and a panel showing only the button asks them to read
+        // every row to find what moved.
+        let mut putting_back = false;
+        ui.horizontal(|ui| {
+            crate::app::widgets::dirty_marker(ui);
+            putting_back = crate::app::widgets::revert_button(ui, &was);
+        });
+        if putting_back {
             self.revert_at(id, document, at, &change);
         }
     }
@@ -280,14 +333,7 @@ impl<'a> Editor<'a> {
         at: &GffPath,
         change: &Change,
     ) {
-        let outcome = self.history.around(id, at, document, |document| {
-            match (change.before.clone(), &change.current) {
-                (Some(before), Some(_)) => document.set_at(at, before).map(|_| ()),
-                (None, Some(_)) => document.remove_at(at).map(|_| ()),
-                (Some(before), None) => document.insert_at(at, before),
-                (None, None) => Ok(()),
-            }
-        });
+        let outcome = revert_through(self.history, id, document, at, change);
         self.record(id, &at.to_string(), outcome);
     }
 

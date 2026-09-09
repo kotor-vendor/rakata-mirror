@@ -105,6 +105,48 @@ fn playtime(seconds: u32) -> String {
     format!("{}h {:02}m", seconds / 3600, (seconds % 3600) / 60)
 }
 
+/// Whether a section holds an unsaved change, for the mark on its tab.
+///
+/// A section is not a file. Overview edits the metadata and the party table,
+/// the party sheet edits the table and each companion's snapshot, and the tree
+/// edits whichever file it is showing, so the question is per section rather
+/// than per document.
+///
+/// [`EditorSection::Diagnostics`] edits nothing, so it is never marked.
+fn section_is_edited(
+    section: EditorSection,
+    session: &SaveSession,
+    raw: &panels::RawState,
+) -> bool {
+    use crate::session::DocumentId;
+
+    let edited = |id: DocumentId| dirty::in_document(session, &id);
+    // The slots the mount found, so a save with an empty roster asks about
+    // nothing and one with a full roster asks about each.
+    let companions = || {
+        session
+            .save()
+            .companions()
+            .filter_map(|(slot, _)| DocumentId::companion(slot))
+            .any(edited)
+    };
+    match section {
+        EditorSection::Overview => {
+            edited(DocumentId::metadata()) || edited(DocumentId::party_table())
+        }
+        EditorSection::Journal => edited(DocumentId::party_table()),
+        EditorSection::Party => edited(DocumentId::party_table()) || companions(),
+        EditorSection::Globals => edited(DocumentId::globals()),
+        EditorSection::Inventory => edited(DocumentId::stash()) || companions(),
+        // Every module's saved state, since the panel reaches all of them.
+        EditorSection::World => session.edited().any(|(id, _)| id.is_module()),
+        // Whichever file the tree has open, which is the one its rows are
+        // drawn from.
+        EditorSection::Raw => raw.showing.as_ref().is_some_and(|id| edited(id.clone())),
+        EditorSection::Diagnostics => false,
+    }
+}
+
 /// What a slot's row is labelled with, which is never empty.
 ///
 /// The save's own name where it has one, then the name half of the folder, then
@@ -715,10 +757,10 @@ impl SaveEditorApp {
                 // A section whose file has unsaved changes says so on the tab,
                 // because a change made on a panel the user has since left is
                 // the one they are most likely to forget.
-                let marked = section == EditorSection::Overview
-                    && self.session.as_ref().is_some_and(|session| {
-                        dirty::in_document(session, &crate::session::DocumentId::metadata())
-                    });
+                let marked = self
+                    .session
+                    .as_ref()
+                    .is_some_and(|session| section_is_edited(section, session, &self.raw));
                 let label = if marked {
                     format!("{} *", section.label())
                 } else {
@@ -1416,6 +1458,85 @@ mod tests {
             Some(label),
             slot.path.file_name().and_then(|name| name.to_str())
         );
+    }
+
+    /// Editing a file marks every section that edits it, and no others.
+    ///
+    /// The tab mark is the only thing that says a change was made on a panel
+    /// the user has since left. It was wired for the overview alone, so an edit
+    /// anywhere else left every tab clean and read as a save with nothing
+    /// staged.
+    #[test]
+    fn every_section_that_edits_a_file_is_marked_when_it_changes() {
+        use crate::session::DocumentId;
+
+        let mut session = SaveSession::open(
+            PathBuf::from(FIXTURES).join("000000 - QUICKSAVE"),
+            GameVfs::new(),
+        )
+        .expect("the fixture mounts");
+        let raw = panels::RawState::default();
+
+        for section in EditorSection::ALL {
+            assert!(
+                !section_is_edited(section, &session, &raw),
+                "{:?} is marked on a save nobody has edited",
+                section
+            );
+        }
+
+        // The party table, which three sections read and write through.
+        session
+            .document(&DocumentId::party_table())
+            .expect("the party table opens")
+            .set("PT_GOLD", 4321_u32)
+            .expect("the address resolves");
+
+        let marked: Vec<EditorSection> = EditorSection::ALL
+            .into_iter()
+            .filter(|section| section_is_edited(*section, &session, &raw))
+            .collect();
+        assert_eq!(
+            marked,
+            vec![
+                EditorSection::Overview,
+                EditorSection::Journal,
+                EditorSection::Party
+            ],
+            "the party table's sections are not the ones marked"
+        );
+    }
+
+    /// The tree is marked for the file it is showing, and not for another.
+    #[test]
+    fn the_tree_is_marked_only_for_the_file_it_has_open() {
+        use crate::session::DocumentId;
+
+        let mut session = SaveSession::open(
+            PathBuf::from(FIXTURES).join("000000 - QUICKSAVE"),
+            GameVfs::new(),
+        )
+        .expect("the fixture mounts");
+        session
+            .document(&DocumentId::party_table())
+            .expect("the party table opens")
+            .set("PT_GOLD", 4321_u32)
+            .expect("the address resolves");
+
+        let mut raw = panels::RawState::default();
+        assert!(
+            !section_is_edited(EditorSection::Raw, &session, &raw),
+            "the tree is marked with no file open"
+        );
+
+        raw.showing = Some(DocumentId::metadata());
+        assert!(
+            !section_is_edited(EditorSection::Raw, &session, &raw),
+            "the tree is marked for a file that has not been edited"
+        );
+
+        raw.showing = Some(DocumentId::party_table());
+        assert!(section_is_edited(EditorSection::Raw, &session, &raw));
     }
 
     fn sample_browser() -> SaveBrowser {

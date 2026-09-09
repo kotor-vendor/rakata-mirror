@@ -8,12 +8,94 @@ use std::path::{Path, PathBuf};
 
 use crate::ascii::cmp_ascii_case_insensitive;
 
+/// Every file in `directory` whose name matches `expected_file_name`
+/// ASCII case-insensitively.
+///
+/// Sorted on lowercase name then original bytes, so the order is the same
+/// twice.
+///
+/// A caller that has to produce an answer wants
+/// [`find_case_insensitive_file`], which takes the first. A caller for which
+/// several matches is itself the finding wants this: on a case-sensitive
+/// filesystem two entries differing only by case are two real files, and which
+/// one the engine reads depends on the order a directory walk hands them back.
+///
+/// # Errors
+///
+/// Propagates the [`io::Error`] from reading `directory` or one of its entries.
+pub fn find_case_insensitive_files(
+    directory: &Path,
+    expected_file_name: &str,
+) -> io::Result<Vec<PathBuf>> {
+    matching(directory, expected_file_name, Kind::File)
+}
+
+/// Every subdirectory of `directory` matching `expected_name` ASCII
+/// case-insensitively.
+///
+/// The directory half of [`find_case_insensitive_files`], with the same reason
+/// to prefer it over [`find_case_insensitive_directory`].
+///
+/// # Errors
+///
+/// Propagates the [`io::Error`] from reading `directory` or one of its entries.
+pub fn find_case_insensitive_directories(
+    directory: &Path,
+    expected_name: &str,
+) -> io::Result<Vec<PathBuf>> {
+    matching(directory, expected_name, Kind::Directory)
+}
+
+/// Which of the two a walk is looking for.
+#[derive(Clone, Copy)]
+enum Kind {
+    File,
+    Directory,
+}
+
+impl Kind {
+    /// Whether a path is the kind being looked for.
+    fn matches(self, path: &Path) -> bool {
+        match self {
+            Self::File => path.is_file(),
+            Self::Directory => path.is_dir(),
+        }
+    }
+}
+
+/// Every entry of one kind whose name matches, in a stable order.
+fn matching(directory: &Path, expected: &str, kind: Kind) -> io::Result<Vec<PathBuf>> {
+    let mut matches = Vec::new();
+    for entry in std::fs::read_dir(directory)? {
+        let path = entry?.path();
+        if !kind.matches(&path) {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if name.eq_ignore_ascii_case(expected) {
+            matches.push(path);
+        }
+    }
+    matches.sort_by(|a, b| {
+        let name_of = |path: &Path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default()
+                .to_owned()
+        };
+        let (a, b) = (name_of(a), name_of(b));
+        cmp_ascii_case_insensitive(&a, &b).then(a.cmp(&b))
+    });
+    Ok(matches)
+}
+
 /// Finds one file in `directory` with ASCII case-insensitive name matching.
 ///
-/// When multiple entries differ only by case, this function returns a
-/// deterministic winner by sorting candidates on:
-/// 1. lowercase filename
-/// 2. original filename bytes
+/// Where several entries differ only by case this takes a deterministic winner:
+/// the first of [`find_case_insensitive_files`]. A caller that should report
+/// rather than resolve wants that one instead.
 ///
 /// # Errors
 ///
@@ -23,48 +105,20 @@ pub fn find_case_insensitive_file(
     directory: &Path,
     expected_file_name: &str,
 ) -> io::Result<Option<PathBuf>> {
-    let mut matches = Vec::new();
-    let entries = std::fs::read_dir(directory)?;
-    for entry in entries {
-        let entry = entry?;
-        let path = entry.path();
-        if !path.is_file() {
-            continue;
-        }
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if name.eq_ignore_ascii_case(expected_file_name) {
-            matches.push(path);
-        }
-    }
-
-    if matches.is_empty() {
-        return Ok(None);
-    }
-
-    matches.sort_by(|a, b| {
-        let a_name = a
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or_default();
-        let b_name = b
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or_default();
-        cmp_ascii_case_insensitive(a_name, b_name).then(a_name.cmp(b_name))
-    });
-
-    Ok(matches.into_iter().next())
+    Ok(find_case_insensitive_files(directory, expected_file_name)?
+        .into_iter()
+        .next())
 }
 
-/// Finds one subdirectory in `directory` with ASCII case-insensitive
-/// name matching.
+/// Finds one subdirectory in `directory` with ASCII case-insensitive name
+/// matching.
 ///
-/// Same deterministic tie-break as [`find_case_insensitive_file`].
-/// Used for resolving canonical install paths like `Override/`,
-/// `modules/`, and `lips/` that mods or platform copies frequently
-/// case-fold differently.
+/// The same deterministic tie-break as [`find_case_insensitive_file`], and the
+/// same caveat: [`find_case_insensitive_directories`] is what to reach for when
+/// several matches is the answer rather than a tie to break.
+///
+/// Used for resolving canonical install paths like `Override/`, `modules/` and
+/// `lips/` that mods or platform copies frequently case-fold differently.
 ///
 /// # Errors
 ///
@@ -74,39 +128,9 @@ pub fn find_case_insensitive_directory(
     directory: &Path,
     expected_name: &str,
 ) -> io::Result<Option<PathBuf>> {
-    let mut matches = Vec::new();
-    let entries = std::fs::read_dir(directory)?;
-    for entry in entries {
-        let entry = entry?;
-        let path = entry.path();
-        if !path.is_dir() {
-            continue;
-        }
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if name.eq_ignore_ascii_case(expected_name) {
-            matches.push(path);
-        }
-    }
-
-    if matches.is_empty() {
-        return Ok(None);
-    }
-
-    matches.sort_by(|a, b| {
-        let a_name = a
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or_default();
-        let b_name = b
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or_default();
-        cmp_ascii_case_insensitive(a_name, b_name).then(a_name.cmp(b_name))
-    });
-
-    Ok(matches.into_iter().next())
+    Ok(find_case_insensitive_directories(directory, expected_name)?
+        .into_iter()
+        .next())
 }
 
 #[cfg(test)]

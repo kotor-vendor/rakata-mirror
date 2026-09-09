@@ -2868,6 +2868,7 @@ dependencies = [
 name = "rakata-patcher"
 version = "0.3.0"
 dependencies = [
+ "rakata-core",
  "tempfile",
  "thiserror 2.0.20",
 ]

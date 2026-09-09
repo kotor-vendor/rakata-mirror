@@ -16,8 +16,14 @@
 //! An ASCII-folded stem and extension, and nothing else: no resource-type
 //! lookup and no length rule. Two files answering one key are the same file to
 //! a case-insensitive filesystem, which is exactly the population this tool
-//! exists to find, and deciding that on top of a table of known extensions
-//! would miss the ones the table has no row for.
+//! exists to find.
+//!
+//! [`ResourceIdentifier`](rakata_core::ResourceIdentifier) is the workspace's
+//! key for the resolving case and cannot serve here. It maps the extension
+//! through [`ResourceType`](rakata_core::ResourceType), and an extension with
+//! no row becomes `Invalid`, whose canonical form drops the extension entirely:
+//! `notes.txt`, `notes.doc` and `notes` are one identifier under it. Installing
+//! by that key would overwrite one with another.
 //!
 //! # A key is a name, and a collision is a key
 //!
@@ -56,7 +62,7 @@ impl FileKey {
     /// The one way to fail. Lowercasing bytes this crate cannot interpret would
     /// invent a key, and two names that are different could then collide with
     /// each other under it.
-    pub(crate) fn of(name: &std::ffi::OsStr) -> Option<Self> {
+    fn of(name: &std::ffi::OsStr) -> Option<Self> {
         let name = name.to_str()?;
         let path = Path::new(name);
         Some(Self {

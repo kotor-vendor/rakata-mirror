@@ -13,16 +13,15 @@
 //! makes the *directory* land beside its other spelling, and a plan built on one
 //! is wrong on every install spelled the other way while looking complete.
 //!
-//! # Why not `find_case_insensitive_directory`
+//! # The plural finder, not the singular one
 //!
-//! That one sorts the matches and takes the first, which is what a resolver
-//! wants: it has to answer. Here two directories answering one name is the
-//! finding, and picking between them silently writes into whichever sorted
-//! first. Reported instead, like every other collision.
+//! `rakata_core::fs` offers both. The singular takes the first match, which is
+//! what a resolver wants because it has to answer. Here several matches is the
+//! finding, so this reads the plural and refuses.
 
 use std::path::{Path, PathBuf};
 
-use crate::inventory::{FileKey, Inventory, InventoryError};
+use rakata_core::fs::{find_case_insensitive_directories, find_case_insensitive_file};
 
 /// Where a kind of file belongs in an install.
 ///
@@ -82,8 +81,13 @@ impl Destination {
 #[derive(Debug, thiserror::Error)]
 pub enum DestinationError {
     /// The install root would not read.
-    #[error(transparent)]
-    Io(#[from] InventoryError),
+    #[error("`{}` could not be read: {source}", .root.display())]
+    Io {
+        /// The root that would not read.
+        root: PathBuf,
+        /// Why.
+        source: std::io::Error,
+    },
     /// The root is not a directory, or is not there.
     #[error("`{}` is not a directory", .root.display())]
     NotAnInstall {
@@ -145,10 +149,9 @@ impl Destinations {
                 root: root.to_path_buf(),
             });
         }
-        let inventory = Inventory::of(root)?;
         Ok(Self {
-            movies: resolve(root, &inventory, Place::Movies)?,
-            overrides: resolve(root, &inventory, Place::Override)?,
+            movies: resolve(root, Place::Movies)?,
+            overrides: resolve(root, Place::Override)?,
             root: root.to_path_buf(),
         })
     }
@@ -166,35 +169,34 @@ impl Destinations {
 }
 
 /// The directory under `root` that answers to a place's name.
-fn resolve(
-    root: &Path,
-    inventory: &Inventory,
-    place: Place,
-) -> Result<Destination, DestinationError> {
+fn resolve(root: &Path, place: Place) -> Result<Destination, DestinationError> {
     let Some(name) = place.name() else {
         return Ok(Destination::Existing(root.to_path_buf()));
     };
-    let wanted = FileKey::of(std::ffi::OsStr::new(name));
+    let io = |source| DestinationError::Io {
+        root: root.to_path_buf(),
+        source,
+    };
 
-    let answering: Vec<_> = inventory
-        .entries()
-        .iter()
-        .filter(|entry| entry.key == wanted)
-        .collect();
-
-    if let Some(entry) = answering.iter().find(|entry| !entry.is_directory) {
-        return Err(DestinationError::Occupied {
-            name: name.to_owned(),
-            path: entry.path.clone(),
-        });
-    }
-    match answering.as_slice() {
-        [] => Ok(Destination::Absent(root.join(name))),
-        [only] => Ok(Destination::Existing(only.path.clone())),
+    match find_case_insensitive_directories(root, name)
+        .map_err(io)?
+        .as_slice()
+    {
+        [only] => Ok(Destination::Existing(only.clone())),
+        [] => match find_case_insensitive_file(root, name).map_err(io)? {
+            // A file holding the name blocks the directory that would be made
+            // there, so it is refused now rather than as a failed write part
+            // way through applying.
+            Some(path) => Err(DestinationError::Occupied {
+                name: name.to_owned(),
+                path,
+            }),
+            None => Ok(Destination::Absent(root.join(name))),
+        },
         several => Err(DestinationError::Ambiguous {
             root: root.to_path_buf(),
             name: name.to_owned(),
-            paths: several.iter().map(|entry| entry.path.clone()).collect(),
+            paths: several.to_vec(),
         }),
     }
 }

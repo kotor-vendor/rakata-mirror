@@ -13,17 +13,28 @@
 //!
 //! # The key is a name, not a resource
 //!
-//! Lowercased stem and extension, and nothing else: no resource-type lookup and
-//! no length rule. Two files answering one key are the same file to a
-//! case-insensitive filesystem, which is exactly the population this tool
+//! An ASCII-folded stem and extension, and nothing else: no resource-type
+//! lookup and no length rule. Two files answering one key are the same file to
+//! a case-insensitive filesystem, which is exactly the population this tool
 //! exists to find, and deciding that on top of a table of known extensions
 //! would miss the ones the table has no row for.
 //!
-//! # The top level only
+//! # A key is a name, and a collision is a key
+//!
+//! One key can name any number of files. So a count of collisions counts keys,
+//! and the files involved are the larger number: a report saying either without
+//! the unit is read as the other.
+//!
+//! # The top level only, and this is the override side
 //!
 //! The engine reads no deeper in an override, so a subdirectory there holds
-//! files nothing will load. They are reported as their own thing rather than
-//! walked into.
+//! files nothing will load. One is reported as its own thing rather than walked
+//! into.
+//!
+//! A mod's payload is the opposite case: most ship subdirectories, and
+//! flattening them into the override is the point, so that walk recurses. The
+//! two are close enough to look interchangeable and are not, so the source side
+//! wants its own walk rather than a flag on this one.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -49,13 +60,19 @@ impl FileKey {
         let name = name.to_str()?;
         let path = Path::new(name);
         Some(Self {
+            // ASCII folding, matching the engine's. Unicode lowering merges
+            // names the engine keeps apart, and the Kelvin sign is the case: it
+            // lowers to an ASCII `k`, so `K.2da` and `k.2da` would answer to one
+            // key and report a collision that is not one. On an internal
+            // collision that blocks an install.
+            //
             // A dotfile like `.gitignore` is all stem and no extension, which
             // is what `Path` already answers and what the engine sees too.
-            stem: path.file_stem()?.to_str()?.to_lowercase(),
+            stem: path.file_stem()?.to_str()?.to_ascii_lowercase(),
             extension: path
                 .extension()
                 .and_then(|extension| extension.to_str())
-                .map(str::to_lowercase),
+                .map(str::to_ascii_lowercase),
         })
     }
 }
@@ -97,6 +114,115 @@ pub struct Collision {
     pub key: FileKey,
     /// Where they are, in the order the walk sorted them.
     pub paths: Vec<PathBuf>,
+}
+
+/// Whether the files under one key are copies of each other.
+///
+/// Two findings with different remedies, so a report keeps them apart. A key
+/// whose files differ is a mod that did not land: two versions of one resource
+/// are installed and the engine takes whichever the directory walk reaches
+/// first. A key whose files agree costs nothing today.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Content {
+    /// Every spelling holds the same bytes.
+    Same,
+    /// At least two hold different bytes.
+    Different,
+}
+
+impl Collision {
+    /// Whether the files under this key hold the same bytes.
+    ///
+    /// Sizes first, and bytes only across files whose sizes match. Across a
+    /// measured override every differing key was settled on size alone, so the
+    /// read is the uncommon path rather than the usual one.
+    ///
+    /// Separate from the walk, and reads only the files that already collided
+    /// by name. Inside the walk this would be an I/O cost over the whole
+    /// directory that a caller could not see, bound or defer.
+    ///
+    /// # Errors
+    ///
+    /// [`InventoryError::Io`] naming the file that would not be read or
+    /// measured. Not folded into an answer: a key nobody could compare is a
+    /// third thing, and reporting it as either of the two would be a guess.
+    pub fn content(&self) -> Result<Content, InventoryError> {
+        let mut sizes = Vec::with_capacity(self.paths.len());
+        for path in &self.paths {
+            let metadata = std::fs::metadata(path).map_err(|source| InventoryError::Io {
+                path: path.clone(),
+                source,
+            })?;
+            sizes.push(metadata.len());
+        }
+        if sizes.windows(2).any(|pair| pair[0] != pair[1]) {
+            return Ok(Content::Different);
+        }
+
+        let Some((first, rest)) = self.paths.split_first() else {
+            return Ok(Content::Same);
+        };
+        for other in rest {
+            if !same_bytes(first, other)? {
+                return Ok(Content::Different);
+            }
+        }
+        Ok(Content::Same)
+    }
+}
+
+/// Whether two files hold the same bytes, read in blocks.
+///
+/// Streamed rather than read whole. An override holds textures running to
+/// megabytes and this compares several at once.
+fn same_bytes(one: &Path, other: &Path) -> Result<bool, InventoryError> {
+    use std::io::Read as _;
+
+    let open = |path: &Path| {
+        std::fs::File::open(path)
+            .map(std::io::BufReader::new)
+            .map_err(|source| InventoryError::Io {
+                path: path.to_path_buf(),
+                source,
+            })
+    };
+    let read = |reader: &mut std::io::BufReader<std::fs::File>, buffer: &mut [u8], path: &Path| {
+        // `read` may stop short of the buffer without being at the end, which
+        // would put the two readers at different offsets and compare the wrong
+        // bytes against each other.
+        let mut filled = 0;
+        while filled < buffer.len() {
+            let took = reader
+                .read(&mut buffer[filled..])
+                .map_err(|source| InventoryError::Io {
+                    path: path.to_path_buf(),
+                    source,
+                })?;
+            if took == 0 {
+                break;
+            }
+            filled += took;
+        }
+        Ok::<usize, InventoryError>(filled)
+    };
+
+    let mut ours = open(one)?;
+    let mut theirs = open(other)?;
+    // 64 KiB, which is arbitrary. It wants to be large enough that the syscall
+    // is not the cost and small enough to sit on the stack of a walk comparing
+    // several files.
+    let mut here = vec![0_u8; 64 * 1024];
+    let mut there = vec![0_u8; 64 * 1024];
+    loop {
+        let took = read(&mut ours, &mut here, one)?;
+        let got = read(&mut theirs, &mut there, other)?;
+        if took != got || here[..took] != there[..got] {
+            return Ok(false);
+        }
+        if took == 0 {
+            return Ok(true);
+        }
+    }
 }
 
 /// Everything in one directory, and what each file answers to.
@@ -344,6 +470,133 @@ mod tests {
         let inventory = Inventory::of(temp.path()).expect("the directory reads");
         assert!(inventory.entries().is_empty());
         assert!(inventory.collisions().is_empty());
+    }
+
+    /// Case folds as ASCII, because the engine's does.
+    ///
+    /// Unicode lowering merges names the engine keeps apart. The Kelvin sign
+    /// lowers to an ASCII `k`, so under it `K.2da` and `k.2da` answer to one
+    /// key and report a collision that is not one, which on an internal
+    /// collision would block an install over nothing.
+    #[test]
+    fn folding_is_ascii_so_unicode_does_not_invent_a_collision() {
+        let kelvin = "\u{212A}.2da";
+        assert_eq!(
+            kelvin.to_lowercase(),
+            "k.2da",
+            "the Kelvin sign no longer folds onto ASCII, so this proves nothing"
+        );
+
+        let temp = directory_of(&[kelvin, "k.2da"]);
+        let inventory = Inventory::of(temp.path()).expect("the directory reads");
+
+        assert!(
+            inventory.collisions().is_empty(),
+            "two names the engine keeps apart were reported as one: {:?}",
+            inventory.collisions()
+        );
+        let keys: Vec<String> = inventory
+            .entries()
+            .iter()
+            .filter_map(|entry| entry.key.as_ref().map(FileKey::to_string))
+            .collect();
+        assert_eq!(keys.len(), 2, "{keys:?}");
+    }
+
+    /// Two spellings holding the same bytes are told apart from two holding
+    /// different ones.
+    ///
+    /// The remedies differ. A key whose files differ is a mod that did not
+    /// land; one whose files agree costs nothing yet.
+    #[test]
+    fn a_collision_says_whether_its_files_agree() {
+        let temp = TempDir::new().expect("tempdir");
+        fs::write(temp.path().join("Heads.2da"), b"same").expect("write");
+        fs::write(temp.path().join("heads.2da"), b"same").expect("write");
+        fs::write(temp.path().join("Appearance.2da"), b"one version").expect("write");
+        fs::write(temp.path().join("appearance.2da"), b"another version!").expect("write");
+
+        let collisions = Inventory::of(temp.path())
+            .expect("the directory reads")
+            .collisions();
+        let answers: Vec<(String, Content)> = collisions
+            .iter()
+            .map(|collision| {
+                (
+                    collision.key.to_string(),
+                    collision.content().expect("both files read"),
+                )
+            })
+            .collect();
+
+        assert_eq!(
+            answers,
+            vec![
+                ("appearance.2da".to_owned(), Content::Different),
+                ("heads.2da".to_owned(), Content::Same),
+            ]
+        );
+    }
+
+    /// Files of one size holding different bytes are still different.
+    ///
+    /// Size settles most of a real override, so the byte comparison is the
+    /// path least likely to be exercised and most likely to be wrong.
+    #[test]
+    fn one_size_is_not_taken_for_one_file() {
+        let temp = TempDir::new().expect("tempdir");
+        fs::write(temp.path().join("Appearance.2da"), b"aaaaaaaa").expect("write");
+        fs::write(temp.path().join("appearance.2da"), b"aaaaaaab").expect("write");
+
+        let collisions = Inventory::of(temp.path())
+            .expect("the directory reads")
+            .collisions();
+        assert_eq!(
+            collisions[0].content().expect("both read"),
+            Content::Different
+        );
+    }
+
+    /// And a difference past the first block is found.
+    ///
+    /// The comparison reads in blocks, so a pair agreeing for the first of them
+    /// is what would pass a comparison that stopped early.
+    #[test]
+    fn a_difference_past_the_first_block_is_found() {
+        let temp = TempDir::new().expect("tempdir");
+        let mut ours = vec![b'a'; 200 * 1024];
+        let mut theirs = ours.clone();
+        let last = theirs.len() - 1;
+        theirs[last] = b'b';
+        fs::write(temp.path().join("Lda_sky0001.tpc"), &ours).expect("write");
+        fs::write(temp.path().join("lda_sky0001.tpc"), &theirs).expect("write");
+        ours.clear();
+
+        let collisions = Inventory::of(temp.path())
+            .expect("the directory reads")
+            .collisions();
+        assert_eq!(
+            collisions[0].content().expect("both read"),
+            Content::Different
+        );
+    }
+
+    /// A file that will not read is reported rather than answered for.
+    #[test]
+    fn a_file_that_vanished_is_an_error_not_an_answer() {
+        let temp = directory_of(&["Appearance.2da", "appearance.2da"]);
+        let collisions = Inventory::of(temp.path())
+            .expect("the directory reads")
+            .collisions();
+        fs::remove_file(temp.path().join("appearance.2da")).expect("remove");
+
+        let error = collisions[0]
+            .content()
+            .expect_err("a file that is not there cannot be compared");
+        assert!(
+            error.to_string().contains("appearance.2da"),
+            "the error does not name the file: {error}"
+        );
     }
 
     /// A directory that is not there says which one.

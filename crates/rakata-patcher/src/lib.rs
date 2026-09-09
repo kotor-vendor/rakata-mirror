@@ -28,4 +28,4 @@
 
 mod inventory;
 
-pub use inventory::{Collision, Entry, FileKey, Inventory, InventoryError};
+pub use inventory::{Collision, Content, Entry, FileKey, Inventory, InventoryError};

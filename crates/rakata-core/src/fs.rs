@@ -8,6 +8,40 @@ use std::path::{Path, PathBuf};
 
 use crate::ascii::cmp_ascii_case_insensitive;
 
+/// Every file beneath `directory`, at any depth, sorted by path.
+///
+/// Directories are descended into and are not themselves returned, so what
+/// comes back is the leaves. Symlinks are followed only where the platform's
+/// metadata already resolved them, and a cycle is not guarded against: callers
+/// point this at a mod payload or an install subtree rather than at an
+/// arbitrary root.
+///
+/// The counterpart to the single-level listings above, for a caller that has to
+/// see a whole tree rather than answer a name in one directory. A mod payload
+/// is the case: most ship subdirectories, and what the engine loads is the
+/// flattened set.
+///
+/// # Errors
+///
+/// Propagates the [`io::Error`] from reading any directory in the tree, naming
+/// nothing further: a caller wanting to know which one wraps this per subtree.
+pub fn files_beneath(directory: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut found = Vec::new();
+    let mut pending = vec![directory.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        for entry in std::fs::read_dir(&next)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                found.push(path);
+            }
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
 /// Every file in `directory` whose name matches `expected_file_name`
 /// ASCII case-insensitively.
 ///
@@ -135,7 +169,10 @@ pub fn find_case_insensitive_directory(
 
 #[cfg(test)]
 mod tests {
-    use super::{find_case_insensitive_directory, find_case_insensitive_file};
+    use super::{
+        files_beneath, find_case_insensitive_directories, find_case_insensitive_directory,
+        find_case_insensitive_file,
+    };
 
     use std::fs;
 
@@ -194,5 +231,51 @@ mod tests {
         let found =
             find_case_insensitive_directory(temp.path(), "missing").expect("lookup should run");
         assert!(found.is_none());
+    }
+
+    /// The tree walk reaches every depth and returns leaves only.
+    #[test]
+    fn files_beneath_reaches_every_depth() {
+        let temp = TempDir::new().expect("tempdir");
+        let deep = temp.path().join("Override").join("nested");
+        fs::create_dir_all(&deep).expect("create");
+        fs::write(temp.path().join("readme.txt"), b"a").expect("write");
+        fs::write(temp.path().join("Override").join("heads.2da"), b"b").expect("write");
+        fs::write(deep.join("appearance.2da"), b"c").expect("write");
+
+        let found = files_beneath(temp.path()).expect("the tree reads");
+        let names: Vec<&str> = found
+            .iter()
+            .filter_map(|path| path.file_name()?.to_str())
+            .collect();
+
+        assert_eq!(names, vec!["heads.2da", "appearance.2da", "readme.txt"]);
+    }
+
+    /// An empty tree is empty rather than an error.
+    #[test]
+    fn files_beneath_an_empty_directory_is_empty() {
+        let temp = TempDir::new().expect("tempdir");
+        fs::create_dir(temp.path().join("empty")).expect("create");
+        assert!(files_beneath(temp.path()).expect("reads").is_empty());
+    }
+
+    /// Every match comes back, not just the first, which is what separates the
+    /// plural finders from the singular ones.
+    #[test]
+    fn the_plural_finder_returns_both_spellings() {
+        let temp = TempDir::new().expect("tempdir");
+        fs::create_dir(temp.path().join("Override")).expect("create");
+        fs::create_dir(temp.path().join("override")).expect("create");
+
+        let all = find_case_insensitive_directories(temp.path(), "override").expect("reads");
+        assert_eq!(all.len(), 2, "{all:?}");
+        assert_eq!(
+            find_case_insensitive_directory(temp.path(), "override")
+                .expect("reads")
+                .as_ref(),
+            all.first(),
+            "the singular finder is not the first of the plural"
+        );
     }
 }

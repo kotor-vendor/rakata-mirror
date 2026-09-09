@@ -83,30 +83,35 @@ pub fn undo_plan(record: &Record, applied: &Applied) -> Vec<Undo> {
 }
 
 /// What to do about one destination.
+///
+/// Two things have to hold before anything is put back: the destination is
+/// still what this application left, and the copy kept for it is still what was
+/// kept. Either failing declines, and they decline with different answers
+/// because they are different problems for whoever reads them.
 fn decide(record: &Record, wrote: &Wrote) -> Undo {
     let destination = wrote.destination.clone();
-    match record.standing(wrote) {
-        Standing::AsWritten => match &wrote.displaced {
-            Some(displaced) => Undo::Restore {
-                destination,
-                from: displaced.kept_at.clone(),
-            },
-            None => Undo::Remove { destination },
-        },
-        // Gone is not declined. The file this application wrote is already not
-        // there, so removing it is done and restoring over nothing is what a
-        // restore does anyway.
-        Standing::Gone => match &wrote.displaced {
-            Some(displaced) => Undo::Restore {
-                destination,
-                from: displaced.kept_at.clone(),
-            },
-            None => Undo::Decline {
+    let found = record.standing(wrote);
+    // Gone is not a refusal. The file this application wrote is already not
+    // there, so removing it is done and restoring over nothing is what a
+    // restore does anyway.
+    if !matches!(found, Standing::AsWritten | Standing::Gone) {
+        return Undo::Decline { destination, found };
+    }
+    let Some(displaced) = &wrote.displaced else {
+        return match found {
+            Standing::Gone => Undo::Decline {
                 destination,
                 found: Standing::Gone,
             },
+            _ => Undo::Remove { destination },
+        };
+    };
+    match Record::kept_copy(wrote) {
+        Standing::AsWritten => Undo::Restore {
+            destination,
+            from: displaced.kept_at.clone(),
         },
-        found @ (Standing::Changed | Standing::Unreadable) => Undo::Decline { destination, found },
+        found => Undo::Decline { destination, found },
     }
 }
 
@@ -314,6 +319,74 @@ mod tests {
             b"first appearance.2da",
             "undoing the top application did not restore the one below it"
         );
+    }
+
+    /// A kept copy that is no longer what was kept declines, and says so in
+    /// its own words.
+    ///
+    /// The checksum of the displaced bytes was recorded and never read, so a
+    /// restore would lay down whatever is at that path now. The folder holding
+    /// these is the user's to point wherever they like, which is exactly why
+    /// what is in it cannot be assumed.
+    #[test]
+    fn a_kept_copy_that_changed_declines_on_its_own_terms() {
+        let root = install(&["appearance.2da"]);
+        let kept = TempDir::new().expect("tempdir");
+        let applied = install_payload(root.path(), kept.path(), "a mod", &["appearance.2da"]);
+        let record = Record::new(root.path(), kept.path());
+
+        let copy = &applied.wrote[0]
+            .displaced
+            .as_ref()
+            .expect("something was displaced")
+            .kept_at;
+        fs::write(copy, b"not what was kept").expect("write");
+
+        let steps = undo_plan(&record, &applied);
+        assert!(
+            matches!(
+                steps[0],
+                Undo::Decline {
+                    found: Standing::KeptCopyChanged,
+                    ..
+                }
+            ),
+            "{steps:?}"
+        );
+
+        let target = root.path().join("Override").join("appearance.2da");
+        undo(steps).expect("undoes");
+        assert_eq!(
+            fs::read(&target).expect("reads"),
+            b"a mod appearance.2da",
+            "a copy that could not be trusted was laid down anyway"
+        );
+    }
+
+    /// And a kept copy that is not there at all is the same refusal.
+    #[test]
+    fn a_kept_copy_that_vanished_declines() {
+        let root = install(&["appearance.2da"]);
+        let kept = TempDir::new().expect("tempdir");
+        let applied = install_payload(root.path(), kept.path(), "a mod", &["appearance.2da"]);
+        let record = Record::new(root.path(), kept.path());
+
+        fs::remove_file(
+            &applied.wrote[0]
+                .displaced
+                .as_ref()
+                .expect("something was displaced")
+                .kept_at,
+        )
+        .expect("remove");
+
+        assert!(matches!(
+            undo_plan(&record, &applied)[0],
+            Undo::Decline {
+                found: Standing::KeptCopyChanged,
+                ..
+            }
+        ));
     }
 
     /// A file already gone is restored where there is something to restore.

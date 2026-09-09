@@ -154,6 +154,18 @@ pub enum Standing {
     Gone,
     /// It could not be read, so nothing can be said about it.
     Unreadable,
+    /// The destination is still ours, and the copy kept to put back is not.
+    ///
+    /// Its own answer rather than one of the others, because a destination
+    /// somebody else has written and a saved copy that is no longer what was
+    /// saved want different words. The first means an undo would trample
+    /// somebody's work; this means an undo has nothing it can honestly lay
+    /// down.
+    ///
+    /// Covers a copy that will not read at all, including one that has been
+    /// moved or deleted, since the folder holding these is the user's to point
+    /// somewhere and therefore theirs to lose.
+    KeptCopyChanged,
 }
 
 /// A record that could not be read or written.
@@ -211,6 +223,21 @@ impl Record {
             Ok(found) if found == wrote.checksum => Standing::AsWritten,
             Ok(_) => Standing::Changed,
             Err(_) => Standing::Unreadable,
+        }
+    }
+
+    /// Whether the copy kept for `wrote` is still the one that was kept.
+    ///
+    /// [`Standing::AsWritten`] when it is, and [`Standing::KeptCopyChanged`]
+    /// when it differs or will not read. A destination that displaced nothing
+    /// has no copy and answers `AsWritten`, since there is nothing to be wrong.
+    pub fn kept_copy(wrote: &Wrote) -> Standing {
+        let Some(displaced) = &wrote.displaced else {
+            return Standing::AsWritten;
+        };
+        match Checksum::of(&displaced.kept_at) {
+            Ok(found) if found == displaced.checksum => Standing::AsWritten,
+            _ => Standing::KeptCopyChanged,
         }
     }
 

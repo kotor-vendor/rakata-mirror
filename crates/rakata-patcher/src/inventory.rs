@@ -13,10 +13,15 @@
 //!
 //! # The key is a name, not a resource
 //!
-//! An ASCII-folded stem and extension, and nothing else: no resource-type
-//! lookup and no length rule. Two files answering one key are the same file to
-//! a case-insensitive filesystem, which is exactly the population this tool
-//! exists to find.
+//! The ASCII-folded file name, and nothing else: no resource-type lookup and no
+//! length rule. Two files answering one key are the same file to a
+//! case-insensitive filesystem, which is exactly the population this tool exists
+//! to find.
+//!
+//! ASCII rather than Unicode, which is the workspace convention and a fact
+//! about the engine: a 2003 Win32 codebase whose names are Windows-1252 bytes
+//! and whose comparisons are ASCII. A key that folds more than the engine does
+//! answers that two files are one when the engine says otherwise.
 //!
 //! [`ResourceIdentifier`](rakata_core::ResourceIdentifier) is the workspace's
 //! key for the resolving case and cannot serve here. It maps the extension
@@ -47,48 +52,33 @@ use std::path::{Path, PathBuf};
 
 /// What a file answers to, with case folded away.
 ///
+/// The whole name rather than its parts. Everything here compares a key or
+/// prints one, and a caller wanting the extension of a file it is placing has
+/// the path in hand and can ask that.
+///
 /// Ordered so a report comes out the same way twice.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct FileKey {
-    /// The name before the final dot, lowercased.
-    pub stem: String,
-    /// The name after it, lowercased. `None` for a file carrying no dot.
-    pub extension: Option<String>,
-}
+pub struct FileKey(String);
 
 impl FileKey {
     /// The key a file name answers to, or `None` when the name is not UTF-8.
     ///
-    /// The one way to fail. Lowercasing bytes this crate cannot interpret would
-    /// invent a key, and two names that are different could then collide with
-    /// each other under it.
+    /// The one way to fail. Folding bytes this crate cannot interpret would
+    /// invent a key, and two names that really differ could then collide under
+    /// it.
     fn of(name: &std::ffi::OsStr) -> Option<Self> {
-        let name = name.to_str()?;
-        let path = Path::new(name);
-        Some(Self {
-            // ASCII folding, matching the engine's. Unicode lowering merges
-            // names the engine keeps apart, and the Kelvin sign is the case: it
-            // lowers to an ASCII `k`, so `K.2da` and `k.2da` would answer to one
-            // key and report a collision that is not one. On an internal
-            // collision that blocks an install.
-            //
-            // A dotfile like `.gitignore` is all stem and no extension, which
-            // is what `Path` already answers and what the engine sees too.
-            stem: path.file_stem()?.to_str()?.to_ascii_lowercase(),
-            extension: path
-                .extension()
-                .and_then(|extension| extension.to_str())
-                .map(str::to_ascii_lowercase),
-        })
+        Some(Self(name.to_str()?.to_ascii_lowercase()))
+    }
+
+    /// The folded name, for a caller matching or reporting on it.
+    pub fn as_str(&self) -> &str {
+        &self.0
     }
 }
 
 impl std::fmt::Display for FileKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match &self.extension {
-            Some(extension) => write!(f, "{}.{extension}", self.stem),
-            None => write!(f, "{}", self.stem),
-        }
+        f.write_str(&self.0)
     }
 }
 
@@ -378,27 +368,29 @@ mod tests {
         );
     }
 
-    /// A key folds case and keeps the two halves apart.
+    /// A key is the whole name with case folded away, extension included.
     #[test]
-    fn a_key_is_the_lowercased_stem_and_extension() {
+    fn a_key_is_the_folded_file_name() {
         let temp = directory_of(&["Appearance.2DA"]);
         let inventory = Inventory::of(temp.path()).expect("the directory reads");
         let key = inventory.entries()[0].key.clone().expect("a UTF-8 name");
 
-        assert_eq!(key.stem, "appearance");
-        assert_eq!(key.extension.as_deref(), Some("2da"));
+        assert_eq!(key.as_str(), "appearance.2da");
         assert_eq!(key.to_string(), "appearance.2da");
     }
 
-    /// A dotfile is all stem, which is what the engine sees too.
+    /// A name with no extension keys as itself rather than as nothing.
     #[test]
-    fn a_leading_dot_is_part_of_the_stem() {
-        let temp = directory_of(&[".gitignore"]);
+    fn a_name_with_no_extension_keys_as_itself() {
+        let temp = directory_of(&[".gitignore", "README"]);
         let inventory = Inventory::of(temp.path()).expect("the directory reads");
-        let key = inventory.entries()[0].key.clone().expect("a UTF-8 name");
+        let keys: Vec<String> = inventory
+            .entries()
+            .iter()
+            .filter_map(|entry| entry.key.as_ref().map(FileKey::to_string))
+            .collect();
 
-        assert_eq!(key.stem, ".gitignore");
-        assert_eq!(key.extension, None);
+        assert_eq!(keys, vec![".gitignore", "readme"]);
     }
 
     /// Two spellings of one name are reported together.
@@ -478,22 +470,22 @@ mod tests {
         assert!(inventory.collisions().is_empty());
     }
 
-    /// Case folds as ASCII, because the engine's does.
+    /// The fold is ASCII, so two names the engine keeps apart stay apart.
     ///
-    /// Unicode lowering merges names the engine keeps apart. The Kelvin sign
-    /// lowers to an ASCII `k`, so under it `K.2da` and `k.2da` answer to one
-    /// key and report a collision that is not one, which on an internal
-    /// collision would block an install over nothing.
+    /// Needs a character whose Unicode lowercase is plain ASCII, or the two
+    /// foldings agree and there is nothing to catch. U+212A is the tidiest one;
+    /// no mod is expected to ship such a file, and the test is about which
+    /// fold is in use rather than about that character.
     #[test]
     fn folding_is_ascii_so_unicode_does_not_invent_a_collision() {
-        let kelvin = "\u{212A}.2da";
+        let folds_onto_ascii_k = "\u{212A}.2da";
         assert_eq!(
-            kelvin.to_lowercase(),
+            folds_onto_ascii_k.to_lowercase(),
             "k.2da",
-            "the Kelvin sign no longer folds onto ASCII, so this proves nothing"
+            "this character no longer folds onto ASCII, so the test proves nothing"
         );
 
-        let temp = directory_of(&[kelvin, "k.2da"]);
+        let temp = directory_of(&[folds_onto_ascii_k, "k.2da"]);
         let inventory = Inventory::of(temp.path()).expect("the directory reads");
 
         assert!(

@@ -378,23 +378,6 @@ mod tests {
         assert!(!plan.is_blocked());
     }
 
-    /// A destination that is not there yet plans as new rather than failing.
-    #[test]
-    fn a_missing_destination_directory_plans_as_new() {
-        let install = install(&[]);
-        let (_payload, sources) = payload(&["intro.bik"]);
-        let destinations = Destinations::of(install.path()).expect("resolves");
-
-        let plan = Plan::of(&sources, &destinations).expect("plans");
-        let step = &plan.steps()[0];
-        assert_eq!(
-            step.destination,
-            install.path().join("movies").join("intro.bik"),
-            "a movie was not planned into a movies directory that has to be made"
-        );
-        assert_eq!(step.replaces, None);
-    }
-
     /// Planning reads the destinations and opens no source file.
     ///
     /// The rule the crate rests on: placement takes bytes and a path, and

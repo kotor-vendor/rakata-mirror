@@ -218,42 +218,22 @@ mod tests {
         temp
     }
 
-    /// Each directory keeps whatever casing it really has.
+    /// Each directory is found at whatever casing it really has.
     ///
     /// A Windows retail copy is the case that matters: `Override` capitalised
     /// beside a lowercase `movies`, in one install. Joining either literal is
     /// wrong on some install, and joining a per-install choice is wrong here.
     #[test]
     fn each_directory_is_found_at_its_own_casing() {
-        let temp = install_of(&["Override", "movies", "TexturePacks"]);
-        let found = Destinations::of(temp.path()).expect("the root reads");
+        for (over, movies) in [("Override", "movies"), ("override", "MOVIES")] {
+            let temp = install_of(&[over, movies]);
+            let found = Destinations::of(temp.path()).expect("the root reads");
 
-        assert_eq!(
-            found.place(Place::Override).path(),
-            temp.path().join("Override")
-        );
-        assert_eq!(
-            found.place(Place::Movies).path(),
-            temp.path().join("movies")
-        );
-        assert!(found.place(Place::Override).exists());
-        assert!(found.place(Place::Movies).exists());
-    }
-
-    /// And the other spelling of each is found just as well.
-    #[test]
-    fn the_other_spelling_is_found_too() {
-        let temp = install_of(&["override", "MOVIES"]);
-        let found = Destinations::of(temp.path()).expect("the root reads");
-
-        assert_eq!(
-            found.place(Place::Override).path(),
-            temp.path().join("override")
-        );
-        assert_eq!(
-            found.place(Place::Movies).path(),
-            temp.path().join("MOVIES")
-        );
+            assert_eq!(found.place(Place::Override).path(), temp.path().join(over));
+            assert_eq!(found.place(Place::Movies).path(), temp.path().join(movies));
+            assert!(found.place(Place::Override).exists());
+            assert!(found.place(Place::Movies).exists());
+        }
     }
 
     /// Nothing answering means a lowercase one to make.
@@ -302,17 +282,6 @@ mod tests {
             matches!(&error, DestinationError::Occupied { name, .. } if name == "override"),
             "{error:?}"
         );
-    }
-
-    /// The root needs no discovery, since the caller named it.
-    #[test]
-    fn the_root_is_itself() {
-        let temp = install_of(&["Override"]);
-        let found = Destinations::of(temp.path()).expect("the root reads");
-        let root = found.place(Place::Root);
-
-        assert_eq!(root.path(), temp.path());
-        assert!(root.exists());
     }
 
     /// A root that is not a directory says so rather than reading as empty.

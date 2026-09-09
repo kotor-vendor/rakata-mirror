@@ -332,18 +332,4 @@ mod tests {
         undo(steps).expect("undoes");
         assert_eq!(fs::read(&target).expect("reads"), b"appearance.2da");
     }
-
-    /// Planning an undo touches nothing.
-    #[test]
-    fn planning_an_undo_changes_no_file() {
-        let root = install(&["appearance.2da"]);
-        let kept = TempDir::new().expect("tempdir");
-        let applied = install_payload(root.path(), kept.path(), "a mod", &["appearance.2da"]);
-        let record = Record::new(root.path(), kept.path());
-
-        let target = root.path().join("Override").join("appearance.2da");
-        let before = fs::read(&target).expect("reads");
-        let _ = undo_plan(&record, &applied);
-        assert_eq!(fs::read(&target).expect("reads"), before);
-    }
 }

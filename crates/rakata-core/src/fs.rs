@@ -224,8 +224,8 @@ pub fn find_case_insensitive_directory(
 #[cfg(test)]
 mod tests {
     use super::{
-        files_beneath, find_case_insensitive_directories, find_case_insensitive_directory,
-        find_case_insensitive_file,
+        files_beneath, files_have_same_bytes, find_case_insensitive_directories,
+        find_case_insensitive_directory, find_case_insensitive_file,
     };
 
     use std::fs;
@@ -331,5 +331,25 @@ mod tests {
             all.first(),
             "the singular finder is not the first of the plural"
         );
+    }
+
+    /// A difference past the first block is found.
+    ///
+    /// The comparison reads in blocks, so a pair agreeing for the first of them
+    /// is what would pass one that stopped early.
+    #[test]
+    fn a_difference_past_the_first_block_is_found() {
+        let temp = TempDir::new().expect("tempdir");
+        let ours = vec![b'a'; 200 * 1024];
+        let mut theirs = ours.clone();
+        let last = theirs.len() - 1;
+        theirs[last] = b'b';
+        let one = temp.path().join("one");
+        let other = temp.path().join("other");
+        fs::write(&one, &ours).expect("write");
+        fs::write(&other, &theirs).expect("write");
+
+        assert!(!files_have_same_bytes(&one, &other).expect("both read"));
+        assert!(files_have_same_bytes(&one, &one).expect("reads"));
     }
 }

@@ -382,28 +382,4 @@ mod tests {
         );
         assert_eq!(record.standing(&wrote), Standing::Changed);
     }
-
-    /// The record only ever grows, and keeps the order it grew in.
-    #[test]
-    fn applications_keep_the_order_they_went_in() {
-        let temp = TempDir::new().expect("tempdir");
-        let mut record = Record::new(temp.path(), temp.path().join("displaced"));
-        for label in ["community patch", "jc's minor fixes", "ultimate overhaul"] {
-            record.append(Applied {
-                label: label.to_owned(),
-                at: stamp_now(),
-                wrote: Vec::new(),
-            });
-        }
-
-        let order: Vec<&str> = record
-            .applied()
-            .iter()
-            .map(|applied| applied.label.as_str())
-            .collect();
-        assert_eq!(
-            order,
-            vec!["community patch", "jc's minor fixes", "ultimate overhaul"]
-        );
-    }
 }

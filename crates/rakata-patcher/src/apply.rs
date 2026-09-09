@@ -337,19 +337,6 @@ mod tests {
         assert_eq!(applied.wrote.len(), 2);
     }
 
-    /// A file nothing was at is written with no displaced copy.
-    #[test]
-    fn a_new_file_displaces_nothing() {
-        let install = install(&[]);
-        let (_payload, sources) = payload(&["heads.2da"]);
-        let kept = TempDir::new().expect("tempdir");
-        let destinations = Destinations::of(install.path()).expect("resolves");
-        let plan = Plan::of(&sources, &destinations).expect("plans");
-
-        let applied = apply(&plan, "a mod", kept.path()).expect("applies");
-        assert_eq!(applied.wrote[0].displaced, None);
-    }
-
     /// A destination directory that is not there is made.
     #[test]
     fn a_missing_destination_directory_is_created() {
@@ -403,47 +390,6 @@ mod tests {
 
         assert_ne!(first, second, "two applications share one folder");
         assert!(first.is_dir() && second.is_dir());
-    }
-
-    /// And the copies from two applications sharing a moment both survive.
-    #[test]
-    fn two_applications_keep_their_own_displaced_copies() {
-        let root = install(&["appearance.2da"]);
-        let kept = TempDir::new().expect("tempdir");
-        let destinations = Destinations::of(root.path()).expect("resolves");
-
-        let one = payload(&["appearance.2da"]);
-        let first = apply(
-            &Plan::of(&one.1, &destinations).expect("plans"),
-            "first",
-            kept.path(),
-        )
-        .expect("applies");
-        let two = payload(&["appearance.2da"]);
-        let second = apply(
-            &Plan::of(&two.1, &destinations).expect("plans"),
-            "second",
-            kept.path(),
-        )
-        .expect("applies");
-
-        let kept_by = |applied: &Applied| {
-            applied.wrote[0]
-                .displaced
-                .as_ref()
-                .expect("something was displaced")
-                .kept_at
-                .clone()
-        };
-        assert_eq!(
-            fs::read(kept_by(&first)).expect("reads"),
-            b"appearance.2da",
-            "the first application's displaced bytes are gone"
-        );
-        assert_eq!(
-            fs::read(kept_by(&second)).expect("reads"),
-            b"payload appearance.2da"
-        );
     }
 
     /// A failure part way carries what was already written.

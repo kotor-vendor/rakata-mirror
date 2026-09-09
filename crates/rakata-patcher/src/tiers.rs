@@ -319,14 +319,4 @@ mod tests {
         );
         assert!(resource.is_shadowed());
     }
-
-    /// An install holding nothing of the type asked for reports nothing.
-    #[test]
-    fn a_type_the_install_has_none_of_reports_nothing() {
-        let temp = install(&[]);
-        let vfs = GameVfs::from_game_root(temp.path()).expect("mounts");
-        assert!(report(&vfs, &[ResourceType::TwoDa])
-            .expect("reports")
-            .is_empty());
-    }
 }

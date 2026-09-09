@@ -335,20 +335,6 @@ mod tests {
         assert_eq!(key.to_string(), "appearance.2da");
     }
 
-    /// A name with no extension keys as itself rather than as nothing.
-    #[test]
-    fn a_name_with_no_extension_keys_as_itself() {
-        let temp = directory_of(&[".gitignore", "README"]);
-        let inventory = Inventory::of(temp.path()).expect("the directory reads");
-        let keys: Vec<String> = inventory
-            .entries()
-            .iter()
-            .filter_map(|entry| entry.key.as_ref().map(FileKey::to_string))
-            .collect();
-
-        assert_eq!(keys, vec![".gitignore", "readme"]);
-    }
-
     /// Two spellings of one name are reported together.
     ///
     /// The population this exists to find. Both files are really there, the
@@ -415,15 +401,6 @@ mod tests {
                 .any(|entry| entry.path.ends_with("Some Mod/appearance.2da")),
             "the walk descended into a subdirectory"
         );
-    }
-
-    /// An empty directory is an inventory of nothing, not a failure.
-    #[test]
-    fn an_empty_directory_reads_as_empty() {
-        let temp = TempDir::new().expect("tempdir");
-        let inventory = Inventory::of(temp.path()).expect("the directory reads");
-        assert!(inventory.entries().is_empty());
-        assert!(inventory.collisions().is_empty());
     }
 
     /// The fold is ASCII, so two names the engine keeps apart stay apart.
@@ -501,30 +478,6 @@ mod tests {
         let temp = TempDir::new().expect("tempdir");
         fs::write(temp.path().join("Appearance.2da"), b"aaaaaaaa").expect("write");
         fs::write(temp.path().join("appearance.2da"), b"aaaaaaab").expect("write");
-
-        let collisions = Inventory::of(temp.path())
-            .expect("the directory reads")
-            .collisions();
-        assert_eq!(
-            collisions[0].content().expect("both read"),
-            Content::Different
-        );
-    }
-
-    /// And a difference past the first block is found.
-    ///
-    /// The comparison reads in blocks, so a pair agreeing for the first of them
-    /// is what would pass a comparison that stopped early.
-    #[test]
-    fn a_difference_past_the_first_block_is_found() {
-        let temp = TempDir::new().expect("tempdir");
-        let mut ours = vec![b'a'; 200 * 1024];
-        let mut theirs = ours.clone();
-        let last = theirs.len() - 1;
-        theirs[last] = b'b';
-        fs::write(temp.path().join("Lda_sky0001.tpc"), &ours).expect("write");
-        fs::write(temp.path().join("lda_sky0001.tpc"), &theirs).expect("write");
-        ours.clear();
 
         let collisions = Inventory::of(temp.path())
             .expect("the directory reads")

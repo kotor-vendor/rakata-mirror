@@ -2865,6 +2865,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rakata-patcher"
+version = "0.3.0"
+dependencies = [
+ "tempfile",
+ "thiserror 2.0.20",
+]
+
+[[package]]
 name = "rakata-save"
 version = "0.3.0"
 dependencies = [

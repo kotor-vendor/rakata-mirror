@@ -26,6 +26,8 @@
 //! file cannot be corrupted by being round-tripped through a writer, and a mod
 //! is never refused because a reader was strict about it.
 
+mod destination;
 mod inventory;
 
+pub use destination::{Destination, DestinationError, Destinations, Place};
 pub use inventory::{Collision, Content, Entry, FileKey, Inventory, InventoryError};

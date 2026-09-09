@@ -56,7 +56,7 @@ impl FileKey {
     /// The one way to fail. Lowercasing bytes this crate cannot interpret would
     /// invent a key, and two names that are different could then collide with
     /// each other under it.
-    fn of(name: &std::ffi::OsStr) -> Option<Self> {
+    pub(crate) fn of(name: &std::ffi::OsStr) -> Option<Self> {
         let name = name.to_str()?;
         let path = Path::new(name);
         Some(Self {

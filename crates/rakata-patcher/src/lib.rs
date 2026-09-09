@@ -26,11 +26,13 @@
 //! file cannot be corrupted by being round-tripped through a writer, and a mod
 //! is never refused because a reader was strict about it.
 
+mod apply;
 mod destination;
 mod inventory;
 mod plan;
 mod record;
 
+pub use apply::{apply, place, ApplyError};
 pub use destination::{Destination, DestinationError, Destinations, Place};
 pub use inventory::{Collision, Content, Entry, FileKey, Inventory, InventoryError};
 pub use plan::{Concern, Plan, PlanError, Step};

@@ -92,7 +92,9 @@ use crate::mounted::MountedSaveError;
 type Substitution<'a> = (usize, Cow<'a, [u8]>);
 
 /// Suffix marking a file this library is part-way through writing.
-pub(crate) const TEMP_SUFFIX: &str = ".rakata-new";
+///
+/// The workspace's, so anything finding a leftover knows what it is.
+pub(crate) use rakata_core::fs::TEMP_SUFFIX;
 
 /// Which file a staged change replaces.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]

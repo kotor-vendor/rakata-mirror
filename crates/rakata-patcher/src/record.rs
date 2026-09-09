@@ -73,6 +73,11 @@ impl Checksum {
     pub fn of_bytes(bytes: &[u8]) -> Self {
         Self(crc32fast::hash(bytes))
     }
+
+    /// A checksum from a value a hasher already produced.
+    pub(crate) const fn from_raw(value: u32) -> Self {
+        Self(value)
+    }
 }
 
 impl std::fmt::Display for Checksum {

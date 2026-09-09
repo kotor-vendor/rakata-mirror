@@ -8,6 +8,15 @@ use std::path::{Path, PathBuf};
 
 use crate::ascii::cmp_ascii_case_insensitive;
 
+/// Suffix marking a file something in this workspace is part-way through
+/// writing.
+///
+/// A write goes to `<name>.rakata-new` beside its target, is flushed, and is
+/// then renamed over it, so a failure leaves the target untouched. One spelling
+/// across the workspace is what lets a leftover be recognised as inert by
+/// whatever finds it next rather than reported as an unknown file.
+pub const TEMP_SUFFIX: &str = ".rakata-new";
+
 /// Every file beneath `directory`, at any depth, sorted by path.
 ///
 /// Directories are descended into and are not themselves returned, so what

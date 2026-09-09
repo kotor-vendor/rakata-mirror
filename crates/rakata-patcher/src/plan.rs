@@ -212,18 +212,34 @@ fn existing_by_key(
         .collect())
 }
 
+/// The talk table, which sits at the install root rather than in the override.
+///
+/// Matched whole rather than by extension: `ResourceType::Tlk` covers the
+/// extension, and a mod shipping some other `.tlk` is not shipping this one.
+const TALK_TABLE: &str = "dialog.tlk";
+
+/// The extension a movie carries.
+///
+/// Text rather than a [`ResourceType`](rakata_core::ResourceType), and that is
+/// a fact about the engine rather than a gap here. `ResourceType`'s discriminant
+/// is the engine's own resource type id, and Bink has none: movies are found by
+/// walking the `movies` directory by name, so they never enter the resource
+/// system that assigns those ids. A variant would mean inventing a number and
+/// putting a row the engine does not have into a table that mirrors it.
+const MOVIE_EXTENSION: &str = "bik";
+
 /// Which directory a file belongs in, from its name alone.
 ///
 /// The table the payload survey settled: measured across the extracted mod
-/// corpus, none carries a `.wav`, `.mod`, `.rim` or `.mp3`, so the three rows
-/// below cover what loose mods actually ship.
+/// corpus, none carries a `.wav`, `.mod`, `.rim` or `.mp3`, so these rows cover
+/// what loose mods actually ship.
 fn place_of(key: &FileKey) -> Place {
-    match key.as_str() {
-        "dialog.tlk" => Place::Root,
-        // Matched on the extension text rather than through `ResourceType`,
-        // which has no Bink row: its discriminant is the engine's type id and
-        // Bink has none, so a variant would mean inventing a number.
-        name if name.ends_with(".bik") => Place::Movies,
+    let name = key.as_str();
+    if name == TALK_TABLE {
+        return Place::Root;
+    }
+    match name.rsplit_once('.') {
+        Some((_, MOVIE_EXTENSION)) => Place::Movies,
         _ => Place::Override,
     }
 }

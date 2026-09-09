@@ -95,8 +95,12 @@ macro_rules! define_resource_types {
             /// Maps a numeric resource type ID to a known [`ResourceType`].
             ///
             /// Unknown IDs return `None` so callers can preserve them losslessly.
+            ///
+            /// So does anything at or above [`NOT_AN_ENGINE_ID`]. Those name
+            /// types this crate has to talk about that the engine never files
+            /// in a container, so no number read out of one can mean them.
             pub const fn from_type_id(type_id: u16) -> Option<Self> {
-                if type_id == Self::Invalid.type_id() {
+                if type_id >= NOT_AN_ENGINE_ID {
                     return None;
                 }
                 match type_id {
@@ -120,9 +124,30 @@ macro_rules! define_resource_types {
     };
 }
 
+/// Type ids at or above this are this API's own rather than the engine's.
+///
+/// The engine's highest is `26000` for `bzf`, and every id below this line
+/// appears in a container's index table. The ones above name types this crate
+/// still has to talk about, which the engine keeps outside the resource system
+/// entirely, so [`ResourceType::from_type_id`] refuses them: no number read out
+/// of an archive can mean one.
+///
+/// Writing one into a container would put a type id in a file that no engine
+/// assigns. Nothing does, because nothing files these in a container, which is
+/// the property that put them up here.
+pub const NOT_AN_ENGINE_ID: u16 = 0xFF00;
+
 define_resource_types! {
     /// Unknown or unsupported type.
     Invalid => { ext: "", type_id: 65535 },
+    /// Bink video (`.bik`), which the engine keeps outside the resource system.
+    ///
+    /// Movies are found by walking the `movies` directory by name rather than
+    /// by resref and type, so the engine assigns no id and the one here is this
+    /// API's own. Named anyway because a tool sorting a mod's payload has to
+    /// tell a movie from an override resource, and an extension it cannot name
+    /// is one it has to special-case in text.
+    Bik => { ext: "bik", type_id: 65281 },
     /// Generic GFF container.
     Gff => { ext: "gff", type_id: 2037 },
     /// Area (`.are`) GFF generic.
@@ -269,7 +294,7 @@ impl From<u16> for ResourceTypeCode {
 mod tests {
     use std::collections::HashSet;
 
-    use super::{ResourceType, ResourceTypeCode};
+    use super::{ResourceType, ResourceTypeCode, NOT_AN_ENGINE_ID};
 
     #[test]
     fn extension_round_trip() {
@@ -294,15 +319,46 @@ mod tests {
         }
     }
 
+    /// Every engine type round-trips through its id.
     #[test]
     fn all_type_ids_roundtrip() {
+        let mut checked = 0;
         for resource_type in ResourceType::ALL {
-            if *resource_type == ResourceType::Invalid {
+            if resource_type.type_id() >= NOT_AN_ENGINE_ID {
                 continue;
             }
             assert_eq!(
                 ResourceType::from_type_id(resource_type.type_id()),
                 Some(*resource_type)
+            );
+            checked += 1;
+        }
+        assert!(
+            checked > 30,
+            "only {checked} types, too few to have tested this"
+        );
+    }
+
+    /// And no type this API numbers itself comes back from an id.
+    ///
+    /// The property that keeps a made-up number out of a container: nothing an
+    /// archive index holds can map to a type the engine never files in one.
+    #[test]
+    fn types_with_no_engine_id_never_come_back_from_one() {
+        let ours: Vec<ResourceType> = ResourceType::ALL
+            .iter()
+            .copied()
+            .filter(|kind| kind.type_id() >= NOT_AN_ENGINE_ID)
+            .collect();
+        assert!(
+            ours.contains(&ResourceType::Bik),
+            "the band holds no type that motivated it: {ours:?}"
+        );
+        for kind in ours {
+            assert_eq!(
+                ResourceType::from_type_id(kind.type_id()),
+                None,
+                "{kind:?} can be reached from a number in a container index"
             );
         }
     }

@@ -286,10 +286,16 @@ impl Record {
             path: path.to_path_buf(),
             source,
         })?;
-        std::fs::write(path, text).map_err(|source| RecordError::Io {
-            path: path.to_path_buf(),
-            source,
-        })
+        // Through a temp and a rename, for the reason every write here goes
+        // that way: a record truncated part way through naming its displaced
+        // copies leaves every one of them orphaned, with nothing left that
+        // knows what they were for.
+        crate::apply::place(&mut text.as_bytes(), path)
+            .map(|_| ())
+            .map_err(|source| RecordError::Io {
+                path: path.to_path_buf(),
+                source,
+            })
     }
 }
 
@@ -337,6 +343,48 @@ mod tests {
 
         assert_eq!(read, record);
         assert_eq!(read.applied()[0].label, "JC's Minor Fixes");
+    }
+
+    /// A record is written through a temp, so a write that cannot finish
+    /// leaves the last one intact.
+    ///
+    /// A truncated record orphans every displaced copy it named, with nothing
+    /// left that knows what they were for. Blocked here by putting a directory
+    /// where the temp goes, since a write that never reaches the rename is not
+    /// otherwise reachable from outside.
+    #[test]
+    fn a_record_that_cannot_be_written_leaves_the_last_one() {
+        let temp = TempDir::new().expect("tempdir");
+        let path = temp.path().join("record.json");
+
+        let mut record = Record::new(temp.path(), temp.path().join("displaced"));
+        record.append(Applied {
+            label: "first".to_owned(),
+            at: stamp_now(),
+            wrote: Vec::new(),
+        });
+        record.write_to(&path).expect("writes");
+
+        let mut blocked = path.clone().into_os_string();
+        blocked.push(rakata_core::fs::TEMP_SUFFIX);
+        fs::create_dir(std::path::PathBuf::from(blocked)).expect("block the temp");
+
+        record.append(Applied {
+            label: "second".to_owned(),
+            at: stamp_now(),
+            wrote: Vec::new(),
+        });
+        assert!(
+            record.write_to(&path).is_err(),
+            "the write did not go through a temp"
+        );
+
+        let read = Record::read_from(&path).expect("reads").expect("is there");
+        assert_eq!(
+            read.applied().len(),
+            1,
+            "the record that was there was replaced by a failed write"
+        );
     }
 
     /// No record yet is not an error.

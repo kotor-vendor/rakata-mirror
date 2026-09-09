@@ -105,6 +105,24 @@ fn playtime(seconds: u32) -> String {
     format!("{}h {:02}m", seconds / 3600, (seconds % 3600) / 60)
 }
 
+/// What a slot's row is labelled with, which is never empty.
+///
+/// The save's own name where it has one, then the name half of the folder, then
+/// the folder. A save the engine names by its role carries a present-but-empty
+/// `SAVEGAMENAME`, and a row labelled with an empty string is a zero-width
+/// button: the slot draws but cannot be clicked, so it cannot be opened.
+fn slot_label(slot: &SaveSlot) -> &str {
+    for candidate in [slot.display_name(), slot.folder_suffix.as_str()] {
+        if !candidate.trim().is_empty() {
+            return candidate;
+        }
+    }
+    slot.path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("(this folder's name will not print)")
+}
+
 /// What is wrong with a slot, in the space of one column.
 ///
 /// Empty for a slot with nothing wrong, so the column is quiet down a list of
@@ -845,10 +863,7 @@ impl SaveEditorApp {
                         .show(ui, |ui| {
                             for (index, slot) in browser.slots.iter().enumerate() {
                                 if ui
-                                    .selectable_label(
-                                        browser.selected == index,
-                                        slot.display_name(),
-                                    )
+                                    .selectable_label(browser.selected == index, slot_label(slot))
                                     .clicked()
                                 {
                                     browser.selected = index;
@@ -1334,6 +1349,73 @@ mod tests {
             session: Some(session),
             ..Default::default()
         }
+    }
+
+    /// Every slot in the corpus produces a label with something in it.
+    ///
+    /// A slot labelled with an empty string draws a zero-width button, so the
+    /// row is visible, looks ordinary, and cannot be selected or opened. The
+    /// committed corpus carries the case: the engine names a save by its role
+    /// and leaves `SAVEGAMENAME` present and empty.
+    ///
+    /// Covers [`slot_label`] and not the row that calls it, so a browser going
+    /// back to `display_name` passes this and shows the defect again.
+    #[test]
+    fn every_slot_has_a_label_that_can_be_clicked() {
+        let slots = SaveSlot::discover(Path::new(FIXTURES)).expect("the fixture folder reads");
+        assert!(!slots.is_empty(), "the fixture folder holds no saves");
+
+        let unnamed = slots
+            .iter()
+            .filter(|slot| slot.display_name().trim().is_empty())
+            .count();
+        assert!(
+            unnamed > 0,
+            "no fixture carries an empty name, so this proves nothing about the fallback"
+        );
+
+        for slot in &slots {
+            assert!(
+                !slot_label(slot).trim().is_empty(),
+                "{} draws a row nothing can click",
+                slot.path.display()
+            );
+        }
+    }
+
+    /// An empty save name falls back to the folder's name half, which is
+    /// where a role-named save gets `QUICKSAVE` from.
+    #[test]
+    fn an_empty_save_name_falls_back_to_the_folder_suffix() {
+        let mut slots = SaveSlot::discover(Path::new(FIXTURES)).expect("the fixture folder reads");
+        let slot = slots
+            .iter_mut()
+            .find(|slot| !slot.folder_suffix.is_empty())
+            .expect("a fixture whose folder carries a name half");
+        let suffix = slot.folder_suffix.clone();
+        if let Some(nfo) = slot.nfo.as_mut() {
+            nfo.save_name = String::new();
+        }
+
+        assert_eq!(slot_label(slot), suffix);
+    }
+
+    /// With nothing at all to go on, the folder is the label.
+    #[test]
+    fn a_slot_with_no_name_anywhere_falls_back_to_its_folder() {
+        let mut slots = SaveSlot::discover(Path::new(FIXTURES)).expect("the fixture folder reads");
+        let slot = slots.first_mut().expect("a fixture");
+        slot.folder_suffix = String::new();
+        if let Some(nfo) = slot.nfo.as_mut() {
+            nfo.save_name = String::new();
+        }
+
+        let label = slot_label(slot);
+        assert!(!label.trim().is_empty());
+        assert_eq!(
+            Some(label),
+            slot.path.file_name().and_then(|name| name.to_str())
+        );
     }
 
     fn sample_browser() -> SaveBrowser {

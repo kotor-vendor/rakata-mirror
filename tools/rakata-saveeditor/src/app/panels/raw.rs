@@ -1296,8 +1296,8 @@ mod tests {
         // A gesture stays open while the frame is still writing, so it settles
         // on the first frame that does not. Two frames is what a real edit
         // takes: the one it happened in, and the next.
-        history.end_frame(&mut session, false);
-        history.end_frame(&mut session, false);
+        history.end_frame(false);
+        history.end_frame(false);
         assert!(
             history.next_undo().is_some(),
             "the revert never became an undoable step"

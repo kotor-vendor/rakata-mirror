@@ -103,6 +103,13 @@ struct Pending {
     ats: Vec<GffPath>,
     /// What each held before the first write of the gesture.
     before: Vec<Option<GffValue>>,
+    /// What each holds after the most recent write of the gesture.
+    ///
+    /// Captured as the gesture writes rather than read when it closes. The
+    /// close can happen while a different file is in hand, and reading these
+    /// out of that one records a removal nobody made and an undo that will not
+    /// apply.
+    after: Vec<Option<GffValue>>,
 }
 
 /// The undo and redo stacks for a whole session.
@@ -150,11 +157,16 @@ impl History {
         if !extending {
             // A different address means the previous gesture is over, whatever
             // the pointer and the keyboard are doing.
-            self.settle(document);
+            self.settle();
+            let before: Vec<Option<GffValue>> =
+                ats.iter().map(|at| Self::read(document, at)).collect();
             self.pending = Some(Pending {
                 id: id.clone(),
                 ats: ats.to_vec(),
-                before: ats.iter().map(|at| Self::read(document, at)).collect(),
+                // Equal until the write lands, so a gesture that opened and
+                // wrote nothing moves nothing and never reaches the stack.
+                after: before.clone(),
+                before,
             });
         }
         self.wrote = true;
@@ -174,33 +186,19 @@ impl History {
     /// All three are levels rather than edges. An earlier version closed on
     /// `drag_stopped` and `lost_focus`, which are single frames, and a stack
     /// that mishears one splits a drag into as many actions as it has frames.
-    /// Resolves the gesture's own document rather than taking one, because a
-    /// gesture can be open in a file the caller is no longer looking at: the
-    /// tree's picker changes which document is on screen and the pending edit
-    /// stays where it was made. Reading `after` out of the wrong file would
-    /// record a change nobody made.
-    pub(super) fn end_frame(&mut self, session: &mut SaveSession, busy: bool) {
+    pub(super) fn end_frame(&mut self, busy: bool) {
         let wrote = std::mem::take(&mut self.wrote);
         if wrote || busy {
             return;
         }
-        let Some(pending) = &self.pending else {
-            return;
-        };
-        match session.document(&pending.id.clone()) {
-            Ok(document) => {
-                let document = &*document;
-                self.settle(document);
-            }
-            Err(error) => {
-                tracing::error!(id = %pending.id, %error, "a gesture's document would not open");
-                self.pending = None;
-            }
-        }
+        self.settle();
     }
 
     /// Closes an open gesture, which is what makes it one undoable action.
-    fn settle(&mut self, document: &GffDocument) {
+    ///
+    /// Takes no document: both sides were captured while the gesture's own
+    /// file was in hand.
+    fn settle(&mut self) {
         let Some(pending) = self.pending.take() else {
             return;
         };
@@ -208,15 +206,27 @@ impl History {
             .ats
             .into_iter()
             .zip(pending.before)
-            .map(|(at, before)| {
-                let after = Self::read(document, &at);
-                Touch { at, before, after }
-            })
+            .zip(pending.after)
+            .map(|((at, before), after)| Touch { at, before, after })
             .collect();
         self.push(Command {
             id: pending.id,
             touched,
         });
+    }
+
+    /// Records where the gesture's addresses stand after a write.
+    ///
+    /// Called with the document the write just landed in, which is the only
+    /// point at which the right file is guaranteed to be in hand.
+    fn captured(&mut self, id: &DocumentId, ats: &[GffPath], document: &GffDocument) {
+        let Some(pending) = self.pending.as_mut() else {
+            return;
+        };
+        if pending.id != *id || pending.ats != ats {
+            return;
+        }
+        pending.after = ats.iter().map(|at| Self::read(document, at)).collect();
     }
 
     /// Records an edit around the write that makes it.
@@ -248,7 +258,9 @@ impl History {
     ) -> Result<T, E> {
         let records: Vec<GffPath> = ats.iter().map(GffDocument::records_at).collect();
         self.writing(id, &records, document);
-        apply(document)
+        let outcome = apply(document);
+        self.captured(id, &records, document);
+        outcome
     }
 
     /// Adds a command, unless it moved nothing.
@@ -283,7 +295,14 @@ impl History {
     }
 
     /// Takes back the last action.
+    ///
+    /// Closes any gesture still open first, so the newest edit is on the stack
+    /// to be taken back. The frame boundary cannot be relied on here: a
+    /// `DragValue` or a text field keeps keyboard focus once used, which holds
+    /// the gesture open for every frame after it, and a user pressing ctrl-Z
+    /// has finished the edit whatever still has focus.
     pub(super) fn undo(&mut self, session: &mut SaveSession) {
+        self.settle();
         let Some(command) = self.done.pop() else {
             return;
         };
@@ -298,7 +317,12 @@ impl History {
     }
 
     /// Puts back the last undone action.
+    ///
+    /// Closes an open gesture first, for the reason [`undo`](Self::undo) does.
+    /// A gesture left open would settle after the redo and land on the stack
+    /// out of order.
     pub(super) fn redo(&mut self, session: &mut SaveSession) {
+        self.settle();
         let Some(command) = self.undone.pop() else {
             return;
         };
@@ -378,8 +402,8 @@ mod tests {
     /// where the gesture closes.
     fn act(session: &mut SaveSession, history: &mut History, at: &GffPath, value: GffValue) {
         write(session, history, at, value);
-        history.end_frame(session, false);
-        history.end_frame(session, false);
+        history.end_frame(false);
+        history.end_frame(false);
     }
 
     /// Writes one value the way a panel does, through the public door.
@@ -388,6 +412,112 @@ mod tests {
         let outcome: Result<GffValue, rakata_formats::GffPathError> =
             history.around(&nfo(), at, document, |document| document.set_at(at, value));
         outcome.expect("the address resolves");
+    }
+
+    /// Undo keeps working while a control still holds focus.
+    ///
+    /// A `DragValue` or a text field keeps keyboard focus after it is used, so
+    /// `busy` stays true for every frame afterwards and the frame boundary
+    /// never closes the gesture. The newest edit is then not on the stack:
+    /// ctrl-Z takes back an older action, and the next press finds nothing.
+    #[test]
+    fn undo_works_while_a_control_still_holds_focus() {
+        let mut session = session();
+        let mut history = History::default();
+        let one = path("TIMEPLAYED");
+        let two = path("SAVEGAMENAME");
+
+        let before_one = {
+            let d = session.document(&nfo()).expect("opens");
+            d.get_at(&one).expect("a playtime").clone()
+        };
+        let before_two = {
+            let d = session.document(&nfo()).expect("opens");
+            d.get_at(&two).expect("a name").clone()
+        };
+
+        // Focus is held from the first click onward, so every frame is busy.
+        write(&mut session, &mut history, &one, GffValue::UInt32(4321));
+        history.end_frame(true);
+        write(
+            &mut session,
+            &mut history,
+            &two,
+            GffValue::String("probe".into()),
+        );
+        history.end_frame(true);
+
+        history.undo(&mut session);
+        {
+            let d = session.document(&nfo()).expect("opens");
+            assert_eq!(
+                d.get_at(&two),
+                Ok(&before_two),
+                "the first undo did not take back the newest edit"
+            );
+        }
+
+        history.undo(&mut session);
+        let d = session.document(&nfo()).expect("opens");
+        assert_eq!(
+            d.get_at(&one),
+            Ok(&before_one),
+            "the second undo found nothing to take back"
+        );
+    }
+
+    /// Edits that alternate between two files all come back.
+    ///
+    /// The overview writes the metadata and the party table, so its edits
+    /// alternate documents. A gesture settled against whichever file was being
+    /// written next reads its `after` out of the wrong one, which records a
+    /// removal that never happened and an undo that will not apply.
+    #[test]
+    fn edits_across_two_files_each_come_back() {
+        let mut session = session();
+        let mut history = History::default();
+        let pt = DocumentId::party_table();
+        let name = path("SAVEGAMENAME");
+        let gold = path("PT_GOLD");
+
+        let before_name = {
+            let d = session.document(&nfo()).expect("opens");
+            d.get_at(&name).expect("a name").clone()
+        };
+        let before_gold = {
+            let d = session.document(&pt).expect("opens");
+            d.get_at(&gold).expect("a purse").clone()
+        };
+
+        // Focus held throughout, as it is once a control has been used.
+        write(
+            &mut session,
+            &mut history,
+            &name,
+            GffValue::String("one".into()),
+        );
+        history.end_frame(true);
+        {
+            let d = session.document(&pt).expect("opens");
+            let out: Result<GffValue, rakata_formats::GffPathError> =
+                history.around(&pt, &gold, d, |d| d.set_at(&gold, GffValue::UInt32(999)));
+            out.expect("it writes");
+        }
+        history.end_frame(true);
+
+        history.undo(&mut session);
+        history.undo(&mut session);
+
+        assert_eq!(
+            session.document(&pt).expect("opens").get_at(&gold),
+            Ok(&before_gold),
+            "the purse did not come back"
+        );
+        assert_eq!(
+            session.document(&nfo()).expect("opens").get_at(&name),
+            Ok(&before_name),
+            "the name did not come back"
+        );
     }
 
     /// A drag is one action across the frame sequence the panel produces.
@@ -412,14 +542,14 @@ mod tests {
             if step % 3 != 0 {
                 write(&mut session, &mut history, &at, GffValue::UInt32(step));
             }
-            history.end_frame(&mut session, true);
+            history.end_frame(true);
         }
         assert!(
             history.done.is_empty(),
             "the drag was cut into actions while the pointer was still down"
         );
 
-        history.end_frame(&mut session, false);
+        history.end_frame(false);
         assert_eq!(history.done.len(), 1, "one drag left more than one action");
 
         history.undo(&mut session);
@@ -445,13 +575,13 @@ mod tests {
                 &at,
                 GffValue::String(text.to_owned()),
             );
-            history.end_frame(&mut session, true);
+            history.end_frame(true);
             // A frame between keystrokes: nothing written, focus still held.
-            history.end_frame(&mut session, true);
+            history.end_frame(true);
         }
         assert!(history.done.is_empty(), "typing was cut into actions");
 
-        history.end_frame(&mut session, false);
+        history.end_frame(false);
         assert_eq!(history.done.len(), 1);
         assert!(history.next_undo().is_some());
     }
@@ -466,7 +596,7 @@ mod tests {
         let second = path("SAVEGAMENAME");
 
         write(&mut session, &mut history, &first, GffValue::UInt32(1));
-        history.end_frame(&mut session, true);
+        history.end_frame(true);
         write(
             &mut session,
             &mut history,
@@ -479,8 +609,8 @@ mod tests {
             "the first action was still open when a second address was written"
         );
 
-        history.end_frame(&mut session, false);
-        history.end_frame(&mut session, false);
+        history.end_frame(false);
+        history.end_frame(false);
         assert_eq!(history.done.len(), 2);
     }
 
@@ -597,8 +727,8 @@ mod tests {
             );
             outcome.expect("the writes land");
         }
-        history.end_frame(&mut session, false);
-        history.end_frame(&mut session, false);
+        history.end_frame(false);
+        history.end_frame(false);
         assert_eq!(history.done.len(), 1, "one action became several");
 
         history.undo(&mut session);
@@ -655,8 +785,8 @@ mod tests {
                 .around(&nfo(), &at, document, |document| document.remove_at(&at))
                 .expect("the address resolves");
         }
-        history.end_frame(&mut session, false);
-        history.end_frame(&mut session, false);
+        history.end_frame(false);
+        history.end_frame(false);
         assert_eq!(
             history.done.len(),
             1,

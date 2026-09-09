@@ -464,8 +464,8 @@ mod tests {
 
         // And every one of them is on the stack, which is the half a revert
         // used to skip: a row put back was not something ctrl-Z could undo.
-        history.end_frame(&mut session, false);
-        history.end_frame(&mut session, false);
+        history.end_frame(false);
+        history.end_frame(false);
         assert!(
             history.next_undo().is_some(),
             "reverting a row left nothing to take back"

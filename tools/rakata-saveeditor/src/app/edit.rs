@@ -428,8 +428,8 @@ mod tests {
             Editor::new(&mut history, &mut failures)
                 .field(ui, &nfo(), document, &at, |_ui| Some(moved));
         });
-        history.end_frame(&mut session, false);
-        history.end_frame(&mut session, false);
+        history.end_frame(false);
+        history.end_frame(false);
 
         let document = session.document(&nfo()).expect("the sidecar opens");
         assert_eq!(
@@ -567,8 +567,8 @@ mod tests {
             let document = session.document(&nfo()).expect("the sidecar opens");
             Editor::new(&mut history, &mut failures).revert_at(&nfo(), document, &at, &change);
         }
-        history.end_frame(&mut session, false);
-        history.end_frame(&mut session, false);
+        history.end_frame(false);
+        history.end_frame(false);
 
         let document = session.document(&nfo()).expect("the sidecar opens");
         assert_eq!(

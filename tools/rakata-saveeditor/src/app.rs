@@ -1320,9 +1320,7 @@ impl eframe::App for SaveEditorApp {
         // action.
         let busy = ctx.input(|input| input.pointer.any_down())
             || ctx.memory(|memory| memory.focused().is_some());
-        if let Some(session) = self.session.as_mut() {
-            self.history.end_frame(session, busy);
-        }
+        self.history.end_frame(busy);
 
         if let Some(session) = self.session.as_mut() {
             let going = search::render(ctx, session, &self.words, &mut self.search);

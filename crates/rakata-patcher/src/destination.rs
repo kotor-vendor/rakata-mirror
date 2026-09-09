@@ -27,7 +27,7 @@ use rakata_core::fs::{find_case_insensitive_directories, find_case_insensitive_f
 ///
 /// The three the destination table names. Anything a payload carries that does
 /// not land in one of these is not loose-file content.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Place {
     /// The install root, where `dialog.tlk` sits.
     Root,

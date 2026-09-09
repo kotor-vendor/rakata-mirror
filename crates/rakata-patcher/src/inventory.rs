@@ -66,7 +66,7 @@ impl FileKey {
     /// The one way to fail. Folding bytes this crate cannot interpret would
     /// invent a key, and two names that really differ could then collide under
     /// it.
-    fn of(name: &std::ffi::OsStr) -> Option<Self> {
+    pub(crate) fn of(name: &std::ffi::OsStr) -> Option<Self> {
         Some(Self(name.to_str()?.to_ascii_lowercase()))
     }
 

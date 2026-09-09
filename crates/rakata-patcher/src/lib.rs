@@ -28,6 +28,8 @@
 
 mod destination;
 mod inventory;
+mod plan;
 
 pub use destination::{Destination, DestinationError, Destinations, Place};
 pub use inventory::{Collision, Content, Entry, FileKey, Inventory, InventoryError};
+pub use plan::{Concern, Plan, PlanError, Step};

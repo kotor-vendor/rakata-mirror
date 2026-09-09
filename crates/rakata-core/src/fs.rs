@@ -17,6 +17,51 @@ use crate::ascii::cmp_ascii_case_insensitive;
 /// whatever finds it next rather than reported as an unknown file.
 pub const TEMP_SUFFIX: &str = ".rakata-new";
 
+/// Whether two files hold the same bytes.
+///
+/// Streamed in blocks rather than read whole, since a caller comparing game
+/// content is comparing textures and movies that run to hundreds of megabytes.
+///
+/// Sizes are not consulted. A caller that can cheaply rule a pair out on length
+/// should do so before calling this; what this answers is the exact question.
+///
+/// # Errors
+///
+/// Whatever stopped either file being opened or read.
+pub fn files_have_same_bytes(one: &Path, other: &Path) -> io::Result<bool> {
+    let open = |path: &Path| std::fs::File::open(path).map(io::BufReader::new);
+    // Filled to the end of the buffer rather than taking one `read`, which may
+    // stop short without being at the end and would leave the two readers at
+    // different offsets, comparing the wrong bytes against each other.
+    fn fill(reader: &mut impl io::Read, buffer: &mut [u8]) -> io::Result<usize> {
+        let mut filled = 0;
+        while filled < buffer.len() {
+            match reader.read(&mut buffer[filled..])? {
+                0 => break,
+                took => filled += took,
+            }
+        }
+        Ok(filled)
+    }
+
+    let mut ours = open(one)?;
+    let mut theirs = open(other)?;
+    // 64 KiB, which is arbitrary: large enough that the syscall is not the
+    // cost, small enough to hold two of.
+    let mut here = vec![0_u8; 64 * 1024];
+    let mut there = vec![0_u8; 64 * 1024];
+    loop {
+        let took = fill(&mut ours, &mut here)?;
+        let got = fill(&mut theirs, &mut there)?;
+        if took != got || here[..took] != there[..got] {
+            return Ok(false);
+        }
+        if took == 0 {
+            return Ok(true);
+        }
+    }
+}
+
 /// Every file beneath `directory`, at any depth, sorted by path.
 ///
 /// Directories are descended into and are not themselves returned, so what

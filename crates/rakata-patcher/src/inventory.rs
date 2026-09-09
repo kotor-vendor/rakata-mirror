@@ -163,65 +163,17 @@ impl Collision {
             return Ok(Content::Same);
         };
         for other in rest {
-            if !same_bytes(first, other)? {
+            let same = rakata_core::fs::files_have_same_bytes(first, other).map_err(|source| {
+                InventoryError::Io {
+                    path: first.clone(),
+                    source,
+                }
+            })?;
+            if !same {
                 return Ok(Content::Different);
             }
         }
         Ok(Content::Same)
-    }
-}
-
-/// Whether two files hold the same bytes, read in blocks.
-///
-/// Streamed rather than read whole. An override holds textures running to
-/// megabytes and this compares several at once.
-fn same_bytes(one: &Path, other: &Path) -> Result<bool, InventoryError> {
-    use std::io::Read as _;
-
-    let open = |path: &Path| {
-        std::fs::File::open(path)
-            .map(std::io::BufReader::new)
-            .map_err(|source| InventoryError::Io {
-                path: path.to_path_buf(),
-                source,
-            })
-    };
-    let read = |reader: &mut std::io::BufReader<std::fs::File>, buffer: &mut [u8], path: &Path| {
-        // `read` may stop short of the buffer without being at the end, which
-        // would put the two readers at different offsets and compare the wrong
-        // bytes against each other.
-        let mut filled = 0;
-        while filled < buffer.len() {
-            let took = reader
-                .read(&mut buffer[filled..])
-                .map_err(|source| InventoryError::Io {
-                    path: path.to_path_buf(),
-                    source,
-                })?;
-            if took == 0 {
-                break;
-            }
-            filled += took;
-        }
-        Ok::<usize, InventoryError>(filled)
-    };
-
-    let mut ours = open(one)?;
-    let mut theirs = open(other)?;
-    // 64 KiB, which is arbitrary. It wants to be large enough that the syscall
-    // is not the cost and small enough to sit on the stack of a walk comparing
-    // several files.
-    let mut here = vec![0_u8; 64 * 1024];
-    let mut there = vec![0_u8; 64 * 1024];
-    loop {
-        let took = read(&mut ours, &mut here, one)?;
-        let got = read(&mut theirs, &mut there, other)?;
-        if took != got || here[..took] != there[..got] {
-            return Ok(false);
-        }
-        if took == 0 {
-            return Ok(true);
-        }
     }
 }
 

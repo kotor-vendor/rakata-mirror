@@ -25,6 +25,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
+use rakata_core::ResourceType;
+
 use crate::destination::{Destination, Destinations, Place};
 use crate::inventory::{Collision, FileKey, Inventory, InventoryError};
 
@@ -218,16 +220,6 @@ fn existing_by_key(
 /// extension, and a mod shipping some other `.tlk` is not shipping this one.
 const TALK_TABLE: &str = "dialog.tlk";
 
-/// The extension a movie carries.
-///
-/// Text rather than a [`ResourceType`](rakata_core::ResourceType), and that is
-/// a fact about the engine rather than a gap here. `ResourceType`'s discriminant
-/// is the engine's own resource type id, and Bink has none: movies are found by
-/// walking the `movies` directory by name, so they never enter the resource
-/// system that assigns those ids. A variant would mean inventing a number and
-/// putting a row the engine does not have into a table that mirrors it.
-const MOVIE_EXTENSION: &str = "bik";
-
 /// Which directory a file belongs in, from its name alone.
 ///
 /// The table the payload survey settled: measured across the extracted mod
@@ -238,8 +230,9 @@ fn place_of(key: &FileKey) -> Place {
     if name == TALK_TABLE {
         return Place::Root;
     }
-    match name.rsplit_once('.') {
-        Some((_, MOVIE_EXTENSION)) => Place::Movies,
+    let extension = name.rsplit_once('.').map_or("", |(_, ext)| ext);
+    match ResourceType::from_extension(extension) {
+        ResourceType::Bik => Place::Movies,
         _ => Place::Override,
     }
 }

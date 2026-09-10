@@ -194,7 +194,7 @@ impl Unpacked {
     ///
     /// The same as [`listed`](Self::listed) and [`realise`](Self::realise).
     pub fn open(path: &Path, scratch_in: &Path) -> Result<Self, PayloadError> {
-        Self::open_reporting(path, scratch_in, &mut |_| {})
+        Self::open_reporting(path, scratch_in, &mut |_| true)
     }
 
     /// The same, saying how far along it is as it goes.
@@ -205,7 +205,7 @@ impl Unpacked {
     pub fn open_reporting(
         path: &Path,
         scratch_in: &Path,
-        report: &mut dyn FnMut(Progress),
+        report: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<Self, PayloadError> {
         let mut opened = Self::listed(path, scratch_in)?;
         let all = opened.files.clone();
@@ -250,7 +250,7 @@ impl Unpacked {
     pub fn realise(
         &mut self,
         wanted: &[PathBuf],
-        report: &mut dyn FnMut(Progress),
+        report: &mut dyn FnMut(Progress) -> bool,
     ) -> Result<(), PayloadError> {
         let Some(archive) = self.from.as_mut() else {
             return Ok(());
@@ -383,7 +383,9 @@ struct Telling<'a> {
     total: u64,
     /// Bytes since the last report, against [`REPORT_EVERY`].
     pending: u64,
-    report: &'a mut dyn FnMut(Progress),
+    /// Set once the caller has asked for this to stop.
+    stopped: bool,
+    report: &'a mut dyn FnMut(Progress) -> bool,
 }
 
 /// How much is written between reports.
@@ -395,12 +397,13 @@ const REPORT_EVERY: u64 = 512 * 1024;
 
 impl<'a> Telling<'a> {
     /// Starts at nothing done, against a total the archive claimed.
-    fn of(total: u64, report: &'a mut dyn FnMut(Progress)) -> Self {
-        report(Progress { done: 0, total });
+    fn of(total: u64, report: &'a mut dyn FnMut(Progress) -> bool) -> Self {
+        let stopped = !report(Progress { done: 0, total });
         Self {
             done: 0,
             total,
             pending: 0,
+            stopped,
             report,
         }
     }
@@ -435,10 +438,14 @@ impl<'a> Telling<'a> {
     /// bar stops a little short of full on every archive.
     fn finish(&mut self) {
         self.pending = 0;
-        (self.report)(Progress {
+        // The same call answers both: a caller is told where this has got to
+        // and says whether to carry on, at the one cadence.
+        if !(self.report)(Progress {
             done: self.done,
             total: self.total,
-        });
+        }) {
+            self.stopped = true;
+        }
     }
 }
 
@@ -450,6 +457,12 @@ struct Counting<'t, 'r, W> {
 
 impl<W: io::Write> io::Write for Counting<'_, '_, W> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if self.telling.stopped {
+            // The only way out of `io::copy` mid-file. Which error it is does
+            // not reach anybody: the caller reads the flag and answers
+            // `PayloadError::Stopped`.
+            return Err(io::Error::other("asked to stop"));
+        }
         let wrote = self.out.write(buf)?;
         self.telling.advance(wrote.try_into().unwrap_or(u64::MAX));
         Ok(wrote)
@@ -507,12 +520,22 @@ fn extract_zip(from: &Path, wanted: &[Held], telling: &mut Telling) -> Result<()
         .map_err(|error| PayloadError::unpack(from, &error))?;
 
     for one in wanted {
+        if telling.stopped {
+            return Err(PayloadError::Stopped);
+        }
         let mut entry = archive
             .by_name(&one.named)
             .map_err(|error| PayloadError::unpack(from, &error))?;
         make_room(&one.at).map_err(io)?;
         let out = File::create(&one.at).map_err(io)?;
-        io::copy(&mut entry, &mut telling.writing(out)).map_err(io)?;
+        let copied = io::copy(&mut entry, &mut telling.writing(out));
+        if telling.stopped {
+            // Whatever landed is a fragment of a file, and the reading pane
+            // would show it as the file.
+            let _ = fs::remove_file(&one.at);
+            return Err(PayloadError::Stopped);
+        }
+        copied.map_err(io)?;
     }
     Ok(())
 }
@@ -570,13 +593,22 @@ fn extract_seven_zip(
     // beside it and read once the walk has stopped.
     let mut stopped: Option<PayloadError> = None;
     let walked = reader.for_each_entries(|entry, source| {
+        if telling.stopped {
+            return Ok(false);
+        }
         let Some(at) = by_name.get(entry.name.as_str()) else {
             return Ok(true);
         };
-        if let Err(error) = make_room(at).and_then(|()| {
+        let wrote = make_room(at).and_then(|()| {
             let out = File::create(at)?;
             io::copy(source, &mut telling.writing(out))
-        }) {
+        });
+        if telling.stopped {
+            let _ = fs::remove_file(at);
+            stopped = Some(PayloadError::Stopped);
+            return Ok(false);
+        }
+        if let Err(error) = wrote {
             stopped = Some(io(error));
             return Ok(false);
         }
@@ -585,6 +617,9 @@ fn extract_seven_zip(
 
     if let Some(error) = stopped {
         return Err(error);
+    }
+    if telling.stopped {
+        return Err(PayloadError::Stopped);
     }
     walked
         .map(|_| ())
@@ -676,6 +711,12 @@ pub enum PayloadError {
         /// What the reader said.
         reason: String,
     },
+    /// Somebody asked for it to stop, and it did.
+    ///
+    /// Nothing is half written: the file being written when the answer came is
+    /// removed, and every entry still owed is left for a later attempt.
+    #[error("stopped before it finished")]
+    Stopped,
     /// The filesystem refused something.
     #[error("`{}` could not be read: {source}", .path.display())]
     Io {
@@ -869,7 +910,8 @@ mod tests {
 
         let mut seen: Vec<Progress> = Vec::new();
         let opened = Unpacked::open_reporting(&path, &temp.path().join("scratch"), &mut |one| {
-            seen.push(one)
+            seen.push(one);
+            true
         })
         .expect("it unpacks");
 
@@ -899,7 +941,8 @@ mod tests {
 
         let mut seen: Vec<Progress> = Vec::new();
         Unpacked::open_reporting(&path, &temp.path().join("scratch"), &mut |one| {
-            seen.push(one)
+            seen.push(one);
+            true
         })
         .expect("it unpacks");
 
@@ -991,7 +1034,7 @@ mod tests {
         let bastila = listed.root().join("override/n_bastila.tpc");
 
         listed
-            .realise(std::slice::from_ref(&readme), &mut |_| {})
+            .realise(std::slice::from_ref(&readme), &mut |_| true)
             .expect("it writes the one asked for");
 
         assert_eq!(std::fs::read(&readme).expect("the readme"), b"read me");
@@ -1017,10 +1060,15 @@ mod tests {
         let readme = listed.root().join("readme.txt");
         let all = listed.files().to_vec();
 
-        listed.realise(&[readme], &mut |_| {}).expect("the readme");
+        listed
+            .realise(&[readme], &mut |_| true)
+            .expect("the readme");
         let mut seen: Vec<Progress> = Vec::new();
         listed
-            .realise(&all, &mut |one| seen.push(one))
+            .realise(&all, &mut |one| {
+                seen.push(one);
+                true
+            })
             .expect("the rest");
 
         let total = seen.first().copied().expect("nothing was reported").total;
@@ -1028,6 +1076,73 @@ mod tests {
         for file in listed.files() {
             assert!(file.exists(), "{} is missing", file.display());
         }
+    }
+
+    /// Saying no to a report stops the unpack part way through a file.
+    ///
+    /// The case this exists for is one large file, where waiting for the
+    /// current one to finish is the whole of the wait. So what is asserted is
+    /// not that it stopped but that it stopped without decompressing the rest:
+    /// the entry is far larger than the reporting interval, and what it got
+    /// through has to stay near that interval rather than reaching the end.
+    #[test]
+    fn a_report_that_says_no_stops_part_way_through_a_file() {
+        const ENTRY: usize = 8 * 1024 * 1024;
+
+        let temp = TempDir::new().expect("tempdir");
+        let path = temp.path().join("mod.zip");
+        write_zip(&path, &[("override/n_bastila.tpc", &vec![7_u8; ENTRY][..])]);
+        let mut listed = Unpacked::listed(&path, &temp.path().join("scratch")).expect("it lists");
+        let all = listed.files().to_vec();
+
+        // Yes to the opening report, no to every one after it.
+        let mut seen: Vec<Progress> = Vec::new();
+        let stopped = listed
+            .realise(&all, &mut |one| {
+                seen.push(one);
+                seen.len() <= 1
+            })
+            .expect_err("it ran to the end");
+
+        assert!(matches!(stopped, PayloadError::Stopped), "{stopped}");
+        let got_through = seen.last().copied().expect("nothing was reported").done;
+        assert!(
+            got_through < REPORT_EVERY * 3,
+            "it wrote {got_through} of {ENTRY} before stopping, so it finished the file first"
+        );
+        assert!(
+            !all[0].exists(),
+            "{} was left half written",
+            all[0].display()
+        );
+    }
+
+    /// What was stopped can be asked for again.
+    #[test]
+    fn what_was_stopped_is_not_counted_as_written() {
+        let temp = TempDir::new().expect("tempdir");
+        let path = temp.path().join("mod.zip");
+        write_zip(
+            &path,
+            &[("override/n_bastila.tpc", &vec![7_u8; 900_000][..])],
+        );
+        let mut listed = Unpacked::listed(&path, &temp.path().join("scratch")).expect("it lists");
+        let all = listed.files().to_vec();
+
+        let mut reports = 0;
+        listed
+            .realise(&all, &mut |_| {
+                reports += 1;
+                reports <= 1
+            })
+            .expect_err("it ran to the end");
+        listed.realise(&all, &mut |_| true).expect("the second try");
+
+        assert_eq!(
+            std::fs::read(&all[0]).expect("the file").len(),
+            900_000,
+            "the second try did not write it"
+        );
     }
 
     /// A payload that is a directory has everything from the start.
@@ -1044,7 +1159,7 @@ mod tests {
 
         assert_eq!(all.len(), 1);
         assert!(all[0].exists());
-        listed.realise(&all, &mut |_| {}).expect("nothing to do");
+        listed.realise(&all, &mut |_| true).expect("nothing to do");
         assert_eq!(listed.claimed(), 0, "a directory claims nothing to unpack");
     }
 

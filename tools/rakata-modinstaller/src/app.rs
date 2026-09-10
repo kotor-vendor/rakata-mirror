@@ -388,15 +388,27 @@ fn carry_out(
     record_path: &Path,
     reported: &working::Reported,
 ) -> Installed {
+    // Stoppable while it is only writing into the scratch folder. Once the
+    // install itself starts, it is writing into the game and a half done one is
+    // worse than a finished one.
+    reported.offer_to_stop();
     let wanted = payload.selected();
-    if let Err(error) = payload.unpacked.realise(&wanted, &mut |progress| {
+    let unpacked = payload.unpacked.realise(&wanted, &mut |progress| {
         reported.set(progress);
-        true
-    }) {
+        reported.keep_going()
+    });
+    reported.withdraw_the_offer();
+
+    if let Err(error) = unpacked {
+        let stopped = matches!(error, rakata_patcher::PayloadError::Stopped);
         return Installed {
             payload,
-            status: format!("{label} was not installed"),
-            trouble: Some(error.to_string()),
+            status: if stopped {
+                format!("{label} was stopped. Nothing was installed.")
+            } else {
+                format!("{label} was not installed")
+            },
+            trouble: (!stopped).then(|| error.to_string()),
         };
     }
 

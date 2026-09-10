@@ -30,7 +30,7 @@
 //! updates for the one that gets drawn. Two atomics hold the latest, and a
 //! reader that misses some has lost nothing.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
 use std::time::Instant;
@@ -40,11 +40,19 @@ use egui::Context;
 
 use rakata_patcher::Progress;
 
-/// Where a running job leaves how far it has got.
+/// Where a running job leaves how far it has got, and where it is told to stop.
 #[derive(Debug, Default)]
 pub struct Reported {
     done: AtomicU64,
     total: AtomicU64,
+    /// Set by the window, read by the job.
+    stop: AtomicBool,
+    /// Set by the job while it is somewhere it can still stop.
+    ///
+    /// An install writes into the game once its files are out of the archive,
+    /// and a half done one is worse than a finished one. So the offer is
+    /// withdrawn at that point rather than being taken and ignored.
+    can_stop: AtomicBool,
 }
 
 impl Reported {
@@ -55,6 +63,21 @@ impl Reported {
         // next is off by less than the bar can draw.
         self.total.store(progress.total, Ordering::Relaxed);
         self.done.store(progress.done, Ordering::Relaxed);
+    }
+
+    /// Says the job will act on a request to stop from here on.
+    pub fn offer_to_stop(&self) {
+        self.can_stop.store(true, Ordering::Relaxed);
+    }
+
+    /// Says it is past the point where stopping is possible.
+    pub fn withdraw_the_offer(&self) {
+        self.can_stop.store(false, Ordering::Relaxed);
+    }
+
+    /// Whether the job should carry on, which is what a report answers.
+    pub fn keep_going(&self) -> bool {
+        !self.stop.load(Ordering::Relaxed)
     }
 
     /// The latest it recorded.
@@ -137,6 +160,22 @@ impl<T: Send + 'static> Working<T> {
         self.lost
     }
 
+    /// Asks the job to stop, if it is somewhere it can.
+    fn ask_to_stop(&self) {
+        self.progress.stop.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether the job is somewhere it can still be stopped.
+    fn can_be_stopped(&self) -> bool {
+        self.progress.can_stop.load(Ordering::Relaxed)
+            && !self.progress.stop.load(Ordering::Relaxed)
+    }
+
+    /// Whether it has been asked to stop and has not finished yet.
+    fn is_stopping(&self) -> bool {
+        self.progress.stop.load(Ordering::Relaxed)
+    }
+
     /// How long it has been running.
     fn elapsed(&self) -> String {
         let seconds = self.since.elapsed().as_secs();
@@ -172,6 +211,11 @@ pub fn render<T: Send + 'static>(ctx: &Context, working: &Working<T>) {
                         megabytes(progress.done),
                         megabytes(progress.total)
                     ));
+                    // Right of the row, away from the reading. What is on the
+                    // left is being watched; this is the one thing to press.
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        stopping(ui, working);
+                    });
                 });
             }
             // A job that reports nothing, and an archive whose index claims
@@ -183,10 +227,30 @@ pub fn render<T: Send + 'static>(ctx: &Context, working: &Working<T>) {
                         ui.label(&working.what);
                         ui.weak(working.elapsed());
                     });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        stopping(ui, working);
+                    });
                 });
             }
         }
     });
+}
+
+/// The offer to stop, while there is one.
+///
+/// Gone once the job is somewhere it cannot stop, rather than left there to be
+/// pressed and ignored.
+fn stopping<T: Send + 'static>(ui: &mut egui::Ui, working: &Working<T>) {
+    if working.is_stopping() {
+        ui.weak("Stopping...");
+        return;
+    }
+    if !working.can_be_stopped() {
+        return;
+    }
+    if ui.button("Stop").clicked() {
+        working.ask_to_stop();
+    }
 }
 
 /// A byte count in the unit somebody reads mod sizes in.

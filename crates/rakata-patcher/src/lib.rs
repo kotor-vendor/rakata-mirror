@@ -42,7 +42,7 @@ pub use classify::{classify, selected, Classified, Ignored, Kind};
 pub use destination::{Destination, DestinationError, Destinations, Place};
 pub use inventory::{Collision, Content, Entry, FileKey, Inventory, InventoryError};
 pub use patcher::{patcher_in, Patcher};
-pub use payload::{Packed, PayloadError, Unpacked};
+pub use payload::{Packed, PayloadError, Progress, Unpacked};
 pub use plan::{Concern, Plan, PlanError, Step};
 pub use record::{stamp_now, Applied, Checksum, Displaced, Record, RecordError, Standing, Wrote};
 pub use tiers::{report, Copy, Resource, Tier};

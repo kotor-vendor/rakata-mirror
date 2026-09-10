@@ -39,43 +39,128 @@
 //! dependencies are cut to that, so an archive using anything else fails to
 //! unpack rather than silently producing nothing.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{self, BufReader, Read};
 use std::path::{Component, Path, PathBuf};
 
 use tempfile::TempDir;
 
+/// How far an unpack has got, in bytes of unpacked content.
+///
+/// Bytes rather than entries, because a mod is usually a few large textures
+/// beside a lot of small files and a count of entries moves in the wrong
+/// places. The total is what the archive's own index claims, which is read
+/// before anything is written.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Progress {
+    /// Bytes written so far.
+    pub done: u64,
+    /// Bytes the archive says it holds.
+    pub total: u64,
+}
+
+impl Progress {
+    /// How far along, between zero and one.
+    ///
+    /// `None` when the archive claimed nothing, which an empty one does and a
+    /// damaged index can. A caller showing a bar has to have something else to
+    /// show for that case anyway, since the work still takes time.
+    pub fn fraction(self) -> Option<f32> {
+        if self.total == 0 {
+            return None;
+        }
+        // Clamped, because the claim is the archive's own and a member can be
+        // longer than its index says.
+        let done = self.done.min(self.total);
+        // Per mille in integers, which is finer than a bar renders and needs no
+        // float wide enough to hold a byte count.
+        let parts = done.saturating_mul(1_000) / self.total;
+        Some(f32::from(u16::try_from(parts).unwrap_or(1_000)) / 1_000.0)
+    }
+}
+
 /// A payload's files on disk, and whatever keeps them there.
 #[derive(Debug)]
 pub struct Unpacked {
-    /// The directory holding the files.
-    root: PathBuf,
-    /// The temporary folder, when the payload came out of an archive.
+    /// The directory holding the files, and whatever keeps it there.
+    root: Root,
+    /// The archive and what it said it holds, when there was one.
+    from: Option<Archive>,
+    /// Every file, in the order the payload gave them.
+    files: Vec<PathBuf>,
+}
+
+/// Where a payload's files are, and who owns that.
+#[derive(Debug)]
+enum Root {
+    /// A directory somebody pointed at, which this does not own.
+    Given(PathBuf),
+    /// A folder made for an archive's content.
     ///
-    /// Held rather than read: dropping it removes the unpacked files, so it has
-    /// to outlive every use of `root`.
-    unpacked: Option<TempDir>,
+    /// Removed when this goes, so it has to outlive every path taken from it.
+    Made(TempDir),
+}
+
+impl Root {
+    /// The directory itself.
+    fn path(&self) -> &Path {
+        match self {
+            Self::Given(path) => path,
+            Self::Made(temp) => temp.path(),
+        }
+    }
+}
+
+/// One thing a payload holds.
+#[derive(Debug, Clone)]
+struct Held {
+    /// Where its bytes go, under the payload root.
+    at: PathBuf,
+    /// What the archive calls it, which is what asks the reader for it.
+    named: String,
+    /// How large the index says it is.
+    size: u64,
+}
+
+/// An archive, and what its index said, before any of it was written.
+#[derive(Debug)]
+struct Archive {
+    /// The archive itself.
+    path: PathBuf,
+    /// Which reader opens it.
+    packed: Packed,
+    /// What it holds.
+    held: Vec<Held>,
+    /// Which of those have been written out.
+    written: BTreeSet<PathBuf>,
 }
 
 impl Unpacked {
-    /// Opens a payload, unpacking it under `scratch_in` if it is an archive.
+    /// Opens a payload and reads what it holds, without unpacking anything.
     ///
-    /// A directory is used where it sits and `scratch_in` goes untouched.
-    /// Anything else is read for its magic bytes and unpacked into a folder
-    /// made under `scratch_in`, which is removed when the result is dropped.
+    /// A directory is walked where it sits. An archive has its index read,
+    /// which decompresses nothing: the paths this answers are where each entry
+    /// *will* be once somebody asks for it, under a folder made in
+    /// `scratch_in`. [`realise`](Self::realise) is what puts bytes there.
     ///
     /// # Errors
     ///
     /// [`PayloadError::NotAPayload`] for a file that is not an archive this
     /// reads, [`PayloadError::Escapes`] for an entry naming somewhere outside
-    /// the unpack folder, [`PayloadError::Unpack`] for an archive that will not
-    /// decode, and [`PayloadError::Io`] for anything the filesystem refused,
-    /// including `scratch_in` running out of room.
-    pub fn open(path: &Path, scratch_in: &Path) -> Result<Self, PayloadError> {
+    /// the unpack folder, [`PayloadError::Unpack`] for an index that will not
+    /// read, and [`PayloadError::Io`] for anything the filesystem refused.
+    pub fn listed(path: &Path, scratch_in: &Path) -> Result<Self, PayloadError> {
         if path.is_dir() {
+            let files =
+                rakata_core::fs::files_beneath(path).map_err(|source| PayloadError::Io {
+                    path: path.to_path_buf(),
+                    source,
+                })?;
             return Ok(Self {
-                root: path.to_path_buf(),
-                unpacked: None,
+                root: Root::Given(path.to_path_buf()),
+                from: None,
+                files,
             });
         }
         let packed = Packed::of(path)?;
@@ -85,25 +170,113 @@ impl Unpacked {
         };
         fs::create_dir_all(scratch_in).map_err(scratch)?;
         let into = TempDir::new_in(scratch_in).map_err(scratch)?;
-        match packed {
-            Packed::Zip => unpack_zip(path, into.path()),
-            Packed::SevenZip => unpack_seven_zip(path, into.path()),
-            Packed::Rar => unpack_rar(path, into.path()),
+
+        let held = match packed {
+            Packed::Zip => index_zip(path, into.path()),
+            Packed::SevenZip => index_seven_zip(path, into.path()),
+            Packed::Rar => index_rar(path, into.path()),
         }?;
         Ok(Self {
-            root: into.path().to_path_buf(),
-            unpacked: Some(into),
+            root: Root::Made(into),
+            files: held.iter().map(|one| one.at.clone()).collect(),
+            from: Some(Archive {
+                path: path.to_path_buf(),
+                packed,
+                held,
+                written: BTreeSet::new(),
+            }),
         })
+    }
+
+    /// Opens a payload and unpacks all of it.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`listed`](Self::listed) and [`realise`](Self::realise).
+    pub fn open(path: &Path, scratch_in: &Path) -> Result<Self, PayloadError> {
+        Self::open_reporting(path, scratch_in, &mut |_| {})
+    }
+
+    /// The same, saying how far along it is as it goes.
+    ///
+    /// # Errors
+    ///
+    /// The same as [`open`](Self::open).
+    pub fn open_reporting(
+        path: &Path,
+        scratch_in: &Path,
+        report: &mut dyn FnMut(Progress),
+    ) -> Result<Self, PayloadError> {
+        let mut opened = Self::listed(path, scratch_in)?;
+        let all = opened.files.clone();
+        opened.realise(&all, report)?;
+        Ok(opened)
     }
 
     /// The directory the payload's files are in.
     pub fn root(&self) -> &Path {
-        &self.root
+        self.root.path()
     }
 
-    /// Whether these files were unpacked rather than opened where they sit.
+    /// Every file the payload holds, whether or not its bytes are there yet.
+    pub fn files(&self) -> &[PathBuf] {
+        &self.files
+    }
+
+    /// Whether these files came out of an archive.
     pub fn came_from_an_archive(&self) -> bool {
-        self.unpacked.is_some()
+        self.from.is_some()
+    }
+
+    /// How large the payload says it is, in bytes of content.
+    pub fn claimed(&self) -> u64 {
+        self.from
+            .as_ref()
+            .map_or(0, |archive| archive.held.iter().map(|one| one.size).sum())
+    }
+
+    /// Puts the bytes of `wanted` on disk.
+    ///
+    /// Does nothing for a payload that is already a directory, and nothing for
+    /// entries written by an earlier call. Anything in `wanted` the payload
+    /// does not hold is ignored, since the caller's list is a selection out of
+    /// what this handed it.
+    ///
+    /// # Errors
+    ///
+    /// [`PayloadError::Unpack`] for an archive that will not decode and
+    /// [`PayloadError::Io`] for anything the filesystem refused, including the
+    /// scratch directory running out of room.
+    pub fn realise(
+        &mut self,
+        wanted: &[PathBuf],
+        report: &mut dyn FnMut(Progress),
+    ) -> Result<(), PayloadError> {
+        let Some(archive) = self.from.as_mut() else {
+            return Ok(());
+        };
+        let asked: BTreeSet<&Path> = wanted.iter().map(PathBuf::as_path).collect();
+        let missing: Vec<Held> = archive
+            .held
+            .iter()
+            .filter(|one| asked.contains(one.at.as_path()) && !archive.written.contains(&one.at))
+            .cloned()
+            .collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+
+        let mut telling = Telling::of(missing.iter().map(|one| one.size).sum(), report);
+        match archive.packed {
+            Packed::Zip => extract_zip(&archive.path, &missing, &mut telling),
+            Packed::SevenZip => extract_seven_zip(&archive.path, &missing, &mut telling),
+            Packed::Rar => extract_rar(&archive.path, &missing, &mut telling),
+        }?;
+        telling.finish();
+        archive
+            .written
+            .extend(missing.into_iter().map(|one| one.at));
+        Ok(())
     }
 }
 
@@ -200,6 +373,93 @@ fn beneath(root: &Path, named: &str) -> Option<PathBuf> {
     (out != root).then_some(out)
 }
 
+/// Counts what has been written and says so as it goes.
+///
+/// Reports while a file is being written rather than after it, so an archive
+/// whose content is one large texture moves the bar rather than sitting at zero
+/// and then finishing.
+struct Telling<'a> {
+    done: u64,
+    total: u64,
+    /// Bytes since the last report, against [`REPORT_EVERY`].
+    pending: u64,
+    report: &'a mut dyn FnMut(Progress),
+}
+
+/// How much is written between reports.
+///
+/// Arbitrary. It has to be small enough that a bar moves while one large file
+/// is being written, and large enough that a payload of thousands of small files
+/// does not spend its time on the callback.
+const REPORT_EVERY: u64 = 512 * 1024;
+
+impl<'a> Telling<'a> {
+    /// Starts at nothing done, against a total the archive claimed.
+    fn of(total: u64, report: &'a mut dyn FnMut(Progress)) -> Self {
+        report(Progress { done: 0, total });
+        Self {
+            done: 0,
+            total,
+            pending: 0,
+            report,
+        }
+    }
+
+    /// A writer that counts what goes through it.
+    fn writing<W: io::Write>(&mut self, out: W) -> Counting<'_, 'a, W> {
+        Counting { out, telling: self }
+    }
+
+    /// Adds `bytes`, reporting once enough has built up.
+    fn advance(&mut self, bytes: u64) {
+        self.done += bytes;
+        self.pending += bytes;
+        if self.pending >= REPORT_EVERY {
+            self.finish();
+        }
+    }
+
+    /// Adds `bytes` and reports whatever has built up.
+    ///
+    /// For the reader that writes the file itself, where there is nothing to
+    /// count through and the entry's own size is all there is to go on.
+    fn advance_and_report(&mut self, bytes: u64) {
+        self.done += bytes;
+        self.finish();
+    }
+
+    /// Reports what has been written, whether or not enough has built up.
+    ///
+    /// Called once the unpack is over. Without it the last report is at the
+    /// most recent threshold and everything after it is never mentioned, so a
+    /// bar stops a little short of full on every archive.
+    fn finish(&mut self) {
+        self.pending = 0;
+        (self.report)(Progress {
+            done: self.done,
+            total: self.total,
+        });
+    }
+}
+
+/// A writer that adds what it passes on to a [`Telling`].
+struct Counting<'t, 'r, W> {
+    out: W,
+    telling: &'t mut Telling<'r>,
+}
+
+impl<W: io::Write> io::Write for Counting<'_, '_, W> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let wrote = self.out.write(buf)?;
+        self.telling.advance(wrote.try_into().unwrap_or(u64::MAX));
+        Ok(wrote)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.out.flush()
+    }
+}
+
 /// Creates the parent directories for a file about to be written.
 fn make_room(for_file: &Path) -> io::Result<()> {
     match for_file.parent() {
@@ -208,8 +468,36 @@ fn make_room(for_file: &Path) -> io::Result<()> {
     }
 }
 
-/// Unpacks a zip into `into`.
-fn unpack_zip(from: &Path, into: &Path) -> Result<(), PayloadError> {
+/// Reads a zip's index, decompressing nothing.
+fn index_zip(from: &Path, into: &Path) -> Result<Vec<Held>, PayloadError> {
+    let file = File::open(from).map_err(|source| PayloadError::Io {
+        path: from.to_path_buf(),
+        source,
+    })?;
+    let mut archive = zip::ZipArchive::new(BufReader::new(file))
+        .map_err(|error| PayloadError::unpack(from, &error))?;
+
+    // A loop rather than a chain, since each entry borrows the archive.
+    let mut held = Vec::new();
+    for at in 0..archive.len() {
+        let entry = archive
+            .by_index(at)
+            .map_err(|error| PayloadError::unpack(from, &error))?;
+        if entry.is_dir() {
+            continue;
+        }
+        let named = entry.name().to_owned();
+        held.push(Held {
+            at: beneath(into, &named).ok_or_else(|| PayloadError::escapes(from, &named))?,
+            size: entry.size(),
+            named,
+        });
+    }
+    Ok(held)
+}
+
+/// Writes the named entries of a zip out.
+fn extract_zip(from: &Path, wanted: &[Held], telling: &mut Telling) -> Result<(), PayloadError> {
     let io = |source| PayloadError::Io {
         path: from.to_path_buf(),
         source,
@@ -218,24 +506,53 @@ fn unpack_zip(from: &Path, into: &Path) -> Result<(), PayloadError> {
     let mut archive = zip::ZipArchive::new(BufReader::new(file))
         .map_err(|error| PayloadError::unpack(from, &error))?;
 
-    for at in 0..archive.len() {
+    for one in wanted {
         let mut entry = archive
-            .by_index(at)
+            .by_name(&one.named)
             .map_err(|error| PayloadError::unpack(from, &error))?;
-        let named = entry.name().to_owned();
-        if entry.is_dir() {
-            continue;
-        }
-        let to = beneath(into, &named).ok_or_else(|| PayloadError::escapes(from, &named))?;
-        make_room(&to).map_err(io)?;
-        let mut out = File::create(&to).map_err(io)?;
-        io::copy(&mut entry, &mut out).map_err(io)?;
+        make_room(&one.at).map_err(io)?;
+        let out = File::create(&one.at).map_err(io)?;
+        io::copy(&mut entry, &mut telling.writing(out)).map_err(io)?;
     }
     Ok(())
 }
 
-/// Unpacks a 7z into `into`.
-fn unpack_seven_zip(from: &Path, into: &Path) -> Result<(), PayloadError> {
+/// Reads a 7z's index, decompressing nothing.
+fn index_seven_zip(from: &Path, into: &Path) -> Result<Vec<Held>, PayloadError> {
+    let file = File::open(from).map_err(|source| PayloadError::Io {
+        path: from.to_path_buf(),
+        source,
+    })?;
+    let reader =
+        sevenz_rust2::ArchiveReader::new(BufReader::new(file), sevenz_rust2::Password::empty())
+            .map_err(|error| PayloadError::unpack(from, &error))?;
+
+    reader
+        .archive()
+        .files
+        .iter()
+        .filter(|entry| !entry.is_directory())
+        .map(|entry| {
+            Ok(Held {
+                at: beneath(into, &entry.name)
+                    .ok_or_else(|| PayloadError::escapes(from, &entry.name))?,
+                named: entry.name.clone(),
+                size: entry.size,
+            })
+        })
+        .collect()
+}
+
+/// Writes the named entries of a 7z out.
+///
+/// Walks the whole archive rather than seeking to each entry. A 7z packs its
+/// members into shared compressed blocks, so reaching one in the middle means
+/// decoding what precedes it either way.
+fn extract_seven_zip(
+    from: &Path,
+    wanted: &[Held],
+    telling: &mut Telling,
+) -> Result<(), PayloadError> {
     let io = |source| PayloadError::Io {
         path: from.to_path_buf(),
         source,
@@ -245,20 +562,20 @@ fn unpack_seven_zip(from: &Path, into: &Path) -> Result<(), PayloadError> {
         sevenz_rust2::ArchiveReader::new(BufReader::new(file), sevenz_rust2::Password::empty())
             .map_err(|error| PayloadError::unpack(from, &error))?;
 
+    let by_name: BTreeMap<&str, &Path> = wanted
+        .iter()
+        .map(|one| (one.named.as_str(), one.at.as_path()))
+        .collect();
     // The callback answers the library's error type, so ours is carried out
     // beside it and read once the walk has stopped.
     let mut stopped: Option<PayloadError> = None;
     let walked = reader.for_each_entries(|entry, source| {
-        if entry.is_directory() {
+        let Some(at) = by_name.get(entry.name.as_str()) else {
             return Ok(true);
-        }
-        let Some(to) = beneath(into, &entry.name) else {
-            stopped = Some(PayloadError::escapes(from, &entry.name));
-            return Ok(false);
         };
-        if let Err(error) = make_room(&to).and_then(|()| {
-            let mut out = File::create(&to)?;
-            io::copy(source, &mut out)
+        if let Err(error) = make_room(at).and_then(|()| {
+            let out = File::create(at)?;
+            io::copy(source, &mut telling.writing(out))
         }) {
             stopped = Some(io(error));
             return Ok(false);
@@ -266,16 +583,47 @@ fn unpack_seven_zip(from: &Path, into: &Path) -> Result<(), PayloadError> {
         Ok(true)
     });
 
-    match stopped {
-        Some(error) => Err(error),
-        None => walked
-            .map(|_| ())
-            .map_err(|error| PayloadError::unpack(from, &error)),
+    if let Some(error) = stopped {
+        return Err(error);
     }
+    walked
+        .map(|_| ())
+        .map_err(|error| PayloadError::unpack(from, &error))
 }
 
-/// Unpacks a RAR into `into`.
-fn unpack_rar(from: &Path, into: &Path) -> Result<(), PayloadError> {
+/// Reads a RAR's index, decompressing nothing.
+///
+/// Walks the headers, which carry each member's name and unpacked size.
+fn index_rar(from: &Path, into: &Path) -> Result<Vec<Held>, PayloadError> {
+    unrar::Archive::new(&from)
+        .open_for_listing()
+        .map_err(|error| PayloadError::unpack(from, &error))?
+        .flatten()
+        .filter(|entry| !entry.is_directory())
+        .map(|entry| {
+            // Through the string rather than the `PathBuf` the library hands
+            // back, since a RAR built on Windows names its entries with `\` and
+            // that is one component here and several there.
+            let named = entry.filename.to_string_lossy().into_owned();
+            Ok(Held {
+                at: beneath(into, &named).ok_or_else(|| PayloadError::escapes(from, &named))?,
+                size: entry.unpacked_size,
+                named,
+            })
+        })
+        .collect()
+}
+
+/// Writes the named entries of a RAR out.
+///
+/// Reports once per entry rather than as each is written: the reader writes the
+/// file itself, so there is nothing to count bytes through and the entry's own
+/// claimed size is what there is to go on.
+fn extract_rar(from: &Path, wanted: &[Held], telling: &mut Telling) -> Result<(), PayloadError> {
+    let by_name: BTreeMap<&str, &Path> = wanted
+        .iter()
+        .map(|one| (one.named.as_str(), one.at.as_path()))
+        .collect();
     let mut open = unrar::Archive::new(&from)
         .open_for_processing()
         .map_err(|error| PayloadError::unpack(from, &error))?;
@@ -285,24 +633,22 @@ fn unpack_rar(from: &Path, into: &Path) -> Result<(), PayloadError> {
         .map_err(|error| PayloadError::unpack(from, &error))?
     {
         let entry = header.entry();
-        if entry.is_directory() {
+        let named = entry.filename.to_string_lossy().into_owned();
+        let wrote = entry.unpacked_size;
+        let Some(at) = by_name.get(named.as_str()).copied() else {
             open = header
                 .skip()
                 .map_err(|error| PayloadError::unpack(from, &error))?;
             continue;
-        }
-        // Through the string rather than the `PathBuf` the library hands back,
-        // since a RAR built on Windows names its entries with `\` and that is
-        // one component here and several there.
-        let named = entry.filename.to_string_lossy().into_owned();
-        let to = beneath(into, &named).ok_or_else(|| PayloadError::escapes(from, &named))?;
-        make_room(&to).map_err(|source| PayloadError::Io {
+        };
+        make_room(at).map_err(|source| PayloadError::Io {
             path: from.to_path_buf(),
             source,
         })?;
         open = header
-            .extract_to(&to)
+            .extract_to(at)
             .map_err(|error| PayloadError::unpack(from, &error))?;
+        telling.advance_and_report(wrote);
     }
     Ok(())
 }
@@ -361,6 +707,8 @@ impl PayloadError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use rakata_core::fs::files_beneath;
 
     /// Ordinary entries land under the folder, in the structure they name.
     #[test]
@@ -500,6 +848,204 @@ mod tests {
             fs::read(opened.root().join("override/n_bastila.tpc")).expect("the texture"),
             b"texture"
         );
+    }
+
+    /// Progress reaches the total, and the total is what lands on disk.
+    ///
+    /// The total is the archive's own claim, so a bar drawn from it stops short
+    /// of full or runs past it if the claim and the bytes disagree.
+    #[test]
+    fn progress_ends_at_the_bytes_that_were_written() {
+        let temp = TempDir::new().expect("tempdir");
+        let path = temp.path().join("mod.zip");
+        write_zip(
+            &path,
+            &[
+                ("readme.txt", &b"read me"[..]),
+                ("override/n_bastila.tpc", &vec![7_u8; 40_000][..]),
+                ("override/n_carth.tpc", &vec![9_u8; 25_000][..]),
+            ],
+        );
+
+        let mut seen: Vec<Progress> = Vec::new();
+        let opened = Unpacked::open_reporting(&path, &temp.path().join("scratch"), &mut |one| {
+            seen.push(one)
+        })
+        .expect("it unpacks");
+
+        let landed: u64 = files_beneath(opened.root())
+            .expect("the files")
+            .iter()
+            .map(|file| std::fs::metadata(file).expect("a size").len())
+            .sum();
+        let last = seen.last().copied().expect("nothing was reported");
+
+        assert_eq!(last.total, landed, "the claim and the bytes disagree");
+        assert_eq!(last.done, landed, "it stopped short of what it wrote");
+    }
+
+    /// The total is known before anything is written.
+    ///
+    /// A bar that starts at nothing over nothing has to guess, and the guess is
+    /// what makes it jump when the real total arrives.
+    #[test]
+    fn the_total_is_reported_before_the_first_byte() {
+        let temp = TempDir::new().expect("tempdir");
+        let path = temp.path().join("mod.zip");
+        write_zip(
+            &path,
+            &[("override/n_bastila.tpc", &vec![7_u8; 40_000][..])],
+        );
+
+        let mut seen: Vec<Progress> = Vec::new();
+        Unpacked::open_reporting(&path, &temp.path().join("scratch"), &mut |one| {
+            seen.push(one)
+        })
+        .expect("it unpacks");
+
+        let first = seen.first().copied().expect("nothing was reported");
+        assert_eq!(first.done, 0, "it had written before it said the total");
+        assert_eq!(first.total, 40_000);
+    }
+
+    /// A fraction is a fraction, and an empty archive has none to give.
+    #[test]
+    fn a_fraction_is_bounded_and_absent_when_nothing_is_claimed() {
+        assert_eq!(Progress { done: 0, total: 0 }.fraction(), None);
+        assert_eq!(
+            Progress {
+                done: 0,
+                total: 100
+            }
+            .fraction(),
+            Some(0.0)
+        );
+        assert_eq!(
+            Progress {
+                done: 50,
+                total: 100
+            }
+            .fraction(),
+            Some(0.5)
+        );
+        // Past the claim, which a member longer than its own index does.
+        assert_eq!(
+            Progress {
+                done: 300,
+                total: 100
+            }
+            .fraction(),
+            Some(1.0)
+        );
+    }
+
+    /// Listing an archive names everything and writes nothing.
+    ///
+    /// The whole point of it: a mod archive runs to gigabytes and somebody
+    /// deciding whether to install it should not wait for a decompression to
+    /// see what is in it.
+    #[test]
+    fn listing_names_every_file_without_writing_one() {
+        let temp = TempDir::new().expect("tempdir");
+        let path = temp.path().join("mod.zip");
+        write_zip(
+            &path,
+            &[
+                ("readme.txt", &b"read me"[..]),
+                ("override/n_bastila.tpc", &vec![7_u8; 40_000][..]),
+            ],
+        );
+
+        let listed = Unpacked::listed(&path, &temp.path().join("scratch")).expect("it lists");
+
+        let named: Vec<&Path> = listed
+            .files()
+            .iter()
+            .map(|file| file.strip_prefix(listed.root()).expect("under the root"))
+            .collect();
+        assert_eq!(
+            named,
+            [Path::new("readme.txt"), Path::new("override/n_bastila.tpc")]
+        );
+        assert_eq!(listed.claimed(), 40_007);
+        for file in listed.files() {
+            assert!(!file.exists(), "listing wrote {}", file.display());
+        }
+    }
+
+    /// Asking for some of them writes those and leaves the rest alone.
+    #[test]
+    fn realising_a_selection_writes_only_what_was_asked_for() {
+        let temp = TempDir::new().expect("tempdir");
+        let path = temp.path().join("mod.zip");
+        write_zip(
+            &path,
+            &[
+                ("readme.txt", &b"read me"[..]),
+                ("override/n_bastila.tpc", &vec![7_u8; 40_000][..]),
+                ("override/n_carth.tpc", &vec![9_u8; 25_000][..]),
+            ],
+        );
+        let mut listed = Unpacked::listed(&path, &temp.path().join("scratch")).expect("it lists");
+        let readme = listed.root().join("readme.txt");
+        let bastila = listed.root().join("override/n_bastila.tpc");
+
+        listed
+            .realise(std::slice::from_ref(&readme), &mut |_| {})
+            .expect("it writes the one asked for");
+
+        assert_eq!(std::fs::read(&readme).expect("the readme"), b"read me");
+        assert!(!bastila.exists(), "it wrote something nobody asked for");
+    }
+
+    /// Progress covers only what is left to write.
+    ///
+    /// A bar over the whole archive would sit at most of the way along before
+    /// the work starts, for somebody who has already read the readme.
+    #[test]
+    fn realising_again_does_not_redo_what_is_already_there() {
+        let temp = TempDir::new().expect("tempdir");
+        let path = temp.path().join("mod.zip");
+        write_zip(
+            &path,
+            &[
+                ("readme.txt", &b"read me"[..]),
+                ("override/n_bastila.tpc", &vec![7_u8; 40_000][..]),
+            ],
+        );
+        let mut listed = Unpacked::listed(&path, &temp.path().join("scratch")).expect("it lists");
+        let readme = listed.root().join("readme.txt");
+        let all = listed.files().to_vec();
+
+        listed.realise(&[readme], &mut |_| {}).expect("the readme");
+        let mut seen: Vec<Progress> = Vec::new();
+        listed
+            .realise(&all, &mut |one| seen.push(one))
+            .expect("the rest");
+
+        let total = seen.first().copied().expect("nothing was reported").total;
+        assert_eq!(total, 40_000, "the readme was counted again");
+        for file in listed.files() {
+            assert!(file.exists(), "{} is missing", file.display());
+        }
+    }
+
+    /// A payload that is a directory has everything from the start.
+    #[test]
+    fn a_directory_needs_nothing_realised() {
+        let temp = TempDir::new().expect("tempdir");
+        let mod_folder = temp.path().join("thing");
+        fs::create_dir_all(&mod_folder).expect("create");
+        fs::write(mod_folder.join("appearance.2da"), b"2DA V2.b").expect("write");
+
+        let mut listed =
+            Unpacked::listed(&mod_folder, &temp.path().join("scratch")).expect("it lists");
+        let all = listed.files().to_vec();
+
+        assert_eq!(all.len(), 1);
+        assert!(all[0].exists());
+        listed.realise(&all, &mut |_| {}).expect("nothing to do");
+        assert_eq!(listed.claimed(), 0, "a directory claims nothing to unpack");
     }
 
     /// The unpacked files go away with the payload.

@@ -41,21 +41,55 @@ use rakata_install::{Game, Install};
 
 use rakata_ui::widgets::NOTE;
 
+use super::working::Working;
+
 /// The installations found on this machine, once they have been looked for.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub enum Found {
     /// Nobody has looked yet.
     #[default]
     Unasked,
+    /// The search is running.
+    Looking(Working<Vec<Install>>),
     /// The search ran and these are what it found.
     Searched(Vec<Install>),
 }
 
 impl Found {
-    /// Runs the search if it has not run.
+    /// Starts the search if it has not run.
+    ///
+    /// Off this thread, because it walks the disk and takes seconds. Done here
+    /// the window would not repaint for the whole of it, and the first thing
+    /// somebody meets on a first run would be a frozen window.
     pub fn ensure(&mut self) {
         if matches!(self, Self::Unasked) {
-            *self = Self::Searched(rakata_install::discover());
+            *self = Self::Looking(Working::start("Looking for installations", || {
+                rakata_install::discover()
+            }));
+        }
+    }
+
+    /// Takes the answer if the search has produced one.
+    ///
+    /// Called every frame. A search whose thread died leaves an empty list,
+    /// which the chooser already has words for, rather than a state that waits
+    /// on it forever.
+    pub fn settle(&mut self) {
+        let Self::Looking(working) = self else {
+            return;
+        };
+        if let Some(installs) = working.finished() {
+            *self = Self::Searched(installs);
+        } else if working.is_lost() {
+            *self = Self::Searched(Vec::new());
+        }
+    }
+
+    /// The search while it is running, for something that wants to draw it.
+    pub fn looking(&self) -> Option<&Working<Vec<Install>>> {
+        match self {
+            Self::Looking(working) => Some(working),
+            Self::Unasked | Self::Searched(_) => None,
         }
     }
 }
@@ -102,8 +136,11 @@ pub fn render(
 ) -> Option<Chose> {
     let mut chose = None;
     match found {
-        Found::Unasked => {
-            ui.weak("Looking for installations...");
+        Found::Unasked | Found::Looking(_) => {
+            ui.horizontal(|ui| {
+                ui.add(egui::Spinner::new());
+                ui.weak("Looking for installations...");
+            });
         }
         Found::Searched(installs) if installs.is_empty() => {
             ui.colored_label(

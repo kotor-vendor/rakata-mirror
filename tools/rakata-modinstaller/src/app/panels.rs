@@ -116,7 +116,12 @@ impl InstallerApp {
             });
 
         if let Some(path) = opening {
-            self.reading = Some(super::reading::Reading::open(&path));
+            // Written out first, since an archive's files are index entries
+            // until something asks for them.
+            match self.realise_one(&path) {
+                Ok(()) => self.reading = Some(super::reading::Reading::open(&path)),
+                Err(why) => self.trouble = Some(why),
+            }
         }
         let changed = toggled.is_some() || wanted.is_some() || folder_wanted.is_some();
         if let Some(payload) = self.payload.as_mut() {

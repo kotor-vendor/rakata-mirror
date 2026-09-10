@@ -26,7 +26,6 @@ use std::path::{Path, PathBuf};
 use eframe::egui;
 use egui::Context;
 
-use rakata_core::fs::files_beneath;
 use rakata_patcher::{
     classify, patcher_in, Classified, Collision, Destinations, Inventory, Place, Plan, Record,
     Unpacked,
@@ -44,6 +43,7 @@ mod panels;
 mod reading;
 mod setup;
 mod tiers;
+mod working;
 
 /// A payload that was opened, and what this makes of it.
 struct Payload {
@@ -125,6 +125,8 @@ pub struct InstallerApp {
     showing_history: bool,
     /// An undo that has been worked out and not yet answered.
     proposed: Option<history::Proposed>,
+    /// An install running, while it runs. Holds the payload for the duration.
+    installing: Option<working::Working<Installed>>,
     status: String,
     trouble: Option<String>,
 }
@@ -146,6 +148,7 @@ impl Default for InstallerApp {
             reading: None,
             showing_history: false,
             proposed: None,
+            installing: None,
             status: "Open a mod to see what installing it would do.".to_owned(),
             trouble: None,
         }
@@ -209,44 +212,40 @@ impl InstallerApp {
             .unwrap_or_default()
     }
 
-    /// Opens a payload, unpacking it first when it is an archive.
+    /// Opens a payload and reads what it holds.
+    ///
+    /// On this thread. Reading an archive's index is a seek and a parse however
+    /// large the archive is, so there is nothing here worth a modal that would
+    /// be gone before it drew. What costs time is decompressing, and that waits
+    /// until somebody opens a file or presses Install.
     fn open_payload(&mut self, picked: &Path) {
         let Some(scratch) = self.scratch_folder() else {
             self.trouble = Some("Choose a backup folder before opening an archive.".to_owned());
             return;
         };
-        let unpacked = match Unpacked::open(picked, &scratch) {
-            Ok(unpacked) => unpacked,
-            Err(error) => {
-                self.trouble = Some(error.to_string());
-                return;
-            }
-        };
-        let files = match files_beneath(unpacked.root()) {
-            Ok(files) => files,
-            Err(error) => {
-                self.trouble = Some(format!("`{}` could not be read: {error}", picked.display()));
-                return;
-            }
-        };
-        let declined = patcher_in(&files).map(|found| found.to_string());
-        let classified = classify(&files);
-        let chosen = classified
-            .iter()
-            .map(|one| one.kind.starts_selected())
-            .collect();
-
-        self.payload = Some(Payload {
-            picked: picked.to_path_buf(),
-            unpacked,
-            files: classified,
-            chosen,
-            declined,
-        });
-        self.settings.last_payload = Some(picked.to_path_buf());
         self.trouble = None;
-        self.persist();
-        self.replan();
+        match read_payload(picked, &scratch) {
+            Ok(payload) => {
+                self.settings.last_payload = Some(payload.picked.clone());
+                self.payload = Some(payload);
+                self.persist();
+                self.replan();
+            }
+            Err(why) => self.trouble = Some(why),
+        }
+    }
+
+    /// Puts one file's bytes on disk, so something can read it.
+    ///
+    /// A readme in an archive is not written until somebody asks to see it.
+    fn realise_one(&mut self, path: &Path) -> Result<(), String> {
+        let Some(payload) = self.payload.as_mut() else {
+            return Ok(());
+        };
+        payload
+            .unpacked
+            .realise(std::slice::from_ref(&path.to_path_buf()), &mut |_| true)
+            .map_err(|error| error.to_string())
     }
 
     /// Where an archive is unpacked to.
@@ -295,16 +294,21 @@ impl InstallerApp {
         }
     }
 
-    /// Carries out the plan and records it.
+    /// Starts carrying out the plan, off the drawing thread.
+    ///
+    /// The payload goes with it. Writing out the selected entries is the slow
+    /// part for an archive, and it needs the index the payload holds, so the
+    /// job owns the payload for the duration and hands it back.
     fn install(&mut self) {
         let (Some(plan), Some(payload), Some(root)) = (
-            self.plan.as_ref(),
-            self.payload.as_ref(),
+            self.plan.clone(),
+            self.payload.take(),
             self.settings.install.clone(),
         ) else {
             return;
         };
         let Some(backup_into) = self.settings.backup_into.clone() else {
+            self.payload = Some(payload);
             self.trouble = Some("Choose a backup folder before installing.".to_owned());
             return;
         };
@@ -315,32 +319,139 @@ impl InstallerApp {
         let record_path = match installflow::record_path_for(&root) {
             Ok(path) => path,
             Err(error) => {
+                self.payload = Some(payload);
                 self.trouble = Some(error.to_string());
                 return;
             }
         };
 
-        match installflow::install(plan, &label, &root, &backup_into, &record_path) {
-            Ok(done) => {
-                self.status = match (&done.stopped, &done.unrecorded) {
-                    (None, None) => {
-                        format!("Installed {label}: {} files", done.applied.wrote.len())
-                    }
-                    (Some(stopped), _) => format!(
-                        "{label} stopped after {} files: {stopped}",
-                        done.applied.wrote.len()
-                    ),
-                    (None, Some(unrecorded)) => {
-                        format!("{label} installed, and the record did not save: {unrecorded}")
-                    }
-                };
-                self.trouble = (!done.is_complete()).then(|| self.status.clone());
-                self.use_install(&root);
-                self.replan();
-            }
-            Err(error) => self.trouble = Some(error.to_string()),
-        }
+        self.trouble = None;
+        self.installing = Some(working::Working::start_reporting(
+            format!("Installing {label}"),
+            move |reported| {
+                carry_out(
+                    payload,
+                    &plan,
+                    &label,
+                    &root,
+                    &backup_into,
+                    &record_path,
+                    &reported,
+                )
+            },
+        ));
     }
+
+    /// Takes back an install that has finished.
+    fn settle_install(&mut self) {
+        let Some(installing) = self.installing.as_mut() else {
+            return;
+        };
+        let Some(done) = installing.finished() else {
+            if installing.is_lost() {
+                self.installing = None;
+                self.trouble = Some("The install stopped without saying why.".to_owned());
+            }
+            return;
+        };
+        self.installing = None;
+        self.payload = Some(done.payload);
+        self.status = done.status;
+        self.trouble = done.trouble;
+        if let Some(root) = self.settings.install.clone() {
+            self.use_install(&root);
+        }
+        self.replan();
+    }
+}
+
+/// What an install came back with, and the payload it borrowed.
+struct Installed {
+    /// The payload, to put back where it came from.
+    payload: Payload,
+    /// What to say happened.
+    status: String,
+    /// What went wrong, when something did.
+    trouble: Option<String>,
+}
+
+/// Writes out what was selected and installs it, away from the drawing thread.
+///
+/// Only the selected entries are decompressed: a two gigabyte archive somebody
+/// is taking three textures out of writes three textures.
+fn carry_out(
+    mut payload: Payload,
+    plan: &Plan,
+    label: &str,
+    root: &Path,
+    backup_into: &Path,
+    record_path: &Path,
+    reported: &working::Reported,
+) -> Installed {
+    let wanted = payload.selected();
+    if let Err(error) = payload.unpacked.realise(&wanted, &mut |progress| {
+        reported.set(progress);
+        true
+    }) {
+        return Installed {
+            payload,
+            status: format!("{label} was not installed"),
+            trouble: Some(error.to_string()),
+        };
+    }
+
+    match installflow::install(plan, label, root, backup_into, record_path) {
+        Ok(done) => {
+            let status = match (&done.stopped, &done.unrecorded) {
+                (None, None) => format!("Installed {label}: {} files", done.applied.wrote.len()),
+                (Some(stopped), _) => format!(
+                    "{label} stopped after {} files: {stopped}",
+                    done.applied.wrote.len()
+                ),
+                (None, Some(unrecorded)) => {
+                    format!("{label} installed, and the record did not save: {unrecorded}")
+                }
+            };
+            Installed {
+                payload,
+                trouble: (!done.is_complete()).then(|| status.clone()),
+                status,
+            }
+        }
+        Err(error) => Installed {
+            payload,
+            status: format!("{label} was not installed"),
+            trouble: Some(error.to_string()),
+        },
+    }
+}
+
+/// Reads what a payload holds and classifies it, away from the drawing thread.
+///
+/// Reads the archive's index rather than unpacking it, so opening a mod costs
+/// the same whether it is three files or two gigabytes. Nothing is decompressed
+/// until somebody opens a file to read or presses Install.
+///
+/// Everything the panel needs is worked out here rather than handed back in
+/// pieces: a `Payload` half built on one thread and finished on the other is
+/// two places to keep the classification and the selection in step.
+fn read_payload(picked: &Path, scratch: &Path) -> Result<Payload, String> {
+    let unpacked = Unpacked::listed(picked, scratch).map_err(|error| error.to_string())?;
+    let files = unpacked.files().to_vec();
+    let declined = patcher_in(&files).map(|found| found.to_string());
+    let classified = classify(&files);
+    let chosen = classified
+        .iter()
+        .map(|one| one.kind.starts_selected())
+        .collect();
+
+    Ok(Payload {
+        picked: picked.to_path_buf(),
+        unpacked,
+        files: classified,
+        chosen,
+        declined,
+    })
 }
 
 /// The narrowest the mod's own panel is useful at.
@@ -380,6 +491,8 @@ pub(super) enum Wanted {
 
 impl eframe::App for InstallerApp {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        self.found.settle();
+        self.settle_install();
         let needs = self.needs();
         if needs.is_none() {
             egui::TopBottomPanel::top("toolbar").show(ctx, |ui| self.toolbar(ui));
@@ -415,6 +528,7 @@ impl eframe::App for InstallerApp {
             }
         }
         self.history_windows(ctx);
+        self.working_window(ctx);
     }
 }
 
@@ -535,6 +649,18 @@ impl InstallerApp {
 }
 
 impl InstallerApp {
+    /// Whatever is being worked on, over everything else.
+    ///
+    /// One at a time. Opening a mod needs no installation list and the setup
+    /// panel is not up while a mod is being opened, so the two never overlap.
+    fn working_window(&mut self, ctx: &Context) {
+        if let Some(installing) = self.installing.as_ref() {
+            working::render(ctx, installing);
+        } else if let Some(looking) = self.found.looking() {
+            working::render(ctx, looking);
+        }
+    }
+
     /// The settings window, over the panels.
     fn options_window(&mut self, ctx: &Context) {
         let asked = options::render(

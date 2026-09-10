@@ -1,0 +1,30 @@
+[package]
+name = "rakata-modinstaller"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono.workspace = true
+directories = "6.0.0"
+eframe = { version = "0.33", default-features = true }
+egui = "0.33"
+egui_commonmark = "0.22"
+egui_extras = { version = "0.33", default-features = false, features = ["file", "image"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+rakata-core = { workspace = true }
+rakata-extract = { workspace = true }
+rakata-install = { workspace = true }
+rakata-patcher = { workspace = true }
+rakata-ui = { workspace = true }
+rfd = "0.17.2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "registry"] }
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -31,8 +31,18 @@ proc-macro2 = "1"
 quote = "1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+# Only the codecs the mod corpus actually uses. Across the archives measured,
+# zip carries Deflate and Stored only, and 7z carries LZMA, LZMA2 and the BCJ,
+# BCJ2 and Delta filters. The default feature sets add bzip2, zstd, ppmd, xz and
+# AES on top of that, none of which appeared.
+sevenz-rust2 = { version = "0.20.2", default-features = false }
 syn = { version = "2", features = ["full"] }
 tempfile = "3"
 thiserror = "2"
 tinytga = "0.5"
 tracing = "0.1"
+# Wraps the UnRAR C source, which is source-available under its own licence
+# rather than one of the usual permissive pair. Extraction is permitted; using
+# it to reconstruct the RAR compression algorithm is not.
+unrar = "0.5.8"
+zip = { version = "8.6.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }

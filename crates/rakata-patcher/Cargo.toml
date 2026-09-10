@@ -13,7 +13,11 @@ rakata-core = { workspace = true }
 rakata-extract = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sevenz-rust2 = { workspace = true }
+tempfile.workspace = true
 thiserror = { workspace = true }
+unrar = { workspace = true }
+zip = { workspace = true }
 
 [dev-dependencies]
 rakata-formats = { workspace = true }

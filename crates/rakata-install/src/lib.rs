@@ -69,6 +69,7 @@
 //! filesystem. Windows and macOS are [declared absent](probe::UNIMPLEMENTED)
 //! rather than written and never run.
 
+use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 
 pub mod probe;
@@ -143,15 +144,17 @@ impl Install {
 
 /// Every installation this machine appears to hold.
 ///
-/// Sorted by path so two runs agree, and deduplicated by canonical path: on
-/// Linux `~/.steam/steam`, `~/.steam/root` and `~/.local/share/Steam` are three
-/// names for one directory, and a list offering the same installation three
-/// times is worse than useless.
+/// Ordered for somebody choosing from the list: anything the environment named
+/// leads, then KotOR before KotOR II before whatever a `chitin.key` was found
+/// beside, then by path so two runs agree.
+///
+/// Deduplicated by canonical path: on Linux `~/.steam/steam`, `~/.steam/root`
+/// and `~/.local/share/Steam` are three names for one directory, and a list
+/// offering the same installation three times is worse than useless.
 ///
 /// A directory that cannot be read is skipped rather than reported. Discovery
 /// runs against whatever is on somebody's disk, and one unreadable folder
 /// should not decide whether the rest is found.
-/// Every installation this machine appears to hold.
 pub fn discover() -> Vec<Install> {
     discover_reporting().installs
 }
@@ -183,17 +186,37 @@ pub fn discover_reporting() -> Discovery {
         found.push(install);
     }
 
-    // Sorted by path so two runs agree, except that anything the environment
-    // named leads: a caller who said which installation they wanted and then
-    // reads the first entry should get it.
-    found.sort_by(|a, b| {
-        let named = |install: &Install| !matches!(install.found_by, FoundBy::Environment { .. });
-        named(a).cmp(&named(b)).then_with(|| a.root.cmp(&b.root))
-    });
+    found.sort_by(offer_before);
     abandoned.sort();
     Discovery {
         installs: found,
         abandoned,
+    }
+}
+
+/// Which of two installations is offered first.
+///
+/// Three keys, in this order. Anything the environment named leads, so a caller
+/// who said which installation they wanted and then reads the first entry gets
+/// it. Then the game, since this workspace is for KotOR and a chooser wants the
+/// likely answer at the top. Then the path, so two runs agree.
+fn offer_before(a: &Install, b: &Install) -> Ordering {
+    let named = |install: &Install| !matches!(install.found_by, FoundBy::Environment { .. });
+    named(a)
+        .cmp(&named(b))
+        .then_with(|| by_game(a.game()).cmp(&by_game(b.game())))
+        .then_with(|| a.root.cmp(&b.root))
+}
+
+/// Where a game sits in a list somebody is choosing from.
+///
+/// An installation nothing identified goes last. It is the one a chooser has
+/// least to say about, and the one least likely to be what was meant.
+fn by_game(game: Game) -> u8 {
+    match game {
+        Game::KOTOR1 => 0,
+        Game::KOTOR2 => 1,
+        Game::Unrecognised => 2,
     }
 }
 
@@ -273,4 +296,88 @@ fn examine_candidate(directory: &Path, found_by: FoundBy) -> Examined {
 /// dropping something real out of it.
 fn canonical(path: &Path) -> PathBuf {
     path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An installation with only the fields the ordering reads.
+    fn install(root: &str, game: Game, found_by: FoundBy) -> Install {
+        Install {
+            found_at: PathBuf::from(root),
+            root: PathBuf::from(root),
+            found_by,
+            identified: Identified {
+                game,
+                marker: Marker::Nothing,
+            },
+            modules: 0,
+            override_entries: 0,
+            has_texture_packs: false,
+        }
+    }
+
+    /// A directory this crate looks in, which is the ordinary way one is found.
+    fn searched() -> FoundBy {
+        FoundBy::Folder {
+            searched: PathBuf::from("/games"),
+        }
+    }
+
+    /// KotOR leads, then KotOR II, then whatever was not identified.
+    ///
+    /// The paths run backwards to the wanted order. Sorted by path alone the
+    /// list comes out reversed, so passing means the game key did the work and
+    /// not the tie breaker under it.
+    #[test]
+    fn kotor_is_offered_before_kotor_two_before_the_unrecognised() {
+        let mut installs = [
+            install("/a-unknown", Game::Unrecognised, searched()),
+            install("/m-two", Game::KOTOR2, searched()),
+            install("/z-one", Game::KOTOR1, searched()),
+        ];
+        installs.sort_by(offer_before);
+
+        let games: Vec<Game> = installs.iter().map(Install::game).collect();
+        assert_eq!(
+            games,
+            [Game::KOTOR1, Game::KOTOR2, Game::Unrecognised],
+            "the list is not in the order a chooser offers"
+        );
+    }
+
+    /// What the environment named still leads, whatever game it is.
+    ///
+    /// A caller who said which installation they wanted reads the first entry,
+    /// and that answer cannot depend on which game they pointed at.
+    #[test]
+    fn what_the_environment_named_leads_a_kotor_install() {
+        let mut installs = [
+            install("/a-one", Game::KOTOR1, searched()),
+            install(
+                "/z-two",
+                Game::KOTOR2,
+                FoundBy::Environment {
+                    variable: "RAKATA_K2_GAME_DIR",
+                },
+            ),
+        ];
+        installs.sort_by(offer_before);
+
+        assert_eq!(installs[0].root, PathBuf::from("/z-two"));
+    }
+
+    /// Two installations of one game come out in path order, both ways round.
+    #[test]
+    fn one_game_twice_is_ordered_by_path() {
+        for roots in [["/a", "/b"], ["/b", "/a"]] {
+            let mut installs = roots
+                .iter()
+                .map(|root| install(root, Game::KOTOR1, searched()))
+                .collect::<Vec<_>>();
+            installs.sort_by(offer_before);
+            assert_eq!(installs[0].root, PathBuf::from("/a"));
+        }
+    }
 }

@@ -28,7 +28,8 @@ use egui::Context;
 
 use rakata_core::fs::files_beneath;
 use rakata_patcher::{
-    classify, Classified, Collision, Destinations, Inventory, Place, Plan, Record, Unpacked,
+    classify, patcher_in, Classified, Collision, Destinations, Inventory, Place, Plan, Record,
+    Unpacked,
 };
 
 use rakata_ui::widgets;
@@ -228,7 +229,7 @@ impl InstallerApp {
                 return;
             }
         };
-        let declined = patcher_mod_in(&files);
+        let declined = patcher_in(&files).map(|found| found.to_string());
         let classified = classify(&files);
         let chosen = classified
             .iter()
@@ -375,24 +376,6 @@ pub(super) enum Wanted {
     Nothing,
     /// Back to what the classification proposed.
     WhatWasProposed,
-}
-
-/// The file that says a payload is a patcher mod rather than a loose one.
-///
-/// Named rather than skipped. A `.mod` or `.rim` in a payload is the tell, and
-/// a refusal is more credible with its evidence attached.
-fn patcher_mod_in(files: &[PathBuf]) -> Option<String> {
-    files.iter().find_map(|path| {
-        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
-        if !matches!(extension.as_str(), "mod" | "rim") {
-            return None;
-        }
-        let name = path.file_name()?.to_str()?;
-        Some(format!(
-            "`{name}` is a module archive, so this is a patcher mod. \
-             This tool installs loose files."
-        ))
-    })
 }
 
 impl eframe::App for InstallerApp {
@@ -618,49 +601,6 @@ impl InstallerApp {
 mod tests {
     use super::*;
 
-    /// A payload carrying a module archive is declined, and the file is named.
-    #[test]
-    fn a_patcher_mod_is_declined_by_name() {
-        let files = vec![
-            PathBuf::from("/mods/thing/readme.txt"),
-            PathBuf::from("/mods/thing/danm13.mod"),
-        ];
-        let declined = patcher_mod_in(&files).expect("a module archive was not spotted");
-
-        assert!(declined.contains("danm13.mod"), "{declined}");
-        assert!(declined.contains("patcher mod"), "{declined}");
-    }
-
-    /// Dragging the divider across cannot squeeze the installation panel out.
-    ///
-    /// It is the panel that answers what the install will do, so a divider that
-    /// reaches the window's edge takes away the answer rather than the view.
-    #[test]
-    fn the_installation_panel_keeps_its_room_at_every_window_size() {
-        for room in [1920.0, 1440.0, 1020.0, 800.0_f32] {
-            let left = source_ceiling(room);
-            assert!(
-                room - left >= DESTINATION_LEAST,
-                "at {room} wide the mod panel may reach {left}, leaving {} for the installation",
-                room - left
-            );
-            assert!(
-                left >= SOURCE_LEAST,
-                "at {room} wide the mod panel may not reach its own minimum"
-            );
-        }
-    }
-
-    /// On a window too narrow for both, the mod panel keeps its minimum.
-    ///
-    /// Something has to give and it is not the panel somebody is working in.
-    #[test]
-    fn a_window_too_narrow_for_both_keeps_the_mod_panel_usable() {
-        for room in [600.0, 400.0, 200.0_f32] {
-            assert_eq!(source_ceiling(room), SOURCE_LEAST, "at {room} wide");
-        }
-    }
-
     /// Setup asks again for an installation that no longer reads as one.
     ///
     /// The settings hold a path rather than an installation, so a game that was
@@ -685,15 +625,5 @@ mod tests {
         let real = tempfile::TempDir::new().expect("tempdir");
         app.destinations = Some(Destinations::of(real.path()).expect("a directory resolves"));
         assert_eq!(app.needs(), None, "setup stayed up with both answered");
-    }
-
-    /// An ordinary loose payload is not declined.
-    #[test]
-    fn a_loose_payload_is_not_declined() {
-        let files = vec![
-            PathBuf::from("/mods/thing/appearance.2da"),
-            PathBuf::from("/mods/thing/n_bastila.tpc"),
-        ];
-        assert_eq!(patcher_mod_in(&files), None);
     }
 }

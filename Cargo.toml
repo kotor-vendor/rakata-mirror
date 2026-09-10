@@ -24,6 +24,7 @@ rakata-formats-derive = { path = "crates/rakata-formats-derive" }
 rakata-generics = { path = "crates/rakata-generics" }
 rakata-install = { path = "crates/rakata-install" }
 rakata-save = { path = "crates/rakata-save" }
+rakata-ui = { path = "crates/rakata-ui" }
 lzma-rust2 = { version = "0.13", default-features = false, features = ["std", "encoder"] }
 num_enum = "0.7"
 proc-macro2 = "1"

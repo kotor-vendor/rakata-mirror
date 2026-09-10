@@ -43,12 +43,20 @@ pub const DIRTY: Color32 = Color32::from_rgb(0xC0, 0x90, 0x30);
 /// before it is confirmed.
 ///
 /// Violet is arbitrary. What is not arbitrary is that it shares no hue with
-/// [`DIRTY`], [`WRONG`] or [`LANDED`], since a note is the one of the four a
-/// user may pass over and the other three are not.
+/// [`DIRTY`], [`WRONG`], [`LANDED`] or [`PENDING`], since a note is the one of
+/// the set a user may pass over and the rest are not.
 pub const NOTE: Color32 = Color32::from_rgb(0x9A, 0x86, 0xC4);
 
 /// The row a jump sent somebody to.
 pub const LANDED: Color32 = Color32::from_rgb(0x50, 0xA0, 0xC0);
+
+/// Worked out, and not done yet.
+///
+/// A step in a plan the user has still to accept: the file an install would
+/// add, the one it would overwrite. Distinct from [`DIRTY`], which is a change
+/// that has already been made to something in memory and is waiting to be
+/// written. Nothing marked with this has happened anywhere.
+pub const PENDING: Color32 = Color32::from_rgb(0x5F, 0xA8, 0x6A);
 
 /// The find bar: a label, a box, and a clear that appears once there is
 /// something to clear.
@@ -144,6 +152,7 @@ mod tests {
             ("DIRTY", DIRTY),
             ("NOTE", NOTE),
             ("LANDED", LANDED),
+            ("PENDING", PENDING),
         ];
         for (i, (one, first)) in named.iter().enumerate() {
             for (other, second) in &named[i + 1..] {
